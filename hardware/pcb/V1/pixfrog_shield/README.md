@@ -4,10 +4,9 @@ The board between the dev-kit and the strips. It plugs on the 40-pin header, bri
 lines of the LED bus from 3.3 V to 5 V, and keeps what happens on the cables away from the
 processor.
 
-![The shield](../../docs/img/pixfrog-shield.png)
+![The shield](../../../../docs/img/pixfrog-shield.png)
 
-`PixFrog_Shield.kicad_pro` opens in KiCad 10. `production/` has what JLCPCB asks for:
-gerbers, parts and positions, made by the Fabrication Toolkit.
+`PixFrog_Shield.kicad_pro` opens in KiCad 10.
 
 | Block | Parts | Does |
 |---|---|---|
@@ -19,11 +18,11 @@ gerbers, parts and positions, made by the Fabrication Toolkit.
 | Screen and spare pins | J13, 2 mm | 3V3, GPIO 0, 6, 20, 21, 27, 36, 45, GND |
 
 The pins are those of
-[`boards/esp32_p4_devkit.h`](../../boards/esp32_p4_devkit.h). The strips take their power
+[`boards/esp32_p4_devkit.h`](../../../../boards/esp32_p4_devkit.h). The strips take their power
 elsewhere, but their ground has to come back with the signal.
 
 **To add by hand: 1 kΩ to 4.7 kΩ between GPIO36 and 3V3**, on J13. Without it the board
 cannot be flashed over USB once a screen is connected
-([why](../../docs/HARDWARE.md#backlight)).
+([why](../../../../docs/HARDWARE.md#backlight)).
 
 GPIO45 is on J13 too, but it switches the microSD card: leave it alone.

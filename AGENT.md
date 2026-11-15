@@ -77,8 +77,8 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 | `tools/hw_validate` | the regression suite on a real board |
 | `tools/uartctl.sh` | a console command from a shell |
 | `tools/demo`, `.github/pages` | the online demo, the site |
-| `hardware/pixfrog_rack`, `pixfrog_shield` | the rack: its case (Fusion), its board (KiCad) |
-| `hardware/pixfrog_satellite` | the satellite: its case (Fusion) and its board (KiCad) |
+| `hardware/meca/` | the cases, Fusion 360: the rack, the satellite |
+| `hardware/pcb/V1/` | the boards of the rack (`pixfrog_shield`) and of the satellite, KiCad 10 |
 
 | Document | |
 |---|---|

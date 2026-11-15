@@ -18,7 +18,7 @@ distribution and a differential link.
 | Part | Used for |
 |---|---|
 | [Waveshare ESP32-P4 Module DEV-KIT](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT/Resources-And-Documents) | processor at 360 MHz, 32 MB PSRAM, 16 MB flash, Ethernet, microSD, speaker amplifier |
-| [pixfrog shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_shield), or two 74HCT245 | the 5 V the strips expect |
+| [pixfrog shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_shield), or two 74HCT245 | the 5 V the strips expect |
 | NV3007 bar display, 428×142, 2.79" (ER-TFT2.79-1) | the screen |
 | Adafruit seesaw rotary encoder, #4991 | the knob |
 | 8 XLR connectors | the outputs |
@@ -185,8 +185,8 @@ A 1U case, 200 mm deep, with the eight XLR, the screen and the knob in front.
 
 | | |
 |---|---|
-| Case and assembly | [`hardware/pixfrog_rack`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_rack), Fusion 360 |
-| Shield | [`hardware/pixfrog_shield`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_shield), KiCad 10, with its production files |
+| Case and assembly | [`hardware/meca/pixfrog_rack`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_rack), Fusion 360 |
+| Shield | [`hardware/pcb/V1/pixfrog_shield`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_shield), KiCad 10 |
 
 The shield plugs on the header of the dev-kit. It brings the 16 lines to 5 V, clamps each
 one, and has a switch per line to choose the series resistor: 249 Ω for a short NRZ run,
@@ -209,7 +209,8 @@ the supply inside, which can give 300 W.
 
 | | |
 |---|---|
-| Case and board | [`hardware/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_satellite), Fusion 360 and KiCad 10 |
+| Case and assembly | [`hardware/meca/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_satellite), Fusion 360 |
+| Board | [`hardware/pcb/V1/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_satellite), KiCad 10 |
 
 The board repeats the two lines of one output through a Schmitt buffer. It exists for 12 V
 and for 24 V; the case is drawn around the 12 V one.

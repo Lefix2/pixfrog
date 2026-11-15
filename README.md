@@ -61,8 +61,8 @@ Also [online](https://lefix2.github.io/pixfrog/docs-en.html). To contribute, sta
 
 | | |
 |---|---|
-| ![The rack, open](docs/img/rack-open.jpg) | **Rack.** The controller, in 1U: the dev-kit under [its shield](hardware/pixfrog_shield/README.md), which brings the bus to 5 V, in [a case](hardware/pixfrog_rack/README.md) with eight XLR, a screen and a knob |
-| ![The satellite](docs/img/satellite-box.jpg) | **Satellite.** The far end of a long cable: [a box](hardware/pixfrog_satellite/README.md) that makes the signal clean again and feeds the strip on the spot, 12 V and 200 W |
+| ![The rack, open](docs/img/rack-open.jpg) | **Rack.** The controller, in 1U: the dev-kit under [its shield](hardware/pcb/V1/pixfrog_shield/README.md), which brings the bus to 5 V, in [a case](hardware/meca/pixfrog_rack/README.md) with eight XLR, a screen and a knob |
+| ![The satellite](docs/img/satellite-box.jpg) | **Satellite.** The far end of a long cable: [a box](hardware/meca/pixfrog_satellite/README.md) that makes the signal clean again and feeds the strip on the spot, 12 V and 200 W |
 
 Outputs leave on XLR, in the order of DMX512: 1 ground, 2 DATA, 3 CLOCK, and 4 the supply on
 XLR4.

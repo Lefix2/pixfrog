@@ -1,9 +1,9 @@
 # pixfrog rack
 
 The 1U case of the controller, 200 mm deep: the dev-kit under its
-[shield](../pixfrog_shield/README.md), a 5 V supply, eight XLR, the screen and the knob.
+[shield](../../pcb/V1/pixfrog_shield/README.md), a 5 V supply, eight XLR, the screen and the knob.
 
-![The rack, open](../../docs/img/rack-open.jpg)
+![The rack, open](../../../docs/img/rack-open.jpg)
 
 `pixfrog_rack.f3z` is the whole assembly for Fusion 360 (*File → Open*).
 
@@ -20,7 +20,7 @@ The 1U case of the controller, 200 mm deep: the dev-kit under its
 
 Each connector of the shield goes to an XLR of the front panel, and the order changes on
 the way: JST 1 (DATA) to XLR 2, JST 2 (CLOCK) to XLR 3, JST 3 (GND) to XLR 1. See
-[Output connectors](../../docs/HARDWARE.md#output-connectors).
+[Output connectors](../../../docs/HARDWARE.md#output-connectors).
 
 > Mains voltage inside. Bond the case to earth.
 
