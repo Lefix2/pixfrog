@@ -79,7 +79,7 @@ Flash a variant from its own directory, e.g. `idf.py -B build.oled -p /dev/ttyAC
 mounted upside down in the 1U rack).
 
 TFT SPI GPIOs live in `boards/esp32_p4_devkit.h` — CLK=0, MOSI=6, CS=20, DC=21,
-RST=27 on the shield's J13 header, backlight on GPIO 36, SPI2 at 20 MHz. See
+RST=27 on the shield's J13 connector, backlight on GPIO 36, SPI2 at 20 MHz. See
 [docs/HARDWARE.md §5](docs/HARDWARE.md).
 
 ## Host unit tests
@@ -161,23 +161,34 @@ Rendered online (with the browser flasher) at **<https://lefix2.github.io/pixfro
 
 ## Hardware companion
 
-Two products live under `hardware/`, each with a board and a mechanical design.
+The designs live under `hardware/`: boards in `hardware/pcb/` (`V1/` for the two products below,
+`V2/` for the RS-485 LED bars in development), mechanics in `hardware/meca/`.
 
 **pixfrog_rack** — the controller end:
 
-- *board* — **[pixfrog shield](hardware/pixfrog_shield/README.md)**: KiCad project
-  + JLCPCB production files. 2× 74HCT245 re-drive the 16 bus lines at 5 V,
-  DIP-selectable series termination, one TVS clamp per output, 8× JST-XH to the
-  panel connectors.
-- *meca* — **[1U enclosure](hardware/pixfrog_rack/README.md)**: Fusion 360 design
+- *board* — **[pixfrog shield](hardware/pcb/V1/pixfrog_shield/README.md)**: KiCad
+  project. 2× 74HCT245 re-drive the 16 bus lines at 5 V,
+  33 Ω series termination and one TVS clamp per output, 8× JST-XH to the
+  panel connectors, a JST-XH 8 for the display (V1.1; the boards in service are V1.0).
+- *meca* — **[1U enclosure](hardware/meca/pixfrog_rack/README.md)**: Fusion 360 design
   of the chassis, front-panel UI holder, devkit + shield stack, XLR outputs and
   5 V supply.
 
 **pixfrog_satellite** — the far end of a long run:
 
-- *board* — **[satellite](hardware/pixfrog_satellite/README.md)**: Schmitt buffer
-  re-squares one channel, local regulator injects strip power.
+- *board* — **[satellite](hardware/pcb/V1/pixfrog_satellite/README.md)**: Schmitt buffer
+  re-squares one channel and passes the strip supply on, 12 V or 24 V (V1.1).
 - *meca* — **WIP**, no enclosure design yet.
+
+**V2, in development** — LED bars on a 48 V bus, driven over RS-485:
+
+- *board* — **[lilypad LED](hardware/pcb/V2/lilypad_led/README.md)**: the line card of one
+  bar, rev A1 (RP2040, two RS-485 transceivers, 48 V to 12 V buck).
+- *board* — **[LED strip](hardware/pcb/V2/led_strip/README.md)**: the WS2815B boards of the
+  bar, 60 and 120 px/m, four per metre.
+- *board* — **[shield V2](hardware/pcb/V2/pixfrog_shield/README.md)**: study of the
+  controller shield for the bars, eight isolated outputs (TTL or RS-485, chosen per
+  output) and an isolated DMX512 input; four-layer board placed and routed, nothing built.
 
 Every channel leaves on an XLR: **1 = GND, 2 = DATA+ (DATA), 3 = DATA− (CLOCK),
 4 = VCC** on the XLR4 variant — DMX-compatible by design, see

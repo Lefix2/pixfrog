@@ -35,7 +35,7 @@ External components added for pixfrog:
 
 ![Waveshare ESP32-P4 Module DEV-KIT — labelled header and interfaces](img/hardware-pinout.jpg)
 
-Validated against the Waveshare ESP32-P4 Module DEV-KIT schematic (P6 40-pin header). Strapping pins latched at reset (ESP32-P4 datasheet §3.3): **GPIO 35** (boot/download select, driven by the on-board BOOT button — also doubles as RMII TXD1), **GPIO 36** (must read HIGH for a serial-download boot — exposed on P6 pin 21; it carries the backlight, so it needs the pull-up of §5.1), **GPIO 34** (JTAG source select). None of the LED pins below land on a strapping pin. GPIO 16 is not exposed on P6 and must not be used.
+Validated against the Waveshare ESP32-P4 Module DEV-KIT schematic (P6 40-pin header). Strapping pins latched at reset (ESP32-P4 datasheet §3.3): **GPIO 35** (boot/download select, driven by the on-board BOOT button — also doubles as RMII TXD1), **GPIO 36** (must read HIGH for a serial-download boot — exposed on P6 pin 24; it carries the backlight, so it needs the pull-up of §5.1), **GPIO 34** (JTAG source select). None of the LED pins below land on a strapping pin. GPIO 16 is not exposed on P6 and must not be used.
 
 ### 2.1 LED 16-bit parallel bus (PARLIO TX / LCD_CAM)
 
@@ -52,7 +52,7 @@ ESP32-P4 routes every peripheral signal through the GPIO matrix, including the 1
 | 6       | CH4_DATA  | 24   |                             |
 | 7       | CH4_CLOCK | 25   |                             |
 | 8       | CH5_DATA  | 26   |                             |
-| 9       | CH5_CLOCK | 46   | P6 pin 33 (adj. to CH5_DATA)|
+| 9       | CH5_CLOCK | 46   | P6 pin 36                   |
 | 10      | CH6_DATA  | 32   |                             |
 | 11      | CH6_CLOCK | 33   |                             |
 | 12      | CH7_DATA  | 47   |                             |
@@ -249,16 +249,22 @@ DC (RS)      ───► GPIO 21
 RST          ───► GPIO 27
 ```
 
-These five signals are broken out on the shield's **J13** header. They replace
+These five signals are on the shield's **J13** connector. They replace
 the original GPIO 9-13 mapping, which reused the on-board ES8311 codec's I2S
 pins — those are **not** exposed on the connector/shield. All five chosen GPIOs
 are free, 3.3 V-direct and non-strapping; every signal routes through the GPIO
-matrix, so the assignment is arbitrary among the free pins. J13 also exposes
-GPIO 36, used as the backlight control pin (§5.1), and GPIO 45, which is
-*not* free: it switches the microSD supply (§2.5). GPIO 36 is a boot strapping
+matrix, so the assignment is arbitrary among the free pins. J13 also carries
+GPIO 36, used as the backlight control pin (§5.1). GPIO 36 is a boot strapping
 pin: a normal boot follows GPIO 35 (the BOOT button, pulled high), but a
 serial download (flashing) also needs GPIO 36 high at reset — hence the
 pull-up of §5.1. There is no MISO — the panel is write-only.
+
+J13 by shield version:
+
+| Shield | J13 | Pins |
+|---|---|---|
+| V1.1 | JST-XH 8 | 1 GND · 2 3V3 · 3 SCL (GPIO 0) · 4 SDA (GPIO 6) · 5 RES (GPIO 27) · 6 DC (GPIO 21) · 7 CS (GPIO 20) · 8 BL (GPIO 36, pull-up on the board) |
+| V1.0 | 2.54 mm header | the same signals, plus GPIO 45, which is *not* free: it switches the microSD supply (§2.5). V1.1 no longer brings it out |
 
 SPI host: `SPI2_HOST`, **20 MHz** (`kDisplaySpiFreqHz`). 40 MHz is rejected by
 the P4 SPI driver (`invalid sclk speed` — the default clock source can't derive
@@ -276,7 +282,8 @@ Panel LEDA ───► GPIO 36          LEDK ───► GND
 ```
 
 (It was on GPIO 45 until the microSD was brought up: GPIO 45 gates the card
-supply, §2.5. Move the BL wire to J13's GPIO 36 with this firmware.)
+supply, §2.5. On a V1.0 shield, move the BL wire to J13's GPIO 36 with this
+firmware; on V1.1 it is pin 8 of J13.)
 
 **Pull-up required: 1 kΩ … 4.7 kΩ from GPIO 36 to 3V3.** GPIO 36 is a
 strapping pin, and serial download (`esptool` / `idf.py flash`) only starts
@@ -289,7 +296,7 @@ received`, auto-reset or BOOT button alike, and the ROM prints nothing; the
 boot line reads `boot:0x30b` without the pull-up, `boot:0x30f` with it. The
 resistor costs the pad ≤ 3.3 mA when PWM drives it low and lets ≤ 0.3 mA into
 the LED string during reset — no visible glow, no change to "100 %". Fitted
-by hand on the bench box; the next shield revision puts it on J13.
+by hand on the bench box (shield V1.0); shield V1.1 carries it as R33, 4.7 kΩ.
 
 The ER-TFT2.79-1 (NV3007 variant) brings out the **bare LED string**: 5 chips in
 parallel, **Vf ≈ 3.0 V, If typ 75 mA / max 100 mA** (datasheet §4.4). The pad
@@ -419,24 +426,37 @@ devkit ──2×20 header──► pixfrog shield ──loom──► 8× XLR fr
 
 ### 9.1 Board — pixfrog shield
 
-[`hardware/pixfrog_shield/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_shield) — KiCad 10.
+[`hardware/pcb/V1/pixfrog_shield/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_shield) — KiCad 10.
 Plugs onto the devkit's 2×20 header and re-drives all 16 bus lines at 5 V through
-2× 74HCT245 (the level shifter of §3 realised), with DIP-selectable series
-termination, a 5 V TVS clamp per output and 8× JST-XH (DATA/CLOCK/GND) feeding
-the panel connectors. It also breaks out the TFT display and the spare GPIOs on
-its J13 header (§5).
+2× 74HCT245 (the level shifter of §3 realised), with a 33 Ω series resistor and
+a low-capacitance 5 V TVS on each output, a 10 kΩ pull-down on each input, and
+8× JST-XH (DATA/CLOCK/GND) feeding the panel connectors. The TFT display plugs
+on its J13 connector (§5), and J10 takes a 5 V supply for the stack. The four
+mounting holes are bare: the screws are at the potential of the chassis, which
+is earth, not at the ground of the board.
+
+**V1.1** is the current design; nothing of it has been built yet. The V1.0
+boards in service have DIP-selectable series termination (249 Ω or 33 Ω),
+SMAJ5.0CA clamps, a pin header for J13, no pull-up on GPIO 36 and mounting
+pads tied to ground — the changes are listed in the board's README. The picture below is V1.0.
+
+A **V2 shield** is under study in
+[`hardware/pcb/V2/pixfrog_shield/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/pixfrog_shield):
+eight isolated outputs, each TTL as here or RS-485, and a DMX512 input.
+Schematic and a four-layer board placed and routed by script, nothing built;
+its README holds the pin plan, which is not validated.
 
 ![pixfrog shield](img/pixfrog-shield.png)
 
 ### 9.2 Meca — 1U enclosure
 
-[`hardware/pixfrog_rack/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_rack) —
+[`hardware/meca/pixfrog_rack/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_rack) —
 Fusion 360, not KiCad: a `.f3z` archive holding the 1U 200 mm chassis, the
 front-panel UI holder that carries the NV3007 bar panel and the seesaw encoder,
 the devkit + shield stack, the Neutrik XLR outputs and the 5 V / 15 W supply. The
 panel is mounted upside down in this design, which is why
 `PIXFROG_NV3007_ROT180` defaults to on (§5). Component list in
-[its README](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_rack).
+[its README](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_rack).
 
 ![pixfrog rack, open](img/rack-open.jpg)
 
@@ -455,12 +475,18 @@ pixfrog rack ──long cable──► pixfrog satellite ──► LED strip
 
 ### 10.1 Board — repeater + power injection
 
-[`hardware/pixfrog_satellite/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_satellite) — KiCad 10.
-A 74LVC2G17 Schmitt buffer re-squares one channel's two lines and a local LD1117
-(12 V or 24 V build) injects strip power, so the LEDs see fresh edges and full
-voltage regardless of cable length. The 249 Ω / 39 Ω series-impedance select
-(header J4) mirrors the shield's SW1. Its screw terminals follow §8: J3 in =
-GND / DATA+ / DATA−, J2 out = VCC / DATA+ / DATA− / GND.
+[`hardware/pcb/V1/pixfrog_satellite/`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_satellite) — KiCad 10.
+A 74LVC2G17 Schmitt buffer re-squares one channel's two lines, and the strip
+supply brought to the board is passed on to the strip, so the LEDs see fresh
+edges and full voltage regardless of cable length. The 5 V of the buffer comes
+from an LMR16006 buck regulator that takes 12 V and 24 V alike; it also feeds a
+fan output (J5). 33 Ω in series and a low-capacitance 5 V TVS on each line, in
+and out. Its screw terminals follow §8: J3 in = GND / DATA+ / DATA−, J2 out =
+VCC / DATA+ / DATA− / GND.
+
+**V1.1** is the current design; nothing of it has been built yet. V1.0 had an
+LD1117 that could not take 24 V and a 249 Ω / 39 Ω series-impedance select
+(header J4). The picture below is V1.0.
 
 ![pixfrog satellite](img/pixfrog-sat.png)
 

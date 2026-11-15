@@ -1,0 +1,14 @@
+# KiCad local state
+*.kicad_prl
+*-backups/
+.history/
+~*.lck
+fp-info-cache
+
+# Production files (gerbers, drill, BOM, positions, archives): written again from the boards, never kept here
+production/
+fab/
+bom_jlc_*.csv
+
+# Board STEP exports
+*.step

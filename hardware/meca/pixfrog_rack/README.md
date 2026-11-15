@@ -1,7 +1,7 @@
 # pixfrog rack — 1U enclosure
 
 Fusion 360 design for the 1U rack that houses the controller: the
-ESP32-P4 Module DEV-KIT plus the [signal shield](../pixfrog_shield/README.md),
+ESP32-P4 Module DEV-KIT plus the [signal shield](../../pcb/V1/pixfrog_shield/README.md),
 the front-panel UI, and the mains-to-5 V supply.
 
 ![pixfrog rack, open](../../docs/img/rack-open.jpg)

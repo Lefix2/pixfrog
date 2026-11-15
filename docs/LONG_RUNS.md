@@ -11,14 +11,14 @@ work on the controller.
 ## 1. Why the current wiring fails on long runs
 
 Today a channel leaves the shield as **single-ended 5 V logic** (74HCT245,
-`hardware/pixfrog_shield`) referenced to GND, and GND also carries the LED
+`hardware/pcb/V1/pixfrog_shield`) referenced to GND, and GND also carries the LED
 return current when the strip is powered through the cable (XLR4 pin 4).
 
 - **Voltage drop.** The loop resistance of the cable eats the strip supply:
   `ΔV = I × 2 × L × ρ / S` (ρ copper = 0.0172 Ω·mm²/m).
 - **Ground shift.** The same drop on the GND conductor lifts the strip's 0 V
   above the controller's. The data threshold moves with it and the 5 V signal
-  loses its margin. The satellite (`hardware/pixfrog_satellite`) re-squares
+  loses its margin. The satellite (`hardware/pcb/V1/pixfrog_satellite`) re-squares
   edges with a Schmitt trigger, but it cannot fix a shifted reference.
 
 Telling them apart on site:
@@ -173,6 +173,21 @@ Whatever the connector: **switch the PSU off before (un)plugging a segment**.
 ---
 
 ## 5. Strip node
+
+**One PCB for every card of a run** (2026-10-24): the strip node and the
+smart PSU board are the same board, populated per role.
+
+- **LED population**: the strip node below, in a bar's profile or in a
+  fixture's box.
+- **PSU population**: mounted with the run's 48 V PSU. There is no buck and no
+  strip output. The input protection becomes an 80 V hot-swap controller and
+  MOSFET, an 8 A breaker (4 A in half-power mode), with voltage and current
+  sensing. Connectors: XLR3 data in, XLR4 48 V + data out, and a PE terminal
+  for the downstream shield.
+
+Both populations fit the MCU, the ±60 V receiver and chain driver, the
+termination, the diagnostic LEDs and USB-C/SWD, and they run one firmware. A
+configuration strap tells the firmware which population it is on.
 
 ```
 48V in ─► eFuse ─► TVS + bulk ─┬─► buck (48→24/12V) ─► strip VCC
@@ -349,8 +364,9 @@ the first Sceptron.
 
 Per segment, also:
 
-- **an 8 A fuse** at the PSU output (slow-blow) whenever the PSU can source
-  more than 8 A; the node's eFuse only protects the node;
+- **an 8 A fuse** at the PSU output (slow-blow), or the 8 A breaker of the PSU
+  population (§5), whenever the PSU can source more than 8 A. The node's eFuse
+  only protects the node;
 - **inrush**: every node's bulk capacitor charges at power-on; the eFuse
   soft-start spreads it, check the PSU's capacitive-load rating all the same;
 - a **local current limit** in the node (§5) caps each bar at a chosen power:
@@ -416,8 +432,10 @@ offset  size  field
 1. **Bi-mode shield**: 74HCT125 + RS-485 drivers + expander; the Link setting
    and the frame encoder in the firmware, testable on the bench with a
    receiver before any node exists.
-2. **Strip node**: RP2040, framed link with CRC, latch, chain, local current
-   limit, update over the link; 48 V eFuse + buck sized with §6.
+2. **Strip node and PSU board, one PCB** (§5): RP2040, framed link with CRC,
+   latch, chain, local current limit, update over the link. The LED
+   population adds a 48 V eFuse and a buck sized with §6. The PSU population
+   adds the 8 A breaker and the V/I sensing.
 
 There is no intermediate "dumb" node carrying NRZ as is: it would not carry
 clocked strips on one pair and would show corrupted frames, the two things the

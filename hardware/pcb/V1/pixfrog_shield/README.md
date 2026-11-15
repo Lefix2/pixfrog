@@ -1,7 +1,7 @@
 # pixfrog shield — LED bus signal conditioning
 
 The **board** half of pixfrog_rack; the *meca* half is the
-[1U enclosure](../pixfrog_rack/README.md) it stacks into.
+[1U enclosure](../../../meca/pixfrog_rack/README.md) it stacks into.
 
 KiCad 10 project for the signal-adaptation shield that plugs onto the
 ESP32-P4 Module DEV-KIT's 2×20 header (J1). It closes the gap identified in
