@@ -1,0 +1,878 @@
+{
+"J1": {
+"LCSC": "C56182",
+"POP": "2x3 right-angle socket at the left edge, back side: 1,6 +12V - 2,5 GND - 3 DATA - 4 BI"
+},
+"J3": {
+"LCSC": "C3975148",
+"POP": "2x3 vertical socket on the back, between the LED rows, in parallel with IN: the vertical header J7 of the lilypad below plugs into it (first board of the chain)"
+},
+"C61": {
+"LCSC": "C7472976"
+},
+"U1": {
+"LCSC": "C22371536",
+"POP": "pixel 1 row A"
+},
+"C1": {
+"LCSC": "C14663"
+},
+"U2": {
+"LCSC": "C22371536",
+"POP": "pixel 1 row B"
+},
+"C2": {
+"LCSC": "C14663"
+},
+"U3": {
+"LCSC": "C22371536",
+"POP": "pixel 2 row A; 60 px/m: DNP, RJ3 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C3": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ3": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U3"
+},
+"U4": {
+"LCSC": "C22371536",
+"POP": "pixel 2 row B; 60 px/m: DNP, RJ4 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C4": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ4": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U4"
+},
+"U5": {
+"LCSC": "C22371536",
+"POP": "pixel 3 row A"
+},
+"C5": {
+"LCSC": "C14663"
+},
+"RA5": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U5 from D1 (two pixels back)",
+"DNP": "DNP"
+},
+"RB5": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U5 from D0 (two fitted pixels back = the board input)"
+},
+"U6": {
+"LCSC": "C22371536",
+"POP": "pixel 3 row B"
+},
+"C6": {
+"LCSC": "C14663"
+},
+"RA6": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U6 from D2 (two pixels back)",
+"DNP": "DNP"
+},
+"RB6": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U6 from D0 (two fitted pixels back = the board input)"
+},
+"U7": {
+"LCSC": "C22371536",
+"POP": "pixel 4 row A; 60 px/m: DNP, RJ7 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C7": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ7": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U7"
+},
+"U8": {
+"LCSC": "C22371536",
+"POP": "pixel 4 row B; 60 px/m: DNP, RJ8 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C8": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ8": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U8"
+},
+"U9": {
+"LCSC": "C22371536",
+"POP": "pixel 5 row A"
+},
+"C9": {
+"LCSC": "C14663"
+},
+"RA9": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U9 from D5 (two pixels back)",
+"DNP": "DNP"
+},
+"RB9": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U9 from D3 (two fitted pixels back)"
+},
+"U10": {
+"LCSC": "C22371536",
+"POP": "pixel 5 row B"
+},
+"C10": {
+"LCSC": "C14663"
+},
+"RA10": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U10 from D6 (two pixels back)",
+"DNP": "DNP"
+},
+"RB10": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U10 from D4 (two fitted pixels back)"
+},
+"U11": {
+"LCSC": "C22371536",
+"POP": "pixel 6 row A; 60 px/m: DNP, RJ11 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C11": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ11": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U11"
+},
+"U12": {
+"LCSC": "C22371536",
+"POP": "pixel 6 row B; 60 px/m: DNP, RJ12 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C12": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ12": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U12"
+},
+"U13": {
+"LCSC": "C22371536",
+"POP": "pixel 7 row A"
+},
+"C13": {
+"LCSC": "C14663"
+},
+"RA13": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U13 from D9 (two pixels back)",
+"DNP": "DNP"
+},
+"RB13": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U13 from D7 (two fitted pixels back)"
+},
+"U14": {
+"LCSC": "C22371536",
+"POP": "pixel 7 row B"
+},
+"C14": {
+"LCSC": "C14663"
+},
+"RA14": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U14 from D10 (two pixels back)",
+"DNP": "DNP"
+},
+"RB14": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U14 from D8 (two fitted pixels back)"
+},
+"U15": {
+"LCSC": "C22371536",
+"POP": "pixel 8 row A; 60 px/m: DNP, RJ15 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C15": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ15": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U15"
+},
+"U16": {
+"LCSC": "C22371536",
+"POP": "pixel 8 row B; 60 px/m: DNP, RJ16 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C16": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ16": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U16"
+},
+"U17": {
+"LCSC": "C22371536",
+"POP": "pixel 9 row A"
+},
+"C17": {
+"LCSC": "C14663"
+},
+"RA17": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U17 from D13 (two pixels back)",
+"DNP": "DNP"
+},
+"RB17": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U17 from D11 (two fitted pixels back)"
+},
+"U18": {
+"LCSC": "C22371536",
+"POP": "pixel 9 row B"
+},
+"C18": {
+"LCSC": "C14663"
+},
+"RA18": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U18 from D14 (two pixels back)",
+"DNP": "DNP"
+},
+"RB18": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U18 from D12 (two fitted pixels back)"
+},
+"U19": {
+"LCSC": "C22371536",
+"POP": "pixel 10 row A; 60 px/m: DNP, RJ19 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C19": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ19": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U19"
+},
+"U20": {
+"LCSC": "C22371536",
+"POP": "pixel 10 row B; 60 px/m: DNP, RJ20 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C20": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ20": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U20"
+},
+"U21": {
+"LCSC": "C22371536",
+"POP": "pixel 11 row A"
+},
+"C21": {
+"LCSC": "C14663"
+},
+"RA21": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U21 from D17 (two pixels back)",
+"DNP": "DNP"
+},
+"RB21": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U21 from D15 (two fitted pixels back)"
+},
+"U22": {
+"LCSC": "C22371536",
+"POP": "pixel 11 row B"
+},
+"C22": {
+"LCSC": "C14663"
+},
+"RA22": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U22 from D18 (two pixels back)",
+"DNP": "DNP"
+},
+"RB22": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U22 from D16 (two fitted pixels back)"
+},
+"U23": {
+"LCSC": "C22371536",
+"POP": "pixel 12 row A; 60 px/m: DNP, RJ23 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C23": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ23": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U23"
+},
+"U24": {
+"LCSC": "C22371536",
+"POP": "pixel 12 row B; 60 px/m: DNP, RJ24 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C24": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ24": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U24"
+},
+"U25": {
+"LCSC": "C22371536",
+"POP": "pixel 13 row A"
+},
+"C25": {
+"LCSC": "C14663"
+},
+"RA25": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U25 from D21 (two pixels back)",
+"DNP": "DNP"
+},
+"RB25": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U25 from D19 (two fitted pixels back)"
+},
+"U26": {
+"LCSC": "C22371536",
+"POP": "pixel 13 row B"
+},
+"C26": {
+"LCSC": "C14663"
+},
+"RA26": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U26 from D22 (two pixels back)",
+"DNP": "DNP"
+},
+"RB26": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U26 from D20 (two fitted pixels back)"
+},
+"U27": {
+"LCSC": "C22371536",
+"POP": "pixel 14 row A; 60 px/m: DNP, RJ27 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C27": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ27": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U27"
+},
+"U28": {
+"LCSC": "C22371536",
+"POP": "pixel 14 row B; 60 px/m: DNP, RJ28 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C28": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ28": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U28"
+},
+"U29": {
+"LCSC": "C22371536",
+"POP": "pixel 15 row A"
+},
+"C29": {
+"LCSC": "C14663"
+},
+"RA29": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U29 from D25 (two pixels back)",
+"DNP": "DNP"
+},
+"RB29": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U29 from D23 (two fitted pixels back)"
+},
+"U30": {
+"LCSC": "C22371536",
+"POP": "pixel 15 row B"
+},
+"C30": {
+"LCSC": "C14663"
+},
+"RA30": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U30 from D26 (two pixels back)",
+"DNP": "DNP"
+},
+"RB30": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U30 from D24 (two fitted pixels back)"
+},
+"U31": {
+"LCSC": "C22371536",
+"POP": "pixel 16 row A; 60 px/m: DNP, RJ31 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C31": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ31": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U31"
+},
+"U32": {
+"LCSC": "C22371536",
+"POP": "pixel 16 row B; 60 px/m: DNP, RJ32 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C32": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ32": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U32"
+},
+"U33": {
+"LCSC": "C22371536",
+"POP": "pixel 17 row A"
+},
+"C33": {
+"LCSC": "C14663"
+},
+"RA33": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U33 from D29 (two pixels back)",
+"DNP": "DNP"
+},
+"RB33": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U33 from D27 (two fitted pixels back)"
+},
+"U34": {
+"LCSC": "C22371536",
+"POP": "pixel 17 row B"
+},
+"C34": {
+"LCSC": "C14663"
+},
+"RA34": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U34 from D30 (two pixels back)",
+"DNP": "DNP"
+},
+"RB34": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U34 from D28 (two fitted pixels back)"
+},
+"U35": {
+"LCSC": "C22371536",
+"POP": "pixel 18 row A; 60 px/m: DNP, RJ35 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C35": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ35": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U35"
+},
+"U36": {
+"LCSC": "C22371536",
+"POP": "pixel 18 row B; 60 px/m: DNP, RJ36 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C36": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ36": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U36"
+},
+"U37": {
+"LCSC": "C22371536",
+"POP": "pixel 19 row A"
+},
+"C37": {
+"LCSC": "C14663"
+},
+"RA37": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U37 from D33 (two pixels back)",
+"DNP": "DNP"
+},
+"RB37": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U37 from D31 (two fitted pixels back)"
+},
+"U38": {
+"LCSC": "C22371536",
+"POP": "pixel 19 row B"
+},
+"C38": {
+"LCSC": "C14663"
+},
+"RA38": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U38 from D34 (two pixels back)",
+"DNP": "DNP"
+},
+"RB38": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U38 from D32 (two fitted pixels back)"
+},
+"U39": {
+"LCSC": "C22371536",
+"POP": "pixel 20 row A; 60 px/m: DNP, RJ39 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C39": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ39": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U39"
+},
+"U40": {
+"LCSC": "C22371536",
+"POP": "pixel 20 row B; 60 px/m: DNP, RJ40 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C40": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ40": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U40"
+},
+"U41": {
+"LCSC": "C22371536",
+"POP": "pixel 21 row A"
+},
+"C41": {
+"LCSC": "C14663"
+},
+"RA41": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U41 from D37 (two pixels back)",
+"DNP": "DNP"
+},
+"RB41": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U41 from D35 (two fitted pixels back)"
+},
+"U42": {
+"LCSC": "C22371536",
+"POP": "pixel 21 row B"
+},
+"C42": {
+"LCSC": "C14663"
+},
+"RA42": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U42 from D38 (two pixels back)",
+"DNP": "DNP"
+},
+"RB42": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U42 from D36 (two fitted pixels back)"
+},
+"U43": {
+"LCSC": "C22371536",
+"POP": "pixel 22 row A; 60 px/m: DNP, RJ43 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C43": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ43": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U43"
+},
+"U44": {
+"LCSC": "C22371536",
+"POP": "pixel 22 row B; 60 px/m: DNP, RJ44 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C44": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ44": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U44"
+},
+"U45": {
+"LCSC": "C22371536",
+"POP": "pixel 23 row A"
+},
+"C45": {
+"LCSC": "C14663"
+},
+"RA45": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U45 from D41 (two pixels back)",
+"DNP": "DNP"
+},
+"RB45": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U45 from D39 (two fitted pixels back)"
+},
+"U46": {
+"LCSC": "C22371536",
+"POP": "pixel 23 row B"
+},
+"C46": {
+"LCSC": "C14663"
+},
+"RA46": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U46 from D42 (two pixels back)",
+"DNP": "DNP"
+},
+"RB46": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U46 from D40 (two fitted pixels back)"
+},
+"U47": {
+"LCSC": "C22371536",
+"POP": "pixel 24 row A; 60 px/m: DNP, RJ47 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C47": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ47": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U47"
+},
+"U48": {
+"LCSC": "C22371536",
+"POP": "pixel 24 row B; 60 px/m: DNP, RJ48 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C48": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ48": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U48"
+},
+"U49": {
+"LCSC": "C22371536",
+"POP": "pixel 25 row A"
+},
+"C49": {
+"LCSC": "C14663"
+},
+"RA49": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U49 from D45 (two pixels back)",
+"DNP": "DNP"
+},
+"RB49": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U49 from D43 (two fitted pixels back)"
+},
+"U50": {
+"LCSC": "C22371536",
+"POP": "pixel 25 row B"
+},
+"C50": {
+"LCSC": "C14663"
+},
+"RA50": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U50 from D46 (two pixels back)",
+"DNP": "DNP"
+},
+"RB50": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U50 from D44 (two fitted pixels back)"
+},
+"U51": {
+"LCSC": "C22371536",
+"POP": "pixel 26 row A; 60 px/m: DNP, RJ51 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C51": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ51": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U51"
+},
+"U52": {
+"LCSC": "C22371536",
+"POP": "pixel 26 row B; 60 px/m: DNP, RJ52 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C52": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ52": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U52"
+},
+"U53": {
+"LCSC": "C22371536",
+"POP": "pixel 27 row A"
+},
+"C53": {
+"LCSC": "C14663"
+},
+"RA53": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U53 from D49 (two pixels back)",
+"DNP": "DNP"
+},
+"RB53": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U53 from D47 (two fitted pixels back)"
+},
+"U54": {
+"LCSC": "C22371536",
+"POP": "pixel 27 row B"
+},
+"C54": {
+"LCSC": "C14663"
+},
+"RA54": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U54 from D50 (two pixels back)",
+"DNP": "DNP"
+},
+"RB54": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U54 from D48 (two fitted pixels back)"
+},
+"U55": {
+"LCSC": "C22371536",
+"POP": "pixel 28 row A; 60 px/m: DNP, RJ55 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C55": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ55": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U55"
+},
+"U56": {
+"LCSC": "C22371536",
+"POP": "pixel 28 row B; 60 px/m: DNP, RJ56 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C56": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ56": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U56"
+},
+"U57": {
+"LCSC": "C22371536",
+"POP": "pixel 29 row A"
+},
+"C57": {
+"LCSC": "C14663"
+},
+"RA57": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U57 from D53 (two pixels back)",
+"DNP": "DNP"
+},
+"RB57": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U57 from D51 (two fitted pixels back)"
+},
+"U58": {
+"LCSC": "C22371536",
+"POP": "pixel 29 row B"
+},
+"C58": {
+"LCSC": "C14663"
+},
+"RA58": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U58 from D54 (two pixels back)",
+"DNP": "DNP"
+},
+"RB58": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U58 from D52 (two fitted pixels back)"
+},
+"U59": {
+"LCSC": "C22371536",
+"POP": "pixel 30 row A; 60 px/m: DNP, RJ59 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C59": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ59": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U59"
+},
+"U60": {
+"LCSC": "C22371536",
+"POP": "pixel 30 row B; 60 px/m: DNP, RJ60 bridges DIN to DO",
+"DNP": "DNP"
+},
+"C60": {
+"LCSC": "C14663",
+"DNP": "DNP"
+},
+"RJ60": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U60"
+},
+"J2": {
+"LCSC": "C56182",
+"POP": "2x3 right-angle socket at the right edge, back side: 1,6 GND - 2,5 +12V - 3 DO - 4 BI (mirror of IN: a 2x3 male-male bridge links it to the next board IN)"
+},
+"RA61": {
+"LCSC": "C21189",
+"POP": "120 px/m: BI out = D57 (DIN of U59, row A)",
+"DNP": "DNP"
+},
+"RB61": {
+"LCSC": "C21189",
+"POP": "60 px/m: BI out = D55 (DIN of U57, row A)"
+}
+}

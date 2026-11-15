@@ -1,0 +1,81 @@
+(kicad_sch
+	(version 20250610)
+	(generator "konnect")
+	(generator_version "10.0")
+	(uuid "364b768c-fc15-4eed-ba7f-fee4c6635d3a")
+	(paper "A3")
+	(lib_symbols
+	)
+  (sheet
+		(at 20 40)
+		(size 90 60)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0)
+		)
+		(uuid "dc411927-2ef1-4cae-bcf2-30f5831f9422")
+		(property "Sheetname" "L"
+			(at 20 39.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "L_leds.kicad_sch"
+			(at 20 100.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_pcb_led_120"
+				(path "/364b768c-fc15-4eed-ba7f-fee4c6635d3a"
+					(page "2")
+				)
+			)
+		)
+	)
+  (sheet_instances
+    (path "/"
+      (page "1")
+    )
+  )
+  (embedded_fonts no)
+  (text "Deux rangees pilotees deux a deux : deux chaines DIN/DO paralleles nourries par la meme entree ; BIN de chaque LED pris deux pixels en arriere (WS2815 : une LED morte ne coupe pas la chaine). Brochage IN / OUT / FEED du haut : +12V +12V DATA BI GND GND."
+    (at 20 31 0)
+    (effects (font (size 1.8 1.8)) (justify left bottom))
+    (uuid "176fd759-37ea-49a3-b133-bba2b28c0818")
+  )
+  (text "pixfrog pcb_led_120 - PCB LED 249.75 mm, 2 x 30 WS2815B, 120 px/m (rev A)"
+    (at 20 20 0)
+    (effects (font (size 4 4) (bold yes)) (justify left bottom))
+    (uuid "df14e0e3-fa11-4595-b3e9-3daadfaec398")
+  )
+  (text "Symboles : pixfrog_lilypad:WS2815B (common/lib). Generateur : common/gen/design_pcb_led.py (rev A), plan common/gen/build.py, PCB common/gen/layout_pcb_led.py."
+    (at 20 120 0)
+    (effects (font (size 1.8 1.8)) (justify left bottom))
+    (uuid "27a3686f-e6bf-4a56-9c5d-08704de7f88c")
+  )
+  (text "249.75 x 20.9 x 1.0 mm (marge de montage 1 mm par metre), 4 cartes par metre dans un profile LINEA20, LED face au diffuseur, deux rangees a 8 mm. 120 px/m : 30 pixels de deux WS2815B au pas de 8.333 mm. Cote LED : les LED et un 100 nF par LED, entre les deux rangees. Au dos : IN 1x6 male coude (bord gauche), OUT 1x6 femelle coude (bord droit), FEED JST PH 6P couche ouvert vers l'interieur, et le condensateur de 10 uF entre IN et FEED."
+    (at 20 26 0)
+    (effects (font (size 1.8 1.8)) (justify left bottom))
+    (uuid "0867aba0-a4b8-4483-b25e-ca4fed78a16e")
+  )
+)

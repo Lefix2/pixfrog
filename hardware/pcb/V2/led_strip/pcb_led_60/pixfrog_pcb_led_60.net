@@ -1,0 +1,6283 @@
+(export
+	(version "E")
+	(design
+		(source "pixfrog_pcb_led_60.kicad_sch")
+		(date "2026-11-11T21:23:06")
+		(tool "Eeschema 10.0.7")
+		(sheet
+			(number "1")
+			(name "/")
+			(tstamps "/")
+			(title_block
+				(title)
+				(company)
+				(rev)
+				(date)
+				(source "pixfrog_pcb_led_60.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+		(sheet
+			(number "2")
+			(name "/L/")
+			(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			(title_block
+				(title)
+				(company)
+				(rev)
+				(date)
+				(source "L_leds.kicad_sch")
+				(comment
+					(number "1")
+					(value "")
+				)
+				(comment
+					(number "2")
+					(value "")
+				)
+				(comment
+					(number "3")
+					(value "")
+				)
+				(comment
+					(number "4")
+					(value "")
+				)
+				(comment
+					(number "5")
+					(value "")
+				)
+				(comment
+					(number "6")
+					(value "")
+				)
+				(comment
+					(number "7")
+					(value "")
+				)
+				(comment
+					(number "8")
+					(value "")
+				)
+				(comment
+					(number "9")
+					(value "")
+				)
+			)
+		)
+	)
+	(components
+		(comp
+			(ref "C1")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "64f49b3a-255b-4237-a1f1-1344d5288169")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C2")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "58174e70-429c-44c8-bfa5-0bd92ec7f2d8")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C3")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "d0efe0ca-8aa6-4dac-ae4d-1d7b3594c8b4")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C4")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "ac041bef-99b1-4d86-9122-d21be4a80964")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C5")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "707f9228-a13a-4f73-93e5-028ee812fd8e")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C6")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "d8e99534-f11f-46ad-8c15-693c7d984815")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C7")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "cbe9a2bb-8bc3-458a-8823-60a72b70711d")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C8")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "35ae66ba-fc68-4ad0-9994-cfd10809b822")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C9")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "852388f1-64cf-492a-b554-873ccd52053f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C10")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "47168ef2-1b5b-476e-89ff-b3dce5043515")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C11")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "8f500668-e56c-4fb0-8db1-536186846e89")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C12")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "581df0cc-c318-40ac-8dde-f0deac7fa6bd")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C13")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "3254536b-f134-4dc6-8efd-cb781d76186b")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C14")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "c1ae65c7-16a7-4c11-9e3a-3cf8a56daae3")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C15")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "c0c6de72-47df-46b1-b7c1-480d98c1136a")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C16")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "ec668e61-300b-46cb-aff6-dc66cfaa8d6c")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C17")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "9b657d8c-fa8c-4b7a-8562-7e65d023662f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C18")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "deb86a0c-b1bf-441e-b45d-f6a443a9346b")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C19")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "a7bdae3c-495b-4b55-bfcd-2b7fa60f31c5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C20")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "531105b7-5c2a-46fc-aa1c-8c4a84669d40")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C21")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "cc6ad6d5-ebf4-40f3-9a32-177ed5624a66")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C22")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "80091edf-01f6-45c1-af83-330d65eb3924")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C23")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "87ed1dda-84b7-478a-b62e-228fd67548cb")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C24")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "e6593cf2-e13a-4ecb-ba42-53135abf57b0")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C25")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "9ece2fef-768f-474f-a1b3-a6c3f8c27afc")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C26")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "baed0344-4417-4ac3-a190-1fc25429887a")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C27")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "9bd0202b-600f-4b7f-8620-e3568f231af0")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C28")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "bb87e8f2-0525-4efe-8873-0becf555d3a3")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C29")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "2e4b26b2-7c59-4a0e-b71f-cc9aa4942492")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C30")
+			(value "100nF")
+			(footprint "Capacitor_SMD:C_0603_1608Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C14663")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_0603_1608Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C14663")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "68b2efd4-f593-437b-be03-5e9457376d68")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "C61")
+			(value "10uF 50V")
+			(footprint "Capacitor_SMD:C_1210_3225Metric")
+			(description "Unpolarized capacitor")
+			(fields
+				(field
+					(name "LCSC") "C7472976")
+				(field
+					(name "POP") "12 V bulk capacitor, front side")
+				(field
+					(name "Footprint") "Capacitor_SMD:C_1210_3225Metric")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(libsource
+				(lib "Device")
+				(part "C")
+				(description "Unpolarized capacitor")
+			)
+			(property
+				(name "LCSC")
+				(value "C7472976")
+			)
+			(property
+				(name "POP")
+				(value "12 V bulk capacitor, front side")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "cap capacitor")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "C_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "c2f5bff8-e576-4902-984d-f833af1f718d")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "J1")
+			(value "IN 1x6 male CMS coude")
+			(footprint "pixfrog_lilypad:PinHeader_1x06_P2.54mm_Horizontal_SMD_HXPZ")
+			(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			(fields
+				(field
+					(name "LCSC") "C46061679")
+				(field
+					(name "POP") "1x6 male header 2.54 mm, right angle, SMD legs (hanxia HX PZ2.54-1x6P WT), back side, left board edge, pins out of the edge into the OUT socket of the previous board: 1,2 +12V - 3 DATA - 4 BI - 5,6 GND (pin 1 at the top edge)")
+				(field
+					(name "Footprint") "pixfrog_lilypad:PinHeader_1x06_P2.54mm_Horizontal_SMD_HXPZ")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(libsource
+				(lib "Connector_Generic")
+				(part "Conn_01x06")
+				(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(property
+				(name "LCSC")
+				(value "C46061679")
+			)
+			(property
+				(name "POP")
+				(value "1x6 male header 2.54 mm, right angle, SMD legs (hanxia HX PZ2.54-1x6P WT), back side, left board edge, pins out of the edge into the OUT socket of the previous board: 1,2 +12V - 3 DATA - 4 BI - 5,6 GND (pin 1 at the top edge)")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "connector")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "Connector*:*_1x??_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "7a38b7b4-b98a-4ada-aca0-6d3f30980f9b")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "6")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "J2")
+			(value "OUT 1x6 femelle CMS coude")
+			(footprint "pixfrog_lilypad:PinSocket_1x06_P2.54mm_Horizontal_SMD_HXPM")
+			(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			(fields
+				(field
+					(name "LCSC") "C46061770")
+				(field
+					(name "POP") "1x6 female socket 2.54 mm, right angle, SMD legs (hanxia HX PM2.54-1x6P WT), back side, opening flush with the right board edge: takes the IN pins of the next board; 6,5 +12V - 4 DO - 3 BI out - 2,1 GND (pin 6 at the top edge, same positions as IN)")
+				(field
+					(name "Footprint") "pixfrog_lilypad:PinSocket_1x06_P2.54mm_Horizontal_SMD_HXPM")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(libsource
+				(lib "Connector_Generic")
+				(part "Conn_01x06")
+				(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(property
+				(name "LCSC")
+				(value "C46061770")
+			)
+			(property
+				(name "POP")
+				(value "1x6 female socket 2.54 mm, right angle, SMD legs (hanxia HX PM2.54-1x6P WT), back side, opening flush with the right board edge: takes the IN pins of the next board; 6,5 +12V - 4 DO - 3 BI out - 2,1 GND (pin 6 at the top edge, same positions as IN)")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "connector")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "Connector*:*_1x??_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "6d43ec24-6fd3-42b6-9596-5deab282be9b")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "6")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "J3")
+			(value "FEED JST PH 6P CMS couche")
+			(footprint "Connector_JST:JST_PH_S6B-PH-SM4-TB_1x06-1MP_P2.00mm_Horizontal")
+			(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			(fields
+				(field
+					(name "LCSC") "C265405")
+				(field
+					(name "POP") "JST PH 6P side entry SMD (S6B-PH-SM4-TB), back side right of IN, opening toward the inside of the board, same pinout as IN: 1,2 +12V - 3 DATA - 4 BI - 5,6 GND (pin 1 at the top edge); PHR-6 cable from the lilypad (first board of the chain)")
+				(field
+					(name "Footprint") "Connector_JST:JST_PH_S6B-PH-SM4-TB_1x06-1MP_P2.00mm_Horizontal")
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(libsource
+				(lib "Connector_Generic")
+				(part "Conn_01x06")
+				(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(property
+				(name "LCSC")
+				(value "C265405")
+			)
+			(property
+				(name "POP")
+				(value "JST PH 6P side entry SMD (S6B-PH-SM4-TB), back side right of IN, opening toward the inside of the board, same pinout as IN: 1,2 +12V - 3 DATA - 4 BI - 5,6 GND (pin 1 at the top edge); PHR-6 cable from the lilypad (first board of the chain)")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(property
+				(name "ki_keywords")
+				(value "connector")
+			)
+			(property
+				(name "ki_fp_filters")
+				(value "Connector*:*_1x??_*")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "b3844891-14a4-4661-9c71-ccf8fe504a92")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "6")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U1")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 1 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 1 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "3f22ba80-d173-46d6-81b0-3fbb96a16170")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U2")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 1 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 1 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "eb25297c-f65f-4185-8855-9a6ebb579508")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U3")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 2 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 2 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "71de8a01-6e25-4dbb-b365-b64595799a47")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U4")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 2 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 2 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "1b8bdaab-6a8c-4652-81b8-e23d4c70756b")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U5")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 3 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 3 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "233e8fca-02f5-461d-9cbc-ae83add64049")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U6")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 3 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 3 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "721ed952-e440-49c5-94a5-abe6b9fb8c8e")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U7")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 4 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 4 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "10bc6e2f-fb20-440d-8af4-48e1ed1fe446")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U8")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 4 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 4 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "eb8dbd18-e057-45ae-9d42-8018874f1871")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U9")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 5 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 5 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "0b4a2e75-11f0-4340-acd7-5467b71da625")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U10")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 5 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 5 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "191047d9-7df0-4c17-8542-e9db52006577")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U11")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 6 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 6 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "6ef2483e-a74f-454d-8e04-6ef82e5d6533")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U12")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 6 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 6 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "901ab0b9-aa01-4f57-918d-60fb82ca7ce8")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U13")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 7 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 7 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "7028f818-4c1c-48fa-95a6-48a58c27b760")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U14")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 7 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 7 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "f5bd160b-a0bf-485a-b2ea-062f4b3ddc99")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U15")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 8 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 8 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "4f310445-6bee-42fc-a561-630255947a30")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U16")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 8 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 8 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "333a141c-c73f-4724-b399-8b8f8efe7750")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U17")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 9 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 9 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "611d7dc9-007c-4046-ac9d-d38c87479a61")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U18")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 9 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 9 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "3d0eb307-1694-4e26-bbcc-facbcc7a0031")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U19")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 10 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 10 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "73dad0af-ab5e-4650-9fd3-ce63f0523cac")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U20")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 10 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 10 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "cd16e508-f506-443c-ab2d-9e4a0e4231e5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U21")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 11 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 11 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "1a90d586-b9e1-4091-8a75-3ec8e71d78ac")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U22")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 11 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 11 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "1d8c889a-885c-482d-94e2-8cb0d2b0b6fc")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U23")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 12 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 12 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "01d838a2-f134-4772-8611-5efd54c1df30")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U24")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 12 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 12 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "f0f906af-b192-4b8f-98df-97d98ded35f5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U25")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 13 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 13 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "344d8b88-66cd-417f-9c5f-766f701f3716")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U26")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 13 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 13 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "b220c919-8361-43f2-8917-5ebe4970a880")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U27")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 14 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 14 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "f2af5f6b-9250-4343-a348-4772cc97cbf5")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U28")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 14 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 14 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "cac765da-e80c-4835-b394-ed8f5fc4b18f")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U29")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 15 row A")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 15 row A")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "faa373cf-3074-467c-8631-bf4bb8f83c45")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+		(comp
+			(ref "U30")
+			(value "WS2815B")
+			(footprint "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+			(datasheet "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "LCSC") "C22371536")
+				(field
+					(name "POP") "pixel 15 row B")
+				(field
+					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(libsource
+				(lib "pixfrog_lilypad")
+				(part "WS2815B")
+				(description "")
+			)
+			(property
+				(name "LCSC")
+				(value "C22371536")
+			)
+			(property
+				(name "POP")
+				(value "pixel 15 row B")
+			)
+			(property
+				(name "Sheetname")
+				(value "L")
+			)
+			(property
+				(name "Sheetfile")
+				(value "L_leds.kicad_sch")
+			)
+			(sheetpath
+				(names "/L/")
+				(tstamps "/55269fd8-5239-4fd7-9005-fb1b83728e21/")
+			)
+			(tstamps "d7849b00-2119-49e5-9c86-c849fa0276ee")
+			(units
+				(unit
+					(name "A")
+					(pins
+						(pin
+							(num "4")
+						)
+						(pin
+							(num "6")
+						)
+						(pin
+							(num "1")
+						)
+						(pin
+							(num "5")
+						)
+						(pin
+							(num "2")
+						)
+						(pin
+							(num "3")
+						)
+					)
+				)
+			)
+		)
+	)
+	(groups)
+	(variants)
+	(libparts
+		(libpart
+			(lib "Connector_Generic")
+			(part "Conn_01x06")
+			(description "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			(footprints
+				(fp "Connector*:*_1x??_*")
+			)
+			(fields
+				(field
+					(name "Reference") "J")
+				(field
+					(name "Value") "Conn_01x06")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "Pin_1")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "Pin_2")
+					(type "passive")
+				)
+				(pin
+					(num "3")
+					(name "Pin_3")
+					(type "passive")
+				)
+				(pin
+					(num "4")
+					(name "Pin_4")
+					(type "passive")
+				)
+				(pin
+					(num "5")
+					(name "Pin_5")
+					(type "passive")
+				)
+				(pin
+					(num "6")
+					(name "Pin_6")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "Device")
+			(part "C")
+			(description "Unpolarized capacitor")
+			(footprints
+				(fp "C_*")
+			)
+			(fields
+				(field
+					(name "Reference") "C")
+				(field
+					(name "Value") "C")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet")
+				)
+				(field
+					(name "Description") "Unpolarized capacitor")
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "")
+					(type "passive")
+				)
+				(pin
+					(num "2")
+					(name "")
+					(type "passive")
+				)
+			)
+		)
+		(libpart
+			(lib "pixfrog_lilypad")
+			(part "WS2815B")
+			(docs "https://www.world-semi.com/")
+			(fields
+				(field
+					(name "Reference") "U")
+				(field
+					(name "Value") "WS2815B")
+				(field
+					(name "Footprint")
+				)
+				(field
+					(name "Datasheet") "https://www.world-semi.com/")
+				(field
+					(name "Description")
+				)
+			)
+			(pins
+				(pin
+					(num "1")
+					(name "VCC")
+					(type "power_out")
+				)
+				(pin
+					(num "2")
+					(name "VDD")
+					(type "power_in")
+				)
+				(pin
+					(num "3")
+					(name "DO")
+					(type "output")
+				)
+				(pin
+					(num "4")
+					(name "DIN")
+					(type "input")
+				)
+				(pin
+					(num "5")
+					(name "GND")
+					(type "power_in")
+				)
+				(pin
+					(num "6")
+					(name "BIN")
+					(type "input")
+				)
+			)
+		)
+	)
+	(libraries
+		(library
+			(logical "Connector_Generic")
+			(uri "${KICAD10_SYMBOL_DIR}/Connector_Generic.kicad_sym")
+		)
+		(library
+			(logical "Device")
+			(uri "${KICAD10_SYMBOL_DIR}/Device.kicad_sym")
+		)
+		(library
+			(logical "pixfrog_lilypad")
+			(uri "${KIPRJMOD}/../common/lib/pixfrog_lilypad.kicad_sym")
+		)
+	)
+	(nets
+		(net
+			(code "1")
+			(name "+12V")
+			(class "Default")
+			(node
+				(ref "C61")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "J1")
+				(pin "1")
+				(pinfunction "Pin_1_1")
+				(pintype "passive")
+			)
+			(node
+				(ref "J1")
+				(pin "2")
+				(pinfunction "Pin_2_2")
+				(pintype "passive")
+			)
+			(node
+				(ref "J2")
+				(pin "5")
+				(pinfunction "Pin_5_5")
+				(pintype "passive")
+			)
+			(node
+				(ref "J2")
+				(pin "6")
+				(pinfunction "Pin_6_6")
+				(pintype "passive")
+			)
+			(node
+				(ref "J3")
+				(pin "1")
+				(pinfunction "Pin_1_1")
+				(pintype "passive")
+			)
+			(node
+				(ref "J3")
+				(pin "2")
+				(pinfunction "Pin_2_2")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U10")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U11")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U12")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U13")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U14")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U15")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U16")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U17")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U18")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U19")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U2")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U20")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U21")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U22")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U23")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U24")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U25")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U26")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U27")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U28")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U29")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U3")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U30")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U4")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U5")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U6")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U7")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U8")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U9")
+				(pin "2")
+				(pinfunction "VDD_2")
+				(pintype "power_in")
+			)
+		)
+		(net
+			(code "2")
+			(name "/L/B0")
+			(class "Default")
+			(node
+				(ref "J1")
+				(pin "4")
+				(pinfunction "Pin_4_4")
+				(pintype "passive")
+			)
+			(node
+				(ref "J3")
+				(pin "4")
+				(pinfunction "Pin_4_4")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U2")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "3")
+			(name "/L/D0")
+			(class "Default")
+			(node
+				(ref "J1")
+				(pin "3")
+				(pinfunction "Pin_3_3")
+				(pintype "passive")
+			)
+			(node
+				(ref "J3")
+				(pin "3")
+				(pinfunction "Pin_3_3")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U2")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U3")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U4")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "4")
+			(name "/L/D1_1")
+			(class "Default")
+			(node
+				(ref "U1")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U3")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U5")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "5")
+			(name "/L/D1_2")
+			(class "Default")
+			(node
+				(ref "U2")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U4")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U6")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "6")
+			(name "/L/D2_1")
+			(class "Default")
+			(node
+				(ref "U3")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U5")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U7")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "7")
+			(name "/L/D2_2")
+			(class "Default")
+			(node
+				(ref "U4")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U6")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U8")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "8")
+			(name "/L/D3_1")
+			(class "Default")
+			(node
+				(ref "U5")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U7")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U9")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "9")
+			(name "/L/D3_2")
+			(class "Default")
+			(node
+				(ref "U10")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U6")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U8")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "10")
+			(name "/L/D4_1")
+			(class "Default")
+			(node
+				(ref "U11")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U7")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U9")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "11")
+			(name "/L/D4_2")
+			(class "Default")
+			(node
+				(ref "U10")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U12")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U8")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+		)
+		(net
+			(code "12")
+			(name "/L/D5_1")
+			(class "Default")
+			(node
+				(ref "U11")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U13")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+			(node
+				(ref "U9")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+		)
+		(net
+			(code "13")
+			(name "/L/D5_2")
+			(class "Default")
+			(node
+				(ref "U10")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U12")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U14")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "14")
+			(name "/L/D6_1")
+			(class "Default")
+			(node
+				(ref "U11")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U13")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U15")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "15")
+			(name "/L/D6_2")
+			(class "Default")
+			(node
+				(ref "U12")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U14")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U16")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "16")
+			(name "/L/D7_1")
+			(class "Default")
+			(node
+				(ref "U13")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U15")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U17")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "17")
+			(name "/L/D7_2")
+			(class "Default")
+			(node
+				(ref "U14")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U16")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U18")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "18")
+			(name "/L/D8_1")
+			(class "Default")
+			(node
+				(ref "U15")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U17")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U19")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "19")
+			(name "/L/D8_2")
+			(class "Default")
+			(node
+				(ref "U16")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U18")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U20")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "20")
+			(name "/L/D9_1")
+			(class "Default")
+			(node
+				(ref "U17")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U19")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U21")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "21")
+			(name "/L/D9_2")
+			(class "Default")
+			(node
+				(ref "U18")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U20")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U22")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "22")
+			(name "/L/D10_1")
+			(class "Default")
+			(node
+				(ref "U19")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U21")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U23")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "23")
+			(name "/L/D10_2")
+			(class "Default")
+			(node
+				(ref "U20")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U22")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U24")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "24")
+			(name "/L/D11_1")
+			(class "Default")
+			(node
+				(ref "U21")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U23")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U25")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "25")
+			(name "/L/D11_2")
+			(class "Default")
+			(node
+				(ref "U22")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U24")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U26")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "26")
+			(name "/L/D12_1")
+			(class "Default")
+			(node
+				(ref "U23")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U25")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U27")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "27")
+			(name "/L/D12_2")
+			(class "Default")
+			(node
+				(ref "U24")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U26")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U28")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "28")
+			(name "/L/D13_1")
+			(class "Default")
+			(node
+				(ref "U25")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U27")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U29")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "29")
+			(name "/L/D13_2")
+			(class "Default")
+			(node
+				(ref "U26")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U28")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+			(node
+				(ref "U30")
+				(pin "6")
+				(pinfunction "BIN_6")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "30")
+			(name "/L/D14_1")
+			(class "Default")
+			(node
+				(ref "J2")
+				(pin "3")
+				(pinfunction "Pin_3_3")
+				(pintype "passive")
+			)
+			(node
+				(ref "U27")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U29")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "31")
+			(name "/L/D14_2")
+			(class "Default")
+			(node
+				(ref "U28")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+			(node
+				(ref "U30")
+				(pin "4")
+				(pinfunction "DIN_4")
+				(pintype "input")
+			)
+		)
+		(net
+			(code "32")
+			(name "/L/D15_1")
+			(class "Default")
+			(node
+				(ref "J2")
+				(pin "4")
+				(pinfunction "Pin_4_4")
+				(pintype "passive")
+			)
+			(node
+				(ref "U29")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output")
+			)
+		)
+		(net
+			(code "33")
+			(name "/L/VCC1")
+			(class "Default")
+			(node
+				(ref "C1")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "34")
+			(name "/L/VCC2")
+			(class "Default")
+			(node
+				(ref "C2")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U2")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "35")
+			(name "/L/VCC3")
+			(class "Default")
+			(node
+				(ref "C3")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U3")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "36")
+			(name "/L/VCC4")
+			(class "Default")
+			(node
+				(ref "C4")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U4")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "37")
+			(name "/L/VCC5")
+			(class "Default")
+			(node
+				(ref "C5")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U5")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "38")
+			(name "/L/VCC6")
+			(class "Default")
+			(node
+				(ref "C6")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U6")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "39")
+			(name "/L/VCC7")
+			(class "Default")
+			(node
+				(ref "C7")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U7")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "40")
+			(name "/L/VCC8")
+			(class "Default")
+			(node
+				(ref "C8")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U8")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "41")
+			(name "/L/VCC9")
+			(class "Default")
+			(node
+				(ref "C9")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U9")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "42")
+			(name "/L/VCC10")
+			(class "Default")
+			(node
+				(ref "C10")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U10")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "43")
+			(name "/L/VCC11")
+			(class "Default")
+			(node
+				(ref "C11")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U11")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "44")
+			(name "/L/VCC12")
+			(class "Default")
+			(node
+				(ref "C12")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U12")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "45")
+			(name "/L/VCC13")
+			(class "Default")
+			(node
+				(ref "C13")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U13")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "46")
+			(name "/L/VCC14")
+			(class "Default")
+			(node
+				(ref "C14")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U14")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "47")
+			(name "/L/VCC15")
+			(class "Default")
+			(node
+				(ref "C15")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U15")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "48")
+			(name "/L/VCC16")
+			(class "Default")
+			(node
+				(ref "C16")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U16")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "49")
+			(name "/L/VCC17")
+			(class "Default")
+			(node
+				(ref "C17")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U17")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "50")
+			(name "/L/VCC18")
+			(class "Default")
+			(node
+				(ref "C18")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U18")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "51")
+			(name "/L/VCC19")
+			(class "Default")
+			(node
+				(ref "C19")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U19")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "52")
+			(name "/L/VCC20")
+			(class "Default")
+			(node
+				(ref "C20")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U20")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "53")
+			(name "/L/VCC21")
+			(class "Default")
+			(node
+				(ref "C21")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U21")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "54")
+			(name "/L/VCC22")
+			(class "Default")
+			(node
+				(ref "C22")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U22")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "55")
+			(name "/L/VCC23")
+			(class "Default")
+			(node
+				(ref "C23")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U23")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "56")
+			(name "/L/VCC24")
+			(class "Default")
+			(node
+				(ref "C24")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U24")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "57")
+			(name "/L/VCC25")
+			(class "Default")
+			(node
+				(ref "C25")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U25")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "58")
+			(name "/L/VCC26")
+			(class "Default")
+			(node
+				(ref "C26")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U26")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "59")
+			(name "/L/VCC27")
+			(class "Default")
+			(node
+				(ref "C27")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U27")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "60")
+			(name "/L/VCC28")
+			(class "Default")
+			(node
+				(ref "C28")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U28")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "61")
+			(name "/L/VCC29")
+			(class "Default")
+			(node
+				(ref "C29")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U29")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "62")
+			(name "/L/VCC30")
+			(class "Default")
+			(node
+				(ref "C30")
+				(pin "1")
+				(pintype "passive")
+			)
+			(node
+				(ref "U30")
+				(pin "1")
+				(pinfunction "VCC_1")
+				(pintype "power_out")
+			)
+		)
+		(net
+			(code "63")
+			(name "GND")
+			(class "Default")
+			(node
+				(ref "C1")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C10")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C11")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C12")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C13")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C14")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C15")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C16")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C17")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C18")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C19")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C2")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C20")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C21")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C22")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C23")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C24")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C25")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C26")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C27")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C28")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C29")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C3")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C30")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C4")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C5")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C6")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C61")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C7")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C8")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "C9")
+				(pin "2")
+				(pintype "passive")
+			)
+			(node
+				(ref "J1")
+				(pin "5")
+				(pinfunction "Pin_5_5")
+				(pintype "passive")
+			)
+			(node
+				(ref "J1")
+				(pin "6")
+				(pinfunction "Pin_6_6")
+				(pintype "passive")
+			)
+			(node
+				(ref "J2")
+				(pin "1")
+				(pinfunction "Pin_1_1")
+				(pintype "passive")
+			)
+			(node
+				(ref "J2")
+				(pin "2")
+				(pinfunction "Pin_2_2")
+				(pintype "passive")
+			)
+			(node
+				(ref "J3")
+				(pin "5")
+				(pinfunction "Pin_5_5")
+				(pintype "passive")
+			)
+			(node
+				(ref "J3")
+				(pin "6")
+				(pinfunction "Pin_6_6")
+				(pintype "passive")
+			)
+			(node
+				(ref "U1")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U10")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U11")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U12")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U13")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U14")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U15")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U16")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U17")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U18")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U19")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U2")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U20")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U21")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U22")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U23")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U24")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U25")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U26")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U27")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U28")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U29")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U3")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U30")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U4")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U5")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U6")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U7")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U8")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+			(node
+				(ref "U9")
+				(pin "5")
+				(pinfunction "GND_5")
+				(pintype "power_in")
+			)
+		)
+		(net
+			(code "64")
+			(name "unconnected-(U30-DO-Pad3)")
+			(class "Default")
+			(node
+				(ref "U30")
+				(pin "3")
+				(pinfunction "DO_3")
+				(pintype "output+no_connect")
+			)
+		)
+	)
+)

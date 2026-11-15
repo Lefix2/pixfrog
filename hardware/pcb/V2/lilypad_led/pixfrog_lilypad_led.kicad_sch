@@ -1,0 +1,381 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "52164cdb-59d6-4996-aba4-5141b79d6276")
+	(paper "A3")
+	(lib_symbols)
+	(text "Carte LED d une barre LINEA20 : fusibles F1 (buck) et F2 (logique), buck LM5148 48 V -> 12 V (5 / 24 V par R53/R54/R55, L2, R61), RP2040, deux RS-485, sortie JST PH 6 voies J7 vers le PCB LED (WS2815)."
+		(exclude_from_sim no)
+		(at 20 26 0)
+		(effects
+			(font
+				(size 1.8 1.8)
+			)
+			(justify left bottom)
+		)
+		(uuid "91b39a4e-5b6d-4c3c-8e91-eb4b29b33791")
+	)
+	(text "pixfrog lilypad LED - carte de ligne d une barre LED (rev A1)"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 4 4)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "aa7d5994-33c0-4571-b5e5-9ef2db7b21b8")
+	)
+	(text "Rev A7 (2026-11-11), corrections de revue : U2 = INA281A2 (brochage A) ; EN de U11 en l air ; C58 4,7 uF ; R47 22k ; F2 630 mA sur l alimentation logique ; D2 = M7 ;\nD11/D12 non montes ; R70/R71 rappels de DE ; VCCX de U10 sur 5V_BUF (R57 monte, R56 non monte) ; pastilles SWD et RUN TP8-TP10 ;\nport amont sur UART1 (GPIO24 TX, GPIO25 RX, DE GPIO6) ; port aval sur UART0 (GPIO0 TX, GPIO1 RX, DE GPIO2)."
+		(exclude_from_sim no)
+		(at 20 202 0)
+		(effects
+			(font
+				(size 1.8 1.8)
+			)
+			(justify left bottom)
+		)
+		(uuid "afd6e325-77f2-49fc-b1b3-0e696af247e4")
+	)
+	(text "Meme librairie que la carte alim (common/gen/design_lilypad.py). Nets inter-feuilles : labels globaux. GND et +3V3 : symboles d alimentation."
+		(exclude_from_sim no)
+		(at 20 190 0)
+		(effects
+			(font
+				(size 1.8 1.8)
+			)
+			(justify left bottom)
+		)
+		(uuid "b3a39d60-938b-4de4-bcd8-c84197e223bb")
+	)
+	(sheet
+		(at 220 110)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "120a0e26-7c7f-4782-80b1-ad90a544eb21")
+		(property "Sheetname" "G"
+			(at 220 109.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "G_strip_out.kicad_sch"
+			(at 220 170.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "8")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 220 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "342fc297-0bd0-4c26-a0be-f05936d24afc")
+		(property "Sheetname" "C"
+			(at 220 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "C_logic_supply.kicad_sch"
+			(at 220 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 110)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "9d43e5b5-bc44-4689-a456-3448cfdb8e4f")
+		(property "Sheetname" "E"
+			(at 20 109.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "E_rs485.kicad_sch"
+			(at 20 170.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "a7b57ba4-9ae3-470c-8ed6-2576e1c60c25")
+		(property "Sheetname" "A"
+			(at 20 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "A_bus48.kicad_sch"
+			(at 20 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 120 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "d689d595-4902-429f-87dc-d3c5710494f8")
+		(property "Sheetname" "B"
+			(at 120 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "B_protection.kicad_sch"
+			(at 120 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 120 110)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "d7e4ba28-3e55-4d28-91c8-0a7449dd72a2")
+		(property "Sheetname" "F"
+			(at 120 109.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "F_buck.kicad_sch"
+			(at 120 170.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 320 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "e3b454f7-8900-4f62-a24b-56369cf9a539")
+		(property "Sheetname" "D"
+			(at 320 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "D_mcu.kicad_sch"
+			(at 320 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_led"
+				(path "/52164cdb-59d6-4996-aba4-5141b79d6276"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

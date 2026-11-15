@@ -1,0 +1,7342 @@
+{
+"L": {
+"file": "L_leds.kicad_sch",
+"title": "L - 2 x 30 WS2815B : deux chaines paralleles (rangees A et B), double signal DIN / BIN",
+"paper": "A1",
+"height": 379.5,
+"texts": [
+{
+"text": "L - 2 x 30 WS2815B : deux chaines paralleles (rangees A et B), double signal DIN / BIN",
+"x": 20.0,
+"y": 12.0,
+"size": 3.0,
+"bold": true
+},
+{
+"text": "Entree IN (J1, bord gauche) et FEED (J3, vertical, sous la lilypad) ; decouplage",
+"x": 22.0,
+"y": 27.0,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Pixels 1 a 5 : rangee A = U impairs, rangee B = U pairs ; RJ = pont DIN-DO (60 px/m), RA / RB = source du BIN (120 / 60 px/m)",
+"x": 118.0,
+"y": 27.0,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Pixels 6 a 10 : rangee A = U impairs, rangee B = U pairs ; RJ = pont DIN-DO (60 px/m), RA / RB = source du BIN (120 / 60 px/m)",
+"x": 310.86,
+"y": 27.0,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Pixels 11 a 15 : rangee A = U impairs, rangee B = U pairs ; RJ = pont DIN-DO (60 px/m), RA / RB = source du BIN (120 / 60 px/m)",
+"x": 507.72,
+"y": 27.0,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Pixels 16 a 20 : rangee A = U impairs, rangee B = U pairs ; RJ = pont DIN-DO (60 px/m), RA / RB = source du BIN (120 / 60 px/m)",
+"x": 22.0,
+"y": 205.76,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Pixels 21 a 25 : rangee A = U impairs, rangee B = U pairs ; RJ = pont DIN-DO (60 px/m), RA / RB = source du BIN (120 / 60 px/m)",
+"x": 218.85999999999999,
+"y": 205.76,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Pixels 26 a 30 : rangee A = U impairs, rangee B = U pairs ; RJ = pont DIN-DO (60 px/m), RA / RB = source du BIN (120 / 60 px/m)",
+"x": 415.71999999999997,
+"y": 205.76,
+"size": 1.6,
+"bold": true
+},
+{
+"text": "Sortie OUT (J2, bord droit) : 1,6 GND - 2,5 +12V - 3 DO (rangee A) - 4 BI (miroir de IN, pont male-male 2x3 vers la carte suivante)",
+"x": 612.5799999999999,
+"y": 205.76,
+"size": 1.6,
+"bold": true
+}
+],
+"components": [
+{
+"lib_id": "Connector_Generic:Conn_02x03_Odd_Even",
+"reference": "J1",
+"value": "IN 2x3",
+"footprint": "Connector_PinSocket_2.54mm:PinSocket_2x03_P2.54mm_Horizontal",
+"x": 38.1,
+"y": 36.83,
+"rotation": 0
+},
+{
+"lib_id": "Connector_Generic:Conn_02x03_Odd_Even",
+"reference": "J3",
+"value": "FEED 2x3 vertical",
+"footprint": "pixfrog_lilypad:PinSocket_2x03_P2.54mm_Vertical_SMD_PM254",
+"x": 73.66,
+"y": 36.83,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C61",
+"value": "10uF 50V",
+"footprint": "Capacitor_SMD:C_1210_3225Metric",
+"x": 96.52,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U1",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 135.89,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C1",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 161.29,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U2",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 186.69,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C2",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 210.82,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U3",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 236.22,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C3",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 260.35,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ3",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 270.51,
+"y": 41.91,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U4",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 135.89,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C4",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 161.29,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ4",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 171.45,
+"y": 82.55,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U5",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 196.85,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C5",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 223.52,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA5",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 233.68,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB5",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 243.84,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U6",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 269.24,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C6",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 294.64,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA6",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 121.92,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB6",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 132.08,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U7",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 156.21,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C7",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 181.61,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ7",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 191.77,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U8",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 217.17,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C8",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 241.3,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ8",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 251.46,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U9",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 276.86,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C9",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 121.92,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA9",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 132.08,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB9",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 142.24,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U10",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 168.91,
+"y": 171.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C10",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 195.58,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA10",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 205.74,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB10",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 215.9,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U11",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 330.2,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C11",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 355.6,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ11",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 365.76,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U12",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 392.43,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C12",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 417.83,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ12",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 427.99,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U13",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 454.66,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C13",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 481.33,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA13",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 491.49,
+"y": 44.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB13",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 314.96,
+"y": 85.09,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U14",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 341.63,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C14",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 368.3,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA14",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 378.46,
+"y": 85.09,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB14",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 388.62,
+"y": 85.09,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U15",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 414.02,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C15",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 440.69,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ15",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 450.85,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U16",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 476.25,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C16",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 314.96,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ16",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 325.12,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U17",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 351.79,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C17",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 378.46,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA17",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 388.62,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB17",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 398.78,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U18",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 425.45,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C18",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 452.12,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA18",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 462.28,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB18",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 472.44,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U19",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 330.2,
+"y": 171.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C19",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 355.6,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ19",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 365.76,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U20",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 392.43,
+"y": 171.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C20",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 417.83,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ20",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 427.99,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U21",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 528.32,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C21",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 554.99,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA21",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 565.15,
+"y": 44.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB21",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 575.31,
+"y": 44.45,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U22",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 601.98,
+"y": 49.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C22",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 628.65,
+"y": 43.18,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA22",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 638.81,
+"y": 44.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB22",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 648.97,
+"y": 44.45,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U23",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 527.05,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C23",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 552.45,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ23",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 562.61,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U24",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 589.28,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C24",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 614.68,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ24",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 624.84,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U25",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 651.51,
+"y": 90.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C25",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 678.18,
+"y": 83.82,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA25",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 688.34,
+"y": 85.09,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB25",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 511.81,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U26",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 538.48,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C26",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 565.15,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA26",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 575.31,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB26",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 585.47,
+"y": 125.73,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U27",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 610.87,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C27",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 637.54,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ27",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 647.7,
+"y": 124.46,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U28",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 673.1,
+"y": 130.81,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C28",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 511.81,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ28",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 521.97,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U29",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 548.64,
+"y": 171.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C29",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 575.31,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA29",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 585.47,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB29",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 595.63,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U30",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 622.3,
+"y": 171.45,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C30",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 648.97,
+"y": 165.1,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA30",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 659.13,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB30",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 669.29,
+"y": 166.37,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U31",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 41.91,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C31",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 67.31,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ31",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 77.47,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U32",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 102.87,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C32",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 129.54,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ32",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 139.7,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U33",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 166.37,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C33",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 193.04,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA33",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 203.2,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB33",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 25.4,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U34",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 52.07,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C34",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 80.01,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA34",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 90.17,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB34",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 100.33,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U35",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 125.73,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C35",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 151.13,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ35",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 161.29,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U36",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 187.96,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C36",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 25.4,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ36",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 35.56,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U37",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 62.23,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C37",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 90.17,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA37",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 100.33,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB37",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 110.49,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U38",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 137.16,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C38",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 163.83,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA38",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 173.99,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB38",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 184.15,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U39",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 41.91,
+"y": 350.52,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C39",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 67.31,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ39",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 77.47,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U40",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 102.87,
+"y": 350.52,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C40",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 129.54,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ40",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 139.7,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U41",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 238.76,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C41",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 266.7,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA41",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 276.86,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB41",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 287.02,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U42",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 313.69,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C42",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 340.36,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA42",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 350.52,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB42",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 360.68,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U43",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 238.76,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C43",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 264.16,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ43",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 274.32,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U44",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 299.72,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C44",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 326.39,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ44",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 336.55,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U45",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 363.22,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C45",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 389.89,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA45",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 400.05,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB45",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 222.25,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U46",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 248.92,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C46",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 276.86,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA46",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 287.02,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB46",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 297.18,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U47",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 322.58,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C47",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 347.98,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ47",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 358.14,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U48",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 384.81,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C48",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 222.25,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ48",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 232.41,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U49",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 259.08,
+"y": 350.52,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C49",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 287.02,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA49",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 297.18,
+"y": 345.44,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB49",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 307.34,
+"y": 345.44,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U50",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 334.01,
+"y": 350.52,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C50",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 360.68,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA50",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 370.84,
+"y": 345.44,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB50",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 381.0,
+"y": 345.44,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U51",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 435.61,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C51",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 461.01,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ51",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 471.17,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U52",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 496.57,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C52",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 523.24,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ52",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 533.4,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U53",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 560.07,
+"y": 227.33,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C53",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 586.74,
+"y": 220.98,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA53",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 596.9,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB53",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 419.1,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U54",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 445.77,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C54",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 473.71,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA54",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 483.87,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB54",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 494.03,
+"y": 264.16,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U55",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 519.43,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C55",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 544.83,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ55",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 554.99,
+"y": 262.89,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U56",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 581.66,
+"y": 269.24,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C56",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 419.1,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ56",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 429.26,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U57",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 455.93,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C57",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 483.87,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA57",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 494.03,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB57",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 504.19,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U58",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 530.86,
+"y": 309.88,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C58",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 557.53,
+"y": 303.53,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA58",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 567.69,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB58",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 577.85,
+"y": 304.8,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U59",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 435.61,
+"y": 350.52,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C59",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 461.01,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ59",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 471.17,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "pixfrog_lilypad:WS2815B",
+"reference": "U60",
+"value": "WS2815B",
+"footprint": "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm",
+"x": 496.57,
+"y": 350.52,
+"rotation": 0
+},
+{
+"lib_id": "Device:C",
+"reference": "C60",
+"value": "100nF",
+"footprint": "Capacitor_SMD:C_0603_1608Metric",
+"x": 523.24,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RJ60",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 533.4,
+"y": 344.17,
+"rotation": 0
+},
+{
+"lib_id": "Connector_Generic:Conn_02x03_Odd_Even",
+"reference": "J2",
+"value": "OUT 2x3",
+"footprint": "Connector_PinSocket_2.54mm:PinSocket_2x03_P2.54mm_Horizontal",
+"x": 629.92,
+"y": 214.63,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RA61",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 655.32,
+"y": 222.25,
+"rotation": 0
+},
+{
+"lib_id": "Device:R",
+"reference": "RB61",
+"value": "0R",
+"footprint": "Resistor_SMD:R_0603_1608Metric",
+"x": 665.48,
+"y": 222.25,
+"rotation": 0
+}
+],
+"power": [
+{
+"lib_id": "power:GND",
+"x": 45.72,
+"y": 34.29,
+"rotation": 90
+},
+{
+"lib_id": "power:GND",
+"x": 33.02,
+"y": 39.37,
+"rotation": 270
+},
+{
+"lib_id": "power:GND",
+"x": 81.28,
+"y": 34.29,
+"rotation": 90
+},
+{
+"lib_id": "power:GND",
+"x": 68.58,
+"y": 39.37,
+"rotation": 270
+},
+{
+"lib_id": "power:GND",
+"x": 624.84,
+"y": 212.09,
+"rotation": 270
+},
+{
+"lib_id": "power:GND",
+"x": 637.54,
+"y": 217.17,
+"rotation": 90
+},
+{
+"lib_id": "power:GND",
+"x": 96.52,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 135.89,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 161.29,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 186.69,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 210.82,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 236.22,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 260.35,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 135.89,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 161.29,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 196.85,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 223.52,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 269.24,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 294.64,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 156.21,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 181.61,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 217.17,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 241.3,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 276.86,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 121.92,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 168.91,
+"y": 181.61,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 195.58,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 330.2,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 355.6,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 392.43,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 417.83,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 454.66,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 481.33,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 341.63,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 368.3,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 414.02,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 440.69,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 476.25,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 314.96,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 351.79,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 378.46,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 425.45,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 452.12,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 330.2,
+"y": 181.61,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 355.6,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 392.43,
+"y": 181.61,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 417.83,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 528.32,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 554.99,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 601.98,
+"y": 59.69,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 628.65,
+"y": 46.99,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 527.05,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 552.45,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 589.28,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 614.68,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 651.51,
+"y": 100.33,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 678.18,
+"y": 87.63,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 538.48,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 565.15,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 610.87,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 637.54,
+"y": 128.27,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 673.1,
+"y": 140.97,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 511.81,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 548.64,
+"y": 181.61,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 575.31,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 622.3,
+"y": 181.61,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 648.97,
+"y": 168.91,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 41.91,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 67.31,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 102.87,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 129.54,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 166.37,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 193.04,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 52.07,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 80.01,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 125.73,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 151.13,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 187.96,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 25.4,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 62.23,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 90.17,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 137.16,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 163.83,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 41.91,
+"y": 360.68,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 67.31,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 102.87,
+"y": 360.68,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 129.54,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 238.76,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 266.7,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 313.69,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 340.36,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 238.76,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 264.16,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 299.72,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 326.39,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 363.22,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 389.89,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 248.92,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 276.86,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 322.58,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 347.98,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 384.81,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 222.25,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 259.08,
+"y": 360.68,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 287.02,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 334.01,
+"y": 360.68,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 360.68,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 435.61,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 461.01,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 496.57,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 523.24,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 560.07,
+"y": 237.49,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 586.74,
+"y": 224.79,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 445.77,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 473.71,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 519.43,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 544.83,
+"y": 266.7,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 581.66,
+"y": 279.4,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 419.1,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 455.93,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 483.87,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 530.86,
+"y": 320.04,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 557.53,
+"y": 307.34,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 435.61,
+"y": 360.68,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 461.01,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 496.57,
+"y": 360.68,
+"rotation": 0
+},
+{
+"lib_id": "power:GND",
+"x": 523.24,
+"y": 347.98,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 33.02,
+"y": 34.29,
+"rotation": 90
+},
+{
+"lib_id": "power:+12V",
+"x": 45.72,
+"y": 39.37,
+"rotation": 270
+},
+{
+"lib_id": "power:+12V",
+"x": 68.58,
+"y": 34.29,
+"rotation": 90
+},
+{
+"lib_id": "power:+12V",
+"x": 81.28,
+"y": 39.37,
+"rotation": 270
+},
+{
+"lib_id": "power:+12V",
+"x": 637.54,
+"y": 212.09,
+"rotation": 270
+},
+{
+"lib_id": "power:+12V",
+"x": 624.84,
+"y": 217.17,
+"rotation": 90
+},
+{
+"lib_id": "power:+12V",
+"x": 96.52,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 133.35,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 138.43,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 161.29,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 184.15,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 189.23,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 210.82,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 233.68,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 238.76,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 260.35,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 133.35,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 138.43,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 161.29,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 194.31,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 199.39,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 223.52,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 266.7,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 271.78,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 294.64,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 153.67,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 158.75,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 181.61,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 214.63,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 219.71,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 241.3,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 274.32,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 279.4,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 121.92,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 166.37,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 171.45,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 195.58,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 327.66,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 332.74,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 355.6,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 389.89,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 394.97,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 417.83,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 452.12,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 457.2,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 481.33,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 339.09,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 344.17,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 368.3,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 411.48,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 416.56,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 440.69,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 473.71,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 478.79,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 314.96,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 349.25,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 354.33,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 378.46,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 422.91,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 427.99,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 452.12,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 327.66,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 332.74,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 355.6,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 389.89,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 394.97,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 417.83,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 525.78,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 530.86,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 554.99,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 599.44,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 604.52,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 628.65,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 524.51,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 529.59,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 552.45,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 586.74,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 591.82,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 614.68,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 648.97,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 654.05,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 678.18,
+"y": 80.01,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 535.94,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 541.02,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 565.15,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 608.33,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 613.41,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 637.54,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 670.56,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 675.64,
+"y": 120.65,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 511.81,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 546.1,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 551.18,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 575.31,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 619.76,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 624.84,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 648.97,
+"y": 161.29,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 39.37,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 44.45,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 67.31,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 100.33,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 105.41,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 129.54,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 163.83,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 168.91,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 193.04,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 49.53,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 54.61,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 80.01,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 123.19,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 128.27,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 151.13,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 185.42,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 190.5,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 25.4,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 59.69,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 64.77,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 90.17,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 134.62,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 139.7,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 163.83,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 39.37,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 44.45,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 67.31,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 100.33,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 105.41,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 129.54,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 236.22,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 241.3,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 266.7,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 311.15,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 316.23,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 340.36,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 236.22,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 241.3,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 264.16,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 297.18,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 302.26,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 326.39,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 360.68,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 365.76,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 389.89,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 246.38,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 251.46,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 276.86,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 320.04,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 325.12,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 347.98,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 382.27,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 387.35,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 222.25,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 256.54,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 261.62,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 287.02,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 331.47,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 336.55,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 360.68,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 433.07,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 438.15,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 461.01,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 494.03,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 499.11,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 523.24,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 557.53,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 562.61,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 586.74,
+"y": 217.17,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 443.23,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 448.31,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 473.71,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 516.89,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 521.97,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 544.83,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 579.12,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 584.2,
+"y": 259.08,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 419.1,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 453.39,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 458.47,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 483.87,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 528.32,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 533.4,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 557.53,
+"y": 299.72,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 433.07,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 438.15,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 461.01,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 494.03,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 499.11,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:+12V",
+"x": 523.24,
+"y": 340.36,
+"rotation": 0
+},
+{
+"lib_id": "power:PWR_FLAG",
+"x": 96.52,
+"y": 39.37,
+"rotation": 0
+},
+{
+"lib_id": "power:PWR_FLAG",
+"x": 96.52,
+"y": 46.99,
+"rotation": 180
+}
+],
+"nets": {
+"D0": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "J1",
+"pin_number": "3"
+},
+{
+"reference": "J3",
+"pin_number": "3"
+},
+{
+"reference": "U1",
+"pin_number": "4"
+},
+{
+"reference": "U2",
+"pin_number": "4"
+},
+{
+"reference": "U3",
+"pin_number": "6"
+},
+{
+"reference": "U4",
+"pin_number": "6"
+},
+{
+"reference": "RB5",
+"pin_number": "1"
+},
+{
+"reference": "RB6",
+"pin_number": "1"
+}
+]
+},
+"B0": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "J1",
+"pin_number": "4"
+},
+{
+"reference": "J3",
+"pin_number": "4"
+},
+{
+"reference": "U1",
+"pin_number": "6"
+},
+{
+"reference": "U2",
+"pin_number": "6"
+}
+]
+},
+"D1": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U1",
+"pin_number": "3"
+},
+{
+"reference": "U3",
+"pin_number": "4"
+},
+{
+"reference": "RJ3",
+"pin_number": "1"
+},
+{
+"reference": "RA5",
+"pin_number": "1"
+}
+]
+},
+"D2": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U2",
+"pin_number": "3"
+},
+{
+"reference": "U4",
+"pin_number": "4"
+},
+{
+"reference": "RJ4",
+"pin_number": "1"
+},
+{
+"reference": "RA6",
+"pin_number": "1"
+}
+]
+},
+"D3": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U3",
+"pin_number": "3"
+},
+{
+"reference": "RJ3",
+"pin_number": "2"
+},
+{
+"reference": "U5",
+"pin_number": "4"
+},
+{
+"reference": "U7",
+"pin_number": "6"
+},
+{
+"reference": "RB9",
+"pin_number": "1"
+}
+]
+},
+"D4": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U4",
+"pin_number": "3"
+},
+{
+"reference": "RJ4",
+"pin_number": "2"
+},
+{
+"reference": "U6",
+"pin_number": "4"
+},
+{
+"reference": "U8",
+"pin_number": "6"
+},
+{
+"reference": "RB10",
+"pin_number": "1"
+}
+]
+},
+"D5": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U5",
+"pin_number": "3"
+},
+{
+"reference": "U7",
+"pin_number": "4"
+},
+{
+"reference": "RJ7",
+"pin_number": "1"
+},
+{
+"reference": "RA9",
+"pin_number": "1"
+}
+]
+},
+"BI5": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U5",
+"pin_number": "6"
+},
+{
+"reference": "RA5",
+"pin_number": "2"
+},
+{
+"reference": "RB5",
+"pin_number": "2"
+}
+]
+},
+"D6": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U6",
+"pin_number": "3"
+},
+{
+"reference": "U8",
+"pin_number": "4"
+},
+{
+"reference": "RJ8",
+"pin_number": "1"
+},
+{
+"reference": "RA10",
+"pin_number": "1"
+}
+]
+},
+"BI6": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U6",
+"pin_number": "6"
+},
+{
+"reference": "RA6",
+"pin_number": "2"
+},
+{
+"reference": "RB6",
+"pin_number": "2"
+}
+]
+},
+"D7": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U7",
+"pin_number": "3"
+},
+{
+"reference": "RJ7",
+"pin_number": "2"
+},
+{
+"reference": "U9",
+"pin_number": "4"
+},
+{
+"reference": "U11",
+"pin_number": "6"
+},
+{
+"reference": "RB13",
+"pin_number": "1"
+}
+]
+},
+"D8": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U8",
+"pin_number": "3"
+},
+{
+"reference": "RJ8",
+"pin_number": "2"
+},
+{
+"reference": "U10",
+"pin_number": "4"
+},
+{
+"reference": "U12",
+"pin_number": "6"
+},
+{
+"reference": "RB14",
+"pin_number": "1"
+}
+]
+},
+"D9": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U9",
+"pin_number": "3"
+},
+{
+"reference": "U11",
+"pin_number": "4"
+},
+{
+"reference": "RJ11",
+"pin_number": "1"
+},
+{
+"reference": "RA13",
+"pin_number": "1"
+}
+]
+},
+"BI9": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U9",
+"pin_number": "6"
+},
+{
+"reference": "RA9",
+"pin_number": "2"
+},
+{
+"reference": "RB9",
+"pin_number": "2"
+}
+]
+},
+"D10": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U10",
+"pin_number": "3"
+},
+{
+"reference": "U12",
+"pin_number": "4"
+},
+{
+"reference": "RJ12",
+"pin_number": "1"
+},
+{
+"reference": "RA14",
+"pin_number": "1"
+}
+]
+},
+"BI10": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U10",
+"pin_number": "6"
+},
+{
+"reference": "RA10",
+"pin_number": "2"
+},
+{
+"reference": "RB10",
+"pin_number": "2"
+}
+]
+},
+"D11": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U11",
+"pin_number": "3"
+},
+{
+"reference": "RJ11",
+"pin_number": "2"
+},
+{
+"reference": "U13",
+"pin_number": "4"
+},
+{
+"reference": "U15",
+"pin_number": "6"
+},
+{
+"reference": "RB17",
+"pin_number": "1"
+}
+]
+},
+"D12": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U12",
+"pin_number": "3"
+},
+{
+"reference": "RJ12",
+"pin_number": "2"
+},
+{
+"reference": "U14",
+"pin_number": "4"
+},
+{
+"reference": "U16",
+"pin_number": "6"
+},
+{
+"reference": "RB18",
+"pin_number": "1"
+}
+]
+},
+"D13": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U13",
+"pin_number": "3"
+},
+{
+"reference": "U15",
+"pin_number": "4"
+},
+{
+"reference": "RJ15",
+"pin_number": "1"
+},
+{
+"reference": "RA17",
+"pin_number": "1"
+}
+]
+},
+"BI13": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U13",
+"pin_number": "6"
+},
+{
+"reference": "RA13",
+"pin_number": "2"
+},
+{
+"reference": "RB13",
+"pin_number": "2"
+}
+]
+},
+"D14": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U14",
+"pin_number": "3"
+},
+{
+"reference": "U16",
+"pin_number": "4"
+},
+{
+"reference": "RJ16",
+"pin_number": "1"
+},
+{
+"reference": "RA18",
+"pin_number": "1"
+}
+]
+},
+"BI14": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U14",
+"pin_number": "6"
+},
+{
+"reference": "RA14",
+"pin_number": "2"
+},
+{
+"reference": "RB14",
+"pin_number": "2"
+}
+]
+},
+"D15": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U15",
+"pin_number": "3"
+},
+{
+"reference": "RJ15",
+"pin_number": "2"
+},
+{
+"reference": "U17",
+"pin_number": "4"
+},
+{
+"reference": "U19",
+"pin_number": "6"
+},
+{
+"reference": "RB21",
+"pin_number": "1"
+}
+]
+},
+"D16": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U16",
+"pin_number": "3"
+},
+{
+"reference": "RJ16",
+"pin_number": "2"
+},
+{
+"reference": "U18",
+"pin_number": "4"
+},
+{
+"reference": "U20",
+"pin_number": "6"
+},
+{
+"reference": "RB22",
+"pin_number": "1"
+}
+]
+},
+"D17": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U17",
+"pin_number": "3"
+},
+{
+"reference": "U19",
+"pin_number": "4"
+},
+{
+"reference": "RJ19",
+"pin_number": "1"
+},
+{
+"reference": "RA21",
+"pin_number": "1"
+}
+]
+},
+"BI17": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U17",
+"pin_number": "6"
+},
+{
+"reference": "RA17",
+"pin_number": "2"
+},
+{
+"reference": "RB17",
+"pin_number": "2"
+}
+]
+},
+"D18": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U18",
+"pin_number": "3"
+},
+{
+"reference": "U20",
+"pin_number": "4"
+},
+{
+"reference": "RJ20",
+"pin_number": "1"
+},
+{
+"reference": "RA22",
+"pin_number": "1"
+}
+]
+},
+"BI18": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U18",
+"pin_number": "6"
+},
+{
+"reference": "RA18",
+"pin_number": "2"
+},
+{
+"reference": "RB18",
+"pin_number": "2"
+}
+]
+},
+"D19": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U19",
+"pin_number": "3"
+},
+{
+"reference": "RJ19",
+"pin_number": "2"
+},
+{
+"reference": "U21",
+"pin_number": "4"
+},
+{
+"reference": "U23",
+"pin_number": "6"
+},
+{
+"reference": "RB25",
+"pin_number": "1"
+}
+]
+},
+"D20": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U20",
+"pin_number": "3"
+},
+{
+"reference": "RJ20",
+"pin_number": "2"
+},
+{
+"reference": "U22",
+"pin_number": "4"
+},
+{
+"reference": "U24",
+"pin_number": "6"
+},
+{
+"reference": "RB26",
+"pin_number": "1"
+}
+]
+},
+"D21": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U21",
+"pin_number": "3"
+},
+{
+"reference": "U23",
+"pin_number": "4"
+},
+{
+"reference": "RJ23",
+"pin_number": "1"
+},
+{
+"reference": "RA25",
+"pin_number": "1"
+}
+]
+},
+"BI21": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U21",
+"pin_number": "6"
+},
+{
+"reference": "RA21",
+"pin_number": "2"
+},
+{
+"reference": "RB21",
+"pin_number": "2"
+}
+]
+},
+"D22": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U22",
+"pin_number": "3"
+},
+{
+"reference": "U24",
+"pin_number": "4"
+},
+{
+"reference": "RJ24",
+"pin_number": "1"
+},
+{
+"reference": "RA26",
+"pin_number": "1"
+}
+]
+},
+"BI22": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U22",
+"pin_number": "6"
+},
+{
+"reference": "RA22",
+"pin_number": "2"
+},
+{
+"reference": "RB22",
+"pin_number": "2"
+}
+]
+},
+"D23": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U23",
+"pin_number": "3"
+},
+{
+"reference": "RJ23",
+"pin_number": "2"
+},
+{
+"reference": "U25",
+"pin_number": "4"
+},
+{
+"reference": "U27",
+"pin_number": "6"
+},
+{
+"reference": "RB29",
+"pin_number": "1"
+}
+]
+},
+"D24": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U24",
+"pin_number": "3"
+},
+{
+"reference": "RJ24",
+"pin_number": "2"
+},
+{
+"reference": "U26",
+"pin_number": "4"
+},
+{
+"reference": "U28",
+"pin_number": "6"
+},
+{
+"reference": "RB30",
+"pin_number": "1"
+}
+]
+},
+"D25": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U25",
+"pin_number": "3"
+},
+{
+"reference": "U27",
+"pin_number": "4"
+},
+{
+"reference": "RJ27",
+"pin_number": "1"
+},
+{
+"reference": "RA29",
+"pin_number": "1"
+}
+]
+},
+"BI25": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U25",
+"pin_number": "6"
+},
+{
+"reference": "RA25",
+"pin_number": "2"
+},
+{
+"reference": "RB25",
+"pin_number": "2"
+}
+]
+},
+"D26": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U26",
+"pin_number": "3"
+},
+{
+"reference": "U28",
+"pin_number": "4"
+},
+{
+"reference": "RJ28",
+"pin_number": "1"
+},
+{
+"reference": "RA30",
+"pin_number": "1"
+}
+]
+},
+"BI26": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U26",
+"pin_number": "6"
+},
+{
+"reference": "RA26",
+"pin_number": "2"
+},
+{
+"reference": "RB26",
+"pin_number": "2"
+}
+]
+},
+"D27": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U27",
+"pin_number": "3"
+},
+{
+"reference": "RJ27",
+"pin_number": "2"
+},
+{
+"reference": "U29",
+"pin_number": "4"
+},
+{
+"reference": "U31",
+"pin_number": "6"
+},
+{
+"reference": "RB33",
+"pin_number": "1"
+}
+]
+},
+"D28": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U28",
+"pin_number": "3"
+},
+{
+"reference": "RJ28",
+"pin_number": "2"
+},
+{
+"reference": "U30",
+"pin_number": "4"
+},
+{
+"reference": "U32",
+"pin_number": "6"
+},
+{
+"reference": "RB34",
+"pin_number": "1"
+}
+]
+},
+"D29": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U29",
+"pin_number": "3"
+},
+{
+"reference": "U31",
+"pin_number": "4"
+},
+{
+"reference": "RJ31",
+"pin_number": "1"
+},
+{
+"reference": "RA33",
+"pin_number": "1"
+}
+]
+},
+"BI29": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U29",
+"pin_number": "6"
+},
+{
+"reference": "RA29",
+"pin_number": "2"
+},
+{
+"reference": "RB29",
+"pin_number": "2"
+}
+]
+},
+"D30": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U30",
+"pin_number": "3"
+},
+{
+"reference": "U32",
+"pin_number": "4"
+},
+{
+"reference": "RJ32",
+"pin_number": "1"
+},
+{
+"reference": "RA34",
+"pin_number": "1"
+}
+]
+},
+"BI30": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U30",
+"pin_number": "6"
+},
+{
+"reference": "RA30",
+"pin_number": "2"
+},
+{
+"reference": "RB30",
+"pin_number": "2"
+}
+]
+},
+"D31": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U31",
+"pin_number": "3"
+},
+{
+"reference": "RJ31",
+"pin_number": "2"
+},
+{
+"reference": "U33",
+"pin_number": "4"
+},
+{
+"reference": "U35",
+"pin_number": "6"
+},
+{
+"reference": "RB37",
+"pin_number": "1"
+}
+]
+},
+"D32": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U32",
+"pin_number": "3"
+},
+{
+"reference": "RJ32",
+"pin_number": "2"
+},
+{
+"reference": "U34",
+"pin_number": "4"
+},
+{
+"reference": "U36",
+"pin_number": "6"
+},
+{
+"reference": "RB38",
+"pin_number": "1"
+}
+]
+},
+"D33": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U33",
+"pin_number": "3"
+},
+{
+"reference": "U35",
+"pin_number": "4"
+},
+{
+"reference": "RJ35",
+"pin_number": "1"
+},
+{
+"reference": "RA37",
+"pin_number": "1"
+}
+]
+},
+"BI33": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U33",
+"pin_number": "6"
+},
+{
+"reference": "RA33",
+"pin_number": "2"
+},
+{
+"reference": "RB33",
+"pin_number": "2"
+}
+]
+},
+"D34": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U34",
+"pin_number": "3"
+},
+{
+"reference": "U36",
+"pin_number": "4"
+},
+{
+"reference": "RJ36",
+"pin_number": "1"
+},
+{
+"reference": "RA38",
+"pin_number": "1"
+}
+]
+},
+"BI34": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U34",
+"pin_number": "6"
+},
+{
+"reference": "RA34",
+"pin_number": "2"
+},
+{
+"reference": "RB34",
+"pin_number": "2"
+}
+]
+},
+"D35": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U35",
+"pin_number": "3"
+},
+{
+"reference": "RJ35",
+"pin_number": "2"
+},
+{
+"reference": "U37",
+"pin_number": "4"
+},
+{
+"reference": "U39",
+"pin_number": "6"
+},
+{
+"reference": "RB41",
+"pin_number": "1"
+}
+]
+},
+"D36": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U36",
+"pin_number": "3"
+},
+{
+"reference": "RJ36",
+"pin_number": "2"
+},
+{
+"reference": "U38",
+"pin_number": "4"
+},
+{
+"reference": "U40",
+"pin_number": "6"
+},
+{
+"reference": "RB42",
+"pin_number": "1"
+}
+]
+},
+"D37": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U37",
+"pin_number": "3"
+},
+{
+"reference": "U39",
+"pin_number": "4"
+},
+{
+"reference": "RJ39",
+"pin_number": "1"
+},
+{
+"reference": "RA41",
+"pin_number": "1"
+}
+]
+},
+"BI37": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U37",
+"pin_number": "6"
+},
+{
+"reference": "RA37",
+"pin_number": "2"
+},
+{
+"reference": "RB37",
+"pin_number": "2"
+}
+]
+},
+"D38": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U38",
+"pin_number": "3"
+},
+{
+"reference": "U40",
+"pin_number": "4"
+},
+{
+"reference": "RJ40",
+"pin_number": "1"
+},
+{
+"reference": "RA42",
+"pin_number": "1"
+}
+]
+},
+"BI38": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U38",
+"pin_number": "6"
+},
+{
+"reference": "RA38",
+"pin_number": "2"
+},
+{
+"reference": "RB38",
+"pin_number": "2"
+}
+]
+},
+"D39": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U39",
+"pin_number": "3"
+},
+{
+"reference": "RJ39",
+"pin_number": "2"
+},
+{
+"reference": "U41",
+"pin_number": "4"
+},
+{
+"reference": "U43",
+"pin_number": "6"
+},
+{
+"reference": "RB45",
+"pin_number": "1"
+}
+]
+},
+"D40": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U40",
+"pin_number": "3"
+},
+{
+"reference": "RJ40",
+"pin_number": "2"
+},
+{
+"reference": "U42",
+"pin_number": "4"
+},
+{
+"reference": "U44",
+"pin_number": "6"
+},
+{
+"reference": "RB46",
+"pin_number": "1"
+}
+]
+},
+"D41": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U41",
+"pin_number": "3"
+},
+{
+"reference": "U43",
+"pin_number": "4"
+},
+{
+"reference": "RJ43",
+"pin_number": "1"
+},
+{
+"reference": "RA45",
+"pin_number": "1"
+}
+]
+},
+"BI41": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U41",
+"pin_number": "6"
+},
+{
+"reference": "RA41",
+"pin_number": "2"
+},
+{
+"reference": "RB41",
+"pin_number": "2"
+}
+]
+},
+"D42": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U42",
+"pin_number": "3"
+},
+{
+"reference": "U44",
+"pin_number": "4"
+},
+{
+"reference": "RJ44",
+"pin_number": "1"
+},
+{
+"reference": "RA46",
+"pin_number": "1"
+}
+]
+},
+"BI42": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U42",
+"pin_number": "6"
+},
+{
+"reference": "RA42",
+"pin_number": "2"
+},
+{
+"reference": "RB42",
+"pin_number": "2"
+}
+]
+},
+"D43": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U43",
+"pin_number": "3"
+},
+{
+"reference": "RJ43",
+"pin_number": "2"
+},
+{
+"reference": "U45",
+"pin_number": "4"
+},
+{
+"reference": "U47",
+"pin_number": "6"
+},
+{
+"reference": "RB49",
+"pin_number": "1"
+}
+]
+},
+"D44": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U44",
+"pin_number": "3"
+},
+{
+"reference": "RJ44",
+"pin_number": "2"
+},
+{
+"reference": "U46",
+"pin_number": "4"
+},
+{
+"reference": "U48",
+"pin_number": "6"
+},
+{
+"reference": "RB50",
+"pin_number": "1"
+}
+]
+},
+"D45": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U45",
+"pin_number": "3"
+},
+{
+"reference": "U47",
+"pin_number": "4"
+},
+{
+"reference": "RJ47",
+"pin_number": "1"
+},
+{
+"reference": "RA49",
+"pin_number": "1"
+}
+]
+},
+"BI45": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U45",
+"pin_number": "6"
+},
+{
+"reference": "RA45",
+"pin_number": "2"
+},
+{
+"reference": "RB45",
+"pin_number": "2"
+}
+]
+},
+"D46": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U46",
+"pin_number": "3"
+},
+{
+"reference": "U48",
+"pin_number": "4"
+},
+{
+"reference": "RJ48",
+"pin_number": "1"
+},
+{
+"reference": "RA50",
+"pin_number": "1"
+}
+]
+},
+"BI46": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U46",
+"pin_number": "6"
+},
+{
+"reference": "RA46",
+"pin_number": "2"
+},
+{
+"reference": "RB46",
+"pin_number": "2"
+}
+]
+},
+"D47": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U47",
+"pin_number": "3"
+},
+{
+"reference": "RJ47",
+"pin_number": "2"
+},
+{
+"reference": "U49",
+"pin_number": "4"
+},
+{
+"reference": "U51",
+"pin_number": "6"
+},
+{
+"reference": "RB53",
+"pin_number": "1"
+}
+]
+},
+"D48": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U48",
+"pin_number": "3"
+},
+{
+"reference": "RJ48",
+"pin_number": "2"
+},
+{
+"reference": "U50",
+"pin_number": "4"
+},
+{
+"reference": "U52",
+"pin_number": "6"
+},
+{
+"reference": "RB54",
+"pin_number": "1"
+}
+]
+},
+"D49": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U49",
+"pin_number": "3"
+},
+{
+"reference": "U51",
+"pin_number": "4"
+},
+{
+"reference": "RJ51",
+"pin_number": "1"
+},
+{
+"reference": "RA53",
+"pin_number": "1"
+}
+]
+},
+"BI49": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U49",
+"pin_number": "6"
+},
+{
+"reference": "RA49",
+"pin_number": "2"
+},
+{
+"reference": "RB49",
+"pin_number": "2"
+}
+]
+},
+"D50": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U50",
+"pin_number": "3"
+},
+{
+"reference": "U52",
+"pin_number": "4"
+},
+{
+"reference": "RJ52",
+"pin_number": "1"
+},
+{
+"reference": "RA54",
+"pin_number": "1"
+}
+]
+},
+"BI50": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U50",
+"pin_number": "6"
+},
+{
+"reference": "RA50",
+"pin_number": "2"
+},
+{
+"reference": "RB50",
+"pin_number": "2"
+}
+]
+},
+"D51": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U51",
+"pin_number": "3"
+},
+{
+"reference": "RJ51",
+"pin_number": "2"
+},
+{
+"reference": "U53",
+"pin_number": "4"
+},
+{
+"reference": "U55",
+"pin_number": "6"
+},
+{
+"reference": "RB57",
+"pin_number": "1"
+}
+]
+},
+"D52": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U52",
+"pin_number": "3"
+},
+{
+"reference": "RJ52",
+"pin_number": "2"
+},
+{
+"reference": "U54",
+"pin_number": "4"
+},
+{
+"reference": "U56",
+"pin_number": "6"
+},
+{
+"reference": "RB58",
+"pin_number": "1"
+}
+]
+},
+"D53": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U53",
+"pin_number": "3"
+},
+{
+"reference": "U55",
+"pin_number": "4"
+},
+{
+"reference": "RJ55",
+"pin_number": "1"
+},
+{
+"reference": "RA57",
+"pin_number": "1"
+}
+]
+},
+"BI53": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U53",
+"pin_number": "6"
+},
+{
+"reference": "RA53",
+"pin_number": "2"
+},
+{
+"reference": "RB53",
+"pin_number": "2"
+}
+]
+},
+"D54": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U54",
+"pin_number": "3"
+},
+{
+"reference": "U56",
+"pin_number": "4"
+},
+{
+"reference": "RJ56",
+"pin_number": "1"
+},
+{
+"reference": "RA58",
+"pin_number": "1"
+}
+]
+},
+"BI54": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U54",
+"pin_number": "6"
+},
+{
+"reference": "RA54",
+"pin_number": "2"
+},
+{
+"reference": "RB54",
+"pin_number": "2"
+}
+]
+},
+"D55": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U55",
+"pin_number": "3"
+},
+{
+"reference": "RJ55",
+"pin_number": "2"
+},
+{
+"reference": "U57",
+"pin_number": "4"
+},
+{
+"reference": "U59",
+"pin_number": "6"
+},
+{
+"reference": "RB61",
+"pin_number": "1"
+}
+]
+},
+"D56": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U56",
+"pin_number": "3"
+},
+{
+"reference": "RJ56",
+"pin_number": "2"
+},
+{
+"reference": "U58",
+"pin_number": "4"
+},
+{
+"reference": "U60",
+"pin_number": "6"
+}
+]
+},
+"D57": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U57",
+"pin_number": "3"
+},
+{
+"reference": "U59",
+"pin_number": "4"
+},
+{
+"reference": "RJ59",
+"pin_number": "1"
+},
+{
+"reference": "RA61",
+"pin_number": "1"
+}
+]
+},
+"BI57": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U57",
+"pin_number": "6"
+},
+{
+"reference": "RA57",
+"pin_number": "2"
+},
+{
+"reference": "RB57",
+"pin_number": "2"
+}
+]
+},
+"D58": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U58",
+"pin_number": "3"
+},
+{
+"reference": "U60",
+"pin_number": "4"
+},
+{
+"reference": "RJ60",
+"pin_number": "1"
+}
+]
+},
+"BI58": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U58",
+"pin_number": "6"
+},
+{
+"reference": "RA58",
+"pin_number": "2"
+},
+{
+"reference": "RB58",
+"pin_number": "2"
+}
+]
+},
+"D59": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U59",
+"pin_number": "3"
+},
+{
+"reference": "J2",
+"pin_number": "3"
+},
+{
+"reference": "RJ59",
+"pin_number": "2"
+}
+]
+},
+"D60": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "U60",
+"pin_number": "3"
+},
+{
+"reference": "RJ60",
+"pin_number": "2"
+}
+]
+},
+"BI61": {
+"label_type": "net_label",
+"pins": [
+{
+"reference": "J2",
+"pin_number": "4"
+},
+{
+"reference": "RA61",
+"pin_number": "2"
+},
+{
+"reference": "RB61",
+"pin_number": "2"
+}
+]
+}
+},
+"nc": [],
+"fields": [
+{
+"reference": "J1",
+"fields": {
+"LCSC": "C56182",
+"POP": "2x3 right-angle socket at the left edge, back side: 1,6 +12V - 2,5 GND - 3 DATA - 4 BI"
+}
+},
+{
+"reference": "J3",
+"fields": {
+"LCSC": "C3975148",
+"POP": "2x3 vertical socket on the back, between the LED rows, in parallel with IN: the vertical header J7 of the lilypad below plugs into it (first board of the chain)"
+}
+},
+{
+"reference": "C61",
+"fields": {
+"LCSC": "C7472976"
+}
+},
+{
+"reference": "U1",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 1 row A"
+}
+},
+{
+"reference": "C1",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "U2",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 1 row B"
+}
+},
+{
+"reference": "C2",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "U3",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 2 row A; 60 px/m: DNP, RJ3 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C3",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ3",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U3"
+}
+},
+{
+"reference": "U4",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 2 row B; 60 px/m: DNP, RJ4 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C4",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ4",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U4"
+}
+},
+{
+"reference": "U5",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 3 row A"
+}
+},
+{
+"reference": "C5",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA5",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U5 from D1 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB5",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U5 from D0 (two fitted pixels back = the board input)"
+}
+},
+{
+"reference": "U6",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 3 row B"
+}
+},
+{
+"reference": "C6",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA6",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U6 from D2 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB6",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U6 from D0 (two fitted pixels back = the board input)"
+}
+},
+{
+"reference": "U7",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 4 row A; 60 px/m: DNP, RJ7 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C7",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ7",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U7"
+}
+},
+{
+"reference": "U8",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 4 row B; 60 px/m: DNP, RJ8 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C8",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ8",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U8"
+}
+},
+{
+"reference": "U9",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 5 row A"
+}
+},
+{
+"reference": "C9",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA9",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U9 from D5 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB9",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U9 from D3 (two fitted pixels back)"
+}
+},
+{
+"reference": "U10",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 5 row B"
+}
+},
+{
+"reference": "C10",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA10",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U10 from D6 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB10",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U10 from D4 (two fitted pixels back)"
+}
+},
+{
+"reference": "U11",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 6 row A; 60 px/m: DNP, RJ11 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C11",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ11",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U11"
+}
+},
+{
+"reference": "U12",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 6 row B; 60 px/m: DNP, RJ12 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C12",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ12",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U12"
+}
+},
+{
+"reference": "U13",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 7 row A"
+}
+},
+{
+"reference": "C13",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA13",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U13 from D9 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB13",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U13 from D7 (two fitted pixels back)"
+}
+},
+{
+"reference": "U14",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 7 row B"
+}
+},
+{
+"reference": "C14",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA14",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U14 from D10 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB14",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U14 from D8 (two fitted pixels back)"
+}
+},
+{
+"reference": "U15",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 8 row A; 60 px/m: DNP, RJ15 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C15",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ15",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U15"
+}
+},
+{
+"reference": "U16",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 8 row B; 60 px/m: DNP, RJ16 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C16",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ16",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U16"
+}
+},
+{
+"reference": "U17",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 9 row A"
+}
+},
+{
+"reference": "C17",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA17",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U17 from D13 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB17",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U17 from D11 (two fitted pixels back)"
+}
+},
+{
+"reference": "U18",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 9 row B"
+}
+},
+{
+"reference": "C18",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA18",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U18 from D14 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB18",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U18 from D12 (two fitted pixels back)"
+}
+},
+{
+"reference": "U19",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 10 row A; 60 px/m: DNP, RJ19 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C19",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ19",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U19"
+}
+},
+{
+"reference": "U20",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 10 row B; 60 px/m: DNP, RJ20 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C20",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ20",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U20"
+}
+},
+{
+"reference": "U21",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 11 row A"
+}
+},
+{
+"reference": "C21",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA21",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U21 from D17 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB21",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U21 from D15 (two fitted pixels back)"
+}
+},
+{
+"reference": "U22",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 11 row B"
+}
+},
+{
+"reference": "C22",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA22",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U22 from D18 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB22",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U22 from D16 (two fitted pixels back)"
+}
+},
+{
+"reference": "U23",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 12 row A; 60 px/m: DNP, RJ23 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C23",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ23",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U23"
+}
+},
+{
+"reference": "U24",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 12 row B; 60 px/m: DNP, RJ24 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C24",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ24",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U24"
+}
+},
+{
+"reference": "U25",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 13 row A"
+}
+},
+{
+"reference": "C25",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA25",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U25 from D21 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB25",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U25 from D19 (two fitted pixels back)"
+}
+},
+{
+"reference": "U26",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 13 row B"
+}
+},
+{
+"reference": "C26",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA26",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U26 from D22 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB26",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U26 from D20 (two fitted pixels back)"
+}
+},
+{
+"reference": "U27",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 14 row A; 60 px/m: DNP, RJ27 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C27",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ27",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U27"
+}
+},
+{
+"reference": "U28",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 14 row B; 60 px/m: DNP, RJ28 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C28",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ28",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U28"
+}
+},
+{
+"reference": "U29",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 15 row A"
+}
+},
+{
+"reference": "C29",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA29",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U29 from D25 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB29",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U29 from D23 (two fitted pixels back)"
+}
+},
+{
+"reference": "U30",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 15 row B"
+}
+},
+{
+"reference": "C30",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA30",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U30 from D26 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB30",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U30 from D24 (two fitted pixels back)"
+}
+},
+{
+"reference": "U31",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 16 row A; 60 px/m: DNP, RJ31 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C31",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ31",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U31"
+}
+},
+{
+"reference": "U32",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 16 row B; 60 px/m: DNP, RJ32 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C32",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ32",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U32"
+}
+},
+{
+"reference": "U33",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 17 row A"
+}
+},
+{
+"reference": "C33",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA33",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U33 from D29 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB33",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U33 from D27 (two fitted pixels back)"
+}
+},
+{
+"reference": "U34",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 17 row B"
+}
+},
+{
+"reference": "C34",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA34",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U34 from D30 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB34",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U34 from D28 (two fitted pixels back)"
+}
+},
+{
+"reference": "U35",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 18 row A; 60 px/m: DNP, RJ35 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C35",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ35",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U35"
+}
+},
+{
+"reference": "U36",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 18 row B; 60 px/m: DNP, RJ36 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C36",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ36",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U36"
+}
+},
+{
+"reference": "U37",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 19 row A"
+}
+},
+{
+"reference": "C37",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA37",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U37 from D33 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB37",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U37 from D31 (two fitted pixels back)"
+}
+},
+{
+"reference": "U38",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 19 row B"
+}
+},
+{
+"reference": "C38",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA38",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U38 from D34 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB38",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U38 from D32 (two fitted pixels back)"
+}
+},
+{
+"reference": "U39",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 20 row A; 60 px/m: DNP, RJ39 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C39",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ39",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U39"
+}
+},
+{
+"reference": "U40",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 20 row B; 60 px/m: DNP, RJ40 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C40",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ40",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U40"
+}
+},
+{
+"reference": "U41",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 21 row A"
+}
+},
+{
+"reference": "C41",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA41",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U41 from D37 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB41",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U41 from D35 (two fitted pixels back)"
+}
+},
+{
+"reference": "U42",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 21 row B"
+}
+},
+{
+"reference": "C42",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA42",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U42 from D38 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB42",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U42 from D36 (two fitted pixels back)"
+}
+},
+{
+"reference": "U43",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 22 row A; 60 px/m: DNP, RJ43 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C43",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ43",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U43"
+}
+},
+{
+"reference": "U44",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 22 row B; 60 px/m: DNP, RJ44 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C44",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ44",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U44"
+}
+},
+{
+"reference": "U45",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 23 row A"
+}
+},
+{
+"reference": "C45",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA45",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U45 from D41 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB45",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U45 from D39 (two fitted pixels back)"
+}
+},
+{
+"reference": "U46",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 23 row B"
+}
+},
+{
+"reference": "C46",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA46",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U46 from D42 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB46",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U46 from D40 (two fitted pixels back)"
+}
+},
+{
+"reference": "U47",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 24 row A; 60 px/m: DNP, RJ47 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C47",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ47",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U47"
+}
+},
+{
+"reference": "U48",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 24 row B; 60 px/m: DNP, RJ48 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C48",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ48",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U48"
+}
+},
+{
+"reference": "U49",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 25 row A"
+}
+},
+{
+"reference": "C49",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA49",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U49 from D45 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB49",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U49 from D43 (two fitted pixels back)"
+}
+},
+{
+"reference": "U50",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 25 row B"
+}
+},
+{
+"reference": "C50",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA50",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U50 from D46 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB50",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U50 from D44 (two fitted pixels back)"
+}
+},
+{
+"reference": "U51",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 26 row A; 60 px/m: DNP, RJ51 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C51",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ51",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U51"
+}
+},
+{
+"reference": "U52",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 26 row B; 60 px/m: DNP, RJ52 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C52",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ52",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U52"
+}
+},
+{
+"reference": "U53",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 27 row A"
+}
+},
+{
+"reference": "C53",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA53",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U53 from D49 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB53",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U53 from D47 (two fitted pixels back)"
+}
+},
+{
+"reference": "U54",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 27 row B"
+}
+},
+{
+"reference": "C54",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA54",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U54 from D50 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB54",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U54 from D48 (two fitted pixels back)"
+}
+},
+{
+"reference": "U55",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 28 row A; 60 px/m: DNP, RJ55 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C55",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ55",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U55"
+}
+},
+{
+"reference": "U56",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 28 row B; 60 px/m: DNP, RJ56 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C56",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ56",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U56"
+}
+},
+{
+"reference": "U57",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 29 row A"
+}
+},
+{
+"reference": "C57",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA57",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U57 from D53 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB57",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U57 from D51 (two fitted pixels back)"
+}
+},
+{
+"reference": "U58",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 29 row B"
+}
+},
+{
+"reference": "C58",
+"fields": {
+"LCSC": "C14663"
+}
+},
+{
+"reference": "RA58",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BIN of U58 from D54 (two pixels back)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB58",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BIN of U58 from D52 (two fitted pixels back)"
+}
+},
+{
+"reference": "U59",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 30 row A; 60 px/m: DNP, RJ59 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C59",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ59",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U59"
+}
+},
+{
+"reference": "U60",
+"fields": {
+"LCSC": "C22371536",
+"POP": "pixel 30 row B; 60 px/m: DNP, RJ60 bridges DIN to DO",
+"DNP": "DNP"
+}
+},
+{
+"reference": "C60",
+"fields": {
+"LCSC": "C14663",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RJ60",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: bridge DIN-DO of the absent U60"
+}
+},
+{
+"reference": "J2",
+"fields": {
+"LCSC": "C56182",
+"POP": "2x3 right-angle socket at the right edge, back side: 1,6 GND - 2,5 +12V - 3 DO - 4 BI (mirror of IN: a 2x3 male-male bridge links it to the next board IN)"
+}
+},
+{
+"reference": "RA61",
+"fields": {
+"LCSC": "C21189",
+"POP": "120 px/m: BI out = D57 (DIN of U59, row A)",
+"DNP": "DNP"
+}
+},
+{
+"reference": "RB61",
+"fields": {
+"LCSC": "C21189",
+"POP": "60 px/m: BI out = D55 (DIN of U57, row A)"
+}
+}
+]
+},
+"root": {
+"sheets": [
+{
+"key": "L",
+"file": "L_leds.kicad_sch",
+"name": "L - 2 x 30 WS2815B : deux chaines paralleles (rangees A et B), double signal DIN / BIN",
+"x": 20,
+"y": 30,
+"width": 90,
+"height": 60
+}
+],
+"texts": [
+{
+"text": "pixfrog pcb_led - PCB LED 250 mm, 2 x 30 WS2815B (rev B)",
+"x": 20.0,
+"y": 20.0,
+"size": 4.0,
+"bold": true
+},
+{
+"text": "250 x 20.7 mm, 1.0 mm, 4 cartes par metre dans un profile LINEA20 (sous les picots), LED face au diffuseur, connecteurs 2x3 au dos. Deux rangees de LED pilotees deux a deux : deux chaines DIN/DO paralleles nourries par la meme entree ; BIN de chaque LED pris deux pixels en arriere (WS2815 : une LED morte ne coupe pas la chaine).",
+"x": 20.0,
+"y": 26.0,
+"size": 1.8
+},
+{
+"text": "Deux peuplements du meme PCB : 120 px/m (defaut, champ DNP) ou 60 px/m (pixels pairs absents, ponts RJ et selecteurs RB montes a la place des RA). Alimentation 12 V par la lilypad : son embase verticale J7 vient dans FEED (J3) au dos, entre les rangees.",
+"x": 20.0,
+"y": 31.0,
+"size": 1.8
+},
+{
+"text": "Symboles : pixfrog_lilypad:WS2815B (common/lib). Generateur : common/gen/design_pcb_led.py (rev B, deux rangees) ; rev A (une rangee) archivee dans pcb_led/revA_30led.",
+"x": 20.0,
+"y": 190.0,
+"size": 1.8
+}
+],
+"name": "pixfrog_pcb_led"
+}
+}
