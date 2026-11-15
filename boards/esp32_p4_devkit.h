@@ -53,7 +53,7 @@
 //  I2C shared bus (OLED SSD1306 + seesaw encoder)
 //    SDA : GPIO7    SCL : GPIO8
 //
-//  SPI display (NV3007, or ST7789V / ILI9341) — on the shield's J13 header
+//  SPI display (NV3007, or ST7789V / ILI9341) — on the shield's J13 connector
 //    CLK  : GPIO0  (pin 23)   MOSI : GPIO6  (pin 15)
 //    CS   : GPIO20 (pin 13)   DC   : GPIO21 (pin 11)
 //    RST  : GPIO27 (pin 38)   BL   : GPIO36 (pin 24)
@@ -161,10 +161,11 @@ constexpr uint8_t kEncoderI2cAddr = 0x36;  // Adafruit seesaw 4991 default
 // SPI display — NV3007 (default), ST7789V or ILI9341
 // ────────────────────────────────────────────────────────────────────────────
 //
-// Routed to the shield's J13 break-out header, on GPIOs that are 3.3 V from
-// power-up and not strapping pins: 0/6/20/21/27. J13 also has GPIO36 (the
-// backlight, below) and GPIO45, which is NOT free: it gates the microSD supply
-// (see kSdPowerGpio).
+// Routed to the shield's J13 connector, on GPIOs that are 3.3 V from power-up
+// and not strapping pins: 0/6/20/21/27, plus GPIO36, the backlight, below.
+// Shield V1.1, JST-XH 8: 1 GND, 2 3V3, 3 SCL=0, 4 SDA=6, 5 RES=27, 6 DC=21,
+// 7 CS=20, 8 BL=36. The header of V1.0 has GPIO45 too, which is NOT free: it
+// gates the microSD supply (see kSdPowerGpio).
 // kDisplaySpiHost is the SPI controller inside the chip that sends the data, not
 // a pin; the others are the pins its signals come out on. The GPIO matrix links
 // the two, so any free GPIO is valid.
