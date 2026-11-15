@@ -1,0 +1,9 @@
+# Fichiers locaux de KiCad
+*.kicad_prl
+*-backups/
+.history/
+~*.lck
+fp-info-cache
+
+# Modèles 3D JLCPCB / EasyEDA des composants (68 fichiers STEP, 93 Mo) : non versionnés, voir README
+lib/easyeda.3dshapes/

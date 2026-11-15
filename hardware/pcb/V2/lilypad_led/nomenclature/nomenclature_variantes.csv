@@ -1,0 +1,89 @@
+﻿"pixfrog lilypad LED rev A1 - nomenclature par variante (quantites par carte ; vide = non monte)"
+Reperes;Valeur;Empreinte;LCSC;12V4A;5V8A;24V2A;Remarque
+Selon la variante
+L2;22uH SRP1265A-220M;L_Bourns_SRP1245A;C2041465;1;;;self du buck : meme serie Bourns SRP1265A, meme empreinte
+L2;4.7uH SRP1265A-4R7M;L_Bourns_SRP1245A;C780205;;1;;self du buck : meme serie Bourns SRP1265A, meme empreinte
+L2;47uH SRP1265A-470M;L_Bourns_SRP1245A;C840530;;;1;self du buck : meme serie Bourns SRP1265A, meme empreinte
+R53;49.9k;R_0603_1608Metric;C23184;1;;;selection de la sortie fixe du LM5148 : 49,9k = 12 V, 24,9k = 5 V, absent = pont R54/R55
+R53;24.9k 1%;R_0603_1608Metric;C25962;;1;;selection de la sortie fixe du LM5148 : 49,9k = 12 V, 24,9k = 5 V, absent = pont R54/R55
+R54;287k 1%;R_0603_1608Metric;C22972;;;1;pont de contre-reaction 24 V (haut)
+R55;10k;R_0603_1608Metric;C25804;;;1;pont de contre-reaction 24 V (bas)
+R56;0R;R_0603_1608Metric;C21189;;;1;VCCX a la masse : 24 V seulement
+R57;0R;R_0603_1608Metric;C21189;1;1;;VCCX sur 5V_BUF : 12 V et 5 V
+R61;8mR 1% 1W;R_1206_3216Metric;C7420012;1;;;shunt du buck (seuil 60 mV) : 8 mR = 7,5 A crete, 5 mR = 12 A, 15 mR = 4 A. 15 mR : TA-I RLM12FTCMR015 (une autre serie que les 5 et 8 mR, FOJAN FRM121WF, qui n'existe pas en 15 mR chez JLCPCB)
+R61;5mR 1% 1W;R_1206_3216Metric;C7419996;;1;;shunt du buck (seuil 60 mV) : 8 mR = 7,5 A crete, 5 mR = 12 A, 15 mR = 4 A. 15 mR : TA-I RLM12FTCMR015 (une autre serie que les 5 et 8 mR, FOJAN FRM121WF, qui n'existe pas en 15 mR chez JLCPCB)
+R61;15mR 1% 1W;R_1206_3216Metric;C393096;;;1;shunt du buck (seuil 60 mV) : 8 mR = 7,5 A crete, 5 mR = 12 A, 15 mR = 4 A. 15 mR : TA-I RLM12FTCMR015 (une autre serie que les 5 et 8 mR, FOJAN FRM121WF, qui n'existe pas en 15 mR chez JLCPCB)
+Communs aux trois variantes
+C3 C10 C46 C47 C48 C49;2.2uF 100V;C_1210_3225Metric;C5449052;6;6;6;
+C4 C11 C42;100nF 100V;C_0805_2012Metric;C28233;3;3;3;
+C7 C9 C19 C20 C21 C22 C23 C24 C27 C28 C29 C30 C35 C36 C37 C38 C40 C43 C45 C59;100nF;C_0603_1608Metric;C14663;20;20;20;
+C8;10nF;C_0603_1608Metric;C57112;1;1;1;
+C12;2.2nF 50V;C_0603_1608Metric;C1604;1;1;1;
+C13;3.3nF;C_0603_1608Metric;C1613;1;1;1;
+C14;330pF C0G;C_0603_1608Metric;C1664;1;1;1;
+C15 C16;22uF 10V;C_0805_2012Metric;C29277;2;2;2;
+C17 C18 C25 C26 C39 C41;1uF;C_0603_1608Metric;C15849;6;6;6;
+C31;10uF;C_0603_1608Metric;C19702;1;1;1;
+C32 C33;22pF;C_0603_1608Metric;C1653;2;2;2;
+C44 C58;4.7uF 16V;C_0603_1608Metric;C19666;2;2;2;
+C50;22uF 100V;CP_Elec_6.3x7.7;C46550391;1;1;1;
+C51 C52 C53 C54;10uF 50V;C_1210_3225Metric;C7472976;4;4;4;
+C57;1uF 50V;C_0805_2012Metric;C28323;1;1;1;
+C61 C62 C63 C64;22nF 630V X7R;C_1206_3216Metric;C2170849;4;4;4;blindage vers profile : X7R 630 V mini, terminaison souple. KEMET C1206X223KDRACTU (1 kV, terminaison souple) : 26 en stock JLCPCB le 2026-11-11, soit 6 cartes. Repli si rupture : C107202 (YAGEO CC1206KKX7RZBB223, 630 V, terminaison standard)
+D1;SMBJ54A;D_SMB;C2891330;1;1;1;
+D2;M7;D_SMA;C95872;1;1;1;
+D3;KT-0603YG;LED_0603_1608Metric;C2289;1;1;1;
+D4;SS110;D_SMA;C2482;1;1;1;
+D6;B5819W;D_SOD-123;C2943878;1;1;1;
+D10;KT-0603Y STAT;LED_0603_1608Metric;C2287;1;1;1;
+D13 D14;ESD5Z5.0T1G;D_SOD-523;C82044;2;2;2;
+F1;2A 72V 1206;Fuse_1206_3216Metric;C2925010;1;1;1;
+F2;630mA 72V 1206;Fuse_1206_3216Metric;C2925004;1;1;1;
+J5;USB-C vertical;USB_C_Receptacle_G-Switch_GT-USB-7055BB_Vertical;C7450621;1;1;1;
+J7;FEED JST PH 6P CMS couche;JST_PH_S6B-PH-SM4-TB_1x06-1MP_P2.00mm_Horizontal;C265405;1;1;1;2 contacts JST PH de 2 A pour VSTRIP : 4 A au plus, donc la variante 5 V 8 A ne peut pas sortir 8 A par ce connecteur
+L1;22uH SWPA6045S220MT;L_Sunlord_SWPA6045S;C83454;1;1;1;
+Q3 Q4;BSC0805LS;Infineon_PG-TDSON-8_6.15x5.15mm;C534374;2;2;2;
+R5;20mR 1% 3W;R_2512_6332Metric;C5375467;1;1;1;
+R14 R25 R27 R34;1k;R_0603_1608Metric;C21190;4;4;4;
+R15 R21 R42 R60;100k;R_0603_1608Metric;C25803;4;4;4;
+R16;4.7k;R_0603_1608Metric;C23162;1;1;1;
+R17;47k;R_0805_2012Metric;C17713;1;1;1;
+R18;1M;R_0603_1608Metric;C22935;1;1;1;
+R19;200k;R_0603_1608Metric;C25811;1;1;1;
+R20;27k;R_0603_1608Metric;C22967;1;1;1;
+R22;56k;R_0603_1608Metric;C23206;1;1;1;
+R23;150k;R_0603_1608Metric;C22807;1;1;1;
+R26 R35 R38 R40 R41 R43 R52 R66 R67 R70 R71;10k;R_0603_1608Metric;C25804;11;11;11;
+R28 R29;5.1k;R_0603_1608Metric;C23186;2;2;2;
+R30 R31;27R;R_0603_1608Metric;C25190;2;2;2;
+R44 R45;120R;R_1206_3216Metric;C17909;2;2;2;
+R47;22k;R_0603_1608Metric;C31850;1;1;1;
+R48 R58 R59;0R;R_0603_1608Metric;C21189;3;3;3;
+R50;41.2k;R_0603_1608Metric;C2930101;1;1;1;
+R51;75k;R_0603_1608Metric;C23242;1;1;1;
+R64 R65;33R;R_0603_1608Metric;C23140;2;2;2;
+R68 R69;510k 1%;R_1206_3216Metric;C137257;2;2;2;fuite blindage vers profile, 2 x 510k en serie : 1206, 200 V mini chacun. YAGEO RC1206FR-07510KL
+RT1;10k NTC B3380;R_0603_1608Metric;C13564;1;1;1;
+SW1;BOOT;SW_Push_1P1T_XKB_TS-1187A;C318884;1;1;1;
+U2;INA281A2QDBVRQ1;SOT-23-5;C2908677;1;1;1;
+U3;LM5164DDAR;HSOP-8-1EP_3.9x4.9mm_P1.27mm_EP2.41x3.1mm_ThermalVias;C477928;1;1;1;
+U4;AP2112K-3.3TRG1;SOT-23-5;C51118;1;1;1;
+U5;RP2040;QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm;C2040;1;1;1;
+U6;P25Q16SH-SSH-IR;SOIC-8_3.9x4.9mm_P1.27mm;C7466814;1;1;1;
+U7;USBLC6-2SC6;SOT-23-6;C2687116;1;1;1;
+U8;THVD2450DR (UP);SOIC-8_3.9x4.9mm_P1.27mm;C2672621;1;1;1;
+U9;THVD2450DR (DOWN);SOIC-8_3.9x4.9mm_P1.27mm;C2672621;1;1;1;
+U10;LM5148RGYR;LM5148_RGY_VQFN-24-1EP_3.5x5.5mm_P0.5mm_EP2.05x3.1mm;C7470701;1;1;1;
+U11;TPS70950DBVR;SOT-23-5;C96028;1;1;1;
+U12;74HCT2G34GW-Q100H;SOT-363_SC-70-6;C547575;1;1;1;19 en stock JLCPCB le 2026-11-11. Meme boitier et meme brochage : 74HCT2G17GW-Q100H (C547569, entrees a hysteresis, 75 en stock)
+Y1;12MHz X322512MSB4SI;Crystal_SMD_3225-4Pin_3.2x2.5mm;C9002;1;1;1;
+Non montes dans les trois variantes (empreintes d'option)
+C2;10nF 1kV;C_1206_3216Metric;C77498;;;;option RC masse-blindage
+C55;22uF 100V;CP_Elec_6.3x7.7;C46550391;;;;option : second condensateur de tete
+C56;1nF 100V;C_0603_1608Metric;C106247;;;;option : amortisseur du noeud SW
+D11;SM712;SOT-23;C7420375;;;;TVS RS-485 : non monte (le THVD2450 tient +/-70 V, un SM712 de 13 V annulerait cette tenue)
+D12;SM712;SOT-23;C7420375;;;;TVS RS-485 : non monte (le THVD2450 tient +/-70 V, un SM712 de 13 V annulerait cette tenue)
+R3;1M;R_1206_3216Metric;C17927;;;;option RC masse-blindage
+R49;0R;R_0603_1608Metric;C21189;;;;option : PFM a la masse (FPWM)
+R62;2.2R;R_0805_2012Metric;C2933402;;;;option : amortisseur du noeud SW
+Sans composant (rien a acheter) : H1 J1 J3 TP1 TP2 TP3 TP4 TP5 TP6 TP7 TP8 TP9 TP10

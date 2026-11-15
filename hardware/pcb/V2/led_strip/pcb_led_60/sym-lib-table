@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+
+  (lib (name "pixfrog_lilypad") (type "KiCad") (uri "${KIPRJMOD}/../common/lib/pixfrog_lilypad.kicad_sym") (options "") (descr "")))

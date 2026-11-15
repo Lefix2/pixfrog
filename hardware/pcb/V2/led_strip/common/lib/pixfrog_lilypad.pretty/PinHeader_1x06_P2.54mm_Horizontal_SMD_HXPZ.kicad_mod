@@ -1,0 +1,270 @@
+(footprint "PinHeader_1x06_P2.54mm_Horizontal_SMD_HXPZ"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "1x6 male header 2.54 mm, right angle, SMD legs, hanxia HX PZ2.54-1x6P WT (LCSC C46061679); body y 3.66..6.26, pin tips y 12.11 (+Y), contacts 1.25 mm high; pin 1 at +X")
+	(property "Reference" ""
+		(at 0 -2.8 0)
+		(layer "F.SilkS")
+		(uuid "da0acead-8b66-4225-8e19-c9b9bcd562d4")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" ""
+		(at 0 9 0)
+		(layer "F.Fab")
+		(uuid "b1628360-b3ac-403a-84e9-c4602a240942")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5018aaea-7238-4634-818e-999539d3a3ed")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "0a21cbbf-f6c0-4d73-906d-71f94c1c2e71")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -6.35 6.26)
+		(end -6.35 12.11)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "fc54725f-f7ab-416e-917d-ec491beb5739")
+	)
+	(fp_line
+		(start -3.81 6.26)
+		(end -3.81 12.11)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "e5f38a09-88bd-4beb-86fd-853246a34ab8")
+	)
+	(fp_line
+		(start -1.27 6.26)
+		(end -1.27 12.11)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "795c6d4a-6553-45a8-b701-c7cf76488178")
+	)
+	(fp_line
+		(start 1.269999 6.26)
+		(end 1.269999 12.11)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "7cf50d03-6aec-44d0-a135-9b7721182cee")
+	)
+	(fp_line
+		(start 3.809999 6.26)
+		(end 3.809999 12.11)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "e1e181cf-0652-420f-982c-ffbc7073ef19")
+	)
+	(fp_line
+		(start 6.35 6.26)
+		(end 6.35 12.11)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "c3f856e3-f9be-48fe-9332-a504e72e2da5")
+	)
+	(fp_line
+		(start 7.3 -1.6)
+		(end 7.3 -0.6)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "2b06cb4d-bc17-4e08-8482-ea2e43804776")
+	)
+	(fp_rect
+		(start -7.74 3.66)
+		(end 7.74 6.26)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "7e9ec05c-f754-49da-8789-9886b3e8cc5c")
+	)
+	(fp_rect
+		(start -8 -2)
+		(end 8 12.6)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "8a84651e-ae33-42f7-92a7-d0d8fef2212c")
+	)
+	(fp_line
+		(start -6.35 6.26)
+		(end -6.35 12.11)
+		(stroke
+			(width 0.3)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "52148619-7060-4476-8535-d710713e2ed7")
+	)
+	(fp_line
+		(start -3.81 6.26)
+		(end -3.81 12.11)
+		(stroke
+			(width 0.3)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b471411f-5b66-4fc3-85f0-6148e9bb7572")
+	)
+	(fp_line
+		(start -1.27 6.26)
+		(end -1.27 12.11)
+		(stroke
+			(width 0.3)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "2b27c1d8-b257-498d-9c84-89e8ba0d3750")
+	)
+	(fp_line
+		(start 1.269999 6.26)
+		(end 1.269999 12.11)
+		(stroke
+			(width 0.3)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "16e399fd-1c0a-4f9c-923b-847a3ac23701")
+	)
+	(fp_line
+		(start 3.809999 6.26)
+		(end 3.809999 12.11)
+		(stroke
+			(width 0.3)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "afb0c7e1-56e5-4f70-840b-1bbe81f9026e")
+	)
+	(fp_line
+		(start 6.35 6.26)
+		(end 6.35 12.11)
+		(stroke
+			(width 0.3)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a0e3c2ff-daf4-4bcd-9aaa-bfb1fd55cfad")
+	)
+	(fp_rect
+		(start -7.62 3.66)
+		(end 7.62 6.26)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "4df44cc5-7e48-4489-aff8-4fc466292bdf")
+	)
+	(pad "1" smd rect
+		(at 6.35 0)
+		(size 1.02 3.16)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "397acf4b-eb8a-444a-931d-1374b2562b9f")
+	)
+	(pad "2" smd rect
+		(at 3.809999 0)
+		(size 1.02 3.16)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "73d92a41-6a33-45fd-8331-be5489953350")
+	)
+	(pad "3" smd rect
+		(at 1.269999 0)
+		(size 1.02 3.16)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "5eca3ba3-833a-4f1b-8c1e-66d92f08f64d")
+	)
+	(pad "4" smd rect
+		(at -1.27 0)
+		(size 1.02 3.16)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "b2bf04b4-7dab-4716-9b5d-4697f06fec7c")
+	)
+	(pad "5" smd rect
+		(at -3.81 0)
+		(size 1.02 3.16)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "a2c1ca66-e41d-4101-8124-7d26e30ece52")
+	)
+	(pad "6" smd rect
+		(at -6.35 0)
+		(size 1.02 3.16)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "592ef5c2-d8f7-4af6-9939-24073a67c97c")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/../common/lib/easyeda.3dshapes/C46061679.step"
+		(offset
+			(xyz -6.35 -4.661 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

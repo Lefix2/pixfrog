@@ -1,0 +1,983 @@
+{
+    "$schema": "https://schemas.kicad.org/drc.v1.json",
+    "coordinate_units": "mm",
+    "date": "2026-11-11T21:23:16",
+    "ignored_checks": [
+        {
+            "description": "Footprint has no courtyard defined",
+            "key": "missing_courtyard"
+        },
+        {
+            "description": "Track endpoint not centered on via",
+            "key": "track_not_centered_on_via"
+        },
+        {
+            "description": "Tuning profile track geometries",
+            "key": "tuning_profile_track_geometries"
+        },
+        {
+            "description": "Footprint doesn't match symbol's footprint filters",
+            "key": "footprint_filters_mismatch"
+        },
+        {
+            "description": "Footprint component type doesn't match footprint pads",
+            "key": "footprint_type_mismatch"
+        }
+    ],
+    "included_severities": [
+        "error",
+        "warning",
+        "exclusion"
+    ],
+    "kicad_version": "10.0.7",
+    "schematic_parity": [],
+    "source": "pixfrog_pcb_led_60.kicad_pcb",
+    "unconnected_items": [],
+    "violations": [
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U25",
+                    "pos": {
+                        "x": 208.208333,
+                        "y": 6.449999
+                    },
+                    "uuid": "02673844-adcf-4f68-a530-f18e962e0085"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C12",
+                    "pos": {
+                        "x": 90.166666,
+                        "y": 10.45
+                    },
+                    "uuid": "034fdc5d-4cca-4144-a1cb-208ea97c552a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C15",
+                    "pos": {
+                        "x": 127.1,
+                        "y": 10.45
+                    },
+                    "uuid": "0b2537bd-61c0-49ca-b28f-53ccab93fce2"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U23",
+                    "pos": {
+                        "x": 191.541666,
+                        "y": 6.449999
+                    },
+                    "uuid": "16c6f120-d74e-4a80-90f8-ba255a8fdf7b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C6",
+                    "pos": {
+                        "x": 40.166666,
+                        "y": 10.45
+                    },
+                    "uuid": "1af0e424-f0ac-49a6-873e-29e4558b9589"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C10",
+                    "pos": {
+                        "x": 73.5,
+                        "y": 10.45
+                    },
+                    "uuid": "1d9d2aec-b9f5-4e48-8903-a42d2adcc7ba"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C25",
+                    "pos": {
+                        "x": 210.433333,
+                        "y": 10.45
+                    },
+                    "uuid": "22143e6d-a9f5-4690-af11-e1aa9eb3bea6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U14",
+                    "pos": {
+                        "x": 108.208333,
+                        "y": 14.45
+                    },
+                    "uuid": "28760086-6317-4575-8aab-62dc4a937020"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U9",
+                    "pos": {
+                        "x": 74.875,
+                        "y": 6.449999
+                    },
+                    "uuid": "2af9ac20-ef2e-4a11-a2c9-846bc19a5919"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U11",
+                    "pos": {
+                        "x": 91.541666,
+                        "y": 6.449999
+                    },
+                    "uuid": "2d7619ed-7fbc-47e8-b9de-2c0dd132e046"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U7",
+                    "pos": {
+                        "x": 58.208333,
+                        "y": 6.449999
+                    },
+                    "uuid": "304af061-6e72-4464-804a-976c51759942"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C28",
+                    "pos": {
+                        "x": 223.5,
+                        "y": 10.45
+                    },
+                    "uuid": "36035421-a701-4710-b4be-7e236d9a744e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C4",
+                    "pos": {
+                        "x": 23.499999,
+                        "y": 10.45
+                    },
+                    "uuid": "46574c53-d4f4-4bec-8304-f0358d4ee2cc"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U1",
+                    "pos": {
+                        "x": 8.208333,
+                        "y": 6.449999
+                    },
+                    "uuid": "46be8d97-ca9e-46d9-b39d-ebe49f93e6e3"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C27",
+                    "pos": {
+                        "x": 227.1,
+                        "y": 10.45
+                    },
+                    "uuid": "47317181-00cf-4dd3-a796-0eea5f26e645"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U27",
+                    "pos": {
+                        "x": 224.875,
+                        "y": 6.449999
+                    },
+                    "uuid": "47923c64-f24a-441a-adaa-acf17bd6cfc2"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U24",
+                    "pos": {
+                        "x": 191.541666,
+                        "y": 14.45
+                    },
+                    "uuid": "47ed3785-4195-494f-a27c-582a3f6e2d76"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U2",
+                    "pos": {
+                        "x": 8.208333,
+                        "y": 14.45
+                    },
+                    "uuid": "48a41c46-71f9-40cc-95d9-bf06a228f223"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C2",
+                    "pos": {
+                        "x": 6.833333,
+                        "y": 10.45
+                    },
+                    "uuid": "4ba1de93-d893-4914-9181-cd1bd0d964ff"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C29",
+                    "pos": {
+                        "x": 243.766666,
+                        "y": 10.45
+                    },
+                    "uuid": "4db000c7-d600-4121-8f6b-b01600c70a1b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U13",
+                    "pos": {
+                        "x": 108.208333,
+                        "y": 6.449999
+                    },
+                    "uuid": "53200654-538d-4935-aace-f13e35191820"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U26",
+                    "pos": {
+                        "x": 208.208333,
+                        "y": 14.45
+                    },
+                    "uuid": "53c1d3dc-d793-4675-999e-02cf92f1f29a"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U20",
+                    "pos": {
+                        "x": 158.208333,
+                        "y": 14.45
+                    },
+                    "uuid": "56ab39c7-515b-4a2e-9f6c-3ce8b778f2f9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C16",
+                    "pos": {
+                        "x": 123.5,
+                        "y": 10.45
+                    },
+                    "uuid": "5bc740df-aad0-423a-a62b-7510978f8c94"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C1",
+                    "pos": {
+                        "x": 10.433333,
+                        "y": 10.45
+                    },
+                    "uuid": "6430cf8e-7063-481e-b335-ebaa28c63b2e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U22",
+                    "pos": {
+                        "x": 174.875,
+                        "y": 14.45
+                    },
+                    "uuid": "6cb14e62-0f68-40c3-b428-93f5b6873d63"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C18",
+                    "pos": {
+                        "x": 140.166666,
+                        "y": 10.45
+                    },
+                    "uuid": "749f6312-949e-48dc-a8b6-63b005d37a2d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U30",
+                    "pos": {
+                        "x": 241.541666,
+                        "y": 14.45
+                    },
+                    "uuid": "79ead4a7-cedb-4f78-ad99-31e036f8787b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C7",
+                    "pos": {
+                        "x": 60.433333,
+                        "y": 10.45
+                    },
+                    "uuid": "85675611-3178-4e29-ba3a-de4c173ff61f"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U18",
+                    "pos": {
+                        "x": 141.541666,
+                        "y": 14.45
+                    },
+                    "uuid": "8890b364-70e7-43de-ad0f-dfa54c5fd158"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C8",
+                    "pos": {
+                        "x": 56.833333,
+                        "y": 10.45
+                    },
+                    "uuid": "89388915-622d-40ce-9e77-6e68ccecee9d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U29",
+                    "pos": {
+                        "x": 241.541666,
+                        "y": 6.449999
+                    },
+                    "uuid": "89754944-1496-41a8-b549-3ea353dffca6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C20",
+                    "pos": {
+                        "x": 156.833333,
+                        "y": 10.45
+                    },
+                    "uuid": "8e91655b-8523-4270-be66-fb5a5d7c5186"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C19",
+                    "pos": {
+                        "x": 160.433333,
+                        "y": 10.45
+                    },
+                    "uuid": "8f757c24-a6b2-4c07-b21e-64baec50ae02"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U3",
+                    "pos": {
+                        "x": 24.874999,
+                        "y": 6.449999
+                    },
+                    "uuid": "91e30ed0-47d5-44b5-aa90-eeb4e3c500e2"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U17",
+                    "pos": {
+                        "x": 141.541666,
+                        "y": 6.449999
+                    },
+                    "uuid": "989dfafd-a18c-418c-811a-6c36eca727c3"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U21",
+                    "pos": {
+                        "x": 174.875,
+                        "y": 6.449999
+                    },
+                    "uuid": "9cc8aeae-95fd-4bec-9c1b-39d513281ff2"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C26",
+                    "pos": {
+                        "x": 206.833333,
+                        "y": 10.45
+                    },
+                    "uuid": "a9885328-840f-4ccd-a0bd-eb695692e07b"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C24",
+                    "pos": {
+                        "x": 190.166666,
+                        "y": 10.45
+                    },
+                    "uuid": "afd138f5-8ca9-4948-8336-35cd1c153ec6"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U19",
+                    "pos": {
+                        "x": 158.208333,
+                        "y": 6.449999
+                    },
+                    "uuid": "b05e6826-001b-49cd-ab0b-eebea590d683"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U15",
+                    "pos": {
+                        "x": 124.875,
+                        "y": 6.449999
+                    },
+                    "uuid": "b0cf277f-67c8-44d6-8c79-2161f209b9b9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C11",
+                    "pos": {
+                        "x": 93.766666,
+                        "y": 10.45
+                    },
+                    "uuid": "b110058c-2d00-420c-96d5-f0365f531a73"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U8",
+                    "pos": {
+                        "x": 58.208333,
+                        "y": 14.45
+                    },
+                    "uuid": "b3a9dc61-141e-4e7c-8482-b6aead1aaef1"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U16",
+                    "pos": {
+                        "x": 124.875,
+                        "y": 14.45
+                    },
+                    "uuid": "b5ede484-98c2-4669-bcc7-99e3181c07e2"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C17",
+                    "pos": {
+                        "x": 143.766666,
+                        "y": 10.45
+                    },
+                    "uuid": "be3307a5-e4b8-4aa8-815b-c1e95a40797c"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C23",
+                    "pos": {
+                        "x": 193.766666,
+                        "y": 10.45
+                    },
+                    "uuid": "bf7a2b0a-8c61-4248-9d65-a06e43b98d31"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C30",
+                    "pos": {
+                        "x": 240.166666,
+                        "y": 10.45
+                    },
+                    "uuid": "c41080c1-0689-4812-812d-f7010ae76549"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U12",
+                    "pos": {
+                        "x": 91.541666,
+                        "y": 14.45
+                    },
+                    "uuid": "c9502384-27c3-40db-a249-251fc7ed02a4"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U6",
+                    "pos": {
+                        "x": 41.541666,
+                        "y": 14.45
+                    },
+                    "uuid": "c95d77ae-ffc0-4697-b764-2d2f3d3416d3"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U10",
+                    "pos": {
+                        "x": 74.875,
+                        "y": 14.45
+                    },
+                    "uuid": "d2147910-9298-49c5-a72a-ef4b81994e4d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U28",
+                    "pos": {
+                        "x": 224.875,
+                        "y": 14.45
+                    },
+                    "uuid": "d3569d46-b100-48ab-ab2d-b12166ef7e9e"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C21",
+                    "pos": {
+                        "x": 177.1,
+                        "y": 10.45
+                    },
+                    "uuid": "d436aed4-669a-4071-b98e-eaca59fa83f7"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U5",
+                    "pos": {
+                        "x": 41.541666,
+                        "y": 6.449999
+                    },
+                    "uuid": "d4ddac89-e31f-4ada-8ecf-c89b97040226"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C14",
+                    "pos": {
+                        "x": 106.833333,
+                        "y": 10.45
+                    },
+                    "uuid": "d97b0a2e-c637-4cd6-aef1-2e6316c09cbd"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C13",
+                    "pos": {
+                        "x": 110.433333,
+                        "y": 10.45
+                    },
+                    "uuid": "f06e409a-6411-42ed-a4e8-a3e8431bdf59"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C22",
+                    "pos": {
+                        "x": 173.5,
+                        "y": 10.45
+                    },
+                    "uuid": "f0f50fed-719e-4ad4-8e73-4c21ea36dc21"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C3",
+                    "pos": {
+                        "x": 27.099999,
+                        "y": 10.45
+                    },
+                    "uuid": "f4c46e3b-fbe8-41a2-aa57-8e7a1f7e472c"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm' ne correspond pas à la copie en librairie 'LED_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte U4",
+                    "pos": {
+                        "x": 24.874999,
+                        "y": 14.45
+                    },
+                    "uuid": "f80e2e48-cfb9-4b33-864e-68b4cdceb260"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C9",
+                    "pos": {
+                        "x": 77.1,
+                        "y": 10.45
+                    },
+                    "uuid": "feaf4562-59b8-4d14-9c20-02eb6baef890"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_0603_1608Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C5",
+                    "pos": {
+                        "x": 43.766666,
+                        "y": 10.45
+                    },
+                    "uuid": "ffec50f1-e9e3-4906-80f1-03f04482540f"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'PinHeader_1x06_P2.54mm_Horizontal_SMD_HXPZ' ne correspond pas à la copie en librairie 'pixfrog_lilypad'",
+            "items": [
+                {
+                    "description": "Empreinte J1",
+                    "pos": {
+                        "x": 6.26,
+                        "y": 10.45
+                    },
+                    "uuid": "be7c269f-13bc-4a59-97fa-442c6cebf1b9"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'PinSocket_1x06_P2.54mm_Horizontal_SMD_HXPM' ne correspond pas à la copie en librairie 'pixfrog_lilypad'",
+            "items": [
+                {
+                    "description": "Empreinte J2",
+                    "pos": {
+                        "x": 238.82,
+                        "y": 10.45
+                    },
+                    "uuid": "c7633604-0bce-4c71-8917-5960035cde7d"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        },
+        {
+            "description": "L’empreinte 'C_1210_3225Metric' ne correspond pas à la copie en librairie 'Capacitor_SMD'",
+            "items": [
+                {
+                    "description": "Empreinte C61",
+                    "pos": {
+                        "x": 10.32,
+                        "y": 10.45
+                    },
+                    "uuid": "ec46d9c6-7879-43fc-a13e-39afe5b82478"
+                }
+            ],
+            "severity": "warning",
+            "type": "lib_footprint_mismatch"
+        }
+    ]
+}

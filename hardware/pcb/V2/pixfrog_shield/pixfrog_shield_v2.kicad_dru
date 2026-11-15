@@ -1,0 +1,14 @@
+(version 1)
+
+# Isolation barrier. The board has ten isolation domains: the logic of the
+# controller (netclass Default) and the isolated side of each port (netclasses
+# ISO_CH1 .. ISO_CH8 and ISO_DMX_IN, set by gen/layout_v2.py). Copper of two
+# domains stays 1 mm apart, on every layer: tracks, vias, pads and zones.
+# Each island floats at the potential of what is plugged on it: an LED bar on a
+# 48 V bus, or a DMX512 console. IPC-2221B asks 0.6 mm for bare conductors up
+# to 100 V (B2) and 0.1 mm inside the board (B1).
+# The closest pads of two domains are pins 2 and 3 of a DC/DC converter: 1.04 mm
+# with the round pads of the project footprint.
+(rule "isolation barrier"
+	(condition "A.NetClass != B.NetClass")
+	(constraint clearance (min 1.0mm)))
