@@ -6,31 +6,33 @@
 // Only GPIOs exposed on P6 are candidates here.
 //
 // ════════════════════════════════════════════════════════════════════════════
-// P6  —  40-pin 2.54 mm header (even = left row, odd = right row)
+// P6  —  40-pin 2.54 mm header, numbered like a Raspberry Pi header:
+// pin 1 = 3V3, pin 2 = 5V, odd pins in one row, even pins in the other.
+// Same numbers as J1 of the pixfrog shield (hardware/pcb/V1/pixfrog_shield).
 // ════════════════════════════════════════════════════════════════════════════
 //
-//   Pin  Left              │  Pin  Right
-//   ──────────────────────────────────────
-//    2   GPIO7  (I2C SDA)  │   1   VCC_5V
-//    4   GPIO8  (I2C SCL)  │   3   GND
-//    6   GPIO23 (LED CH3 CLK) │ 5  GPIO37  (UART0 TXD)
-//    8   GND               │   7   GPIO38  (UART0 RXD)
-//   10   GPIO21 (TFT DC)   │   9   GPIO22  (LED CH3 DATA)
-//   12   —                 │  11   GND
-//   14   GPIO6  (TFT MOSI) │  13   GPIO5   (LED CH2 CLK)
-//   16   —                 │  15   GPIO4   (LED CH2 DATA)
-//   18   —                 │  17   GND
-//   20   GPIO3  (LED CH1 CLK) │ 19  GPIO1  (status LED)
-//   22   GPIO2  (LED CH1 DATA) │ 21  GPIO36 (strapping — keep HIGH)
-//   24   GPIO0  (TFT CLK)  │  23   GPIO32  (LED CH6 DATA)
-//   26   GND               │  25   GPIO25  (LED CH4 CLK)
-//   28   GPIO24 (LED CH4 DATA) │ 27  GND
-//   30   GPIO33 (LED CH6 CLK) │ 29  GPIO54  (LED CH8 CLK)
-//   32   GPIO26 (LED CH5 DATA) │ 31  GND
-//   34   GPIO48 (LED CH7 CLK) │ 33  GPIO46  (LED CH5 CLK)
-//   36   GPIO53 (LED CH8 DATA) │ 35  GPIO27  (TFT RST)
-//   38   GPIO47 (LED CH7 DATA) │ 37  GPIO45  (TFT backlight)
-//   40   GND               │  39   —
+//   Pin  Odd row                 │  Pin  Even row
+//   ─────────────────────────────────────────────────────────
+//    1   3V3                     │   2   5V
+//    3   GPIO7  (I2C SDA)        │   4   5V
+//    5   GPIO8  (I2C SCL)        │   6   GND
+//    7   GPIO23 (LED CH3 CLK)    │   8   GPIO37 (UART0 TXD)
+//    9   GND                     │  10   GPIO38 (UART0 RXD)
+//   11   GPIO21 (TFT DC)         │  12   GPIO22 (LED CH3 DATA)
+//   13   GPIO20 (TFT CS)         │  14   GND
+//   15   GPIO6  (TFT MOSI)       │  16   GPIO5  (LED CH2 CLK)
+//   17   3V3                     │  18   GPIO4  (LED CH2 DATA)
+//   19   GPIO3  (LED CH1 CLK)    │  20   GND
+//   21   GPIO2  (LED CH1 DATA)   │  22   GPIO1  (status LED)
+//   23   GPIO0  (TFT CLK)        │  24   GPIO36 (TFT backlight; strapping — keep HIGH at reset)
+//   25   GND                     │  26   GPIO32 (LED CH6 DATA)
+//   27   GPIO24 (LED CH4 DATA)   │  28   GPIO25 (LED CH4 CLK)
+//   29   GPIO33 (LED CH6 CLK)    │  30   GND
+//   31   GPIO26 (LED CH5 DATA)   │  32   GPIO54 (LED CH8 CLK)
+//   33   GPIO48 (LED CH7 CLK)    │  34   GND
+//   35   GPIO53 (LED CH8 DATA)   │  36   GPIO46 (LED CH5 CLK)
+//   37   GPIO47 (LED CH7 DATA)   │  38   GPIO27 (TFT RST)
+//   39   GND                     │  40   GPIO45 (microSD supply switch — nothing else)
 //
 // ════════════════════════════════════════════════════════════════════════════
 // On-board peripheral  →  GPIO usage
@@ -49,7 +51,7 @@
 //  I2C shared bus (OLED SSD1306 + seesaw encoder)
 //    SDA : GPIO7    SCL : GPIO8
 //
-//  SPI display (ST7789V / ILI9341) — on the shield's J13 break-out header
+//  SPI display (NV3007 / ST7789V / ILI9341) — on the shield's J13 connector
 //    CLK  : GPIO0    MOSI : GPIO6
 //    CS   : GPIO20   DC   : GPIO21
 //    RST  : GPIO27
@@ -157,10 +159,12 @@ constexpr uint8_t kEncoderI2cAddr = 0x36;  // Adafruit seesaw 4991 default
 // SPI display — ST7789V or ILI9341
 // ────────────────────────────────────────────────────────────────────────────
 //
-// Routed to the shield's J13 break-out header. The ES8311 codec I2S pins
+// Routed to the shield's J13 connector. The ES8311 codec I2S pins
 // (GPIO9-13) the display used to share are NOT exposed on J13, so the SPI
 // display moved to the free, 3.3 V-direct, non-strapping GPIOs available
-// there: 0/6/20/21/27. J13 also exposes GPIO36 (now the backlight, below) and
+// there: 0/6/20/21/27. J13 also carries GPIO36 (now the backlight, below).
+// Shield V1.1, JST-XH 8: 1 GND, 2 3V3, 3 SCL=0, 4 SDA=6, 5 RES=27, 6 DC=21,
+// 7 CS=20, 8 BL=36 (pull-up on the board). The V1.0 header also exposed
 // GPIO45, which is NOT free: it gates the microSD supply (see kSdPowerGpio).
 // SPI2 (HSPI) is used; every signal is routed through the GPIO matrix so any
 // free GPIO is valid.
