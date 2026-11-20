@@ -12,7 +12,9 @@ Générateurs (`common/gen/`) :
   de l'entrée reprises de `in_routes_60.json` : la carte sort routée ;
 - `route_pcb_led.py` : Freerouting, seulement si `in_routes_60.json` est supprimé pour refaire D0 / B0 ;
 - `attach_models.py` puis `fix_models_pcb_led.py` : modèles 3D ;
-- `fab_pcb_led.py pcb_led_60/pixfrog_pcb_led_60.kicad_pcb pcb_led_60/fab` : fabrication.
+- `fab_pcb_led.py pcb_led_60/pixfrog_pcb_led_60.kicad_pcb pcb_led_60/fab` : fabrication ;
+- `panel_pcb_led.py pcb_led_60/pixfrog_pcb_led_60.kicad_pcb 4` : panneau de production JLCPCB, 4 × (A, B, B, C),
+  avec ses fichiers (voir « Panneau de production » dans le README du dossier parent).
 
 ## Choix de conception
 
