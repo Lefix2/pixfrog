@@ -5883,9 +5883,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "029027ac-cd0a-4fd6-a178-fc562daffe3a")
 		(property "Reference" "TP5"
@@ -6097,6 +6097,17 @@
 			)
 		)
 		(property "LCSC" "C2040"
+			(at 66.04 86.36 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "270"
 			(at 66.04 86.36 0)
 			(hide yes)
 			(show_name no)
@@ -7694,9 +7705,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "341b3dd1-223c-40ba-9fbf-9c718baeb4e1")
 		(property "Reference" "TP9"
@@ -7709,7 +7720,7 @@
 				)
 			)
 		)
-		(property "Value" "SWDIO"
+		(property "Value" "DIO"
 			(at 215.9 179.07 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8029,9 +8040,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "47e3f075-e43b-4f2f-aa1b-112134062995")
 		(property "Reference" "TP10"
@@ -8901,9 +8912,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "70f96b8a-4996-4c9c-a04f-a0d57adfbe8b")
 		(property "Reference" "TP8"
@@ -8916,7 +8927,7 @@
 				)
 			)
 		)
-		(property "Value" "SWCLK"
+		(property "Value" "CLK"
 			(at 215.9 167.64 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10475,9 +10486,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "93a35de1-e367-4cd4-a28e-1a4e38694cd5")
 		(property "Reference" "TP1"
@@ -10490,7 +10501,7 @@
 				)
 			)
 		)
-		(property "Value" "DBG_RX"
+		(property "Value" "RX"
 			(at 252.73 167.64 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10872,9 +10883,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "9ed54707-1785-49a5-9916-fdbb868de28d")
 		(property "Reference" "TP6"
@@ -10887,7 +10898,7 @@
 				)
 			)
 		)
-		(property "Value" "DBG_TX"
+		(property "Value" "TX"
 			(at 234.95 179.07 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11524,6 +11535,17 @@
 			)
 		)
 		(property "LCSC" "C2687116"
+			(at 157.48 177.8 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "90"
 			(at 157.48 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -13897,9 +13919,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "f2fdf3be-3143-437b-81c8-d7f441bd0f0e")
 		(property "Reference" "TP4"

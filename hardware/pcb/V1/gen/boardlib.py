@@ -52,10 +52,12 @@ def strip(src, netlist, dst, keep_tracks=False):
 class Board:
     """Pass 2: the stripped board plus the netlist."""
 
-    def __init__(self, path, netlist, sheetfile):
+    def __init__(self, path, netlist, sheetfile, libdirs=()):
+        """libdirs: folders that hold footprint libraries of the project (name.pretty), looked up before KiCad's own."""
         self.b = pcbnew.LoadBoard(path)
         self.comps, self.pin_net = read_netlist(netlist)
         self.sheetfile = sheetfile
+        self.libdirs = tuple(libdirs) + (KSHARE,)
         self.io = pcbnew.PCB_IO_KICAD_SEXPR()
         self.fp = {f.GetReference(): f for f in self.b.GetFootprints()}
         for name in sorted(set(self.pin_net.values())):
@@ -77,7 +79,8 @@ class Board:
         fp = self.fp.get(ref)
         if fp is None:
             lib, name = c['footprint'].split(':')
-            fp = self.io.FootprintLoad(os.path.join(KSHARE, lib + '.pretty'), name)
+            where = next((d for d in self.libdirs if os.path.isdir(os.path.join(d, lib + '.pretty'))), KSHARE)
+            fp = self.io.FootprintLoad(os.path.join(where, lib + '.pretty'), name)
             if fp is None: raise SystemExit('footprint not found: ' + c['footprint'])
             fp.SetFPID(pcbnew.LIB_ID(lib, name))
             self.b.Add(fp)

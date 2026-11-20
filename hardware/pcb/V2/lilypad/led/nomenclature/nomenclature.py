@@ -30,10 +30,10 @@ NOTE = {
     "R55": "pont de contre-reaction 24 V (bas)",
     "R56": "VCCX a la masse : 24 V seulement",
     "R57": "VCCX sur 5V_BUF : 12 V et 5 V",
-    "C61": "blindage vers profile : X7R 630 V mini, terminaison souple. KEMET C1206X223KDRACTU (1 kV, terminaison souple) : 26 en stock JLCPCB le 2026-11-11, soit 6 cartes. Repli si rupture : C107202 (YAGEO CC1206KKX7RZBB223, 630 V, terminaison standard)",
+    "C61": "blindage vers profile : X7R 630 V mini. YAGEO CC1206KKX7RZBB223 (630 V, terminaison standard), retenu le 2026-11-15. Une terminaison souple serait mieux ici : KEMET C1206X223KDRACTU (C2170849, 1 kV), 26 en stock JLCPCB ce jour-la, soit 6 cartes",
     "R68": "fuite blindage vers profile, 2 x 510k en serie : 1206, 200 V mini chacun. YAGEO RC1206FR-07510KL",
     "C2": "option RC masse-blindage", "R3": "option RC masse-blindage",
-    "U12": "19 en stock JLCPCB le 2026-11-11. Meme boitier et meme brochage : 74HCT2G17GW-Q100H (C547569, entrees a hysteresis, 75 en stock)",
+    "U12": "entrees a hysteresis ; retenu le 2026-11-15 (71 en stock JLCPCB). Meme boitier et meme brochage : 74HCT2G34GW-Q100H (C547575), 19 en stock ce jour-la",
     "D11": "TVS RS-485 : non monte (le THVD2450 tient +/-70 V, un SM712 de 13 V annulerait cette tenue)",
     "C55": "option : second condensateur de tete", "C56": "option : amortisseur du noeud SW", "R62": "option : amortisseur du noeud SW",
     "R49": "option : PFM a la masse (FPWM)",
@@ -103,7 +103,9 @@ with open(os.path.join(HERE, "nomenclature_variantes.csv"), "w", newline="", enc
             w.writerow([" ".join(refs), val, fp, lcsc if lcsc else "a choisir"] + [len(d[v]) if v in d else "" for v in VARIANTS] + [" / ".join(notes)])
     w.writerow(["Non montes dans les trois variantes (empreintes d'option)"])
     for ref, val, fp, lcsc in never: w.writerow([ref, val, fp, lcsc, "", "", "", NOTE.get(ref, "")])
-    w.writerow(["Sans composant (rien a acheter) : " + " ".join(r["Reference"] for r in rows if nopart(r))])
+    # depuis le 2026-11-15 ces symboles sont « exclus de la nomenclature » dans le schema : kicad-cli ne les sort plus
+    w.writerow(["Sans composant (rien a acheter) : " + (" ".join(r["Reference"] for r in rows if nopart(r))
+                                                        or "le trou H1, les bouts de carte J1 et J3, les pastilles de test TP1 a TP10 (exclus de la nomenclature dans le schema)")])
 print("non montes partout :", " ".join(r[0] for r in never))
-print("sans composant     :", " ".join(r["Reference"] for r in rows if nopart(r)))
+print("sans composant     :", " ".join(r["Reference"] for r in rows if nopart(r)) or "(exclus de la nomenclature dans le schema)")
 print("ecrit dans", HERE)
