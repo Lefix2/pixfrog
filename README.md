@@ -64,6 +64,13 @@ Also [online](https://lefix2.github.io/pixfrog/docs-en.html). To contribute, sta
 | ![The rack, open](docs/img/rack-open.jpg) | **Rack.** The controller, in 1U: the dev-kit under [its shield](hardware/pcb/V1/pixfrog_shield/README.md), which brings the bus to 5 V, in [a case](hardware/meca/pixfrog_rack/README.md) with eight XLR, a screen and a knob |
 | ![The satellite](docs/img/satellite-box.jpg) | **Satellite.** The far end of a long cable: [a box](hardware/meca/pixfrog_satellite/README.md) that makes the signal clean again and feeds the strip on the spot, 12 V and 200 W |
 
+**In development: LED bars** on a 48 V line, driven over RS-485. The boards are drawn, none is
+built: [the card of a bar](hardware/pcb/V2/lilypad/led/README.md),
+[its LED strips](hardware/pcb/V2/led_strip/README.md),
+[the card of the supply](hardware/pcb/V2/lilypad/pwr/README.md) and
+[the shield](hardware/pcb/V2/pixfrog_shield/README.md) that drives them. The reasons are in
+[Long runs](docs/LONG_RUNS.md).
+
 Outputs leave on XLR, in the order of DMX512: 1 ground, 2 DATA, 3 CLOCK, and 4 the supply on
 XLR4.
 

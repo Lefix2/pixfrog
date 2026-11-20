@@ -79,6 +79,7 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 | `tools/demo`, `.github/pages` | the online demo, the site |
 | `hardware/meca/` | the cases, Fusion 360: the rack, the satellite |
 | `hardware/pcb/V1/` | the boards of the rack (`pixfrog_shield`) and of the satellite, KiCad 10 |
+| `hardware/pcb/V2/` | in development: LED bars on 48 V and RS-485. `lilypad/led`, the card of a bar, `lilypad/pwr`, the card of the supply, `led_strip`, the strips, `pixfrog_shield`, the shield that drives them |
 
 | Document | |
 |---|---|
