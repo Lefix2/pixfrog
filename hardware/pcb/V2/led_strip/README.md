@@ -38,6 +38,46 @@ chaînage IN/OUT.
 - Plan GND (dos, à 1,2 mm de chaque grand bord) : 5,8 mm au plus étroit, 17 mm en médiane, 8 mΩ.
 - Consommation ≤ 15 mA par LED : 0,9 A par carte 120, 0,45 A par carte 60.
 
+## Panneau de production (JLCPCB)
+
+Une barre d'un mètre prend quatre cartes identiques, qui ne diffèrent que par les connecteurs montés :
+
+| Variante | Place dans la barre | Montés | Non monté |
+|---|---|---|---|
+| A | première carte | OUT (J2), FEED (J3) | IN (J1) |
+| B | les deux du milieu | IN (J1), OUT (J2) | FEED (J3) |
+| C | dernière carte | IN (J1) | OUT (J2), FEED (J3) |
+
+`common/gen/panel_pcb_led.py <carte> [X]` (python de KiCad) fabrique un panneau de X jeux (A, B, B, C), 4 par défaut,
+et l'écrit avec ses fichiers de production dans `<projet>/fab/panel_<X>xABBC/` (non versionné) : le panneau
+`.kicad_pcb`, l'archive des gerbers, la nomenclature et les positions. Ces fichiers sortent du code du plugin
+Fabrication Toolkit, avec les réglages du projet : même format et mêmes rotations que l'export d'une carte seule.
+La carte du projet est seulement lue.
+
+- Cartes empilées sur leur grand côté, sans espace, séparées au V-cut ; deux rails de 5 mm en haut et en bas, avec
+  quatre trous d'outillage de 2 mm et trois mires de 1 mm sur chaque face. Les petits bords, où dépassent IN et OUT,
+  restent libres.
+- JLCPCB ne lit les V-cuts que dans le gerber de contour. Dans le panneau `.kicad_pcb`, les traits sont sur la couche
+  User.1 et Edge.Cuts ne porte que le rectangle extérieur : le DRC et la vue 3D restent valables. L'outil les trace
+  dans le gerber de contour avec la même ouverture que le contour, et la mention « V-CUT » à droite de chaque trait.
+  Un export refait depuis KiCad avec le plugin (option « User.1 », écrite dans le fichier d'options posé à côté du
+  panneau) les y met aussi, mais comme de simples graphismes : l'archive à envoyer est celle de l'outil.
+- Repères `<repère>_<carte>` (`J2_01`… `J2_16`), carte 01 du côté du rail qui porte la légende ; un connecteur non
+  monté est marqué « ne pas monter » et absent de la nomenclature et des positions. Sa pâte à braser est gardée,
+  sauf avec `--no-paste-dnp`.
+- 4 jeux : 16 cartes, 249,75 × 344,4 mm ; 2 jeux : 8 cartes, 249,75 × 177,2 mm. JLCPCB publie 250 × 250 mm au plus
+  pour un panneau assemblé (475 × 475 mm pour le V-cut seul) : le panneau de 4 jeux est à faire confirmer avant commande.
+- Tolérance de contour d'un bord au V-cut chez JLCPCB : ± 0,4 mm, contre ± 0,2 mm pour un bord fraisé. Les deux grands
+  bords de chaque carte sont des bords de V-cut.
+- Commande : « Panel by Customer », assemblage Standard sur les deux faces, nomenclature et positions données pour
+  le panneau entier (ne pas les faire répéter par JLCPCB), avec une remarque disant que la population diffère d'une
+  carte à l'autre.
+
+L'outil contrôle chaque sortie : toute position du panneau est celle de la carte seule décalée du pas des cartes, et
+la nomenclature liste exactement les mêmes pièces. Contrôlé le 2026-11-15 sur la 120 en 4 jeux : DRC du panneau
+0 erreur, 0 liaison manquante ; 1964 poses (16 × 124 moins 20 connecteurs) ; cuivre, pâte et perçages égaux à 16 fois
+ceux de la carte seule. Rien n'est commandé.
+
 ## Historique
 
 Projets développés dans une copie de travail Windows (`Documents/dev/pixfrog/lilypad/`) puis déplacés ici
