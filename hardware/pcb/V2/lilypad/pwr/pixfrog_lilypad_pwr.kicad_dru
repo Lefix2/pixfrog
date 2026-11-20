@@ -1,0 +1,26 @@
+(version 1)
+
+# 48 V isolation, as on the LED line card. The SMBJ54A clamps surges at about
+# 87 V, so the IPC-2221B row is 51-100 V. All outer copper is under solder
+# mask: 0.3 mm everywhere, 2.3 times the IPC-2221B value for coated conductors
+# (B4, 0.13 mm). Inner layers 0.3 mm (B1 asks 0.1 mm).
+# The same 0.3 mm is the clearance of the net classes PWR_48V (48V_IN, 48V_A,
+# 48V_SNS, 48V_PROT, VLOGIC, VLOGIC_IN) and HV (gate drive, switch and boot
+# nodes that swing to 48 V).
+(rule "48V outer and inner layers"
+	(condition "A.hasNetclass('PWR_48V') || A.hasNetclass('HV') || B.hasNetclass('PWR_48V') || B.hasNetclass('HV')")
+	(constraint clearance (min 0.3mm)))
+
+# Between the pins of these parts the package pitch sets the gap, and the
+# maker rates the part for it. The exception holds only where both items
+# touch the part's courtyard.
+(rule "48V fine-pitch pins"
+	(condition "(A.hasNetclass('PWR_48V') || A.hasNetclass('HV') || B.hasNetclass('PWR_48V') || B.hasNetclass('HV')) && ((A.intersectsCourtyard('U1') && B.intersectsCourtyard('U1')) || (A.intersectsCourtyard('U2') && B.intersectsCourtyard('U2')) || (A.intersectsCourtyard('U3') && B.intersectsCourtyard('U3')) || (A.intersectsCourtyard('Q1') && B.intersectsCourtyard('Q1')))")
+	(constraint clearance (min 0.15mm)))
+
+# Earth. The net class EARTH holds the protective earth (CHASSIS: the four
+# screws, J1 pin 3) and the two cable shields. The 0 V of the card and the 48 V
+# are isolated from it: 1 mm to any copper that is not earth, on every layer.
+(rule "earth and cable shields"
+	(condition "(A.hasNetclass('EARTH') && !B.hasNetclass('EARTH')) || (!A.hasNetclass('EARTH') && B.hasNetclass('EARTH'))")
+	(constraint clearance (min 1.0mm)))

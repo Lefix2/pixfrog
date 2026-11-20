@@ -55,8 +55,10 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
 | `hardware/pcb/V1/pixfrog_shield/`     | pixfrog_rack *board*: KiCad shield, 74HCT245 5V buffers, TVS, JST outputs (see its README) |
 | `hardware/meca/pixfrog_rack/`       | pixfrog_rack *meca*: Fusion 360 1U enclosure (chassis, UI holder, PSU, XLR) |
 | `hardware/pcb/V1/pixfrog_satellite/`  | pixfrog_satellite *board*: KiCad repeater for the far end of a long run, Schmitt buffer + power injection (*meca*: WIP) |
-| `hardware/pcb/V2/lilypad_led/`  | V2 LED bar, line card: KiCad board at the bottom of the bar's profile (RP2040, RS-485, 48 V to strip voltage buck); see its README |
+| `hardware/pcb/V2/lilypad/led/`  | V2 LED bar, line card: KiCad board at the bottom of the bar's profile (RP2040, RS-485, 48 V to strip voltage buck); see its README |
 | `hardware/pcb/V2/led_strip/`    | V2 LED bar, WS2815B strip boards, 60 and 120 px/m, with their generators |
+| `hardware/pcb/V2/lilypad/pwr/`  | V2 line supply card: LM5069 breaker (8 A) between the 48 V supply and the bars, RS-485 repeater; board placed and routed by its `gen/` scripts; see its README |
+| `hardware/pcb/V2/lilypad/`      | What the lilypad cards share: `lib/` (KiCad symbols and footprints), `core/` (logic supply + RP2040 block, placed and routed once); see its README |
 | `hardware/pcb/V2/pixfrog_shield/` | Shield V2 study: eight isolated outputs, TTL or RS-485, isolated DMX512 input; board placed and routed by its `gen/` scripts |
 | `docs/img/frog-anim.svg`       | Animated logo: source for web + baked splash            |
 

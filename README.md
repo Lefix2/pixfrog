@@ -182,10 +182,16 @@ The designs live under `hardware/`: boards in `hardware/pcb/` (`V1/` for the two
 
 **V2, in development** — LED bars on a 48 V bus, driven over RS-485:
 
-- *board* — **[lilypad LED](hardware/pcb/V2/lilypad_led/README.md)**: the line card of one
+- *board* — **[lilypad LED](hardware/pcb/V2/lilypad/led/README.md)**: the line card of one
   bar, rev A1 (RP2040, two RS-485 transceivers, 48 V to 12 V buck).
 - *board* — **[LED strip](hardware/pcb/V2/led_strip/README.md)**: the WS2815B boards of the
   bar, 60 and 120 px/m, four per metre.
+- *board* — **[lilypad PWR](hardware/pcb/V2/lilypad/pwr/README.md)**: the card fitted with
+  the 48 V supply of a line (8 A electronic breaker, RS-485 repeater, voltage and current
+  measurement); 100 × 40 mm four-layer board placed and routed, screw terminals on three
+  edges, nothing built. Both lilypad cards share
+  one KiCad library and one placed-and-routed core block, see
+  [lilypad](hardware/pcb/V2/lilypad/README.md).
 - *board* — **[shield V2](hardware/pcb/V2/pixfrog_shield/README.md)**: study of the
   controller shield for the bars, eight isolated outputs (TTL or RS-485, chosen per
   output) and an isolated DMX512 input; four-layer board placed and routed, nothing built.
