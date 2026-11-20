@@ -225,6 +225,18 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "90"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "14633a06-40c3-4d52-9c17-3ac40afc48c8")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(property ki_fp_filters "SOT?23?5*")
 		(path "/342fc297-0bd0-4c26-a0be-f05936d24afc/16f80036-124f-4125-b8f1-5d6ee62e58d8")
 		(sheetname "/C/")
@@ -1094,6 +1106,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -1580,6 +1593,18 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ec547c75-df72-4c14-8249-726bbba585af")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(property ki_fp_filters "CP_*")
 		(path "/d7e4ba28-3e55-4d28-91c8-0a7449dd72a2/16ee8e33-1a7c-4555-a56d-5aacd018aa86")
 		(sheetname "/F/")
@@ -2032,6 +2057,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -6181,6 +6207,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -7730,6 +7757,18 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "270"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d3f7c8c0-3540-44c5-adde-4b2072c2dbfe")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(property ki_fp_filters "HSOP*1EP*3.9x4.9*P1.27mm*")
 		(path "/342fc297-0bd0-4c26-a0be-f05936d24afc/f82d8f4d-ea00-44d0-b523-94013666b03d")
 		(sheetname "/C/")
@@ -8428,6 +8467,18 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "270"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "638833f1-c2a8-4c77-bbc8-9f185fa568ff")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(property ki_fp_filters "TDSON*")
 		(path "/d7e4ba28-3e55-4d28-91c8-0a7449dd72a2/da7fadf9-faba-4a59-9af7-579c8a8072bb")
 		(sheetname "/F/")
@@ -8836,6 +8887,18 @@
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "5c81c0a1-d1e7-4f5c-8c98-f2fdf6dffd88")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9a7f7e67-8553-4458-a89b-1925abf59436")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10130,7 +10193,7 @@
 				(pins "1" "2" "3" "4" "5" "6")
 			)
 		)
-		(attr through_hole)
+		(attr through_hole exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 11 -3.7)
@@ -11439,6 +11502,18 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "90"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a57d1062-0879-48e1-a78d-7a855352a815")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
 		(property ki_fp_filters "SOT?23*")
 		(path "/e3b454f7-8900-4f62-a24b-56369cf9a539/a8a783aa-41d5-487d-a754-73b3c0c3423e")
 		(sheetname "/D/")
@@ -12383,6 +12458,18 @@
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "0fe2003e-0196-4ca1-a626-dcc0f6d153b3")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "270"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c4131984-59ad-45cc-8339-c0624dc6128f")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -13393,6 +13480,18 @@
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "aa4a2079-5069-4a22-b782-60971a339ae2")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "270"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d314778c-e77e-4a32-b828-ff9a4021860e")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -15454,6 +15553,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -15735,6 +15835,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -16529,6 +16630,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -16638,7 +16740,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2170849"
+		(property "LCSC" "C107202"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -16650,7 +16752,7 @@
 				)
 			)
 		)
-		(property "POP" "shield to bar HF bond, left screw: X7R 630 V min., flexible (soft) termination, at least 3 mm from the H4 screw head"
+		(property "POP" "shield to bar HF bond, left screw: X7R 630 V min., at least 3 mm from the H4 screw head. Fitted: YAGEO CC1206KKX7RZBB223, standard termination; a flexible (soft) termination is better here (KEMET C1206X223KDRACTU, C2170849: 26 in stock at JLCPCB on 2026-11-15)"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17270,6 +17372,7 @@
 				(pins)
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -19162,7 +19265,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2170849"
+		(property "LCSC" "C107202"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -19174,7 +19277,7 @@
 				)
 			)
 		)
-		(property "POP" "shield to bar HF bond, left screw: X7R 630 V min., flexible (soft) termination, at least 3 mm from the H4 screw head"
+		(property "POP" "shield to bar HF bond, left screw: X7R 630 V min., at least 3 mm from the H4 screw head. Fitted: YAGEO CC1206KKX7RZBB223, standard termination; a flexible (soft) termination is better here (KEMET C1206X223KDRACTU, C2170849: 26 in stock at JLCPCB on 2026-11-15)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -20086,7 +20189,7 @@
 				(pins "1" "2" "3" "4" "5" "6")
 			)
 		)
-		(attr through_hole)
+		(attr through_hole exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -13.25 -3.5)
@@ -22774,6 +22877,18 @@
 			(layer "F.SilkS")
 			(hide yes)
 			(uuid "4ba6e359-0a66-4779-afb4-3960328db91e")
+			(effects
+				(font
+					(size 1.27 1.27)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "270"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "44a7dd95-ad52-4df0-b656-73674e3b5d44")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -26418,6 +26533,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -26480,7 +26596,7 @@
 				)
 			)
 		)
-		(property "Value" "74HCT2G34GW-Q100H"
+		(property "Value" "74HCT2G17GW-Q100H"
 			(at 0 1.8 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -26492,7 +26608,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/74HC_HCT2G34.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GW-Q100H_C547569.pdf"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -26503,7 +26619,7 @@
 				)
 			)
 		)
-		(property "Description" "Dual buffer, TTL inputs (3V3 -> 5V level shift), Nexperia 74HCT2G34"
+		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17; same package and pins as the 74HCT2G34 first drawn"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -26526,7 +26642,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C547575"
+		(property "LCSC" "C547569"
 			(at 0 0 180)
 			(unlocked yes)
 			(layer "F.Fab")
@@ -26535,6 +26651,18 @@
 			(effects
 				(font
 					(size 1 1)
+					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "90"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "aaf402f8-43e0-4e9d-94e2-c2f86c10c2c2")
+			(effects
+				(font
+					(size 1.27 1.27)
 					(thickness 0.15)
 				)
 			)
@@ -26908,6 +27036,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -31033,6 +31162,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)
@@ -32023,14 +32153,14 @@
 				)
 			)
 		)
-		(property ki_fp_filters "Connector*:*_1x??_*")
+		(property ki_fp_filters "Connector*:*_1x??-1MP*")
 		(path "/120a0e26-7c7f-4782-80b1-ad90a544eb21/8e36b8ba-dfbb-4329-91b0-3bb456b0e4db")
 		(sheetname "/G/")
 		(sheetfile "G_strip_out.kicad_sch")
 		(units
 			(unit
 				(name "A")
-				(pins "1" "2" "3" "4" "5" "6")
+				(pins "1" "2" "3" "4" "5" "6" "MP")
 			)
 		)
 		(attr smd)
@@ -32478,6 +32608,8 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.166667)
 			(net "GND")
+			(pinfunction "MountPin_MP")
+			(pintype "passive")
 			(zone_connect 2)
 			(uuid "2c3b3d7b-7475-4cb7-ab19-9b0d478c8b7f")
 		)
@@ -32487,6 +32619,8 @@
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.166667)
 			(net "GND")
+			(pinfunction "MountPin_MP")
+			(pintype "passive")
 			(zone_connect 2)
 			(uuid "8d6c28c5-3a6c-4340-a633-eab915be76fd")
 		)
@@ -33262,7 +33396,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2170849"
+		(property "LCSC" "C107202"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -33274,7 +33408,7 @@
 				)
 			)
 		)
-		(property "POP" "shield to bar HF bond, right screw: X7R 630 V min., flexible (soft) termination, at least 3 mm from the H5 screw head"
+		(property "POP" "shield to bar HF bond, right screw: X7R 630 V min., at least 3 mm from the H5 screw head. Fitted: YAGEO CC1206KKX7RZBB223, standard termination; a flexible (soft) termination is better here (KEMET C1206X223KDRACTU, C2170849: 26 in stock at JLCPCB on 2026-11-15)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -33841,7 +33975,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C2170849"
+		(property "LCSC" "C107202"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -33853,7 +33987,7 @@
 				)
 			)
 		)
-		(property "POP" "shield to bar HF bond, right screw: X7R 630 V min., flexible (soft) termination, at least 3 mm from the H5 screw head"
+		(property "POP" "shield to bar HF bond, right screw: X7R 630 V min., at least 3 mm from the H5 screw head. Fitted: YAGEO CC1206KKX7RZBB223, standard termination; a flexible (soft) termination is better here (KEMET C1206X223KDRACTU, C2170849: 26 in stock at JLCPCB on 2026-11-15)"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -34711,6 +34845,7 @@
 				(pins "1")
 			)
 		)
+		(attr exclude_from_pos_files exclude_from_bom)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_circle
 			(center 0 0)

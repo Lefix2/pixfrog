@@ -29,7 +29,7 @@ C44 C58;4.7uF 16V;C_0603_1608Metric;C19666;2;2;2;
 C50;22uF 100V;CP_Elec_6.3x7.7;C46550391;1;1;1;
 C51 C52 C53 C54;10uF 50V;C_1210_3225Metric;C7472976;4;4;4;
 C57;1uF 50V;C_0805_2012Metric;C28323;1;1;1;
-C61 C62 C63 C64;22nF 630V X7R;C_1206_3216Metric;C2170849;4;4;4;blindage vers profile : X7R 630 V mini, terminaison souple. KEMET C1206X223KDRACTU (1 kV, terminaison souple) : 26 en stock JLCPCB le 2026-11-11, soit 6 cartes. Repli si rupture : C107202 (YAGEO CC1206KKX7RZBB223, 630 V, terminaison standard)
+C61 C62 C63 C64;22nF 630V X7R;C_1206_3216Metric;C107202;4;4;4;blindage vers profile : X7R 630 V mini. YAGEO CC1206KKX7RZBB223 (630 V, terminaison standard), retenu le 2026-11-15. Une terminaison souple serait mieux ici : KEMET C1206X223KDRACTU (C2170849, 1 kV), 26 en stock JLCPCB ce jour-la, soit 6 cartes
 D1;SMBJ54A;D_SMB;C2891330;1;1;1;
 D2;M7;D_SMA;C95872;1;1;1;
 D3;KT-0603YG;LED_0603_1608Metric;C2289;1;1;1;
@@ -75,7 +75,7 @@ U8;THVD2450DR (UP);SOIC-8_3.9x4.9mm_P1.27mm;C2672621;1;1;1;
 U9;THVD2450DR (DOWN);SOIC-8_3.9x4.9mm_P1.27mm;C2672621;1;1;1;
 U10;LM5148RGYR;LM5148_RGY_VQFN-24-1EP_3.5x5.5mm_P0.5mm_EP2.05x3.1mm;C7470701;1;1;1;
 U11;TPS70950DBVR;SOT-23-5;C96028;1;1;1;
-U12;74HCT2G34GW-Q100H;SOT-363_SC-70-6;C547575;1;1;1;19 en stock JLCPCB le 2026-11-11. Meme boitier et meme brochage : 74HCT2G17GW-Q100H (C547569, entrees a hysteresis, 75 en stock)
+U12;74HCT2G17GW-Q100H;SOT-363_SC-70-6;C547569;1;1;1;"entrees a hysteresis ; retenu le 2026-11-15 (71 en stock JLCPCB). Meme boitier et meme brochage : 74HCT2G34GW-Q100H (C547575), 19 en stock ce jour-la"
 Y1;12MHz X322512MSB4SI;Crystal_SMD_3225-4Pin_3.2x2.5mm;C9002;1;1;1;
 Non montes dans les trois variantes (empreintes d'option)
 C2;10nF 1kV;C_1206_3216Metric;C77498;;;;option RC masse-blindage
@@ -86,4 +86,4 @@ D12;SM712;SOT-23;C7420375;;;;TVS RS-485 : non monte (le THVD2450 tient +/-70 V, 
 R3;1M;R_1206_3216Metric;C17927;;;;option RC masse-blindage
 R49;0R;R_0603_1608Metric;C21189;;;;option : PFM a la masse (FPWM)
 R62;2.2R;R_0805_2012Metric;C2933402;;;;option : amortisseur du noeud SW
-Sans composant (rien a acheter) : H1 J1 J3 TP1 TP2 TP3 TP4 TP5 TP6 TP7 TP8 TP9 TP10
+Sans composant (rien a acheter) : le trou H1, les bouts de carte J1 et J3, les pastilles de test TP1 a TP10 (exclus de la nomenclature dans le schema)

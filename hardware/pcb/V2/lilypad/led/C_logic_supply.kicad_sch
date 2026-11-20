@@ -2666,6 +2666,17 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "90"
+			(at 334.01 46.99 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(pin "4"
 			(uuid "41ff8502-167a-4cea-a3f0-395a154bace1")
 		)
@@ -5468,9 +5479,9 @@
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
-		(in_pos_files yes)
+		(in_pos_files no)
 		(dnp no)
 		(uuid "dc684039-877c-467f-a953-e1ae59594def")
 		(property "Reference" "TP7"
@@ -5483,7 +5494,7 @@
 				)
 			)
 		)
-		(property "Value" "+3V3"
+		(property "Value" "3V3"
 			(at 300.99 54.61 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5847,6 +5858,17 @@
 			)
 		)
 		(property "LCSC" "C477928"
+			(at 152.4 52.07 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "270"
 			(at 152.4 52.07 0)
 			(hide yes)
 			(show_name no)
