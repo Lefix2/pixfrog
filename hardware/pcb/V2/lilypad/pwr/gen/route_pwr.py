@@ -26,7 +26,7 @@ import numpy as np
 import pcbnew
 from boardlib import Board, V2, mm, NM
 import core_block
-from gridroute4 import Router, d_rect, d_seg, d_disc
+from gridroute4 import Router, d_rect, d_seg, d_disc, drop_stubs
 from geom_pwr import *
 
 src, netlist, out = sys.argv[1:4]
@@ -273,24 +273,7 @@ bad += sum(run('RS-485 and 3.3 V', [(n, 'net') for n in todo if cls(n) == 'RS485
 rest = [n for n in todo if cls(n) not in ('PWR_48V', 'HV', 'RS485', 'EARTH', '3V3') and last(n) != 'GND']
 bad += sum(run('signals and ground', [(n, 'net') for n in rest] + [(FULL['GND'], 'plane')], 0.15, 0.15, 0.45, 0.2, ROUNDS), [])
 
-
-
-def drop_stubs():
-    """Where two ways of a net meet half a cell apart the router leaves a track shorter than its width, both ends inside
-    one other track of the net. It joins nothing more, and KiCad reports it as a dangling end: taken out. Only what
-    the router drew: the core block and the tracks drawn by coordinates stay as they are."""
-    segs = [t for t in b.GetTracks() if t.GetClass() != 'PCB_VIA']; gone = 0
-    for t in segs:
-        if t.m_Uuid.AsString() in DRAWN or t.GetLength() >= t.GetWidth(): continue
-        for o in segs:
-            if o is t or o.GetLayer() != t.GetLayer() or o.GetNetCode() != t.GetNetCode() or o.GetLength() < o.GetWidth(): continue
-            a, c = o.GetStart(), o.GetEnd()
-            if all(core_block._seg_dist(q.x, q.y, a.x, a.y, c.x, c.y) <= o.GetWidth() / 2 for q in (t.GetStart(), t.GetEnd())):
-                b.Remove(t); gone += 1; break
-    return gone
-
-
-log('stubs taken out: %d' % drop_stubs())
+log('stubs taken out: %d' % drop_stubs(b, DRAWN))                 # only what the router drew, see gridroute4.py
 
 # ------------------------------------------------------------------ 5. zones
 

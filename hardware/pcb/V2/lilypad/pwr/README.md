@@ -19,14 +19,15 @@ fil jusqu'à 2,5 mm²), les liaisons RS-485 par des borniers au pas de 3,5 mm (D
 donc 0,5 mm² avec ou sans embout). Chaque borne a son nom sur la carte.
 
 La borne 1 d'un bornier est à gauche quand on regarde ses entrées de fil. Partout la borne 1 est le 0 V ou le
-blindage ; J2 et J4 sont numérotés comme un XLR : 1 = blindage, 2 = A, 3 = B.
+blindage ; J2 et J4 sont numérotés comme un XLR, dans l'ordre de la norme DMX512 : 1 = blindage, 2 = D−, 3 = D+.
+D+ est la broche A d'un THVD2450, D− sa broche B.
 
 | Repère | Bord | Rôle | Bornes 1, 2, 3 | Vu de dessus | Vers |
 |---|---|---|---|---|---|
 | J1 (3 bornes, 5,08) | haut | Alimentation 48 V | 0 V · +48 V · terre | terre à gauche, dans le coin ; 0 V à droite | sortie de l'alimentation et sa borne de terre |
-| J2 (3 bornes, 3,5) | gauche | RS-485 amont (contrôleur) | blindage · A · B | blindage en haut | XLR3 : broches 1, 2 et 3 |
+| J2 (3 bornes, 3,5) | gauche | RS-485 amont (contrôleur) | blindage · D− · D+ | blindage en haut | XLR3 : broches 1, 2 et 3 |
 | J3 (2 bornes, 5,08) | droite | 48 V protégé (barres) | 0 V · +48 V | +48 V en haut | XLR4 : broches 1 et 4 |
-| J4 (3 bornes, 3,5) | droite, sous J3 | RS-485 aval (barres) | blindage · A · B | B en haut, blindage en bas | XLR4 : corps, broches 2 et 3 |
+| J4 (3 bornes, 3,5) | droite, sous J3 | RS-485 aval (barres) | blindage · D− · D+ | D+ en haut, blindage en bas | XLR4 : corps, broches 2 et 3 |
 
 | Repère | Rôle | |
 |---|---|---|
@@ -34,8 +35,8 @@ blindage ; J2 et J4 sont numérotés comme un XLR : 1 = blindage, 2 = A, 3 = B.
 | J5 | USB-C vertical | Programmation et debug du RP2040, alimente la logique sans le 48 V |
 | TP1…TP10 | Pastilles de test | RX, 48V, 48P, GND, TX, 3V3, CLK, DIO, RUN (pas de TP4) |
 
-`gen/layout_pwr.py` refuse de placer la carte si une borne ne porte pas ce que dit ce tableau (`WIRING` dans
-`gen/geom_pwr.py`).
+`gen/layout_pwr.py` refuse de placer la carte si une borne ne porte pas ce que dit ce tableau, ou si D+ n'arrive
+pas sur la broche A de son transceiver (`WIRING` dans `gen/geom_pwr.py`).
 
 ## Terre et blindages
 
@@ -48,7 +49,7 @@ blindage ; J2 et J4 sont numérotés comme un XLR : 1 = blindage, 2 = A, 3 = B.
   - R1 (0 Ω, non monté) le relie au 0 V de la carte : il devient le commun de la liaison RS-485.
 - **Masse de la carte** (0 V) : isolée de la terre. C2 et R3, qui les relieraient, ne sont pas montés.
 
-Le bornier amont n'a pas de borne 0 V : sans R1, la liaison avec le contrôleur n'a que ses deux fils A et B, voir
+Le bornier amont n'a pas de borne 0 V : sans R1, la liaison avec le contrôleur n'a que ses deux fils D+ et D−, voir
 « Points ouverts ».
 
 Deux points de montage :
@@ -167,9 +168,9 @@ puissance et reste coupée après une surcharge.
              │ ○ H1 [     J1     ]            U2                                  H2 ○ │
              │ C1 R1              F1 ═ D1 ════ R5 ═══ Q1 ═══ 48 V protégé ═══► ┌────┐  ├─► +48 V
  blindage  ──┤ ┌────┐                          U1                              │ J3 │  ├─► 0 V
-        A  ──┤ │ J2 │ U8                  LED FAULT            LED 48V         ├────┤  │      40 mm
-        B  ──┤ └────┘            L1       LED STAT   flash   BOOT         U9   │ J4 │  ├─► B
-             │                   U3   Y1    RP2040                 USB-C       └────┘  ├─► A
+       D−  ──┤ │ J2 │ U8                  LED FAULT            LED 48V         ├────┤  │      40 mm
+       D+  ──┤ └────┘            L1       LED STAT   flash   BOOT         U9   │ J4 │  ├─► D+
+             │                   U3   Y1    RP2040                 USB-C       └────┘  ├─► D−
              │ ○ H3   F2                                                    R2    H4 ○ ├─► blindage
              └─────────────────────────────────────────────────────────────────────────┘
   contrôleur          └─────────────────── bloc commun ../core ───────────────┘            barres
@@ -180,8 +181,8 @@ puissance et reste coupée après une surcharge.
 | Contour | 100 × 40 mm, cuivre à 0,5 mm du bord |
 | Fixation | 4 trous Ø 3,2 mm à 4 mm des bords, soit un entraxe de 92 × 32 mm ; pastilles Ø 6,4 mm reliées à la terre |
 | Bord du haut | J1, l'arrivée de l'alimentation : terre, +48 V, 0 V de gauche à droite |
-| Bord de gauche | J2, la liaison du contrôleur : blindage, A, B de haut en bas |
-| Bord de droite | J3 puis J4, le départ vers les barres : +48 V, 0 V, puis B, A, blindage |
+| Bord de gauche | J2, la liaison du contrôleur : blindage, D−, D+ de haut en bas |
+| Bord de droite | J3 puis J4, le départ vers les barres : +48 V, 0 V, puis D+, D−, blindage |
 | Bord du bas | bloc commun : USB-C vertical, bouton BOOT, pastilles de debug |
 | LED | « STAT » et « FAULT » au milieu de la carte, « 48V » à côté du bornier de sortie |
 | Hauteur | environ 14 mm au-dessus de la carte (borniers de puissance) et 3,5 mm dessous ; 21 mm en tout sur entretoises de 5 mm |
@@ -247,7 +248,7 @@ et à 0,5 mm du bord. Classes d'équipotentielles (mm) :
 | `HV` | `PROT_GATE`, `PROT_G`, `LOG_SW`, `LOG_BST` (montent à 48 V) | 0,3 | 0,25 | 0,6 / 0,3 |
 | `PWR` | `VBUS`, `3V3_USB` | 0,2 | 0,4 | 0,8 / 0,4 |
 | `3V3` | `+3V3` | celui du voisin | 0,3 | 0,8 / 0,4 |
-| `RS485` | `UP_A`, `UP_B`, `DN_A`, `DN_B` | 0,2 | 0,25 | 0,6 / 0,3 |
+| `RS485` | `UP_DP`, `UP_DM`, `DN_DP`, `DN_DM` (D+ et D− de l'amont et de l'aval) | 0,2 | 0,25 | 0,6 / 0,3 |
 | `EARTH` | `CHASSIS`, `SHIELD_A`, `SHIELD_B` | 1,0 (règle) | 0,6 | 0,6 / 0,3 |
 | défaut | le reste | 0,15 | 0,15 | 0,45 / 0,2 |
 
@@ -270,13 +271,16 @@ et à 0,5 mm du bord. Classes d'équipotentielles (mm) :
    borne à ses composants en F.Cu (C1 et R1 entre H1 et J2, R2 à côté de H4) ;
 4. le reste par le routeur du shield V2 (`../../pixfrog_shield/gen/gridroute4.py`, grille de 0,1 mm), en trois
    passes qui ont chacune la largeur et l'isolement de leurs équipotentielles : 48 V ; paires RS-485 et 3,3 V ;
-   signaux, avec un via de chaque pastille de masse vers le plan. Là où deux chemins d'une équipotentielle se
-   rejoignent, le routeur laisse des bouts de piste plus courts que leur largeur, posés sur une autre piste : le
-   script les retire (116), KiCad en signalait un comme extrémité libre ;
+   signaux, avec un via de chaque pastille de masse vers le plan. Chaque paire RS-485 se croise une fois entre son
+   bornier et son transceiver, puisque D− est sur la borne 2 et sur la broche B de la puce : le fil D− part de la
+   broche traversante du bornier en In2 sur 5 mm et remonte par un via. Le routeur laisse des bouts de piste noyés
+   dans une autre piste de la même équipotentielle, là où deux chemins se rejoignent ou au dernier pas vers l'axe
+   d'une piste plus large : `drop_stubs` de `gridroute4.py` les retire (119), KiCad en signalait un comme
+   extrémité libre ;
 5. les plans : masse sur les quatre couches, 48 V dessus le long de son trajet, 48 V d'entrée dessous sous J1,
    48 V protégé en In2.
 
-Résultat : 826 segments (670 dessus, 56 dessous, 100 en In2) et 159 vias (138 de 0,45 / 0,2 mm, 2 de
+Résultat : 835 segments (675 dessus, 56 dessous, 104 en In2) et 161 vias (140 de 0,45 / 0,2 mm, 2 de
 0,6 / 0,3 mm, 19 de 0,8 / 0,4 mm).
 
 ### Refaire la carte
@@ -298,7 +302,7 @@ mv "$W/pwr/pixfrog_lilypad_pwr.kicad_pcb" "$W/placed.kicad_pcb"
 cp "$W/pwr/pixfrog_lilypad_pwr.kicad_pcb" "$W/pwr/pixfrog_lilypad_pwr.kicad_pro" .  # KiCad fermé
 ```
 
-Rejoué de zéro le 2026-11-16 : la carte obtenue est celle du dépôt, à la piste près. Une retouche faite à la
+Rejoué de zéro le 2026-11-20 : la carte obtenue est celle du dépôt, à la piste près. Une retouche faite à la
 main dans KiCad est perdue à la régénération : la reporter dans `gen/`.
 
 ## Écarts avec l'étude d'octobre 2026
@@ -321,10 +325,10 @@ main dans KiCad est perdue à la régénération : la reporter dans `gen/`.
    collé et un défaut sur la ligne, le fusible voit 110 à 137 % de son calibre et met du temps à fondre.
 2. **Capacité de la ligne** : rester sous 0,65 mF au total, sinon augmenter C6.
 3. **Code d'identification 100** et sens de `PROT_OFF` : à reporter dans le firmware.
-4. **Polarité et noms** : A sur la borne 2, donc sur la broche 2 des XLR, comme le shield V2 et la carte LED.
-   `docs/HARDWARE.md` § 8 appelle ces deux fils DATA+ (broche 2) et DATA− (broche 3) ; les schémas et les cartes
-   écrivent A et B. La page produit écrit 2 = D−, 3 = D+, l'ordre de la norme DMX512.
-5. **Référence de la liaison amont** : le bornier J2 n'a que A, B et le blindage. Sans R1, rien ne relie le commun
+4. **Polarité** : depuis le 2026-11-20 les fils de la paire s'appellent D+ et D− sur toutes les cartes, D− sur la
+   broche 2 des XLR et D+ sur la broche 3, l'ordre de la norme DMX512 et de la page produit. Le shield V2 le fait
+   sans inversion (voir son README). Aucune liaison n'a encore été essayée.
+5. **Référence de la liaison amont** : le bornier J2 n'a que D−, D+ et le blindage. Sans R1, rien ne relie le commun
    isolé de la sortie du contrôleur au 0 V de la carte : la liaison compte sur la plage de mode commun des
    THVD2450. Non essayé. R1 (0 Ω, non monté) donne cette référence par le blindage.
 6. **Échauffement du trajet 48 V** : calculé seulement (voir « Trajet du 48 V »). À mesurer à 8 A sur la première
@@ -356,7 +360,7 @@ Fabrication Toolkit. Deux champs du plugin corrigent ce que JLCPCB pose :
 | U4 (AP2112K), U7 (USBLC6-2SC6) | `FT Rotation Offset` 90 | posé un quart de tour à côté (trouvé sur la carte LED) |
 | Q1 (IPB017N10N5LF) | `FT Position Offset` −2.86,0 | posé 2,86 mm à côté, vers la semelle : l'empreinte KiCad et celle de JLCPCB n'ont pas la même origine |
 
-Contrôle du 2026-11-16 avec `../../pixfrog_shield/gen/jlc_check_v2.py`, sur le fichier de positions sorti du
+Contrôle du 2026-11-20 avec `../../pixfrog_shield/gen/jlc_check_v2.py`, sur le fichier de positions sorti du
 plugin dans un dossier de travail : il pose chaque empreinte de la bibliothèque JLCPCB là où le fichier le dit
 et la compare à la carte.
 
@@ -390,7 +394,7 @@ et la compare à la carte.
 "$KPY" ../core/core_block.py check pixfrog_lilypad_pwr.kicad_pcb -108.0 19.4     # le bloc est-il intact ?
 ```
 
-## État au 2026-11-16
+## État au 2026-11-20
 
 - Schéma : ERC 0 erreur, 0 avertissement.
 - Carte : DRC 0 erreur, 0 avertissement, 0 liaison manquante ; parité avec le schéma 0 écart.

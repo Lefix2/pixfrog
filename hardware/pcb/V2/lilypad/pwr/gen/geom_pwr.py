@@ -2,11 +2,13 @@
 # (x to the right, y down), origin at the top left corner of the board.
 #
 #   top edge:    J1, the supply (earth, +48 V, 0 V from left to right: pins 3, 2, 1)
-#   left edge:   J2, RS-485 from the controller (shield, A, B from top to bottom: pins 1, 2, 3)
-#   right edge:  J3, protected 48 V to the bars (+48 V, 0 V), then J4, RS-485 to the bars (B, A, shield from top to
+#   left edge:   J2, RS-485 from the controller (shield, D-, D+ from top to bottom: pins 1, 2, 3)
+#   right edge:  J3, protected 48 V to the bars (+48 V, 0 V), then J4, RS-485 to the bars (D+, D-, shield from top to
 #                bottom: pins 3, 2, 1)
-# A terminal block has its pin 1 on the left for who faces its wire entries. J2 and J4 are numbered as an XLR:
-# 1 = shield, 2 = A, 3 = B.
+# A terminal block has its pin 1 on the left for who faces its wire entries. J2 and J4 are numbered as an XLR, in the
+# order of DMX512: 1 = shield, 2 = D-, 3 = D+. The nets are UP_DM and UP_DP (from the controller), DN_DM and DN_DP (to
+# the bars). D+ is the A pin of a transceiver and D- its B pin, so each pair crosses once between its terminal and
+# its transceiver.
 #   upper half:  the 48 V path, J1 - F1 - R5 - Q1 - J3, with the current amplifier U2 above the shunt and the breaker U1
 #                under it
 #   lower half:  the logic supply and the RP2040, the block shared by the lilypad cards (../../core)
@@ -34,7 +36,7 @@ MEMBERS = {
     'HV':      ('PROT_GATE', 'PROT_G', 'LOG_SW', 'LOG_BST'),
     'PWR':     ('VBUS', '3V3_USB'),
     '3V3':     ('+3V3',),
-    'RS485':   ('UP_A', 'UP_B', 'DN_A', 'DN_B'),
+    'RS485':   ('UP_DP', 'UP_DM', 'DN_DP', 'DN_DM'),
     'EARTH':   ('CHASSIS', 'SHIELD_A', 'SHIELD_B'),
 }
 CLASS_OF = {n: c for c, ns in MEMBERS.items() for n in ns}
@@ -53,12 +55,14 @@ def netclass(net):
 SHEETFILE = {'A': 'A_bus48.kicad_sch', 'B': 'B_protection.kicad_sch', 'C': 'C_logic_supply.kicad_sch',
              'D': 'D_mcu.kicad_sch', 'E': 'E_rs485.kicad_sch'}
 TERMINALS = ('J1', 'J2', 'J3', 'J4')
-# What each terminal carries, checked against the netlist before anything is placed: (reference, pin): net
+# What each terminal carries, and which pin of a transceiver each wire of a pair goes to, checked against the netlist
+# before anything is placed: (reference, pin): net
 WIRING = {
     ('J1', '1'): 'GND', ('J1', '2'): '48V_IN', ('J1', '3'): 'CHASSIS',
-    ('J2', '1'): 'SHIELD_A', ('J2', '2'): 'UP_A', ('J2', '3'): 'UP_B',
+    ('J2', '1'): 'SHIELD_A', ('J2', '2'): 'UP_DM', ('J2', '3'): 'UP_DP',
     ('J3', '1'): 'GND', ('J3', '2'): '48V_PROT',
-    ('J4', '1'): 'SHIELD_B', ('J4', '2'): 'DN_A', ('J4', '3'): 'DN_B',
+    ('J4', '1'): 'SHIELD_B', ('J4', '2'): 'DN_DM', ('J4', '3'): 'DN_DP',
+    ('U8', '6'): 'UP_DP', ('U8', '7'): 'UP_DM', ('U9', '6'): 'DN_DP', ('U9', '7'): 'DN_DM',     # D+ on the A pin, D- on the B pin
 }
 
 # The 48 V path runs along y = AXIS from the fuse to the tab of Q1.
@@ -103,12 +107,12 @@ EXPECT = {
 
 # Component side legends: text, x, y, size, angle.
 LABELS = [(s, x, 12.0, 0.8, 0) for s, x in (('PE', 10.94), ('+48V', 16.02), ('0V', 21.1))]                 # J1, supply
-LABELS += [(s, 9.95, y, 0.8, 0) for s, y in (('SH', 16.7), ('A', 20.2), ('B', 23.7))] + [('IN', 9.95, 26.9, 0.8, 90)]     # J2, from the controller
+LABELS += [(s, 9.95, y, 0.8, 0) for s, y in (('SH', 16.7), ('D-', 20.2), ('D+', 23.7))] + [('IN', 9.95, 26.9, 0.8, 90)]   # J2, from the controller
 LABELS += [(s, 88.05, y, 0.8, 90) for s, y in (('+48V', 11.02), ('0V', 16.1))]                           # J3, 48 V to the bars
-LABELS += [(s, 90.1, y, 0.8, 90) for s, y in (('B', 21.9), ('A', 25.4), ('SH', 28.9))] + [('OUT', 90.1, 32.5, 0.8, 90)]   # J4, to the bars
+LABELS += [(s, 90.1, y, 0.8, 90) for s, y in (('D+', 21.9), ('D-', 25.4), ('SH', 28.9))] + [('OUT', 90.1, 32.5, 0.8, 90)]   # J4, to the bars
 LABELS += [('48V', 82.9, 19.45, 0.8, 0), ('FAULT', 38.6, 19.9, 0.8, 0), ('STAT', 42.7, 22.9, 0.8, 0),
            ('pixfrog', 28.7, 13.6, 1.2, 0), ('lilypad', 28.7, 15.6, 1.2, 0), ('PWR', 28.7, 17.6, 1.2, 0)]
 TP_LABEL = {'TP2': (-0.4, -1.7), 'TP3': (0.0, -1.9)}       # where the short name of a test pad goes, from its centre
 BACK_TEXT = ['pixfrog lilypad PWR  2026-11  4 layers (In1 GND)',
-             'J1 : 1 = 0V  2 = +48V  3 = PE    J2 IN, J4 OUT : 1 = SH  2 = A  3 = B    J3 : 1 = 0V  2 = +48V']
+             'J1 : 1 = 0V  2 = +48V  3 = PE    J2 IN, J4 OUT : 1 = SH  2 = D-  3 = D+    J3 : 1 = 0V  2 = +48V']
 BACK_Y = 13.0

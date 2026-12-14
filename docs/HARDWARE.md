@@ -377,22 +377,27 @@ diff-based flush.
 A pixfrog channel always leaves the enclosure on an **XLR** connector, and every
 board that emits, repeats or consumes a channel uses the same pin order:
 
-| Pin | Signal      | WS281x (NRZ)          | Clocked (APA102 / SK9822 / LPD8806) |
-|----:|-------------|-----------------------|-------------------------------------|
-| 1   | GND         | signal + power return | signal + power return               |
-| 2   | DATA+       | DATA                  | DATA                                |
-| 3   | DATA−       | unused                | CLOCK                               |
-| 4   | VCC         | strip supply (XLR4 only) | strip supply (XLR4 only)         |
+| Pin | Signal      | WS281x (NRZ)          | Clocked (APA102 / SK9822 / LPD8806) | RS-485 (V2 boards)    |
+|----:|-------------|-----------------------|-------------------------------------|-----------------------|
+| 1   | GND         | signal + power return | signal + power return               | common                |
+| 2   | DATA / D−   | DATA                  | DATA                                | D−                    |
+| 3   | CLOCK / D+  | unused                | CLOCK                               | D+                    |
+| 4   | VCC         | strip supply (XLR4 only) | strip supply (XLR4 only)         | supply (XLR4 only)    |
 
 Pins 2 and 3 are the same physical pair in every mode — only the firmware's
 interpretation changes (`docs/PROTOCOLS.md` §3): the second line of the bus is
 the CLOCK of a clocked strip, or nothing at all on a WS281x run. (The DMX node
-firmware drives the same pair as DATA+/DATA− of a DMX512 universe.)
+firmware drives the same pair as the two wires of a DMX512 universe.)
+
+In RS-485 — the outputs of the shield V2, the lilypad cards — pin 2 is D− and
+pin 3 is D+, the order of DMX512 (ANSI E1.11: 2 = Data−, 3 = Data+). On the
+shield V2 the transceiver that drives CLOCK in TTL is the one that goes on the
+pair, so nothing has to be inverted, in DMX512 or on the RibBit link.
 
 Two shells, one convention:
 
 - **XLR3** — pins 1-3, signal only. The assignment is deliberately the DMX512
-  standard one (1 = common, 2 = data+, 3 = data−), so an off-the-shelf DMX cable
+  standard one (1 = common, 2 = data−, 3 = data+), so an off-the-shelf DMX cable
   carries a pixfrog channel as-is (and the DMX node firmware, on the same
   hardware, plugs straight into a fixture). The strip takes its power from a
   local PSU.
@@ -481,8 +486,8 @@ supply brought to the board is passed on to the strip, so the LEDs see fresh
 edges and full voltage regardless of cable length. The 5 V of the buffer comes
 from an LMR16006 buck regulator that takes 12 V and 24 V alike; it also feeds a
 fan output (J5). 33 Ω in series and a low-capacitance 5 V TVS on each line, in
-and out. Its screw terminals follow §8: J3 in = GND / DATA+ / DATA−, J2 out =
-VCC / DATA+ / DATA− / GND.
+and out. Its screw terminals follow §8: J3 in = GND / DATA / CLOCK, J2 out =
+VCC / DATA / CLOCK / GND.
 
 **V1.1** is the current design; nothing of it has been built yet. V1.0 had an
 LD1117 that could not take 24 V and a 249 Ω / 39 Ω series-impedance select

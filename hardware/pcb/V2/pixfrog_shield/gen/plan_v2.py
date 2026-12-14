@@ -95,15 +95,14 @@ def port(S, o, receive_only=False):
     S.net('GND', '%s.1 %s.2 %s.2 %s.2' % (r('PS', 1), r('C', 1), r('U', 3), r('C', 3)))
     S.net('+3V3', '%s.1 %s.1' % (r('U', 3), r('C', 3)))
     S.net('VISO', '%s.4 %s.1 %s.16 %s.10 %s.1 %s.8 %s.1 %s.1' % (r('PS', 1), r('C', 2), r('U', 3), r('U', 3), r('C', 4), r('U', 4), r('C', 5), r('R', 6)))
-    S.net('GNDISO', '%s.3 %s.2 %s.9 %s.2 %s.5 %s.2 %s.2 %s.2 %s.1' % (r('PS', 1), r('C', 2), r('U', 3), r('C', 4), r('U', 4), r('U', 4), r('C', 5),
-                                                                  r('R', 6), r('J', 1)))       # U4.2 = /RE: this receiver is always on
-    S.net('RO_I', '%s.1 %s.11' % (r('U', 4), r('U', 3)))
+    S.net('GNDISO', '%s.3 %s.2 %s.9 %s.2 %s.5 %s.2 %s.2 %s.1' % (r('PS', 1), r('C', 2), r('U', 3), r('C', 4), r('U', 4), r('C', 5), r('R', 6), r('J', 1)))
     S.power('+5V', r('C', 1), 1); S.power('GND', r('C', 1), 2); S.power('+3V3', r('C', 3), 1)
 
 
 # ================================================================== channel sheet (drawn once, used eight times)
-# Two fault-protected transceivers and nothing else on the cable. U4: DATA in TTL (output A), the pair in RS-485.
-# U5: CLOCK in TTL, disabled in RS-485. K1 keeps the B output of U4 (DATA inverted, in TTL) off pin 3 unless RS-485.
+# Two fault-protected transceivers and nothing else on the cable. U4: DATA in TTL (output A), disabled in RS-485.
+# U5: CLOCK in TTL (output A), the pair in RS-485. K1 keeps the B output of U5 (CLOCK inverted, in TTL) off pin 2 unless
+# RS-485. So pin 2 is DATA or D- and pin 3 is CLOCK or D+: the nets of the two wires are named DM and DP.
 ch = Sheet(CHAN)
 port(ch, 0)
 ch.add('U1', PART['OR3'], 45.72, 50.80); ch.add('U2', PART['INV'], 45.72, 88.90)
@@ -114,29 +113,31 @@ ch.add('R3', R('330', RES['330']), 208.28, 93.98); ch.add('R4', R('330', RES['33
 ch.add('R5', R('100', RES['100']), 86.36, 83.82); ch.add('R7', R('10k', RES['10k']), 160.02, 121.92)
 ch.add('C6', C100n, 147.32, 106.68); ch.add('C7', C100n, 66.04, 73.66)
 ch.net('+3V3', 'U1.5 U2.5 C7.1 R3.1'); ch.net('GND', 'U1.2 U2.3 C7.2 U6.2')
-ch.net('VISO', 'U5.8 U5.2 C6.1 U6.4'); ch.net('GNDISO', 'U5.5 C6.2 R7.2')        # U5.2 = /RE high: that receiver is never used
-ch.net('DE', 'U1.4 U3.5'); ch.net('TTL_ON', 'U2.4 U1.3 R4.1 K1.3')              # U1: DE of U4 = TTL or TXEN1 or TXEN2
+ch.net('VISO', 'U5.8 U4.2 C6.1 U6.4'); ch.net('GNDISO', 'U5.5 U5.2 C6.2 R7.2')   # U4.2 = /RE high: that receiver is never used; U5.2 low: this one is always on
+ch.net('DE', 'U1.4 U3.5'); ch.net('TTL_ON', 'U2.4 U1.3 R4.1 K1.3')              # U1: DE of U5 = TTL or TXEN1 or TXEN2
 ch.net('LED1', 'R3.2 K1.1'); ch.net('LED2', 'R4.2 U6.1')                        # relay lit in RS-485, opto lit in TTL
-ch.net('D_I', 'U3.14 U4.4'); ch.net('C_I', 'U3.13 U5.4'); ch.net('DE_I', 'U3.12 U4.3')
-ch.net('DE2', 'U6.3 U5.3 R7.1')                                                 # DE of U5: the opto pulls it to VISO in TTL
+ch.net('D_I', 'U3.14 U4.4'); ch.net('C_I', 'U3.13 U5.4'); ch.net('DE_I', 'U3.12 U5.3'); ch.net('RO_I', 'U5.1 U3.11')
+ch.net('DE2', 'U6.3 U4.3 R7.1')                                                 # DE of U4: the opto pulls it to VISO in TTL
 ch.net('RO_L', 'U3.6 R5.2')
-ch.net('DRV_A', 'U4.6 R1.1'); ch.net('LINE_A', 'R1.2 J1.2')                     # pin 2: DATA in TTL, A (D+ of RibBit) in RS-485
-ch.net('B_SW', 'U4.7 K1.6'); ch.net('DRV_B', 'K1.4 U5.6 R2.1'); ch.net('LINE_B', 'R2.2 J1.3')   # pin 3: CLOCK in TTL, B in RS-485
-for name, pin in (('D', 'U3.3'), ('C', 'U3.4'), ('C', 'R5.1'), ('RS485', 'U3.7'), ('RS485', 'U2.2'),
+ch.net('DRV_DM', 'U4.6 K1.4 R1.1'); ch.net('LINE_DM', 'R1.2 J1.2')              # pin 2: DATA in TTL, D- in RS-485
+ch.net('B_SW', 'U5.7 K1.6'); ch.net('DRV_DP', 'U5.6 R2.1'); ch.net('LINE_DP', 'R2.2 J1.3')   # pin 3: CLOCK in TTL, D+ in RS-485
+for name, pin in (('D', 'U3.3'), ('D', 'R5.1'), ('C', 'U3.4'), ('RS485', 'U3.7'), ('RS485', 'U2.2'),
                   ('TXEN1', 'U1.1'), ('TXEN2', 'U1.6')):          # the two transmit enables, ORed: the root says what drives each
     ch.hlabel(name, *pin.split('.'))
-ch.nc('U5.1 U5.7')
+ch.nc('U4.1 U4.7')
 ch.text('One output of the pixfrog shield V2 (sheet used 8 times)\n'
         'Left of the isolator: 3.3 V logic of the controller. Right: isolated side, on its own DC/DC.', 25.4, 17.0, 2.2)
 ch.text('RS485 = 0 (state at reset): TTL. The top transceiver drives DATA on its A output and the\n'
-        'bottom one drives CLOCK. The relay is open: the B output of the top one carries DATA inverted.\n'
-        'RS485 = 1: the opto turns the bottom transceiver off and the relay puts B on pin 3 of the\n'
-        'connector: the top transceiver is on the pair. It transmits when TXEN1 or TXEN2 is 1.\n'
+        'bottom one drives CLOCK. The relay is open: the B output of the bottom one carries CLOCK inverted.\n'
+        'RS485 = 1: the opto turns the top transceiver off and the relay puts the B output of the bottom\n'
+        'one on pin 2 of the connector: the bottom transceiver is on the pair, D+ (its A) on pin 3 and\n'
+        'D- (its B) on pin 2. It transmits when TXEN1 or TXEN2 is 1.\n'
         'TXEN1: one bit per output, from the I2C expander. 1 = always transmits (DMX512 output).\n'
         'TXEN2: GPIO1, common to the eight outputs. 1 = transmit, 0 = listen (RibBit link).\n'
-        'The reply of the line comes back on C through the isolator (output enabled by RS485).\n'
-        'Connector numbered as the XLR: 1 = isolated common, 2 = DATA or A, 3 = CLOCK or B.\n'
-        'A is D+ of the RibBit link. DMX512 has Data- on pin 2: there the firmware inverts TX.\n'
+        'In RS-485 the frames go out on C, and the reply of the line comes back on D through the\n'
+        'isolator (output enabled by RS485).\n'
+        'Connector numbered as the XLR: 1 = isolated common, 2 = DATA or D-, 3 = CLOCK or D+.\n'
+        'That is the order of DMX512 (ANSI E1.11): nothing is inverted, in DMX512 or on the RibBit link.\n'
         'Only the transceivers (+/-70 V) and the open relay (60 V) face the cable: 48 V can stay.\n'
         'The two 0 ohm are there for damping trials: a real value can overheat on a short to 5..24 V.\n'
         'Symbols: ADuM1401 for the CA-IS3741LW (same pins), LTV-357T for the EL357N (same pins).\n'
@@ -148,10 +149,11 @@ port(dm, 90, receive_only=True)
 dm.add('D93', PART['SM712'], 236.22, 60.96)
 dm.add('R97', R('100', RES['100']), 86.36, 83.82); dm.add('R98', R('120', RES['120']), 218.44, 86.36); dm.add('JP91', PART['JP'], 236.22, 86.36)
 dm.net('+3V3', 'U93.7'); dm.net('GND', 'U93.3 U93.4 U93.5')           # output always enabled, unused inputs to ground
-dm.net('GNDISO', 'U94.3 U94.4 D93.3')                                 # driver off for good: this port only listens
+dm.net('GNDISO', 'U94.2 U94.3 U94.4 D93.3')                           # receiver always on, driver off for good: this port only listens
+dm.net('RO_I', 'U94.1 U93.11')
 dm.net('RO_L', 'U93.6 R97.2'); dm.net('DMX_RX_GPIO20', 'R97.1', 'global')
-dm.net('LINE_A', 'U94.6 D93.1 J91.3 R98.1')                           # Data+ : pin 3, as on the XLR (ANSI E1.11)
-dm.net('LINE_B', 'U94.7 D93.2 J91.2 JP91.2'); dm.net('TERM', 'R98.2 JP91.1')   # Data- : pin 2
+dm.net('LINE_DP', 'U94.6 D93.1 J91.3 R98.1')                          # Data+ : pin 3, as on the XLR (ANSI E1.11)
+dm.net('LINE_DM', 'U94.7 D93.2 J91.2 JP91.2'); dm.net('TERM', 'R98.2 JP91.1')  # Data- : pin 2
 dm.nc('U93.12 U93.13 U93.14')
 dm.text('DMX512 input of the pixfrog shield V2, for a console without Ethernet\n'
         'Isolated, receive only: the driver of the transceiver is disabled by wiring.\n'

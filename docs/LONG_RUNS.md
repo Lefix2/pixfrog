@@ -89,8 +89,8 @@ CLOCK) or **differential** (D+/D−), chosen per output from the firmware.
 
 ```
                 ┌─ 74HCT125 (OE̅) ─ 249/34 Ω ─┐
-PARLIO DATA ────┤                            ├── XLR pin 2  (DATA  | D+)
-PARLIO CLOCK ───┼─ 74HCT125 (OE̅) ─ 33/18 Ω ──┼── XLR pin 3  (CLOCK | D−)
+PARLIO DATA ────┤                            ├── XLR pin 2  (DATA  | D−)
+PARLIO CLOCK ───┼─ 74HCT125 (OE̅) ─ 33/18 Ω ──┼── XLR pin 3  (CLOCK | D+)
                 └─ RS-485 DI ── driver (DE) ─┘
                                  ▲
 I2C expander bit n ──────────────┴── same net on both HCT OE̅
@@ -109,8 +109,9 @@ I2C expander bit n ──────────────┴── same net 
 - **The RS-485 driver sits on the pins directly**, without the 249 Ω series
   resistors (they would eat the differential swing). The 120 Ω termination is
   at the far end, in the node.
-- **Pinout unchanged** (`HARDWARE.md` §8): 1 = GND, 2 = DATA / D+,
-  3 = CLOCK / D−.
+- **Pinout unchanged** (`HARDWARE.md` §8): 1 = GND, 2 = DATA / D−,
+  3 = CLOCK / D+, the order of DMX512. The shield V2 that came out of this
+  study gets it with two transceivers per output, see its README.
 - A wrong mode harms nothing: both stay within 0–5 V. A strip on a
   differential output shows garbage; a node on a classic output drops every
   frame on its CRC.

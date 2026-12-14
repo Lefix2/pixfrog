@@ -52,8 +52,8 @@ spike is stopped near −1 V.
 
 Screw terminals, not panel connectors — the XLR lives at the cable end. The
 incoming cable follows the project-wide pin order
-([`docs/HARDWARE.md`](../../../../docs/HARDWARE.md) §8): **1 = GND, 2 = DATA+ (DATA),
-3 = DATA− (CLOCK), 4 = VCC**, so XLR pins 1/2/3 land on J3's `GND` /
+([`docs/HARDWARE.md`](../../../../docs/HARDWARE.md) §8): **1 = GND, 2 = DATA,
+3 = CLOCK, 4 = VCC**, so XLR pins 1/2/3 land on J3's `GND` /
 `Data1_in` / `Data2_in`. An XLR4 run brings strip power on pin 4 to J1 `VCC`;
 with an XLR3 run the strip supply is local and J1 is fed from the node's own
 PSU.

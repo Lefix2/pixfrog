@@ -196,8 +196,8 @@ The designs live under `hardware/`: boards in `hardware/pcb/` (`V1/` for the two
   controller shield for the bars, eight isolated outputs (TTL or RS-485, chosen per
   output) and an isolated DMX512 input; four-layer board placed and routed, nothing built.
 
-Every channel leaves on an XLR: **1 = GND, 2 = DATA+ (DATA), 3 = DATA− (CLOCK),
-4 = VCC** on the XLR4 variant — DMX-compatible by design, see
+Every channel leaves on an XLR: **1 = GND, 2 = DATA (D− in RS-485), 3 = CLOCK
+(D+ in RS-485), 4 = VCC** on the XLR4 variant — the pin order of DMX512, see
 [docs/HARDWARE.md §8](docs/HARDWARE.md).
 
 ## Status
