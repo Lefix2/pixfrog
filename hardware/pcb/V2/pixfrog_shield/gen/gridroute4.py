@@ -57,6 +57,38 @@ def d_rect(cx, cy, hx, hy, deg, rr=0.0):
     return f
 
 
+def _pt_seg(px, py, ax, ay, bx, by):
+    dx, dy = bx - ax, by - ay; L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def drop_stubs(board, keep=()):
+    """Take out the segments that lie in the copper of another track of their net, on the same layer: both ends inside
+    that track, and shorter than it is wide (or than their own width). The router leaves one where two ways of a net
+    meet half a cell apart, and where a way reaches the axis of a wider line by a last diagonal step. Such a segment
+    joins nothing more, and KiCad reports it as a track with a dangling end.
+    keep: UUIDs of the tracks that are not the router's (drawn by coordinates, a block placed as it is); they are
+    never taken out. Returns how many were. To be called last: pcbnew cannot list the tracks of a board again once
+    one has been removed."""
+    groups = collections.defaultdict(list)                  # (net, layer) -> [track, x1, y1, x2, y2, width, length, kept]
+    for t in board.GetTracks():
+        if t.GetClass() == 'PCB_VIA': continue
+        s, e = t.GetStart(), t.GetEnd()
+        groups[(t.GetNetCode(), t.GetLayer())].append([t, s.x, s.y, e.x, e.y, t.GetWidth(), math.hypot(e.x - s.x, e.y - s.y), t.m_Uuid.AsString() in keep])
+    gone = []
+    for key in sorted(groups):
+        g = groups[key]; hosts = set()
+        for i, (t, sx, sy, ex, ey, w, lg, kept) in enumerate(g):
+            if kept or i in hosts: continue                  # a track that holds a stub stays
+            for j, (o, ax, ay, bx, by, ow, olg, _) in enumerate(g):
+                if j == i or o is None or olg < ow or lg >= max(w, ow): continue
+                if _pt_seg(sx, sy, ax, ay, bx, by) <= ow / 2 and _pt_seg(ex, ey, ax, ay, bx, by) <= ow / 2:
+                    gone.append(t); g[i][0] = None; hosts.add(j); break
+    for t in gone: board.Remove(t)
+    return len(gone)
+
+
 def coarse_map(open2d, targets, k=8):
     """Distance, in grid steps, from each block of k x k cells to the nearest target, through the blocks that have an
     open cell: what the islands and the parts leave of the straight line. open2d: bool (ny, nx). targets: [(j, i)].

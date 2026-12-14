@@ -34,7 +34,7 @@ import numpy as np
 import pcbnew
 from boardlib import Board, V2, mm, NM
 from geom_v2 import *
-from gridroute4 import Router, d_rect
+from gridroute4 import Router, d_rect, drop_stubs
 
 src, netlist, out = sys.argv[1:4]
 shutil.copy(src, out)
@@ -174,6 +174,7 @@ blocked, fights = R.negotiate(iters=int(E('ROUNDS', '150')), grow=float(E('GROW'
                               every=int(E('EVERY', '5')), hist_inc=float(E('HIST', '1.0')), rival_inc=float(E('RIVAL', '1.0')),
                               state_in=E('STATE_IN'), state_out=E('STATE_OUT'), redo_all=bool(E('REDO_ALL')),
                               via_cost=float(E('VIACOST', '24')), greed=float(E('GREED', '1.5')), log=log)
+DRAWN = {t.m_Uuid.AsString() for t in b.GetTracks()}        # what is drawn by coordinates: the supplies
 nt, nv = R.commit(lambda net, l, xa, ya, xb, yb: T(net, [(xa, ya), (xb, yb)], W, l), lambda net, x, y: V(net, x, y))
 log('routed in %.0f s: %d tracks, %d vias - blocked: %s - still in a clash: %s' % (time.time() - t0, nt, nv, ' '.join(blocked) or 'none', ' '.join(fights) or 'none'))
 
@@ -191,6 +192,7 @@ for t in OPEN:
     assert last > 0.0, 'a supply line that nothing joins'
     if last < Lg - 1e-6:
         t.SetEnd(V2(xa + ux * last, ya + uy * last)); log('supply line of %s cut back by %.2f mm' % (t.GetNetname(), Lg - last))
+log('stubs taken out: %d' % drop_stubs(b, DRAWN))           # the last step of a way that ends in the copper of a supply line
 
 # ------------------------------------------------------------------ 4. zones
 
@@ -214,7 +216,7 @@ for name, box in ISLANDS.items():
     iso = '/' + name.replace(' ', '_') + '/'
     zone(G, iso + 'GNDISO', rect(box), name + ' GNDISO'); zone(P, iso + 'VISO', rect(box), name + ' VISO')
 pcbnew.ZONE_FILLER(b).Fill(b.Zones())
-B.title('pixfrog shield V2', 'study', '2026-11-15')
+B.title('pixfrog shield V2', 'study', '2026-11-20')
 pcbnew.SaveBoard(out, b)
 log('saved', out)
 if blocked or fights: sys.exit('NOT FINISHED: the board is saved as it is, with nets blocked or still in a clash')

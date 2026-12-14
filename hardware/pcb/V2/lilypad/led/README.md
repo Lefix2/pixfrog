@@ -14,7 +14,7 @@ KiCad 10.
 
 | Repère | Rôle | Détail |
 |---|---|---|
-| J1 (IN), J3 (OUT) | Bouts de carte, câble soudé | 48V et GND : fils de 2 mm² à plat sur pastilles 8 × 4,5 mm à grille de vias ; A, B ; SH (drain du blindage) ; vis M3 vers le profilé ; deux trous pour un collier sur la gaine |
+| J1 (IN), J3 (OUT) | Bouts de carte, câble soudé | 48V et GND : fils de 2 mm² à plat sur pastilles 8 × 4,5 mm à grille de vias ; D+, D− (la paire RS-485 : D+ est la broche A des THVD2450, D− leur broche B) ; SH (drain du blindage) ; vis M3 vers le profilé ; deux trous pour un collier sur la gaine |
 | J7 (FEED) | Vers la barrette LED | JST PH 6 voies couché, cordon PHR-6 1:1 : 1, 2 = VSTRIP ; 3 = DATA ; 4 = BI (tenu bas) ou CLK ; 5, 6 = GND |
 | J5 | USB-C vertical | Programmation et debug du RP2040 |
 | TP1…TP10 | Pastilles de test | 48V, 48P, 3V3, VSTRIP, GND, CLK, DIO, RUN, TX, RX |
@@ -84,8 +84,11 @@ STEP nommés par leur code LCSC, 93 Mo) ne sont pas versionnés : sans eux la ca
 normalement, seule la vue 3D est incomplète. U12 garde le modèle générique de KiCad ; le trou H1, les bouts
 de carte J1 et J3 et les pastilles de test n'ont pas de modèle.
 
-## État au 2026-11-15
+## État au 2026-11-20
 
+- La paire RS-485 s'appelle D+ et D− depuis le 2026-11-20, à la place de A et B : équipotentielles `UP_DP`,
+  `UP_DM` (amont) et `DN_DP`, `DN_DM` (aval), broches du symbole des bouts de carte, sérigraphie des deux bouts et
+  légende du dos. Renommage seul : aucune piste, aucune pastille n'a bougé.
 - Schéma : ERC 0 erreur, 0 avertissement.
 - Carte : DRC 0 erreur, 0 liaison non connectée. Avertissements : chevauchement de sérigraphie Q3 / Q4 ;
   deux exclusions (empreinte mixte de J5, sérigraphie de C50).

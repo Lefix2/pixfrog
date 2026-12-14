@@ -141,12 +141,12 @@ show. **The ground of the strips and of the box must be the same.**
 
 Every output leaves on an XLR, with the same order everywhere:
 
-| Pin | | NRZ strip | Clocked strip |
-|---:|---|---|---|
-| 1 | GND | ✓ | ✓ |
-| 2 | DATA | ✓ | ✓ |
-| 3 | CLOCK | | ✓ |
-| 4 | VCC, on XLR4 only | 12 or 24 V | 12 or 24 V |
+| Pin | | NRZ strip | Clocked strip | RS-485, on the V2 boards |
+|---:|---|---|---|---|
+| 1 | GND | ✓ | ✓ | ✓ |
+| 2 | DATA | ✓ | ✓ | D− |
+| 3 | CLOCK | | ✓ | D+ |
+| 4 | VCC, on XLR4 only | 12 or 24 V | 12 or 24 V | 48 V |
 
 - **XLR3** carries the signal. The order is that of DMX512, so a DMX cable does the job.
 - **XLR4** adds the supply of the strip. The two do not mate, which keeps the supply out of

@@ -3346,7 +3346,7 @@
 		)
 		(uuid "2b215c0d-2e65-4fe4-9e2d-80151823c3f1")
 	)
-	(global_label "UP_A"
+	(global_label "UP_DM"
 		(shape input)
 		(at 71.12 36.83 180)
 		(effects
@@ -3355,9 +3355,9 @@
 			)
 			(justify right)
 		)
-		(uuid "34da7b1d-4e43-4650-a3c8-97a381bd120d")
+		(uuid "ea91e3ed-9eab-4f28-b50d-a4e6850b4923")
 	)
-	(global_label "UP_B"
+	(global_label "UP_DP"
 		(shape input)
 		(at 71.12 39.37 180)
 		(effects
@@ -3366,9 +3366,9 @@
 			)
 			(justify right)
 		)
-		(uuid "d981db74-a074-4e1e-9898-0d2644439fab")
+		(uuid "2d47458e-6e94-488c-8c4e-f98b6a0adabd")
 	)
-	(global_label "DN_A"
+	(global_label "DN_DM"
 		(shape input)
 		(at 160.02 36.83 180)
 		(effects
@@ -3377,9 +3377,9 @@
 			)
 			(justify right)
 		)
-		(uuid "dc9d6f41-1225-4357-8617-8bb042f7e426")
+		(uuid "779da655-c396-470c-9751-52ac3ca6d5a1")
 	)
-	(global_label "DN_B"
+	(global_label "DN_DP"
 		(shape input)
 		(at 160.02 39.37 180)
 		(effects
@@ -3388,12 +3388,12 @@
 			)
 			(justify right)
 		)
-		(uuid "b8a17226-4f7d-4082-b10a-abffd5919a1e")
+		(uuid "79db3cd3-2b1b-4c0e-8dd4-be7fc46c9874")
 	)
-  (text "J1 : 1 = 0 V, 2 = +48 V, 3 = terre.   J2 : 1 = blindage amont, 2 = A, 3 = B.   J3 : 1 = 0 V, 2 = +48 V protege.   J4 : 1 = blindage aval, 2 = A, 3 = B."
+  (text "J1 : 1 = 0 V, 2 = +48 V, 3 = terre.   J2 : 1 = blindage amont, 2 = D-, 3 = D+.   J3 : 1 = 0 V, 2 = +48 V protege.   J4 : 1 = blindage aval, 2 = D-, 3 = D+."
     (at 22 53 0)
     (effects (font (size 1.27 1.27)) (justify left bottom))
-    (uuid "1ff83d70-9b96-4074-8c71-e131b652a398")
+    (uuid "39fc7f73-0943-4306-bac3-efb579992728")
   )
 	(symbol
 		(lib_id "power:GND")
@@ -5548,7 +5548,7 @@
 				)
 			)
 		)
-		(property "POP" "screw terminal block 3.5 mm, wire up to 1.3 mm2 (DORABO DB125-3.5-3P), on the left edge: RS-485 from the controller, numbered as the XLR3. 1 = shield of the upstream cable (XLR3 pin 1, the isolated common of the controller output), 2 = A (pin 2), 3 = B (pin 3). That shield goes to earth through C1 only (10 nF); R1, not fitted, ties it to 0 V"
+		(property "POP" "screw terminal block 3.5 mm, wire up to 1.3 mm2 (DORABO DB125-3.5-3P), on the left edge: RS-485 from the controller, numbered as the XLR3 and in the order of DMX512. 1 = shield of the upstream cable (XLR3 pin 1, the isolated common of the controller output), 2 = D- (pin 2), 3 = D+ (pin 3). That shield goes to earth through C1 only (10 nF); R1, not fitted, ties it to 0 V"
 			(at 76.2 36.83 0)
 			(hide yes)
 			(effects
@@ -5704,7 +5704,7 @@
 				)
 			)
 		)
-		(property "POP" "screw terminal block 3.5 mm, wire up to 1.3 mm2 (DORABO DB125-3.5-3P), on the right edge: RS-485 to the bars, numbered as J2. 1 = shield of the downstream cable (XLR4 shell), earthed here through R2, 2 = A (XLR4 pin 2), 3 = B (XLR4 pin 3)"
+		(property "POP" "screw terminal block 3.5 mm, wire up to 1.3 mm2 (DORABO DB125-3.5-3P), on the right edge: RS-485 to the bars, numbered as J2. 1 = shield of the downstream cable (XLR4 shell), earthed here through R2, 2 = D- (XLR4 pin 2), 3 = D+ (XLR4 pin 3)"
 			(at 165.1 36.83 0)
 			(hide yes)
 			(effects

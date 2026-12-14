@@ -117,16 +117,18 @@ def roles(sheet):
     take('J', 'DMX_IN' if 'DMX' in sheet else 'OUT')
     take('C_IN', '10uF', lambda r: '+5V' in nets(r)); take('C_OUT', '10uF', lambda r: 'VISO' in nets(r))
     take('C_ISO1', '100nF', lambda r: '+3V3' in nets(r)); take('C_ISO2', '100nF', lambda r: 'VISO' in nets(r))
-    take('C_XA', '100nF', lambda r: 'VISO' in nets(r))
+    take('C_XP', '100nF', lambda r: 'VISO' in nets(r))
     take('R_LOAD', '330', lambda r: nets(r) == {'VISO', 'GNDISO'}); take('R_RET', '100')
+    # XP: the transceiver of the pair (the one whose receiver is read). On an output it also drives CLOCK in TTL, and
+    # XD drives DATA. DP, DM: the 0 ohm of pin 3 (CLOCK or D+) and of pin 2 (DATA or D-).
     if 'DMX' in sheet:
-        take('XA', 'THVD2450DR'); take('TVS', 'SM712'); take('R_TERM', '120'); take('JP', 'TERM')
+        take('XP', 'THVD2450DR'); take('TVS', 'SM712'); take('R_TERM', '120'); take('JP', 'TERM')
     else:
-        take('XA', 'THVD2450DR', lambda r: B.pin_net[(r, '6')].endswith('DRV_A')); take('XB', 'THVD2450DR')
+        take('XP', 'THVD2450DR', lambda r: B.pin_net[(r, '1')].endswith('RO_I')); take('XD', 'THVD2450DR')
         take('K', 'TLP172AM'); take('OPTO', 'EL357N'); take('OR', '74LVC1G332'); take('INV', '74LVC1G04')
-        take('C_XB', '100nF', lambda r: 'VISO' in nets(r)); take('C_GATE', '100nF', lambda r: '+3V3' in nets(r))
+        take('C_XD', '100nF', lambda r: 'VISO' in nets(r)); take('C_GATE', '100nF', lambda r: '+3V3' in nets(r))
         take('R_K', '330', lambda r: '+3V3' in nets(r)); take('R_OPTO', '330', lambda r: 'TTL_ON' in nets(r))
-        take('R_DE2', '10k'); take('R_A', '0', lambda r: 'DRV_A' in nets(r)); take('R_B', '0', lambda r: 'DRV_B' in nets(r))
+        take('R_DE2', '10k'); take('R_DP', '0', lambda r: 'DRV_DP' in nets(r)); take('R_DM', '0', lambda r: 'DRV_DM' in nets(r))
     left = [r for v in val.values() for r in v]
     assert not left, '%s: parts with no place: %s' % (sheet, left)
     return R
@@ -144,17 +146,18 @@ def port(R, name, col, yc, d, xj, dx=0.0):
     if 'K' in R:
         turn(R['OPTO'], X(120.69), yc, (90, 270), '4', far(120.69))
         turn(R['K'], X(125.09), yc, (90, 270), '6', far(125.09))
-        for k, x in (('R_A', 120.69), ('R_B', 125.09)):                               # the two 0 ohm, where they can be reached:
+        for k, x in (('R_DP', 120.69), ('R_DM', 125.09)):                             # the two 0 ohm, where they can be reached:
             turn(R[k], X(x), Y(5.22), (0, 180), '2', (X(xj), Y(5.22)))                # the pad of the line on the connector's side
     jy = yc - 2.42 if d < 0 else yc + 2.08                                            # pads 1.9 or 2.6 mm from the line: the body is not symmetric
     put(R['J'], X(xj), jy, 180)
     labels.append((name, X(xj), jy + 0.52 + (3.1 if d < 0 else -4.15)))
-    # ---- solder side of the island: the transceivers and their capacitors
-    turn(R['XA'], X(111.24), Y(3.3), (0, 180), '6', (X(xj), Y(3.3)), back=True)
-    put(R['C_ISO2'], X(115.92), Y(3.0), 90, back=True); put(R['C_XA'], X(117.63), Y(3.0), 90, back=True)
-    if 'XB' in R:
-        turn(R['XB'], X(122.36), Y(3.3), (0, 180), '6', (X(xj), Y(3.3)), back=True)
-        put(R['C_XB'], X(127.04), Y(3.0), 90, back=True); put(R['R_DE2'], X(128.65), Y(3.0), 90, back=True)
+    # ---- solder side of the island: the transceivers and their capacitors. The transceiver of the pair is under the
+    # isolator, which carries its three lines; the DATA one is under the optocoupler that enables it and the relay
+    turn(R['XP'], X(111.24), Y(3.3), (0, 180), '6', (X(xj), Y(3.3)), back=True)
+    put(R['C_ISO2'], X(115.92), Y(3.0), 90, back=True); put(R['C_XP'], X(117.63), Y(3.0), 90, back=True)
+    if 'XD' in R:
+        turn(R['XD'], X(122.36), Y(3.3), (0, 180), '6', (X(xj), Y(3.3)), back=True)
+        put(R['C_XD'], X(127.04), Y(3.0), 90, back=True); put(R['R_DE2'], X(128.65), Y(3.0), 90, back=True)
     else:
         put(R['TVS'], X(130.3), Y(3.1), 0, back=True)
         put(R['JP'], X(131.9), Y(4.0)); put(R['R_TERM'], X(131.9), Y(1.7))            # the termination jumper stays on the component side

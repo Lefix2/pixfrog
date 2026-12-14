@@ -724,19 +724,19 @@
       },
       {
         "netclass": "RS485",
-        "pattern": "DN_A"
+        "pattern": "DN_DM"
       },
       {
         "netclass": "RS485",
-        "pattern": "DN_B"
+        "pattern": "DN_DP"
       },
       {
         "netclass": "RS485",
-        "pattern": "UP_A"
+        "pattern": "UP_DM"
       },
       {
         "netclass": "RS485",
-        "pattern": "UP_B"
+        "pattern": "UP_DP"
       },
       {
         "netclass": "PWR",

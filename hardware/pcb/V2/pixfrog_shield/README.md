@@ -21,11 +21,11 @@ without Ethernet.
 | Block | Parts | Role |
 |---|---|---|
 | Isolation | B0505S-1WR3 DC/DC · CA-IS3741LW isolator (3 channels out, 1 back, outputs low when unpowered) | Each output has its own isolated 5 V and its own ground: nothing of the line side is tied to the controller |
-| Line drivers | 2× THVD2450 (±70 V bus fault, 50 Mbit/s) | The only parts on the cable. The top one drives DATA in TTL (its A output) and is the half-duplex transceiver of the pair in RS-485, receiver always on. The bottom one drives CLOCK in TTL and is disabled in RS-485 |
-| TTL / RS-485 selector | TLP172AM photo relay (60 V) · EL357N optocoupler · 74LVC1G04 | The relay puts the B output of the top transceiver on pin 3 in RS-485. It is open in TTL, where B carries DATA inverted. The optocoupler enables the bottom transceiver in TTL |
-| Driver enable | 74LVC1G332 | The top transceiver transmits in TTL, and in RS-485 while TXEN1 or TXEN2 is high |
+| Line drivers | 2× THVD2450 (±70 V bus fault, 50 Mbit/s) | The only parts on the cable. The top one (on the sheet) drives DATA in TTL, by its A output, and is disabled in RS-485. The bottom one drives CLOCK in TTL, by its A output, and is the half-duplex transceiver of the pair in RS-485, receiver always on |
+| TTL / RS-485 selector | TLP172AM photo relay (60 V) · EL357N optocoupler · 74LVC1G04 | The relay puts the B output of the bottom transceiver on pin 2 in RS-485. It is open in TTL, where that output carries CLOCK inverted. The optocoupler enables the top transceiver in TTL |
+| Driver enable | 74LVC1G332 | The bottom transceiver transmits in TTL, and in RS-485 while TXEN1 or TXEN2 is high |
 | Series resistors | 2× 0 Ω | Room for damping trials, see the checks below |
-| Connector | JST-XH 3, numbered as the XLR it goes to | 1 = isolated common · 2 = DATA or A · 3 = CLOCK or B |
+| Connector | JST-XH 3, numbered as the XLR it goes to | 1 = isolated common · 2 = DATA or D− · 3 = CLOCK or D+ |
 
 The table gives no references: the sheet is used eight times and each use has
 its own numbers.
@@ -55,16 +55,22 @@ on the curve of the datasheet, edges of 5 to 7 ns).
 
 ### Polarity
 
-Pin 2 carries DATA in TTL, as on every pixfrog board, so it is the A output of
-the top transceiver. In RS-485:
+In TTL pin 2 carries DATA and pin 3 CLOCK, as on every pixfrog board. In
+RS-485 the pair is in the order of DMX512 (ANSI E1.11): **D− on pin 2, D+ on
+pin 3**. The two hold together, with nothing inverted, because the pair is
+not driven by the DATA transceiver but by the CLOCK one: its A output is on
+pin 3 already, and the relay brings its B output to pin 2, which the DATA
+transceiver has released.
 
-- **RibBit**: A is D+, on pin 2, with TX as it comes: what
-  `docs/HARDWARE.md` §8 and the existing boards do;
-- **DMX512 output**: the standard (ANSI E1.11) has Data− on pin 2 and Data+ on
-  pin 3, the other way round. The firmware inverts TX on a DMX512 output; the
-  hardware is the same.
+- **DMX512 output**: TX as it comes, on the pins of the standard;
+- **RibBit**: the same polarity. A line that nobody drives is read as idle at
+  both ends (the fail-safe of the THVD2450 receiver), which an inversion in
+  the firmware would have turned into a break.
 
-The DMX512 input, which has no TTL mode, is wired to the standard.
+The nets of the two wires are named after the pair: `DRV_DM`, `LINE_DM` for
+pin 2 (DATA or D−), `DRV_DP`, `LINE_DP` for pin 3 (CLOCK or D+).
+
+The DMX512 input, which has no TTL mode, is wired to the same standard.
 
 ### Modes
 
@@ -89,8 +95,10 @@ drives each:
 
 No output can be set to listen only: a console goes on the DMX512 input.
 
-In RS-485 the reply of the line comes back on the CLOCK pin of the same output
-(C_n): the eight replies can be read at once, there is no multiplexer.
+In RS-485 the frames leave on the CLOCK line of the output (C_n), since the
+CLOCK transceiver is the one on the pair, and the reply of the line comes back
+on its DATA line (D_n): the eight replies can be read at once, there is no
+multiplexer.
 
 ## DMX512 input
 
@@ -113,7 +121,7 @@ the backlight stays on GPIO36 with its pull-up:
 
 | Function | GPIO | J1 pin | Note |
 |---|---|---|---|
-| Output 1: DATA / TX · CLOCK / RX | 2 · 3 | 21 · 19 | as V1 |
+| Output 1: DATA / RX · CLOCK / TX | 2 · 3 | 21 · 19 | as V1 in TTL; in RS-485 the frames on the second, the replies on the first |
 | Output 2 | 4 · 5 | 18 · 16 | as V1 |
 | Output 3 | 22 · 23 | 12 · 7 | as V1 |
 | Output 4 | 24 · 25 | 27 · 28 | as V1 |
@@ -142,8 +150,8 @@ What this buys compared with V1:
   encoder): 1 GND · 2 3V3 · 3 SDA · 4 SCL.
 
 What it costs: no GPIO is left. The eight clock lines are what fills the
-budget; they are only needed by clocked strips in TTL, and they double as the
-RS-485 return.
+budget; they are needed by clocked strips in TTL and they carry the frames in
+RS-485, where the data lines are the return.
 
 This differs from the pin plan of the product page (outputs on GPIO 2, 3, 4, 5,
 22, 23, 24, 25, DE on 33, return through a multiplexer on 26 and 46–48,
@@ -239,15 +247,18 @@ is on the side of the barrier its net belongs to.
 - **Everything else is routed by `gen/gridroute4.py`**, a maze router on a
   0.15 mm grid: the signals, the short tracks from each pad to the supply
   lines, and a via from each ground or isolated-supply pad to its plane.
-  5035 tracks and 509 vias. The nets negotiate their place: each is routed
+  5071 tracks and 508 vias. The nets negotiate their place: each is routed
   again and again by the cheapest way, where passing too close to another
   net is allowed but has a price that goes up round after round, until no two
-  routes are within clearance (48 rounds here). Two nets that go on clashing
+  routes are within clearance (36 rounds here). Two nets that go on clashing
   pay more and more for each other's ground, so that one of them ends up
   going somewhere else instead of crossing the other a little further along.
   The router keeps the clearance of the board, the larger one that a
   footprint asks around its own pads (0.2 mm for the optocouplers), and the
-  hole clearance between two vias of one net.
+  hole clearance between two vias of one net. Where a way ends in the copper
+  of a wider line, or where two ways of a net meet half a grid step apart,
+  its last segment joins nothing more and KiCad reports one as a dangling
+  end: `drop_stubs` takes them out (681).
 - **Planes**: on In1 the ground of the logic and the isolated ground of each
   island; on In2 the isolated 5 V of each island and, around the tracks of
   the logic, ground again. That last fill is tied to the plane of In1 by the
@@ -352,10 +363,12 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
   CLOCK at the end of a long cable. If they ring, the usual cure is a resistor
   at the strip; a value in place of the 0 Ω also works but can overheat on a
   short (see above).
-- In TTL the open relay couples the edges of DATA inverted into CLOCK through
-  its 20 pF. Estimate: 0.3 V for a few nanoseconds; check with a clocked strip.
+- In TTL the open relay couples the edges of CLOCK inverted into DATA through
+  its 20 pF. Estimate: 0.3 V for a few nanoseconds, on the edge where the
+  strip reads DATA; check with a clocked strip. A WS281x strip has no clock:
+  nothing is coupled.
 - A mode change is not instant: the relay takes up to 2 ms and the optocoupler
-  has its own delay, so both transceivers can drive pin 3 for a moment. They
+  has its own delay, so both transceivers can drive pin 2 for a moment. They
   limit their current; set the mode once, before the first frame.
 - Short of an output in TTL: the transceiver may take 250 mA, more than the
   200 mA of the DC/DC. Check that the isolated rail drops and comes back
@@ -377,14 +390,15 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
 - The SM712 of the DMX512 input follows the product page. A 48 V supply held
   on that pair would destroy it (and the 120 Ω termination if its jumper is
   closed): leave it out if that fault must be survived there too.
-- In RS-485 the disabled bottom transceiver stays on the B wire: one more
+- In RS-485 the disabled top transceiver stays on the D− wire: one more
   receiver load and a few picofarads on that wire only. Check the edges at
   8 Mbit/s.
 - The 74LVC1G332 is a Tech Public copy at JLCPCB (code in the fields).
-- XLR polarity: `docs/HARDWARE.md` §8 names pin 2 "DATA+" and calls that the
-  DMX512 order, which it is not (ANSI E1.11: pin 2 = Data 1−, pin 3 =
-  Data 1+). The outputs keep DATA and A on pin 2 and leave DMX512 to a TX
-  inversion; no such inversion was found in the firmware sources.
+- Firmware: in RS-485 the frames leave on the CLOCK line of an output and the
+  replies come back on its DATA line (the other way round until 2026-11-20,
+  when the pair was put in the order of DMX512). Nothing of the RS-485 mode is
+  in the firmware sources yet: check that the peripheral that sends the frames
+  can be routed to the CLOCK GPIO of each output.
 
 ## Files
 
@@ -411,7 +425,7 @@ KiCad 10 (`pcbnew`, numpy, scipy, PIL) and `boardlib.py` of the V1 scripts
 | `geom_v2.py` | — | The geometry the next two share: outline, barrier lines, the rectangle of each isolation domain |
 | `layout_v2.py` | KiCad | Outline, four layers, rules, net classes and placement, from the netlist and `empty.kicad_pcb`. It tells the parts apart by value and nets, not by reference |
 | `route_v2.py` | KiCad | The copper: supplies by coordinates, the rest by the router, then the zones |
-| `gridroute4.py` | KiCad | The router: any number of layers, isolation domains, planes, negotiation between the nets |
+| `gridroute4.py` | KiCad | The router: any number of layers, isolation domains, planes, negotiation between the nets; `drop_stubs` then takes out the segments it left inside another track of their net |
 | `fields_v2.py` | KiCad | Copies the fields and the BOM flag of the symbols onto the footprints of the routed board, without moving anything |
 | `jlc_check_v2.py` | KiCad | Puts the footprints of the JLCPCB library where the position file says and compares their pads with the board's |
 | `check_v2.py` | any | ERC, DRC with refilled zones and schematic parity on a scratch copy of the project, short summary |
@@ -442,4 +456,6 @@ name on the same net, on three sheets). Netlist: 232 parts, no net with a
 single pin other than the pins left unconnected on purpose, every part with
 its LCSC code except the mounting holes and the solder jumper. Board: KiCad
 DRC with refilled zones 0 violation, 0 unconnected item, 0 difference with the
-schematic; 5128 tracks and 519 vias in all.
+schematic; 4483 tracks and 518 vias in all. Checked on 2026-11-20, after the
+pair was put in the order of DMX512; two runs from scratch gave the same
+board.

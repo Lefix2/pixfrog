@@ -4071,7 +4071,7 @@
 			(size 1.125 1.75)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.222222)
-			(net "DN_A")
+			(net "DN_DP")
 			(pintype "passive")
 			(uuid "05e7e759-0e6d-4c9d-95b9-5fa6661e6af5")
 		)
@@ -4080,7 +4080,7 @@
 			(size 1.125 1.75)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.222222)
-			(net "DN_B")
+			(net "DN_DM")
 			(pintype "passive")
 			(uuid "25360d81-4b8f-4aaf-98b7-149f169c6891")
 		)
@@ -8374,7 +8374,7 @@
 			(size 1.125 1.75)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.222222)
-			(net "UP_A")
+			(net "UP_DP")
 			(pintype "passive")
 			(uuid "03c74e98-fb41-4186-96e9-ba7116f139a2")
 		)
@@ -8383,7 +8383,7 @@
 			(size 1.125 1.75)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.222222)
-			(net "UP_B")
+			(net "UP_DM")
 			(pintype "passive")
 			(uuid "f5515bc2-eeb6-4410-b58a-6e6097ef9170")
 		)
@@ -9896,7 +9896,7 @@
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "UP_A")
+			(net "UP_DP")
 			(pinfunction "A1_1")
 			(pintype "passive")
 			(uuid "4c40fd56-cef2-41c6-aff4-bbd3a54097f5")
@@ -9906,7 +9906,7 @@
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "UP_B")
+			(net "UP_DM")
 			(pinfunction "A2_2")
 			(pintype "passive")
 			(uuid "3043419f-639a-429c-b3c9-ea796b8e6d2f")
@@ -10158,7 +10158,7 @@
 				)
 			)
 		)
-		(property "POP" "no part: right board end, Kolorith cable: 1 = 48V_A and 2 = GND (2 mm2 wires laid flat on SMD pads 8 x 4.5 mm with a via grid), 3 = DN_A, 4 = DN_B (SMD 5 x 2.1), 5 = shield drain + foil (SHIELD, vertical SMD pad beside the jacket exit), 6 = M3 screw to the aluminium profile (PROFILE_R, tied to the shield by C63 / C64 only); two 3.2 mm holes for a 2.5 mm cable tie round the jacket"
+		(property "POP" "no part: right board end, Kolorith cable: 1 = 48V_A and 2 = GND (2 mm2 wires laid flat on SMD pads 8 x 4.5 mm with a via grid), 3 = D+ (DN_DP), 4 = D- (DN_DM) (SMD 5 x 2.1), 5 = shield drain + foil (SHIELD, vertical SMD pad beside the jacket exit), 6 = M3 screw to the aluminium profile (PROFILE_R, tied to the shield by C63 / C64 only); two 3.2 mm holes for a 2.5 mm cable tie round the jacket"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")
@@ -10411,8 +10411,8 @@
 			(layer "F.Fab")
 			(uuid "db4992e8-42fb-4b69-9c3c-cbbeda9d6fbd")
 		)
-		(fp_text user "A"
-			(at -9.9 -1.95 0)
+		(fp_text user "D+"
+			(at -10 -1.95 0)
 			(layer "F.SilkS")
 			(uuid "abd101c5-7652-4f36-b82e-8ddf63356a57")
 			(effects
@@ -10422,8 +10422,8 @@
 				)
 			)
 		)
-		(fp_text user "B"
-			(at -9.9 1.95 0)
+		(fp_text user "D-"
+			(at -10 1.95 0)
 			(layer "F.SilkS")
 			(uuid "da21512a-1c1b-4787-9732-1397c24f9447")
 			(effects
@@ -10846,7 +10846,7 @@
 			(size 5 2.1)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
-			(net "DN_A")
+			(net "DN_DP")
 			(pinfunction "A_3")
 			(pintype "passive")
 			(uuid "1ee859ff-b927-4bbc-b8c8-c71d770d7aac")
@@ -10856,7 +10856,7 @@
 			(size 5 2.1)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
-			(net "DN_B")
+			(net "DN_DM")
 			(pinfunction "B_4")
 			(pintype "passive")
 			(uuid "292d3cfe-45ef-4b5a-995b-be62dc2943aa")
@@ -20168,7 +20168,7 @@
 				)
 			)
 		)
-		(property "POP" "no part: left board end, Kolorith cable: 1 = 48V_A and 2 = GND (2 mm2 wires laid flat on SMD pads 8 x 4.5 mm with a via grid), 3 = UP_A, 4 = UP_B (SMD 5 x 2.1), 5 = shield drain + foil (SHIELD, vertical SMD pad beside the jacket exit), 6 = M3 screw to the aluminium profile (PROFILE_L, tied to the shield by C61 / C62 and R68 + R69); two 3.2 mm holes for a 2.5 mm cable tie round the jacket"
+		(property "POP" "no part: left board end, Kolorith cable: 1 = 48V_A and 2 = GND (2 mm2 wires laid flat on SMD pads 8 x 4.5 mm with a via grid), 3 = D+ (UP_DP), 4 = D- (UP_DM) (SMD 5 x 2.1), 5 = shield drain + foil (SHIELD, vertical SMD pad beside the jacket exit), 6 = M3 screw to the aluminium profile (PROFILE_L, tied to the shield by C61 / C62 and R68 + R69); two 3.2 mm holes for a 2.5 mm cable tie round the jacket"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -20451,8 +20451,8 @@
 				)
 			)
 		)
-		(fp_text user "A"
-			(at 9.9 -1.95 0)
+		(fp_text user "D+"
+			(at 10 -1.95 0)
 			(layer "F.SilkS")
 			(uuid "3a648c17-c083-46b6-bf37-8c76f48e3605")
 			(effects
@@ -20462,8 +20462,8 @@
 				)
 			)
 		)
-		(fp_text user "B"
-			(at 9.9 1.95 0)
+		(fp_text user "D-"
+			(at 10 1.95 0)
 			(layer "F.SilkS")
 			(uuid "b87e9f66-6621-4f18-89a2-ee3af681a27e")
 			(effects
@@ -20842,7 +20842,7 @@
 			(size 5 2.1)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
-			(net "UP_A")
+			(net "UP_DP")
 			(pinfunction "A_3")
 			(pintype "passive")
 			(uuid "b0b51284-cc17-4f69-9dd3-1e482f5eae66")
@@ -20852,7 +20852,7 @@
 			(size 5 2.1)
 			(layers "F.Cu" "F.Mask")
 			(roundrect_rratio 0.25)
-			(net "UP_B")
+			(net "UP_DM")
 			(pinfunction "B_4")
 			(pintype "passive")
 			(uuid "3a758a0f-ebf0-4b79-9ac7-db11cf414346")
@@ -23801,7 +23801,7 @@
 			(size 1.95 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "DN_A")
+			(net "DN_DP")
 			(pinfunction "A_6")
 			(pintype "bidirectional")
 			(uuid "6e9e1fa0-cf1d-4ef5-bd91-cb24b185a407")
@@ -23811,7 +23811,7 @@
 			(size 1.95 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "DN_B")
+			(net "DN_DM")
 			(pinfunction "B_7")
 			(pintype "bidirectional")
 			(uuid "d5fd7003-a7a6-4ecc-bc0b-d24fb817a195")
@@ -30350,7 +30350,7 @@
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "DN_A")
+			(net "DN_DP")
 			(pinfunction "A1_1")
 			(pintype "passive")
 			(uuid "0f71eb88-2dc6-432a-955a-fab7102871a8")
@@ -30360,7 +30360,7 @@
 			(size 1.475 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "DN_B")
+			(net "DN_DM")
 			(pinfunction "A2_2")
 			(pintype "passive")
 			(uuid "8f42d890-6874-4fd5-99ab-803bd8752475")
@@ -33873,7 +33873,7 @@
 			(size 1.95 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "UP_A")
+			(net "UP_DP")
 			(pinfunction "A_6")
 			(pintype "bidirectional")
 			(uuid "a5bcf3d7-d548-4363-9d45-01b6d054c0be")
@@ -33883,7 +33883,7 @@
 			(size 1.95 0.6)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "UP_B")
+			(net "UP_DM")
 			(pinfunction "B_7")
 			(pintype "bidirectional")
 			(uuid "fa9a8ed3-906b-4d01-8922-565e0dce3f66")
@@ -36062,7 +36062,7 @@
 			(justify mirror)
 		)
 	)
-	(gr_text "J1 IN / J3 OUT : 48V  GND  A (D+)  B (D-)  SH"
+	(gr_text "J1 IN / J3 OUT : 48V  GND  D+  D-  SH"
 		(at 173.05 6.65 0)
 		(layer "B.SilkS")
 		(uuid "eda412b0-a2eb-4d8b-b333-3b9d9a600888")
@@ -40294,7 +40294,7 @@
 		(end 205 19.2625)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "2b4ee751-a406-41cc-b7ee-d5b89f692433")
 	)
 	(segment
@@ -40302,7 +40302,7 @@
 		(end 200.270908 19.35)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "3348a995-5dfd-435c-8f8b-76e6b473aa73")
 	)
 	(segment
@@ -40310,7 +40310,7 @@
 		(end 206.925 17.3375)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "3809a10a-6769-4ad7-8765-4f33f99a8901")
 	)
 	(segment
@@ -40318,7 +40318,7 @@
 		(end 206.925 12.025)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "5dfc06ac-6395-4162-a941-12743720286b")
 	)
 	(segment
@@ -40326,7 +40326,7 @@
 		(end 200.270908 19.35)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "8e8d5cdf-ce15-411d-98df-ac71f67e4bdb")
 	)
 	(segment
@@ -40334,7 +40334,7 @@
 		(end 202.725 19.2625)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "a9786c1b-88b8-4dbc-80d8-588e53f1c8e0")
 	)
 	(segment
@@ -40342,7 +40342,7 @@
 		(end 198.384092 17.435)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "b509eee9-c5d8-4f8e-9e65-05b273f2c3ef")
 	)
 	(segment
@@ -40350,7 +40350,7 @@
 		(end 202.6375 19.35)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "b65949fd-7159-4dfd-87e6-4d4c6027494d")
 	)
 	(segment
@@ -40358,7 +40358,7 @@
 		(end 197.775 17.235)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "dcd8a792-3835-40ad-9a3e-0a5864b44368")
 	)
 	(segment
@@ -40366,7 +40366,7 @@
 		(end 200.270908 19.321816)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_A")
+		(net "DN_DP")
 		(uuid "fcac3272-1b59-4292-9a18-5771877ea4e2")
 	)
 	(segment
@@ -40374,7 +40374,7 @@
 		(end 203.75 16.3375)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "1c168a2f-daf7-4dfa-aa94-a58f5a1cbe19")
 	)
 	(segment
@@ -40382,7 +40382,7 @@
 		(end 205 16.3375)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "6cb4a702-432d-4864-9098-58e853174ca5")
 	)
 	(segment
@@ -40390,7 +40390,7 @@
 		(end 199.640908 17.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "7067b126-b91f-4341-9993-dc047cdf71be")
 	)
 	(segment
@@ -40398,7 +40398,7 @@
 		(end 197.775 15.965)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "7fc1e8c7-808d-48ed-bd7d-f4ef6d6cede4")
 	)
 	(segment
@@ -40406,7 +40406,7 @@
 		(end 202.6375 17.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "a58e491e-bc58-496b-b237-e191ed6665a1")
 	)
 	(segment
@@ -40414,7 +40414,7 @@
 		(end 198.355908 16.165)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "a5b89b35-ae1f-4b35-a4c6-00e3db75d09e")
 	)
 	(segment
@@ -40422,7 +40422,7 @@
 		(end 205 14)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "a5e81a9b-5451-4120-b62c-22909580a28b")
 	)
 	(segment
@@ -40430,7 +40430,7 @@
 		(end 199.640908 17.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "DN_B")
+		(net "DN_DM")
 		(uuid "a8f6c7b9-c248-4cd4-8552-6776e72f6a47")
 	)
 	(segment
@@ -41718,7 +41718,7 @@
 		(end 29.925908 14.55)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "04d4194e-34ef-436c-8321-66995607e8bd")
 	)
 	(segment
@@ -41726,7 +41726,7 @@
 		(end 30.075 14.711592)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "0b4a1d53-b7fb-4d28-a3c1-63bb073fd6bf")
 	)
 	(segment
@@ -41734,7 +41734,7 @@
 		(end 29.925908 14.55)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "52dec756-1263-419a-b3ba-18a6807e6e16")
 	)
 	(segment
@@ -41742,7 +41742,7 @@
 		(end 30.075 11.175)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "5848783a-fd9b-44d3-a6d3-331e8010c015")
 	)
 	(segment
@@ -41750,7 +41750,7 @@
 		(end 27.575 14.55)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "70a74b23-fcb5-4822-b61f-67afe1aff967")
 	)
 	(segment
@@ -41758,7 +41758,7 @@
 		(end 30.075 14.400908)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "823baa8f-3098-45d1-929c-201ddb341a06")
 	)
 	(segment
@@ -41766,7 +41766,7 @@
 		(end 30.075 14.400908)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "92f24f85-7331-41e4-b83d-292c96ae6019")
 	)
 	(segment
@@ -41774,7 +41774,7 @@
 		(end 27.3875 14.7375)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "afb72d90-fc9d-414d-990d-f64556f53679")
 	)
 	(segment
@@ -41782,7 +41782,7 @@
 		(end 31.828408 16.465)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_A")
+		(net "UP_DP")
 		(uuid "cb27ef57-ea82-4dee-981f-0c2c3868fa37")
 	)
 	(segment
@@ -41790,7 +41790,7 @@
 		(end 25.5375 17.6625)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "1dbe16a7-ce38-47bb-bd83-89c7ce088b77")
 	)
 	(segment
@@ -41798,7 +41798,7 @@
 		(end 24.2 16.4625)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "37ce542f-2fc2-4e6e-be1f-5923d5f3925c")
 	)
 	(segment
@@ -41806,7 +41806,7 @@
 		(end 30.265001 16.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "451ac39c-fd2e-4db5-9c8c-63d61bc8f071")
 	)
 	(segment
@@ -41814,7 +41814,7 @@
 		(end 31.550001 17.735)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "6a3f8f7c-50ba-437b-acaa-ac7d1a703eb1")
 	)
 	(segment
@@ -41822,7 +41822,7 @@
 		(end 24.2 14.1799)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "6ba5905e-311b-4faa-bf62-2d90fcafc77b")
 	)
 	(segment
@@ -41830,7 +41830,7 @@
 		(end 27.575 16.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "8bbc23f3-c804-4916-b140-5ea71189e2d9")
 	)
 	(segment
@@ -41838,7 +41838,7 @@
 		(end 25.4 17.6625)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "9623947f-e8f4-489c-8859-327c0a9bbfa9")
 	)
 	(segment
@@ -41846,7 +41846,7 @@
 		(end 26.1299 12.25)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "9c52989c-5616-4ab1-8262-be2dfb4426b5")
 	)
 	(segment
@@ -41854,7 +41854,7 @@
 		(end 26.75 16.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "9d144c1b-8507-46cd-b210-27a5a7f05a42")
 	)
 	(segment
@@ -41862,7 +41862,7 @@
 		(end 27.575 16.45)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "UP_B")
+		(net "UP_DM")
 		(uuid "d9f1c97f-9a01-494a-ad80-3f57e833122d")
 	)
 	(segment
