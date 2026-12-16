@@ -5596,14 +5596,254 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "74xGxx:74LVC2G04"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "U"
+				(at 0 7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "74LVC2G04"
+				(at 2.54 -7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" "http://www.ti.com/lit/sg/scyt129e/scyt129e.pdf"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Dual NOT Gate, Low-Voltage CMOS"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "Dual Gate NOT LVC CMOS"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "SG-* SOT*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "74LVC2G04_1_1"
+				(polyline
+					(pts
+						(xy -7.62 6.35)
+						(xy -7.62 -6.35)
+						(xy 5.08 0)
+						(xy -7.62 6.35)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin input line
+					(at -15.24 0 0)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin output inverted
+					(at 12.7 0 180)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "74LVC2G04_2_1"
+				(polyline
+					(pts
+						(xy -7.62 6.35)
+						(xy -7.62 -6.35)
+						(xy 5.08 0)
+						(xy -7.62 6.35)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+				(pin input line
+					(at -15.24 0 0)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin output inverted
+					(at 12.7 0 180)
+					(length 7.62)
+					(name ""
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(symbol "74LVC2G04_3_0"
+				(rectangle
+					(start -5.08 -5.08)
+					(end 5.08 5.08)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+			)
+			(symbol "74LVC2G04_3_1"
+				(pin power_in line
+					(at 0 -10.16 90)
+					(length 5.08)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 0 10.16 270)
+					(length 5.08)
+					(name "VCC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(no_connect
-		(at 172.72 53.34)
-		(uuid "2c7be50f-dee7-4928-9075-c32062355eb4")
+		(at 172.72 106.68)
+		(uuid "151fdbf0-afbc-43cb-a24e-8144cbe60abb")
 	)
 	(no_connect
-		(at 193.04 55.88)
-		(uuid "2dff944a-2739-49fa-8ab1-d6be5f8125e6")
+		(at 193.04 109.22)
+		(uuid "6f3d45e2-6a81-4ce6-beb6-e2d1858e61c8")
 	)
 	(text "One output of the pixfrog shield V2 (sheet used 8 times)\nLeft of the isolator: 3.3 V logic of the controller. Right: isolated side, on its own DC/DC."
 		(at 25.4 17 0)
@@ -5785,26 +6025,6 @@
 		)
 		(uuid "55984611-eccc-46ce-a0ad-fa5eda31b71c")
 	)
-	(label "B_SW"
-		(at 231.14 104.14 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "56aa871c-702d-47fe-9b26-8c2321e4a292")
-	)
-	(label "GND"
-		(at 40.64 99.06 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "57f89f2a-2aea-4d13-8fad-b247d2f774ab")
-	)
 	(label "VISO"
 		(at 182.88 43.18 0)
 		(effects
@@ -5884,16 +6104,6 @@
 			(justify left bottom)
 		)
 		(uuid "6d69e596-d1e5-426c-bc68-f5cd3faf04b0")
-	)
-	(label "GND"
-		(at 149.86 91.44 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "77dc271d-effd-403b-899f-e7c798539419")
 	)
 	(label "C_I"
 		(at 132.08 55.88 0)
@@ -6035,16 +6245,6 @@
 		)
 		(uuid "b73c2439-eb3a-4786-9e19-f30a1c7387b1")
 	)
-	(label "+3V3"
-		(at 40.64 78.74 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "b8364f04-d3e1-4d84-8511-bfd11a95ff0a")
-	)
 	(label "VISO"
 		(at 182.88 96.52 0)
 		(effects
@@ -6074,16 +6274,6 @@
 			(justify left bottom)
 		)
 		(uuid "b9ec2310-09f3-443a-9416-8c4832b69e5b")
-	)
-	(label "TTL_ON"
-		(at 134.62 85.09 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "bd4f2b09-ad7f-451e-93ed-b3f10e71b0aa")
 	)
 	(label "C_I"
 		(at 172.72 116.84 180)
@@ -6205,66 +6395,6 @@
 		)
 		(uuid "fe750260-7fbe-4ba8-9998-fc53e788d3c3")
 	)
-	(label "VISO"
-		(at 172.72 55.88 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "202ee27a-0228-486e-8f26-add629c57d4d")
-	)
-	(label "DE2"
-		(at 172.72 58.42 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "385eb50f-0163-45e1-9ade-2b41be580973")
-	)
-	(label "DRV_DM"
-		(at 193.04 50.8 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "3b1a80da-377b-44cb-bcb2-c5a0f4b3cd61")
-	)
-	(label "RO_I"
-		(at 172.72 106.68 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "99f8c406-e171-4d6c-a004-64d65a1cfb14")
-	)
-	(label "GNDISO"
-		(at 172.72 109.22 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "d4141eff-8c88-47d2-9382-4c6538121d3a")
-	)
-	(label "DE_I"
-		(at 172.72 111.76 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "0cf1a2d8-d1d9-4e60-aa6c-fb72e3b0686c")
-	)
 	(label "DRV_DP"
 		(at 193.04 104.14 0)
 		(effects
@@ -6274,26 +6404,6 @@
 			(justify left bottom)
 		)
 		(uuid "d5004718-936a-4974-8ec8-e39e76774e86")
-	)
-	(label "B_SW"
-		(at 193.04 109.22 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "be8a630f-a413-468f-9665-4ad4c6156efb")
-	)
-	(label "DRV_DM"
-		(at 231.14 109.22 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "1858625f-de56-4c06-90e2-2c668836fccc")
 	)
 	(label "DRV_DM"
 		(at 238.76 64.77 0)
@@ -6355,6 +6465,106 @@
 		)
 		(uuid "716c35f8-bc93-4bbc-81fc-d73e4f95d429")
 	)
+	(label "GNDISO"
+		(at 172.72 55.88 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "9cc51cbf-5cf0-4292-aba4-61ef759696af")
+	)
+	(label "DE_I"
+		(at 172.72 58.42 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "799e4928-773e-4d9f-a126-36d8bd7525ec")
+	)
+	(label "RO_I"
+		(at 172.72 53.34 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "d7ed011a-5ff5-4321-aa56-4b58af44f4d8")
+	)
+	(label "A_SW"
+		(at 193.04 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "834b6c3b-88fa-4f5f-b76e-4ab323c64a66")
+	)
+	(label "A_SW"
+		(at 231.14 104.14 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "389b5da2-d0b8-4f08-96fa-d930ffe19e4d")
+	)
+	(label "DRV_DM"
+		(at 193.04 55.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "59b4e2d0-9fef-4dee-af7f-4287e07ef9d4")
+	)
+	(label "VISO"
+		(at 172.72 109.22 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "22e8fd1a-27a7-49be-bedb-a9e23567fd62")
+	)
+	(label "DE2"
+		(at 172.72 111.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "8e1f5b4d-e737-4330-9218-6bcb00de32e3")
+	)
+	(label "DRV_DP"
+		(at 231.14 109.22 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "4fa936b2-6b29-442b-bbbb-abcf80c3fa4b")
+	)
+	(label "RO_EN"
+		(at 101.6 66.04 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "7d66e43f-4c6c-4938-905d-6d79ede1c775")
+	)
 	(hierarchical_label "RS485"
 		(shape input)
 		(at 30.48 88.9 180)
@@ -6410,17 +6620,6 @@
 		)
 		(uuid "bff0635c-dc5d-4930-bfcf-ca45ebd2a89d")
 	)
-	(hierarchical_label "RS485"
-		(shape input)
-		(at 101.6 66.04 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "c3fdc38f-b613-457e-9cc9-62a75ddba816")
-	)
 	(hierarchical_label "D"
 		(shape input)
 		(at 86.36 80.01 90)
@@ -6432,138 +6631,57 @@
 		)
 		(uuid "5dea676d-1ac4-4330-9c29-f6508eac476e")
 	)
-  (text "RS485 = 0 (state at reset): TTL. The top transceiver drives DATA on its A output and the\nbottom one drives CLOCK. The relay is open: the B output of the bottom one carries CLOCK inverted.\nRS485 = 1: the opto turns the top transceiver off and the relay puts the B output of the bottom\none on pin 2 of the connector: the bottom transceiver is on the pair, D+ (its A) on pin 3 and\nD- (its B) on pin 2. It transmits when TXEN1 or TXEN2 is 1.\nTXEN1: one bit per output, from the I2C expander. 1 = always transmits (DMX512 output).\nTXEN2: GPIO1, common to the eight outputs. 1 = transmit, 0 = listen (RibBit link).\nIn RS-485 the frames go out on C, and the reply of the line comes back on D through the\nisolator (output enabled by RS485).\nConnector numbered as the XLR: 1 = isolated common, 2 = DATA or D-, 3 = CLOCK or D+.\nThat is the order of DMX512 (ANSI E1.11): nothing is inverted, in DMX512 or on the RibBit link.\nOnly the transceivers (+/-70 V) and the open relay (60 V) face the cable: 48 V can stay.\nThe two 0 ohm are there for damping trials: a real value can overheat on a short to 5..24 V.\nSymbols: ADuM1401 for the CA-IS3741LW (same pins), LTV-357T for the EL357N (same pins).\nThe 330 ohm across the isolated 5 V is the minimum load of the unregulated DC/DC."
-    (at 25.4 150 0)
-    (effects (font (size 1.8 1.8)) (justify left top))
-    (uuid "632eaf42-29f4-4045-a66b-f99b86b10395")
-  )
-	(symbol
-		(lib_id "74xGxx:74LVC1G04")
-		(at 45.72 88.9 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(uuid "0fa359b0-de90-4c51-9d52-b6e8fd43fbdd")
-		(property "Reference" "U10"
-			(at 45.72 81.28 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
+	(hierarchical_label "TXEN1"
+		(shape input)
+		(at 134.62 85.09 90)
+		(effects
+			(font
+				(size 1.27 1.27)
 			)
+			(justify left)
 		)
-		(property "Value" "74LVC1G04"
-			(at 50.8 96.52 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-5"
-			(at 45.72 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/sn74lvc1g04.pdf"
-			(at 45.72 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Single NOT Gate, Low-Voltage CMOS"
-			(at 45.72 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC PN" "C7827"
-			(at 45.72 88.9 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(body_style 1)
-		(in_pos_files yes)
-		(pin "1"
-			(uuid "f9e56dc3-9024-4981-af49-f2e208c2075f")
-		)
-		(pin "2"
-			(uuid "e19974ef-b2a5-4c71-8cfd-32abcf099336")
-		)
-		(pin "3"
-			(uuid "44898e00-c5ec-404f-b600-6e67dd458b3c")
-		)
-		(pin "4"
-			(uuid "c545ecb9-e89f-4da6-8f6c-b141c6d70a26")
-		)
-		(pin "5"
-			(uuid "5137d552-b7d2-48e4-91ed-c3752e803758")
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/162213c2-cb40-481b-a74e-910c0f45e1c7"
-					(reference "U4")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/27e9d732-7258-45e8-bf74-9c12ed509f80"
-					(reference "U10")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/2a4d39c4-af0f-4490-9f35-0ccf9ffaef3a"
-					(reference "U16")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/35e942ce-da98-43d4-a22a-0195b0f3bb35"
-					(reference "U22")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/4bfab02e-115e-45d3-a6bc-71ff36846734"
-					(reference "U28")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/79e32d04-1ccb-4ccf-be46-e373144823ab"
-					(reference "U34")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/8218cac9-15d1-435a-bd4d-9fc2d3ea74ac"
-					(reference "U40")
-					(unit 1)
-				)
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/badb2da5-e908-404b-87de-c874d0a41cf2"
-					(reference "U46")
-					(unit 1)
-				)
-			)
-		)
+		(uuid "dfea4d43-6759-4ff5-93bf-bc2fa3953c0f")
 	)
+	(hierarchical_label "RS485"
+		(shape input)
+		(at 149.86 91.44 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "c64e51b0-ffa6-4df1-934b-8604d1201f1f")
+	)
+  (label "RO_EN"
+    (at 58.42 109.22 0)
+    (fields_autoplaced yes)
+    (effects (font (size 1.27 1.27)) (justify left bottom))
+    (uuid "775153c3-4b6e-4369-9901-c3b27ce2af29")
+  )
+  (label "DE"
+    (at 30.479999999999997 109.22 180)
+    (fields_autoplaced yes)
+    (effects (font (size 1.27 1.27)) (justify right bottom))
+    (uuid "ef9a43d0-09fa-4844-9325-1e343d2f5c43")
+  )
+  (label "GND"
+    (at 73.66 115.57 0)
+    (fields_autoplaced yes)
+    (effects (font (size 1.27 1.27)) (justify left bottom))
+    (uuid "8cdd8223-d0b9-4bfe-b876-7f02ac876e55")
+  )
+  (label "+3V3"
+    (at 73.66 95.25 0)
+    (fields_autoplaced yes)
+    (effects (font (size 1.27 1.27)) (justify left bottom))
+    (uuid "46e186b9-0291-4d28-8ced-8113d8f9b12f")
+  )
+  (text "RS485 = 0, TXEN1 = 0 (state at reset): TTL without clock. The top transceiver drives DATA on pin 2,\nby its B output: DATA is D inverted, the controller inverts it back. The bottom one is off, pin 3 is released.\nRS485 = 0, TXEN1 = 1: TTL with clock. The opto turns the bottom transceiver on: CLOCK on pin 3.\nC is one clock for the eight outputs. In TTL the relay is open and keeps the A output of the top one off pin 3.\nRS485 = 1: the bottom transceiver is off and the relay puts the A output of the top one on pin 3:\nthe top one is on the pair, D- (its B) on pin 2 and D+ (its A) on pin 3, with nothing inverted.\nIt transmits while TXEN1 or TXEN2 is 1. TXEN1 = 1: always (DMX512 output).\nTXEN2: GPIO1, common to the eight outputs. 1 = transmit, 0 = listen (RibBit link).\nIn RS-485 the frames go out on D and the reply comes back on D: RO_EN opens the return of the isolator\nonly while the output listens. The controller releases D before it drops TXEN2 (a pull-up holds D at 1).\nConnector numbered as the XLR, in the order of DMX512 (ANSI E1.11):\n1 = isolated common, 2 = DATA or D-, 3 = CLOCK or D+.\nOnly the transceivers (+/-70 V) and the open relay (60 V) face the cable: 48 V can stay.\nThe two 0 ohm are there for damping trials: a real value can overheat on a short to 5..24 V.\nSymbols: ADuM1401 for the CA-IS3741LW (same pins), LTV-357T for the EL357N (same pins).\nThe 330 ohm across the isolated 5 V is the minimum load of the unregulated DC/DC."
+    (at 25.4 150 0)
+    (effects (font (size 1.65 1.65)) (justify left top))
+    (uuid "dbc8eb66-e487-40ee-b1fe-d6b18b1b2bae")
+  )
 	(symbol
 		(lib_id "Interface_UART:THVD1450DR")
 		(at 182.88 58.42 0)
@@ -9628,4 +9746,295 @@
 			)
 		)
 	)
+	(symbol
+		(lib_id "74xGxx:74LVC2G04")
+		(at 45.72 88.9 0)
+		(unit 1)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "9d9ff2ef-0b91-40a6-95ab-1408bb007ee3")
+		(property "Reference" "U4"
+			(at 45.72 81.28 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "74LVC2G04"
+			(at 48.26 96.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+			(at 45.72 88.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "http://www.ti.com/lit/sg/scyt129e/scyt129e.pdf"
+			(at 45.72 88.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Dual NOT Gate, Low-Voltage CMOS"
+			(at 45.72 88.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/162213c2-cb40-481b-a74e-910c0f45e1c7"
+					(reference "U4")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/27e9d732-7258-45e8-bf74-9c12ed509f80"
+					(reference "U10")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/2a4d39c4-af0f-4490-9f35-0ccf9ffaef3a"
+					(reference "U16")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/35e942ce-da98-43d4-a22a-0195b0f3bb35"
+					(reference "U22")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/4bfab02e-115e-45d3-a6bc-71ff36846734"
+					(reference "U28")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/79e32d04-1ccb-4ccf-be46-e373144823ab"
+					(reference "U34")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/8218cac9-15d1-435a-bd4d-9fc2d3ea74ac"
+					(reference "U40")
+					(unit 1)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/badb2da5-e908-404b-87de-c874d0a41cf2"
+					(reference "U46")
+					(unit 1)
+				)
+			)
+		)
+	
+		(property "LCSC PN" "C10428"
+			(at 45.72 88.9 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
+	(symbol
+		(lib_id "74xGxx:74LVC2G04")
+		(at 45.72 109.22 0)
+		(unit 2)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "74f70335-ecfb-4272-aa9a-5ac5308e2174")
+		(property "Reference" "U4"
+			(at 45.72 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "74LVC2G04"
+			(at 48.26 116.84 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+			(at 45.72 109.22 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "http://www.ti.com/lit/sg/scyt129e/scyt129e.pdf"
+			(at 45.72 109.22 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Dual NOT Gate, Low-Voltage CMOS"
+			(at 45.72 109.22 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/162213c2-cb40-481b-a74e-910c0f45e1c7"
+					(reference "U4")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/27e9d732-7258-45e8-bf74-9c12ed509f80"
+					(reference "U10")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/2a4d39c4-af0f-4490-9f35-0ccf9ffaef3a"
+					(reference "U16")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/35e942ce-da98-43d4-a22a-0195b0f3bb35"
+					(reference "U22")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/4bfab02e-115e-45d3-a6bc-71ff36846734"
+					(reference "U28")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/79e32d04-1ccb-4ccf-be46-e373144823ab"
+					(reference "U34")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/8218cac9-15d1-435a-bd4d-9fc2d3ea74ac"
+					(reference "U40")
+					(unit 2)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/badb2da5-e908-404b-87de-c874d0a41cf2"
+					(reference "U46")
+					(unit 2)
+				)
+			)
+		)
+	
+		(property "LCSC PN" "C10428"
+			(at 45.72 109.22 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
+	(symbol
+		(lib_id "74xGxx:74LVC2G04")
+		(at 73.66 105.41 0)
+		(unit 3)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "88bd691a-8c48-4814-9ec8-d5cf03ae8efc")
+		(property "Reference" "U4"
+			(at 73.66 97.79 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "74LVC2G04"
+			(at 76.2 113.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
+			(at 73.66 105.41 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "http://www.ti.com/lit/sg/scyt129e/scyt129e.pdf"
+			(at 73.66 105.41 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Dual NOT Gate, Low-Voltage CMOS"
+			(at 73.66 105.41 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/162213c2-cb40-481b-a74e-910c0f45e1c7"
+					(reference "U4")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/27e9d732-7258-45e8-bf74-9c12ed509f80"
+					(reference "U10")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/2a4d39c4-af0f-4490-9f35-0ccf9ffaef3a"
+					(reference "U16")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/35e942ce-da98-43d4-a22a-0195b0f3bb35"
+					(reference "U22")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/4bfab02e-115e-45d3-a6bc-71ff36846734"
+					(reference "U28")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/79e32d04-1ccb-4ccf-be46-e373144823ab"
+					(reference "U34")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/8218cac9-15d1-435a-bd4d-9fc2d3ea74ac"
+					(reference "U40")
+					(unit 3)
+				)
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06/badb2da5-e908-404b-87de-c874d0a41cf2"
+					(reference "U46")
+					(unit 3)
+				)
+			)
+		)
+	
+		(property "LCSC PN" "C10428"
+			(at 73.66 105.41 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 )

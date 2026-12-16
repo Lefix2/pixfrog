@@ -7,8 +7,10 @@ The V2 shield plugs on the same 2×20 header of the ESP32-P4 Module DEV-KIT as
 the [V1 shield](../../V1/pixfrog_shield/README.md). Each of its eight outputs
 can be, by software and output by output:
 
-- **TTL**, as on V1: DATA and CLOCK at 5 V, for a strip or a satellite plugged
+- **TTL without clock**: DATA at 5 V, for a WS281x strip or a satellite plugged
   straight on the output;
+- **TTL with clock**: DATA and CLOCK at 5 V, for APA102, SK9822 or LPD8806
+  strips. The clock is common to the eight outputs;
 - **RS-485**, half duplex, for the lilypad boards of the LED bars: the same
   pair carries the frames out and the replies back. This link is called
   **RibBit**.
@@ -21,9 +23,9 @@ without Ethernet.
 | Block | Parts | Role |
 |---|---|---|
 | Isolation | B0505S-1WR3 DC/DC · CA-IS3741LW isolator (3 channels out, 1 back, outputs low when unpowered) | Each output has its own isolated 5 V and its own ground: nothing of the line side is tied to the controller |
-| Line drivers | 2× THVD2450 (±70 V bus fault, 50 Mbit/s) | The only parts on the cable. The top one (on the sheet) drives DATA in TTL, by its A output, and is disabled in RS-485. The bottom one drives CLOCK in TTL, by its A output, and is the half-duplex transceiver of the pair in RS-485, receiver always on |
-| TTL / RS-485 selector | TLP172AM photo relay (60 V) · EL357N optocoupler · 74LVC1G04 | The relay puts the B output of the bottom transceiver on pin 2 in RS-485. It is open in TTL, where that output carries CLOCK inverted. The optocoupler enables the top transceiver in TTL |
-| Driver enable | 74LVC1G332 | The bottom transceiver transmits in TTL, and in RS-485 while TXEN1 or TXEN2 is high |
+| Line drivers | 2× THVD2450 (±70 V bus fault, 50 Mbit/s) | The only parts on the cable. The top one (on the sheet) drives DATA in TTL, by its B output, and is the half-duplex transceiver of the pair in RS-485, receiver always on. The bottom one drives CLOCK, by its A output, and is on in TTL with clock only |
+| Mode selector | TLP172AM photo relay (60 V) · EL357N optocoupler · 74LVC2G04 (first half) | The relay puts the A output of the top transceiver on pin 3 in RS-485. It is open in TTL, where that output carries DATA inverted. The optocoupler, wired between TXEN1 and RS485, enables the bottom transceiver when TXEN1 = 1 and RS485 = 0 |
+| Driver enable, return | 74LVC1G332 · 74LVC2G04 (second half) | The top transceiver transmits in TTL, and in RS-485 while TXEN1 or TXEN2 is high. When it does not, the return of the isolator is open |
 | Series resistors | 2× 0 Ω | Room for damping trials, see the checks below |
 | Connector | JST-XH 3, numbered as the XLR it goes to | 1 = isolated common · 2 = DATA or D− · 3 = CLOCK or D+ |
 
@@ -55,17 +57,19 @@ on the curve of the datasheet, edges of 5 to 7 ns).
 
 ### Polarity
 
-In TTL pin 2 carries DATA and pin 3 CLOCK, as on every pixfrog board. In
+Pin 2 carries DATA in TTL and pin 3 CLOCK, as on every pixfrog board. In
 RS-485 the pair is in the order of DMX512 (ANSI E1.11): **D− on pin 2, D+ on
-pin 3**. The two hold together, with nothing inverted, because the pair is
-not driven by the DATA transceiver but by the CLOCK one: its A output is on
-pin 3 already, and the relay brings its B output to pin 2, which the DATA
-transceiver has released.
+pin 3**. One transceiver drives both modes of the DATA line, so one of them is
+inverted, and it is the one where it costs nothing:
 
-- **DMX512 output**: TX as it comes, on the pins of the standard;
-- **RibBit**: the same polarity. A line that nobody drives is read as idle at
-  both ends (the fail-safe of the THVD2450 receiver), which an inversion in
-  the firmware would have turned into a break.
+- **RS-485**: nothing is inverted. The B output of the DATA transceiver is
+  D− on pin 2, its A output reaches pin 3 through the relay. A line that
+  nobody drives is read as idle at both ends (the fail-safe of the THVD2450
+  receiver), which an inversion in the firmware would have turned into a
+  break;
+- **TTL**: pin 2 is that same B output, so **DATA is the inverse of D_n**. The
+  firmware inverts it back in the GPIO matrix of the ESP32-P4, pin by pin: the
+  encoder does not change. The pull-ups on D_n hold pin 2 low from reset.
 
 The nets of the two wires are named after the pair: `DRV_DM`, `LINE_DM` for
 pin 2 (DATA or D−), `DRV_DP`, `LINE_DP` for pin 3 (CLOCK or D+).
@@ -77,28 +81,53 @@ The DMX512 input, which has no TTL mode, is wired to the same standard.
 The block has five pins: D, C, RS485, TXEN1 and TXEN2. Two bits of the I2C
 expander U1 (0x20) set an output:
 
-| RS485_n | TXEN1_n | Output n |
-|---|---|---|
-| 0 | x | TTL (state at reset: the expander pins are inputs, pulled down) |
-| 1 | 0 | RS-485, transmits while TXEN2 is high, listens otherwise (RibBit) |
-| 1 | 1 | RS-485, always transmits (DMX512 output) |
+| RS485_n | TXEN1_n | Output n | Pin 2 | Pin 3 |
+|---|---|---|---|---|
+| 0 | 0 | TTL without clock, for WS281x strips (state at reset: the expander pins are inputs, pulled down) | DATA | released |
+| 0 | 1 | TTL with clock, for APA102, SK9822, LPD8806 | DATA | CLOCK |
+| 1 | 0 | RS-485, transmits while TXEN2 is high, listens otherwise (RibBit) | D− | D+ |
+| 1 | 1 | RS-485, always transmits (DMX512 output) | D− | D+ |
 
-The two transmit enables are ORed in the block, and the root sheet says what
-drives each:
-
+- **C is one clock for the eight outputs** (net `CLK`, GPIO46). An output that
+  has no clocked strip does not send it: its CLOCK transceiver is off.
 - **TXEN2** is GPIO1, common to the eight outputs. It times the turn-round of
   the RibBit link (transmit, then listen for the reply), which an I2C write
   cannot do: all RibBit outputs transmit together and listen together.
-- **TXEN1_n** is one expander bit per output, set once. It lets a DMX512
-  output, which never listens, keep transmitting while the RibBit outputs
-  listen. Without it the two could not be mixed on one shield.
+- **TXEN1_n** is one expander bit per output, set once. In RS-485 it lets a
+  DMX512 output, which never listens, keep transmitting while the RibBit
+  outputs listen. In TTL it turns the clock on.
 
 No output can be set to listen only: a console goes on the DMX512 input.
 
-In RS-485 the frames leave on the CLOCK line of the output (C_n), since the
-CLOCK transceiver is the one on the pair, and the reply of the line comes back
-on its DATA line (D_n): the eight replies can be read at once, there is no
-multiplexer.
+In RS-485 the frames leave on D_n and the reply of the line comes back **on
+the same D_n**: the eight replies can be read at once, there is no
+multiplexer. The return of the isolator is open only while the output listens
+(`RO_EN`), so the two never drive D_n together, and an output cannot read back
+what it sends. The firmware has to follow this order:
+
+1. end the frame with the line idle (1), release D_n (output off, the pull-up
+   holds 1), then drop TXEN2: the return opens;
+2. raise TXEN2: the return closes; then drive D_n again.
+
+The eight D_n are GPIOs under 32: one write to one register releases them
+together.
+
+### One clock for eight outputs
+
+Decided on 2026-12-16, in place of one clock line per output.
+
+- The clocked outputs **all run at the same frequency**: the slowest strip, or
+  the longest cable, sets it for the others. It was a setting of each output.
+- They can have different lengths and mix APA102, SK9822 and LPD8806. The
+  clock runs until the longest one is done; the others get zeros after their
+  frame, which these strips ignore. Tried on 2026-12-16 with the encoder of
+  the firmware (`encode_frame`, three clocked strips of 300, 37 and 60 pixels
+  and one WS2812B on the same clock bit): every bit is right. With two
+  different frequencies on that bit the frames are corrupt: the firmware must
+  refuse it.
+- The bus of the firmware stays 16 bits wide (PARLIO has no width between 8
+  and 16): eight DATA, the clock, and six bits left. TXEN2 can be one of them
+  and then be timed to the sample.
 
 ## DMX512 input
 
@@ -111,52 +140,78 @@ on GPIO20. This port keeps an SM712: it is not made to survive 48 V.
 
 The header brings out 28 GPIOs. Seven are not free: 7 and 8 (I2C, shared with
 the codec of the devkit), 37 and 38 (UART0, flashing and console), 45 (switches
-the microSD supply), 53 (enables the speaker amplifier through R52 of the
-devkit) and 36 (boot strap, must be high at reset).
+the microSD supply), 54 (reset of the Wi-Fi coprocessor of the module, with
+1 µF to ground: no fast signal can use it) and 36 (boot strap, must be high at
+reset: it drives the backlight).
 
-That leaves 21 GPIOs for 21 needs, so **yes: display, I2C, eight outputs in
-either mode, the DMX512 input and the speaker fit together, with an unmodified
-devkit** — provided the display gives up two lines to the second expander and
-the backlight stays on GPIO36 with its pull-up:
+That leaves 21 GPIOs for 16 needs, so **yes: display, I2C, eight outputs in any
+mode and the DMX512 input fit together, with an unmodified devkit, speaker
+included**. The five that are left are the ones the devkit already loads: 24,
+25, 32, 33 and 53.
 
 | Function | GPIO | J1 pin | Note |
 |---|---|---|---|
-| Output 1: DATA / RX · CLOCK / TX | 2 · 3 | 21 · 19 | as V1 in TTL; in RS-485 the frames on the second, the replies on the first |
-| Output 2 | 4 · 5 | 18 · 16 | as V1 |
-| Output 3 | 22 · 23 | 12 · 7 | as V1 |
-| Output 4 | 24 · 25 | 27 · 28 | as V1 |
-| Output 5 | 26 · 46 | 31 · 36 | as V1 |
-| Output 6 | 32 · 33 | 26 · 29 | as V1 |
-| Output 7 | 47 · 48 | 37 · 33 | as V1 |
-| Output 8 | 54 · 27 | 32 · 38 | V1 had 53 · 54: GPIO53 goes back to the amplifier |
+| Output 1: D | 2 | 21 | as V1 |
+| Output 2 | 4 | 18 | as V1 |
+| Output 3 | 22 | 12 | as V1 |
+| Output 4 | 23 | 7 | |
+| Output 5 | 26 | 31 | as V1 |
+| Output 6 | 27 | 38 | |
+| Output 7 | 5 | 16 | |
+| Output 8 | 3 | 19 | |
+| CLOCK of the eight outputs | 46 | 36 | through R64 (33 Ω), 10 kΩ to ground |
 | TXEN2 (transmit / listen, common to the RS-485 outputs) | 1 | 22 | 10 kΩ to ground: silent from reset. Was the status LED |
 | DMX512 input | 20 | 13 | was the chip select of the display |
 | Display clock, data, DC | 0 · 6 · 21 | 23 · 15 · 11 | as V1 |
-| Display reset, chip select | U2 P00, P01 | — | on the expander: both only move at start-up |
+| Display reset, chip select | 47 · 48 | 37 · 33 | 10 kΩ to ground each: the display is held in reset until the firmware drives it |
 | Backlight | 36 | 24 | as V1.1: straight to the BL input of the display, R3 pulls GPIO36 up |
 | Status LED, 8 spare lines (J15) | U2 P02, P10–P17 | — | on the expander |
 | Hardware version | U2 P04–P07 | — | strapped on the board through RN9 (4 × 10 kΩ): P04, P05, P06 to ground, P07 to 3.3 V, read as 1000. The firmware leaves these four pins as inputs; driving one by mistake does no harm |
-| Speaker amplifier | 53 | 35 (not connected) | the firmware drives it; R52 of the devkit stays |
+| Not connected | 24 · 25 · 32 · 33 · 53 · 54 | 27 · 28 · 26 · 29 · 35 · 32 | used by the devkit, see below. The firmware holds 54 low |
+
+GPIO46, 47 and 48 are fed by the LDO VO4 of the ESP32-P4, about 1.2 V until the
+firmware sets it to 3.3 V (`docs/HARDWARE.md` §2.6). They are used as outputs
+only and pulled to ground: nothing puts 3.3 V on them before that.
 
 What this buys compared with V1:
 
+- **The speaker works on a stock devkit**: GPIO53 is no longer an LED line, so
+  R52 stays in place and the firmware drives the amplifier enable on it. A
+  devkit that has the R52 mod works too.
 - **Flashing without the hand-soldered resistor**: the pull-up that holds
   GPIO36 high at reset is on the board (R3), as R33 on the V1.1 shield. The
   backlight is wired as on V1.1, PWM active high: nothing changes in the
   firmware.
-- **The speaker without removing R52**: no output uses GPIO53 any more.
-- **I2C with real pull-ups** (2.2 kΩ), for the codec, the encoder and the two
-  expanders. One JST-SH 4 socket carries the bus, J14 (vertical, for the
-  encoder): 1 GND · 2 3V3 · 3 SDA · 4 SCL.
-
-What it costs: no GPIO is left. The eight clock lines are what fills the
-budget; they are needed by clocked strips in TTL and they carry the frames in
-RS-485, where the data lines are the return.
+- **Clocked strips on output 8**: on V1 its CLOCK is on GPIO54 and carries the
+  1 µF of the devkit (see below).
+- **The I2C bus on a socket**, J14 (JST-SH 4, vertical, for the encoder):
+  1 GND · 2 3V3 · 3 SDA · 4 SCL. The bus serves the codec, the encoder and the
+  two expanders.
 
 This differs from the pin plan of the product page (outputs on GPIO 2, 3, 4, 5,
 22, 23, 24, 25, DE on 33, return through a multiplexer on 26 and 46–48,
-backlight on 32): that plan has no clock line, so no clocked strip in TTL. **To
-be validated before the firmware board file is written.**
+backlight on 32). **To be validated before the firmware board file is
+written.**
+
+### What the devkit already puts on these pins
+
+Read on 2026-12-14 on the Waveshare schematics of the devkit and of its module
+(ESP32-P4-Module V1.1) and on the ESP32-P4 datasheet. Nothing here was
+measured on a board.
+
+| GPIO | On the devkit | For the shield |
+|---|---|---|
+| 54 | `C6_CHIP_PU`, reset of the ESP32-C6: 10 kΩ to 3.3 V and 1 µF to ground | not connected. The firmware holds it low: the C6 stays in reset |
+| 53 | enable of the speaker amplifier through R52 (0 Ω), 10 kΩ to ground | not connected: left to the amplifier |
+| 32, 33 | 2.2 kΩ to 3.3 V each (I3C connector) | not connected |
+| 24, 25 | the "USB1.1" Type-C port; USB pull-up on 25 after reset | not connected: that port can be used |
+| 6 | GPIO2 of the ESP32-C6 | data of the display: free as long as the C6 is in reset |
+| 7, 8 | 2.2 kΩ to 3.3 V each | the bus already has its pull-ups, see the checks below |
+| 0, 1 | 32.768 kHz crystal between them, 22 pF to ground each | clock of the display and TXEN2: fine, if the firmware does not select that crystal |
+| 36 | 10 kΩ to 3.3 V on the module V1.1 | R3 also covers a module that has no pull-up |
+| 3.3 V pin | buck regulator marked 3 A max | room for the shield on paper |
+
+Nothing else is on GPIO 2 to 5, 20 to 23, 26, 27, 46, 47 and 48.
 
 ## Board — four layers, placed and routed
 
@@ -195,8 +250,8 @@ where it was, and the notch of V1 is filled.
   corridor. Then the status LED and the encoder socket (J14, vertical) with
   the I2C pull-ups on its back.
 - **Bottom band**: 5 V input (J10) and its capacitors; next to the foot of the
-  corridor, the pull-down arrays of the DATA and CLOCK lines and the pull-down
-  of TXEN2.
+  corridor, the pull-up arrays of the DATA lines, the series resistor and the
+  pull-down of the clock, and the pull-down of TXEN2.
 - **Two sides**: 98 parts on the component side, 134 on the solder side. The
   solder side carries the 2×20 socket, the 17 transceivers (SOIC-8, 1.75 mm
   high), one SOT-23, one resistor array and the capacitors and resistors; the
@@ -247,10 +302,10 @@ is on the side of the barrier its net belongs to.
 - **Everything else is routed by `gen/gridroute4.py`**, a maze router on a
   0.15 mm grid: the signals, the short tracks from each pad to the supply
   lines, and a via from each ground or isolated-supply pad to its plane.
-  5071 tracks and 508 vias. The nets negotiate their place: each is routed
+  4773 tracks and 501 vias. The nets negotiate their place: each is routed
   again and again by the cheapest way, where passing too close to another
   net is allowed but has a price that goes up round after round, until no two
-  routes are within clearance (36 rounds here). Two nets that go on clashing
+  routes are within clearance (41 rounds here). Two nets that go on clashing
   pay more and more for each other's ground, so that one of them ends up
   going somewhere else instead of crossing the other a little further along.
   The router keeps the clearance of the board, the larger one that a
@@ -258,7 +313,7 @@ is on the side of the barrier its net belongs to.
   hole clearance between two vias of one net. Where a way ends in the copper
   of a wider line, or where two ways of a net meet half a grid step apart,
   its last segment joins nothing more and KiCad reports one as a dangling
-  end: `drop_stubs` takes them out (681).
+  end: `drop_stubs` takes them out (688).
 - **Planes**: on In1 the ground of the logic and the isolated ground of each
   island; on In2 the isolated 5 V of each island and, around the tracks of
   the logic, ground again. That last fill is tied to the plane of In1 by the
@@ -306,7 +361,9 @@ the same number but for two kinds of part that are the same turned half a
 turn: the resistor arrays, and J1, a plain socket whose rows JLCPCB numbers
 the other way. For D1, pad 1 of the JLCPCB footprint is the cathode and lands
 on the cathode pad, towards R8 (the mark of their viewer is on the anode).
-The three-pin sockets (B3B-XH-A, C144394) needed nothing.
+The three-pin sockets (B3B-XH-A, C144394) needed nothing. This was before the
+common clock: make the production files again and run the check again, with the
+74LVC2G04 (C10428), R64 and R65, which were not in it.
 
 ```sh
 # easyeda/: one <LCSC code>.json per part of the BOM, see the head of the script
@@ -363,12 +420,21 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
   CLOCK at the end of a long cable. If they ring, the usual cure is a resistor
   at the strip; a value in place of the 0 Ω also works but can overheat on a
   short (see above).
-- In TTL the open relay couples the edges of CLOCK inverted into DATA through
-  its 20 pF. Estimate: 0.3 V for a few nanoseconds, on the edge where the
-  strip reads DATA; check with a clocked strip. A WS281x strip has no clock:
-  nothing is coupled.
+- In TTL the open relay couples the edges of DATA inverted into pin 3 through
+  its 20 pF. Estimate with the clock on: 0.3 V for a few nanoseconds, while
+  CLOCK is low, half a period before the edge where the strip reads DATA;
+  check with a clocked strip. Without clock, pin 3 is released and follows
+  some of it: nothing reads that wire on a WS281x strip, and the satellite
+  has 10 kΩ to ground on it.
+- Clock: one GPIO drives eight isolators through R64 and a tree of tracks with
+  no termination, 112 mm long to the farthest one (output 8). Look at the
+  edges there at 8 MHz; a bounce would be a clock pulse too many. R64 (33 Ω)
+  and the drive strength of the pad are the two settings.
+- The optocoupler LED is fed by the expander: P1n gives about 5 mA and P0n
+  takes it. Check the level of TXEN1_n under that load (2 V at least at the
+  74LVC1G332).
 - A mode change is not instant: the relay takes up to 2 ms and the optocoupler
-  has its own delay, so both transceivers can drive pin 2 for a moment. They
+  has its own delay, so both transceivers can drive pin 3 for a moment. They
   limit their current; set the mode once, before the first frame.
 - Short of an output in TTL: the transceiver may take 250 mA, more than the
   200 mA of the DC/DC. Check that the isolated rail drops and comes back
@@ -380,25 +446,35 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
   so GPIO36 drives BL directly and the LED current comes from pin 2 of J13.
   `docs/HARDWARE.md` §5.1 still describes a bare LED string fed by the pad:
   to be reconciled with the module actually fitted.
-- The display works with its reset and its chip select on the expander, the
-  chip select held low for good. To be tried on the bench with the NV3007: if
-  the panel needs its chip select to frame each transfer, one GPIO is missing.
-- 3.3 V of the devkit: one LED per output is lit at any time, the relay's in
-  RS-485 or the optocoupler's in TTL, about 6 mA each, so 50 mA for eight
-  outputs, plus the display and its backlight (75 mA typical for the panel).
-  Check what the 3.3 V pin of the devkit can give.
+- 3.3 V of the devkit: at most one LED per output is lit, the relay's in
+  RS-485 or the optocoupler's in TTL with clock, about 6 mA each, so 50 mA for
+  eight outputs, plus the display and its backlight (75 mA typical for the panel).
+  The Waveshare schematic marks the regulator of that rail 3 A max: measure
+  the rail with everything on.
+- GPIO54: with the devkit unpowered, measure the capacitance between pin 32
+  of its header and ground. About 1 µF is expected from the schematic of the
+  module V1.1; an earlier module may differ.
+- I2C pull-ups twice: the devkit has 2.2 kΩ on SDA and SCL, the shield adds
+  R1 and R2 (2.2 kΩ) and the encoder its own 10 kΩ. That makes 0.99 kΩ, for a
+  minimum of 0.97 kΩ at 3 mA: within the rule, with no margin. Leave R1 and R2
+  out, or fit 10 kΩ.
 - The SM712 of the DMX512 input follows the product page. A 48 V supply held
   on that pair would destroy it (and the 120 Ω termination if its jumper is
   closed): leave it out if that fault must be survived there too.
-- In RS-485 the disabled top transceiver stays on the D− wire: one more
+- In RS-485 the disabled bottom transceiver stays on the D+ wire: one more
   receiver load and a few picofarads on that wire only. Check the edges at
   8 Mbit/s.
 - The 74LVC1G332 is a Tech Public copy at JLCPCB (code in the fields).
-- Firmware: in RS-485 the frames leave on the CLOCK line of an output and the
-  replies come back on its DATA line (the other way round until 2026-11-20,
-  when the pair was put in the order of DMX512). Nothing of the RS-485 mode is
-  in the firmware sources yet: check that the peripheral that sends the frames
-  can be routed to the CLOCK GPIO of each output.
+- Firmware, for the board file of V2:
+  - program the LDO VO4 to 3.3 V, as the V1 firmware does at boot, before the
+    clock and the display are used; hold GPIO54 low for good;
+  - in TTL, invert D_n in the GPIO matrix; in RS-485, do not. The driver of
+    the bus sets that matrix again each time it is created: redo it after;
+  - one bit clock for all the clocked outputs, on one bus bit;
+  - the turn-round of D_n described above. Nothing of the RS-485 mode is in the
+    firmware sources yet;
+  - speaker: GPIO53 is the amplifier enable and nothing else. The probe of
+    `docs/HARDWARE.md` §2.7 is for V1.
 
 ## Files
 
@@ -441,7 +517,7 @@ cp placed/pixfrog_shield_v2.kicad_pro routed/
 python gen/check_v2.py routed chk      # then copy the board (zones refilled) and the .kicad_pro of chk/ over the project's
 ```
 
-The routing takes about 10 minutes and gives the same board at every run.
+The routing takes about 8 minutes and gives the same board at every run.
 The KiCad DRC is the judge, not the router's own account.
 
 The schematic is drawn with labels, not wires, and it is raw: labels overlap
@@ -456,6 +532,7 @@ name on the same net, on three sheets). Netlist: 232 parts, no net with a
 single pin other than the pins left unconnected on purpose, every part with
 its LCSC code except the mounting holes and the solder jumper. Board: KiCad
 DRC with refilled zones 0 violation, 0 unconnected item, 0 difference with the
-schematic; 4483 tracks and 518 vias in all. Checked on 2026-11-20, after the
-pair was put in the order of DMX512; two runs from scratch gave the same
-board.
+schematic; 4178 tracks and 511 vias in all. The four modes of the eight
+outputs, worked out from the netlist (who drives pins 2 and 3, what comes back
+on D_n), are those of the table above. Checked on 2026-12-16, after the change
+to one common clock; two runs from scratch gave the same copper.
