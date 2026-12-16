@@ -119,15 +119,15 @@ def roles(sheet):
     take('C_ISO1', '100nF', lambda r: '+3V3' in nets(r)); take('C_ISO2', '100nF', lambda r: 'VISO' in nets(r))
     take('C_XP', '100nF', lambda r: 'VISO' in nets(r))
     take('R_LOAD', '330', lambda r: nets(r) == {'VISO', 'GNDISO'}); take('R_RET', '100')
-    # XP: the transceiver of the pair (the one whose receiver is read). On an output it also drives CLOCK in TTL, and
-    # XD drives DATA. DP, DM: the 0 ohm of pin 3 (CLOCK or D+) and of pin 2 (DATA or D-).
+    # XP: the transceiver of the pair (the one whose receiver is read). On an output it also drives DATA in TTL, and
+    # XD drives CLOCK. DP, DM: the 0 ohm of pin 3 (CLOCK or D+) and of pin 2 (DATA or D-).
     if 'DMX' in sheet:
         take('XP', 'THVD2450DR'); take('TVS', 'SM712'); take('R_TERM', '120'); take('JP', 'TERM')
     else:
         take('XP', 'THVD2450DR', lambda r: B.pin_net[(r, '1')].endswith('RO_I')); take('XD', 'THVD2450DR')
-        take('K', 'TLP172AM'); take('OPTO', 'EL357N'); take('OR', '74LVC1G332'); take('INV', '74LVC1G04')
+        take('K', 'TLP172AM'); take('OPTO', 'EL357N'); take('OR', '74LVC1G332'); take('INV', '74LVC2G04')
         take('C_XD', '100nF', lambda r: 'VISO' in nets(r)); take('C_GATE', '100nF', lambda r: '+3V3' in nets(r))
-        take('R_K', '330', lambda r: '+3V3' in nets(r)); take('R_OPTO', '330', lambda r: 'TTL_ON' in nets(r))
+        take('R_K', '330', lambda r: '+3V3' in nets(r)); take('R_OPTO', '330', lambda r: 'LED2' in nets(r))
         take('R_DE2', '10k'); take('R_DP', '0', lambda r: 'DRV_DP' in nets(r)); take('R_DM', '0', lambda r: 'DRV_DM' in nets(r))
     left = [r for v in val.values() for r in v]
     assert not left, '%s: parts with no place: %s' % (sheet, left)
@@ -146,13 +146,13 @@ def port(R, name, col, yc, d, xj, dx=0.0):
     if 'K' in R:
         turn(R['OPTO'], X(120.69), yc, (90, 270), '4', far(120.69))
         turn(R['K'], X(125.09), yc, (90, 270), '6', far(125.09))
-        for k, x in (('R_DP', 120.69), ('R_DM', 125.09)):                             # the two 0 ohm, where they can be reached:
+        for k, x in (('R_DM', 120.69), ('R_DP', 125.09)):                             # the two 0 ohm, where they can be reached:
             turn(R[k], X(x), Y(5.22), (0, 180), '2', (X(xj), Y(5.22)))                # the pad of the line on the connector's side
     jy = yc - 2.42 if d < 0 else yc + 2.08                                            # pads 1.9 or 2.6 mm from the line: the body is not symmetric
     put(R['J'], X(xj), jy, 180)
     labels.append((name, X(xj), jy + 0.52 + (3.1 if d < 0 else -4.15)))
     # ---- solder side of the island: the transceivers and their capacitors. The transceiver of the pair is under the
-    # isolator, which carries its three lines; the DATA one is under the optocoupler that enables it and the relay
+    # isolator, which carries its three lines; the CLOCK one is under the optocoupler that enables it and the relay
     turn(R['XP'], X(111.24), Y(3.3), (0, 180), '6', (X(xj), Y(3.3)), back=True)
     put(R['C_ISO2'], X(115.92), Y(3.0), 90, back=True); put(R['C_XP'], X(117.63), Y(3.0), 90, back=True)
     if 'XD' in R:
@@ -200,7 +200,7 @@ turn('J15', 149.45, 43.96, (90, 270), '10', (100.0, 43.96))  # pin 1 (+3V3) towa
 put('J13', 174.75, 45.52, 180)                               # display
 turn('U2', 144.4, 51.7, (90, 270), '16', (144.4, 40.0))      # P10..P17 look at J15
 put('RN9', 144.4, 51.7, 0, back=True)                        # under U2: the four version straps,
-put('R5', 141.6, 51.7, 90, back=True); put('R6', 147.2, 51.7, 90, back=True)      # display reset (pull-up) and chip select (pull-down)
+put('R5', 173.5, 48.5, 0, back=True); put('R6', 168.5, 48.5, 0, back=True)          # pull-downs of the display reset and chip select, next to pins 5 and 7 of J13
 turn('U1', 154.3, 51.7, (90, 270), '5', (154.3, 40.0))       # P00..P07 (RS485_n) above, P10..P17 (TXEN1_n) below
 for k in range(4):                                           # their pull-downs, east of U1: RN5, RN6 above, RN7, RN8 below
     turn('RN%d' % (5 + k), 160.3 + 3.3 * (k % 2), 50.9 + 4.0 * (k // 2), (0, 180), '8', (154.3, 50.9 + 4.0 * (k // 2)))
@@ -213,13 +213,14 @@ put('D1', 166.3, 51.2, 90); put('R8', 166.3, 54.6, 90)       # status LED
 turn('J14', 171.5, 52.0, (0, 180), '1', (171.5, 60.0))       # encoder (I2C), vertical: contacts on the lower side
 put('R1', 170.3, 52.0, 90, back=True); put('R2', 172.7, 52.0, 90, back=True)      # I2C pull-ups, under it
 
-# ------------------------------------------------------------------ bottom band: 5 V in, and the pull-downs of the data and
-# clock lines next to the corridor they come down
+# ------------------------------------------------------------------ bottom band: 5 V in, the pull-ups of the data lines next
+# to the corridor they come down, and the series resistor of the clock as close to its pin of the 2x20 socket as it can be
 # The devkit has a 2x2 pin header under x 139.4..144.5, y 108.9..114 (Fusion assembly: its pins end 2.7 mm under the
 # shield). Nothing with pins goes above it: the 5 V connector sits 3 mm further east.
 put('J10', 148.75, 110.98, 180)
 for ref, x in (('C4', 153.0), ('C5', 155.3), ('C6', 157.6)): turn(ref, x, 111.2, (90, 270), '1', (x, 100.0), back=True)   # 5 V pad towards the 5 V trunk
-for k in range(4): put('RN%d' % (1 + k), 175.6 - 4.0 * k, 111.0)
+for k in range(2): put('RN%d' % (1 + k), 174.0 - 4.0 * k, 111.0)
+put('R64', 178.4, 110.6, 90); put('R65', 165.9, 111.0, 90)   # the clock: series resistor, pull-down
 put('R4', 160.2, 111.0, 90)                                  # pull-down of TXEN2
 DEVKIT_HEADER = (139.4, 108.9, 144.5, 114.0)
 

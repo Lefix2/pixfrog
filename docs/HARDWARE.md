@@ -391,8 +391,9 @@ firmware drives the same pair as the two wires of a DMX512 universe.)
 
 In RS-485 — the outputs of the shield V2, the lilypad cards — pin 2 is D− and
 pin 3 is D+, the order of DMX512 (ANSI E1.11: 2 = Data−, 3 = Data+). On the
-shield V2 the transceiver that drives CLOCK in TTL is the one that goes on the
-pair, so nothing has to be inverted, in DMX512 or on the RibBit link.
+shield V2 nothing is inverted on the pair, in DMX512 or on the RibBit link; the
+DATA of a strip is, and the firmware inverts it back. The clocked outputs of
+that shield share one CLOCK.
 
 Two shells, one convention:
 

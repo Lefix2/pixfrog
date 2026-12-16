@@ -696,7 +696,7 @@
     "netclass_patterns": [
       {
         "netclass": "ISO_CH1",
-        "pattern": "/CH1/B_SW"
+        "pattern": "/CH1/A_SW"
       },
       {
         "netclass": "ISO_CH1",
@@ -744,7 +744,7 @@
       },
       {
         "netclass": "ISO_CH2",
-        "pattern": "/CH2/B_SW"
+        "pattern": "/CH2/A_SW"
       },
       {
         "netclass": "ISO_CH2",
@@ -792,7 +792,7 @@
       },
       {
         "netclass": "ISO_CH3",
-        "pattern": "/CH3/B_SW"
+        "pattern": "/CH3/A_SW"
       },
       {
         "netclass": "ISO_CH3",
@@ -840,7 +840,7 @@
       },
       {
         "netclass": "ISO_CH4",
-        "pattern": "/CH4/B_SW"
+        "pattern": "/CH4/A_SW"
       },
       {
         "netclass": "ISO_CH4",
@@ -888,7 +888,7 @@
       },
       {
         "netclass": "ISO_CH5",
-        "pattern": "/CH5/B_SW"
+        "pattern": "/CH5/A_SW"
       },
       {
         "netclass": "ISO_CH5",
@@ -936,7 +936,7 @@
       },
       {
         "netclass": "ISO_CH6",
-        "pattern": "/CH6/B_SW"
+        "pattern": "/CH6/A_SW"
       },
       {
         "netclass": "ISO_CH6",
@@ -984,7 +984,7 @@
       },
       {
         "netclass": "ISO_CH7",
-        "pattern": "/CH7/B_SW"
+        "pattern": "/CH7/A_SW"
       },
       {
         "netclass": "ISO_CH7",
@@ -1032,7 +1032,7 @@
       },
       {
         "netclass": "ISO_CH8",
-        "pattern": "/CH8/B_SW"
+        "pattern": "/CH8/A_SW"
       },
       {
         "netclass": "ISO_CH8",
@@ -1104,67 +1104,67 @@
       },
       {
         "netclass": "ISO_CH8",
-        "pattern": "unconnected-(U8-RO-Pad1)"
+        "pattern": "unconnected-(U7-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH8",
-        "pattern": "unconnected-(U8-B-Pad7)"
+        "pattern": "unconnected-(U7-B-Pad7)"
       },
       {
         "netclass": "ISO_CH7",
-        "pattern": "unconnected-(U26-RO-Pad1)"
+        "pattern": "unconnected-(U25-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH7",
-        "pattern": "unconnected-(U26-B-Pad7)"
+        "pattern": "unconnected-(U25-B-Pad7)"
       },
       {
         "netclass": "ISO_CH6",
-        "pattern": "unconnected-(U44-RO-Pad1)"
+        "pattern": "unconnected-(U43-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH6",
-        "pattern": "unconnected-(U44-B-Pad7)"
+        "pattern": "unconnected-(U43-B-Pad7)"
       },
       {
         "netclass": "ISO_CH5",
-        "pattern": "unconnected-(U20-RO-Pad1)"
+        "pattern": "unconnected-(U19-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH5",
-        "pattern": "unconnected-(U20-B-Pad7)"
+        "pattern": "unconnected-(U19-B-Pad7)"
       },
       {
         "netclass": "ISO_CH4",
-        "pattern": "unconnected-(U38-RO-Pad1)"
+        "pattern": "unconnected-(U37-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH4",
-        "pattern": "unconnected-(U38-B-Pad7)"
+        "pattern": "unconnected-(U37-B-Pad7)"
       },
       {
         "netclass": "ISO_CH3",
-        "pattern": "unconnected-(U32-RO-Pad1)"
+        "pattern": "unconnected-(U31-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH3",
-        "pattern": "unconnected-(U32-B-Pad7)"
+        "pattern": "unconnected-(U31-B-Pad7)"
       },
       {
         "netclass": "ISO_CH2",
-        "pattern": "unconnected-(U50-RO-Pad1)"
+        "pattern": "unconnected-(U49-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH2",
-        "pattern": "unconnected-(U50-B-Pad7)"
+        "pattern": "unconnected-(U49-B-Pad7)"
       },
       {
         "netclass": "ISO_CH1",
-        "pattern": "unconnected-(U14-RO-Pad1)"
+        "pattern": "unconnected-(U13-RO-Pad1)"
       },
       {
         "netclass": "ISO_CH1",
-        "pattern": "unconnected-(U14-B-Pad7)"
+        "pattern": "unconnected-(U13-B-Pad7)"
       },
       {
         "netclass": "ISO_DMX_IN",

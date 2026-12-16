@@ -2453,7 +2453,8 @@
 			(symbol "C_0_1"
 				(polyline
 					(pts
-						(xy -2.032 0.762) (xy 2.032 0.762)
+						(xy -2.032 0.762)
+						(xy 2.032 0.762)
 					)
 					(stroke
 						(width 0.508)
@@ -2465,7 +2466,8 @@
 				)
 				(polyline
 					(pts
-						(xy -2.032 -0.762) (xy 2.032 -0.762)
+						(xy -2.032 -0.762)
+						(xy 2.032 -0.762)
 					)
 					(stroke
 						(width 0.508)
@@ -2618,7 +2620,11 @@
 			(symbol "LED_0_1"
 				(polyline
 					(pts
-						(xy -3.048 -0.762) (xy -4.572 -2.286) (xy -3.81 -2.286) (xy -4.572 -2.286) (xy -4.572 -1.524)
+						(xy -3.048 -0.762)
+						(xy -4.572 -2.286)
+						(xy -3.81 -2.286)
+						(xy -4.572 -2.286)
+						(xy -4.572 -1.524)
 					)
 					(stroke
 						(width 0)
@@ -2630,7 +2636,11 @@
 				)
 				(polyline
 					(pts
-						(xy -1.778 -0.762) (xy -3.302 -2.286) (xy -2.54 -2.286) (xy -3.302 -2.286) (xy -3.302 -1.524)
+						(xy -1.778 -0.762)
+						(xy -3.302 -2.286)
+						(xy -2.54 -2.286)
+						(xy -3.302 -2.286)
+						(xy -3.302 -1.524)
 					)
 					(stroke
 						(width 0)
@@ -2642,7 +2652,8 @@
 				)
 				(polyline
 					(pts
-						(xy -1.27 0) (xy 1.27 0)
+						(xy -1.27 0)
+						(xy 1.27 0)
 					)
 					(stroke
 						(width 0)
@@ -2654,7 +2665,8 @@
 				)
 				(polyline
 					(pts
-						(xy -1.27 -1.27) (xy -1.27 1.27)
+						(xy -1.27 -1.27)
+						(xy -1.27 1.27)
 					)
 					(stroke
 						(width 0.254)
@@ -2666,7 +2678,10 @@
 				)
 				(polyline
 					(pts
-						(xy 1.27 -1.27) (xy 1.27 1.27) (xy -1.27 0) (xy 1.27 -1.27)
+						(xy 1.27 -1.27)
+						(xy 1.27 1.27)
+						(xy -1.27 0)
+						(xy 1.27 -1.27)
 					)
 					(stroke
 						(width 0.254)
@@ -2967,7 +2982,8 @@
 				)
 				(polyline
 					(pts
-						(xy -5.08 1.905) (xy -5.08 2.54)
+						(xy -5.08 1.905)
+						(xy -5.08 2.54)
 					)
 					(stroke
 						(width 0)
@@ -2979,7 +2995,8 @@
 				)
 				(polyline
 					(pts
-						(xy -5.08 -2.54) (xy -5.08 -1.905)
+						(xy -5.08 -2.54)
+						(xy -5.08 -1.905)
 					)
 					(stroke
 						(width 0)
@@ -3002,7 +3019,8 @@
 				)
 				(polyline
 					(pts
-						(xy -2.54 1.905) (xy -2.54 2.54)
+						(xy -2.54 1.905)
+						(xy -2.54 2.54)
 					)
 					(stroke
 						(width 0)
@@ -3014,7 +3032,8 @@
 				)
 				(polyline
 					(pts
-						(xy -2.54 -2.54) (xy -2.54 -1.905)
+						(xy -2.54 -2.54)
+						(xy -2.54 -1.905)
 					)
 					(stroke
 						(width 0)
@@ -3037,7 +3056,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 1.905) (xy 0 2.54)
+						(xy 0 1.905)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -3049,7 +3069,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 -2.54) (xy 0 -1.905)
+						(xy 0 -2.54)
+						(xy 0 -1.905)
 					)
 					(stroke
 						(width 0)
@@ -3072,7 +3093,8 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 1.905) (xy 2.54 2.54)
+						(xy 2.54 1.905)
+						(xy 2.54 2.54)
 					)
 					(stroke
 						(width 0)
@@ -3084,7 +3106,8 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 -2.54) (xy 2.54 -1.905)
+						(xy 2.54 -2.54)
+						(xy 2.54 -1.905)
 					)
 					(stroke
 						(width 0)
@@ -3967,7 +3990,8 @@
 			(symbol "AO3401A_0_1"
 				(polyline
 					(pts
-						(xy 0.254 1.905) (xy 0.254 -1.905)
+						(xy 0.254 1.905)
+						(xy 0.254 -1.905)
 					)
 					(stroke
 						(width 0.254)
@@ -3979,7 +4003,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.254 0) (xy -2.54 0)
+						(xy 0.254 0)
+						(xy -2.54 0)
 					)
 					(stroke
 						(width 0)
@@ -3991,7 +4016,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 2.286) (xy 0.762 1.27)
+						(xy 0.762 2.286)
+						(xy 0.762 1.27)
 					)
 					(stroke
 						(width 0.254)
@@ -4003,7 +4029,10 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 1.778) (xy 3.302 1.778) (xy 3.302 -1.778) (xy 0.762 -1.778)
+						(xy 0.762 1.778)
+						(xy 3.302 1.778)
+						(xy 3.302 -1.778)
+						(xy 0.762 -1.778)
 					)
 					(stroke
 						(width 0)
@@ -4015,7 +4044,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 0.508) (xy 0.762 -0.508)
+						(xy 0.762 0.508)
+						(xy 0.762 -0.508)
 					)
 					(stroke
 						(width 0.254)
@@ -4027,7 +4057,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0.762 -1.27) (xy 0.762 -2.286)
+						(xy 0.762 -1.27)
+						(xy 0.762 -2.286)
 					)
 					(stroke
 						(width 0.254)
@@ -4050,7 +4081,10 @@
 				)
 				(polyline
 					(pts
-						(xy 2.286 0) (xy 1.27 0.381) (xy 1.27 -0.381) (xy 2.286 0)
+						(xy 2.286 0)
+						(xy 1.27 0.381)
+						(xy 1.27 -0.381)
+						(xy 2.286 0)
 					)
 					(stroke
 						(width 0)
@@ -4062,7 +4096,8 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 2.54) (xy 2.54 1.778)
+						(xy 2.54 2.54)
+						(xy 2.54 1.778)
 					)
 					(stroke
 						(width 0)
@@ -4096,7 +4131,9 @@
 				)
 				(polyline
 					(pts
-						(xy 2.54 -2.54) (xy 2.54 0) (xy 0.762 0)
+						(xy 2.54 -2.54)
+						(xy 2.54 0)
+						(xy 0.762 0)
 					)
 					(stroke
 						(width 0)
@@ -4108,7 +4145,10 @@
 				)
 				(polyline
 					(pts
-						(xy 2.794 -0.508) (xy 2.921 -0.381) (xy 3.683 -0.381) (xy 3.81 -0.254)
+						(xy 2.794 -0.508)
+						(xy 2.921 -0.381)
+						(xy 3.683 -0.381)
+						(xy 3.81 -0.254)
 					)
 					(stroke
 						(width 0)
@@ -4120,7 +4160,10 @@
 				)
 				(polyline
 					(pts
-						(xy 3.302 -0.381) (xy 2.921 0.254) (xy 3.683 0.254) (xy 3.302 -0.381)
+						(xy 3.302 -0.381)
+						(xy 2.921 0.254)
+						(xy 3.683 0.254)
+						(xy 3.302 -0.381)
 					)
 					(stroke
 						(width 0)
@@ -4271,7 +4314,8 @@
 			(symbol "+3V3_0_1"
 				(polyline
 					(pts
-						(xy -0.762 1.27) (xy 0 2.54)
+						(xy -0.762 1.27)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -4283,7 +4327,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 2.54) (xy 0.762 1.27)
+						(xy 0 2.54)
+						(xy 0.762 1.27)
 					)
 					(stroke
 						(width 0)
@@ -4295,7 +4340,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 0) (xy 0 2.54)
+						(xy 0 0)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -4410,7 +4456,8 @@
 			(symbol "+5V_0_1"
 				(polyline
 					(pts
-						(xy -0.762 1.27) (xy 0 2.54)
+						(xy -0.762 1.27)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -4422,7 +4469,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 2.54) (xy 0.762 1.27)
+						(xy 0 2.54)
+						(xy 0.762 1.27)
 					)
 					(stroke
 						(width 0)
@@ -4434,7 +4482,8 @@
 				)
 				(polyline
 					(pts
-						(xy 0 0) (xy 0 2.54)
+						(xy 0 0)
+						(xy 0 2.54)
 					)
 					(stroke
 						(width 0)
@@ -4549,7 +4598,12 @@
 			(symbol "GND_0_1"
 				(polyline
 					(pts
-						(xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27)
+						(xy 0 0)
+						(xy 0 -1.27)
+						(xy 1.27 -1.27)
+						(xy 0 -2.54)
+						(xy -1.27 -1.27)
+						(xy 0 -1.27)
 					)
 					(stroke
 						(width 0)
@@ -4684,7 +4738,12 @@
 			(symbol "PWR_FLAG_0_1"
 				(polyline
 					(pts
-						(xy 0 0) (xy 0 1.27) (xy -1.016 1.905) (xy 0 2.54) (xy 1.016 1.905) (xy 0 1.27)
+						(xy 0 0)
+						(xy 0 1.27)
+						(xy -1.016 1.905)
+						(xy 0 2.54)
+						(xy 1.016 1.905)
+						(xy 0 1.27)
 					)
 					(stroke
 						(width 0)
@@ -4698,61 +4757,6 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "U1 = 0x20: P0n = RS485_n (0 at reset = TTL), P1n = TXEN1_n (1 = always transmits: DMX512 output).\nTXEN2 = GPIO1, common to the eight outputs: 1 = transmit, 0 = listen (RibBit link).\nR4 holds TXEN2 low from reset. In RS-485 an output transmits while TXEN1 or TXEN2 is 1."
-		(exclude_from_sim no)
-		(at 121.92 110.5 0)
-		(effects
-			(font
-				(size 2 2)
-			)
-			(justify left top)
-		)
-		(uuid "2cb4d445-a57c-46ce-b2f9-330e4418729b")
-	)
-	(text "U2 = 0x21: P00 TFT reset, P01 TFT chip select, P02 status LED (0 = lit), P10..P17 on J15.\nP04..P07 = VER0..VER3, hardware version of the board: RN9 pulls VER0, VER1, VER2 to ground\nand VER3 to 3V3 through 10 k each. Read as P07..P04 = 1000."
-		(exclude_from_sim no)
-		(at 121.92 207.5 0)
-		(effects
-			(font
-				(size 2 2)
-			)
-			(justify left top)
-		)
-		(uuid "90c796cb-9f44-47be-82a9-631382a131f3")
-	)
-	(text "pixfrog shield V2 - 8 isolated outputs, each TTL (as V1) or RS-485, and a DMX512 input. Study: nothing built."
-		(exclude_from_sim no)
-		(at 25.4 17.78 0)
-		(effects
-			(font
-				(size 3 3)
-			)
-			(justify left bottom)
-		)
-		(uuid "b4349fa4-7cd9-4295-824d-ae6068907091")
-	)
-	(text "J1 pin 35 (GPIO53) stays free: the devkit uses it to enable its speaker amplifier. Pin 40 (GPIO45) switches the microSD supply."
-		(exclude_from_sim no)
-		(at 25.4 25.4 0)
-		(effects
-			(font
-				(size 2 2)
-			)
-			(justify left bottom)
-		)
-		(uuid "ede490db-03db-49a8-89f8-6d8b20f9ebc0")
-	)
-	(text "GPIO36 is a boot strap (high at reset to flash): R3 pulls it up, as R33 does on the V1.1 shield.\nIt drives the BL input of the display module directly (PWM, active high), as on V1.1."
-		(exclude_from_sim no)
-		(at 25.4 275.5 0)
-		(effects
-			(font
-				(size 2 2)
-			)
-			(justify left top)
-		)
-		(uuid "edebc6eb-391c-4e8d-b6c7-fb7283fef59c")
-	)
 	(no_connect
 		(at 132.08 157.48)
 		(uuid "0e1cde45-c293-48fe-9b75-22be4eb77361")
@@ -4760,10 +4764,6 @@
 	(no_connect
 		(at 167.64 160.02)
 		(uuid "26313332-57ff-4d6c-bb4b-bd35aeec73c6")
-	)
-	(no_connect
-		(at 50.8 132.08)
-		(uuid "39a4ce0e-8182-46a8-b7cb-bb4637c2e9cd")
 	)
 	(no_connect
 		(at 132.08 60.96)
@@ -4780,6 +4780,58 @@
 	(no_connect
 		(at 63.5 99.06)
 		(uuid "cddd8532-bf57-4e12-9351-fca00ff75d46")
+	)
+	(no_connect
+		(at 63.5 127)
+		(uuid "039e1d48-55b2-4d61-8775-b84b408293d5")
+	)
+	(no_connect
+		(at 63.5 119.38)
+		(uuid "1ce08545-3017-4726-962a-c31a31c5ebbb")
+	)
+	(no_connect
+		(at 50.8 121.92)
+		(uuid "731c57b9-7cdd-4634-b6ad-4d6a278caca0")
+	)
+	(no_connect
+		(at 63.5 121.92)
+		(uuid "04aa992c-26a1-495f-be85-f74fdc0ec743")
+	)
+	(no_connect
+		(at 50.8 124.46)
+		(uuid "ef2f1e45-80c2-468d-b1c7-0a6fe9843d13")
+	)
+	(no_connect
+		(at 50.8 132.08)
+		(uuid "bf2f268c-d5ec-44eb-bc1b-5b912326dcd7")
+	)
+	(no_connect
+		(at 167.64 152.4)
+		(uuid "df2364e9-84bb-413d-a7e7-188697571d3a")
+	)
+	(no_connect
+		(at 167.64 154.94)
+		(uuid "961127ee-031e-42ba-8938-90be7d1393f5")
+	)
+	(text "pixfrog shield V2 - 8 isolated outputs, each TTL (as V1) or RS-485, and a DMX512 input. Study: nothing built."
+		(at 25.4 17.78 0)
+		(effects
+			(font
+				(size 3 3)
+			)
+			(justify left bottom)
+		)
+		(uuid "b4349fa4-7cd9-4295-824d-ae6068907091")
+	)
+	(text "GPIO36 is a boot strap (high at reset to flash): R3 pulls it up, as R33 does on the V1.1 shield.\nIt drives the BL input of the display module directly (PWM, active high), as on V1.1."
+		(at 25.4 275.5 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left top)
+		)
+		(uuid "edebc6eb-391c-4e8d-b6c7-fb7283fef59c")
 	)
 	(label "+3V3"
 		(at 214.63 190.5 0)
@@ -4830,16 +4882,6 @@
 			(justify right bottom)
 		)
 		(uuid "0fc5fccb-2e76-4329-a6a2-ab56e3f322e5")
-	)
-	(label "GND"
-		(at 200.66 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "11a87d3d-c37d-4440-85c0-e4ab25b9e009")
 	)
 	(label "GND"
 		(at 200.66 71.12 0)
@@ -4902,16 +4944,6 @@
 		(uuid "2103797f-2773-4b4c-a297-66ac6cae5d16")
 	)
 	(label "GND"
-		(at 203.2 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "22b565e0-d235-4358-8598-5b9ef7d65f10")
-	)
-	(label "GND"
 		(at 261.62 71.12 0)
 		(effects
 			(font
@@ -4920,26 +4952,6 @@
 			(justify left bottom)
 		)
 		(uuid "24759d77-72b6-4c9e-bd45-5abee7fe0484")
-	)
-	(label "GND"
-		(at 243.84 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "2545174c-39b0-44bd-9135-54201e0783be")
-	)
-	(label "GND"
-		(at 223.52 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "2a491bfc-d79f-4f5a-af57-b59cbe57feb4")
 	)
 	(label "+3V3"
 		(at 121.92 133.35 0)
@@ -4960,16 +4972,6 @@
 			(justify left bottom)
 		)
 		(uuid "35728b99-6a9b-4337-a168-00f50e41dfde")
-	)
-	(label "GND"
-		(at 261.62 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "35fc9c20-a0ef-4e6e-8d42-6835f6f74f52")
 	)
 	(label "GND"
 		(at 266.7 71.12 0)
@@ -5030,16 +5032,6 @@
 			(justify right bottom)
 		)
 		(uuid "3a3d6a2a-1f1b-45e0-bc58-920fbad2b886")
-	)
-	(label "GND"
-		(at 266.7 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "3db68dfa-d71f-4d94-8eba-3cb70d9a6b4c")
 	)
 	(label "GND"
 		(at 200.66 177.8 180)
@@ -5151,16 +5143,6 @@
 		)
 		(uuid "4f5f5396-8b9e-4dcd-9fe2-54029cb6a461")
 	)
-	(label "+3V3"
-		(at 190.5 229.87 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "537bdaea-aca5-461a-9081-c44255883988")
-	)
 	(label "GND"
 		(at 220.98 71.12 0)
 		(effects
@@ -5170,26 +5152,6 @@
 			(justify left bottom)
 		)
 		(uuid "56a51493-1a2e-462f-b4cf-1b17664f2955")
-	)
-	(label "GND"
-		(at 228.6 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "57ce8c16-1c35-4df9-ace3-c42879ed4233")
-	)
-	(label "GND"
-		(at 248.92 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "607608ee-c808-48ae-9166-f118b90f9815")
 	)
 	(label "STAT_LED_N"
 		(at 167.64 157.48 0)
@@ -5260,16 +5222,6 @@
 			(justify left bottom)
 		)
 		(uuid "6b7781b1-9b48-4faa-9e99-57f0e5d327e4")
-	)
-	(label "GND"
-		(at 264.16 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "6fafd5d5-9590-4b72-9188-af0c806058ff")
 	)
 	(label "GND"
 		(at 25.4 200.66 180)
@@ -5360,26 +5312,6 @@
 			(justify right bottom)
 		)
 		(uuid "853e1bbd-f7a1-472d-b665-22184f81a065")
-	)
-	(label "GND"
-		(at 208.28 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "858db0d0-231d-4a39-970a-17c0ee22e399")
-	)
-	(label "GND"
-		(at 246.38 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "86941287-8314-4645-949a-2097cc2e3bd0")
 	)
 	(label "+3V3"
 		(at 96.52 52.07 0)
@@ -5522,16 +5454,6 @@
 		(uuid "bf693edd-d64f-4802-a3a6-32e4cf9e66aa")
 	)
 	(label "GND"
-		(at 220.98 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "bfb41142-8c09-49dd-8af6-244a51ec2fba")
-	)
-	(label "GND"
 		(at 132.08 187.96 180)
 		(effects
 			(font
@@ -5560,16 +5482,6 @@
 			(justify left bottom)
 		)
 		(uuid "c7f50cbc-2f57-4b84-aa59-736fb9a74562")
-	)
-	(label "GND"
-		(at 226.06 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "c844113f-1d21-4c4f-a176-57388fb2c230")
 	)
 	(label "GND"
 		(at 86.36 215.9 0)
@@ -5672,26 +5584,6 @@
 		(uuid "e5827027-70ad-4d99-baef-49da2e00edd0")
 	)
 	(label "GND"
-		(at 205.74 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "eaec37fe-4eaa-4199-a9b1-679f420de9b5")
-	)
-	(label "GND"
-		(at 241.3 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "eb2450a7-526b-4ee9-9734-805664914fb0")
-	)
-	(label "GND"
 		(at 241.3 71.12 0)
 		(effects
 			(font
@@ -5742,16 +5634,6 @@
 		(uuid "f5b8073d-66d9-4983-8809-a7451f9944c6")
 	)
 	(label "GND"
-		(at 269.24 45.72 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "f8b8fa1e-9198-4d45-a4f8-84f925191a98")
-	)
-	(label "GND"
 		(at 154.94 241.3 180)
 		(effects
 			(font
@@ -5781,6 +5663,106 @@
 		)
 		(uuid "fbf3e455-f57e-4a11-8c3a-9f4670af8d7a")
 	)
+	(label "+3V3"
+		(at 200.66 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "88f4c436-1eaa-4db5-860a-fa3c4d3111ff")
+	)
+	(label "+3V3"
+		(at 203.2 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5c02d54a-c91f-419f-95ee-83e298c623ff")
+	)
+	(label "+3V3"
+		(at 205.74 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "acf2c424-6a4a-4272-982c-6f40c4ca543f")
+	)
+	(label "+3V3"
+		(at 208.28 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "aaa2ee27-2df9-4f0e-8b38-7bcf1bbf9341")
+	)
+	(label "+3V3"
+		(at 220.98 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "c95ae4e7-5430-4770-8011-ba7593f27656")
+	)
+	(label "+3V3"
+		(at 223.52 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "020fc7dc-1a96-477f-a0ae-179f88091293")
+	)
+	(label "+3V3"
+		(at 226.06 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5d406720-fe01-4563-a224-9132ec55a2bf")
+	)
+	(label "+3V3"
+		(at 228.6 45.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2c0decba-842e-4319-824d-d2f169e4c848")
+	)
+	(label "GND"
+		(at 190.5 229.87 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "8b6e8de0-db21-4e99-9b51-706d3ccca8e6")
+	)
+	(label "GND"
+		(at 264.16 44.45 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "0fdd79be-a922-457a-8036-28a787dcb73e")
+	)
 	(global_label "TXEN1_4"
 		(shape input)
 		(at 167.64 86.36 0)
@@ -5793,28 +5775,6 @@
 		(uuid "00534364-340d-4fca-82b8-3750ca794a05")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 167.64 86.36 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "TFT_CS"
-		(shape input)
-		(at 200.66 245.11 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "010f6207-68de-439d-9789-d2b244a4a472")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 200.66 245.11 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5847,116 +5807,6 @@
 			)
 		)
 	)
-	(global_label "C1_GPIO3"
-		(shape input)
-		(at 50.8 111.76 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "03579cdc-f36c-4626-a30d-0c3bc4f97c03")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 50.8 111.76 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "TFT_RES"
-		(shape input)
-		(at 154.94 251.46 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "03958681-2e5f-432b-ac48-691d19226e66")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 154.94 251.46 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C2_GPIO5"
-		(shape input)
-		(at 243.84 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "078adef7-a963-4ad4-bee1-8b8c99c96660")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 243.84 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D8_GPIO54"
-		(shape input)
-		(at 386.08 129.54 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "088a11ad-9401-41dc-bd42-bd45983f7616")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C4_GPIO25"
-		(shape input)
-		(at 63.5 121.92 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "08ad4bf6-b986-4911-b9a8-5b572e199bfc")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 63.5 121.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "TXEN1_1"
 		(shape input)
 		(at 340.36 45.72 0)
@@ -5969,28 +5819,6 @@
 		(uuid "09e5012a-7ee9-446c-b746-35d0bbbc6456")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 340.36 45.72 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C7_GPIO48"
-		(shape input)
-		(at 386.08 101.6 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "0d8327e5-e76b-4ad9-916c-9b3715e0120e")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 101.6 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6023,28 +5851,6 @@
 			)
 		)
 	)
-	(global_label "D4_GPIO24"
-		(shape input)
-		(at 208.28 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "11cdbba8-ecb1-43b1-8d69-ebbe7a1044bc")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 208.28 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "TFT_MOSI_GPIO6"
 		(shape input)
 		(at 154.94 248.92 180)
@@ -6067,50 +5873,6 @@
 			)
 		)
 	)
-	(global_label "TFT_CS"
-		(shape input)
-		(at 154.94 256.54 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "14318003-a946-4ec9-a751-a8bc17bcc92c")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 154.94 256.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C8_GPIO27"
-		(shape input)
-		(at 269.24 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "14925932-a30f-4f96-9687-d898c29d9261")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 269.24 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "AUX6"
 		(shape input)
 		(at 167.64 190.5 0)
@@ -6123,28 +5885,6 @@
 		(uuid "15d67e7f-274f-43e1-b040-793661fae8ba")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 167.64 190.5 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C3_GPIO23"
-		(shape input)
-		(at 340.36 101.6 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "160f6dcd-6882-48e0-b323-91582307a7ed")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 340.36 101.6 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6255,50 +5995,6 @@
 		(uuid "245a1a40-b826-4a89-9de8-f175342c8a8f")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 132.08 152.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C8_GPIO27"
-		(shape input)
-		(at 63.5 134.62 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "28416cdb-ec72-4317-83e7-bbc49d0034fb")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 63.5 134.62 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "TFT_RES"
-		(shape input)
-		(at 190.5 237.49 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "2d630fe0-1d6b-4199-b836-0a7d9648cf16")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 190.5 237.49 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6463,50 +6159,6 @@
 			)
 		)
 	)
-	(global_label "C2_GPIO5"
-		(shape input)
-		(at 340.36 71.12 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "37edc57c-7101-449f-bf5a-a9e91ff85730")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 340.36 71.12 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D8_GPIO54"
-		(shape input)
-		(at 228.6 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "38fcc337-8142-48d9-a6fe-65d543fd1439")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 228.6 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "RS485_6"
 		(shape input)
 		(at 386.08 73.66 0)
@@ -6541,50 +6193,6 @@
 		(uuid "39d5e4e6-7da1-4afe-9623-788f5b6def18")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 340.36 73.66 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C7_GPIO48"
-		(shape input)
-		(at 50.8 129.54 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "3abd743a-dada-4bb3-bb7b-8b7f3baf5f5f")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 50.8 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C4_GPIO25"
-		(shape input)
-		(at 248.92 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "3bb90865-4317-4d47-b558-a58dbf1646ba")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 248.92 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6673,28 +6281,6 @@
 		(uuid "431c4f61-6220-495e-8f56-2002e80b4432")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 167.64 177.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D7_GPIO47"
-		(shape input)
-		(at 386.08 99.06 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "43d33a94-7779-431a-b9f4-ebeb841a6440")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 99.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6947,28 +6533,6 @@
 			)
 		)
 	)
-	(global_label "C8_GPIO27"
-		(shape input)
-		(at 386.08 132.08 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "5ec0fd38-1240-42a1-a213-60c5d46058e9")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "D1_GPIO2"
 		(shape input)
 		(at 50.8 114.3 180)
@@ -7025,50 +6589,6 @@
 		(uuid "63102264-f9b9-42ff-a01c-8917e904ec3d")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 167.64 187.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D7_GPIO47"
-		(shape input)
-		(at 50.8 134.62 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "634c67f6-baef-4d36-93a7-fe4e0cf71688")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 50.8 134.62 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D8_GPIO54"
-		(shape input)
-		(at 63.5 127 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "65a35967-d2fe-4ca5-aacb-e7c3642a0918")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 63.5 127 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7233,28 +6753,6 @@
 			)
 		)
 	)
-	(global_label "C7_GPIO48"
-		(shape input)
-		(at 266.7 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "7310af55-9acd-40b4-aa26-fbcbce335958")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 266.7 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "TXEN1_1"
 		(shape input)
 		(at 241.3 60.96 0)
@@ -7289,28 +6787,6 @@
 		(uuid "74c97a59-3002-40d8-a936-b3886506c7d0")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 205.74 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D7_GPIO47"
-		(shape input)
-		(at 226.06 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "76a906b5-8f24-4a86-beb8-b637b07d78fc")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 226.06 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7409,28 +6885,6 @@
 			)
 		)
 	)
-	(global_label "D6_GPIO32"
-		(shape input)
-		(at 63.5 119.38 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "84cb003f-2115-4ae1-8417-2303c08a17fb")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 63.5 119.38 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "D2_GPIO4"
 		(shape input)
 		(at 203.2 35.56 0)
@@ -7443,28 +6897,6 @@
 		(uuid "851af8dc-b5cb-4565-aa56-c12320b3ed97")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 203.2 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C1_GPIO3"
-		(shape input)
-		(at 241.3 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "86866fed-598e-42f3-8e81-5dd6ff700760")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 241.3 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7629,28 +7061,6 @@
 			)
 		)
 	)
-	(global_label "C4_GPIO25"
-		(shape input)
-		(at 340.36 132.08 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "946ec400-13c4-4728-83c3-535b58b57fa7")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 340.36 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "RS485_7"
 		(shape input)
 		(at 226.06 60.96 0)
@@ -7685,72 +7095,6 @@
 		(uuid "9f106bb4-2b8c-40d3-9c38-bfdd6b3150fb")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 340.36 43.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D6_GPIO32"
-		(shape input)
-		(at 223.52 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "9f3835b9-23f4-48aa-b90e-a89ca86321e8")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 223.52 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "D4_GPIO24"
-		(shape input)
-		(at 50.8 121.92 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "a0961936-aab3-4560-90a7-a75e09358275")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 50.8 121.92 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C6_GPIO33"
-		(shape input)
-		(at 386.08 71.12 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "a1bfd5a4-4ec8-4337-84c1-1c78964e2f85")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 71.12 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7805,28 +7149,6 @@
 			)
 		)
 	)
-	(global_label "TFT_RES"
-		(shape input)
-		(at 167.64 152.4 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "a49594fa-2ba4-4430-ba6d-886116965555")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 167.64 152.4 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "D1_GPIO2"
 		(shape input)
 		(at 340.36 38.1 0)
@@ -7839,50 +7161,6 @@
 		(uuid "a50bee2f-c252-4a03-be33-ee93f15c94c9")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 340.36 38.1 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C6_GPIO33"
-		(shape input)
-		(at 264.16 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "a5a68fa0-df28-4383-a2cc-5bfe8a22174b")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 264.16 35.56 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C3_GPIO23"
-		(shape input)
-		(at 246.38 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "a821e2bb-8486-4066-a842-9a76f7b41a4e")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 246.38 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8025,28 +7303,6 @@
 			)
 		)
 	)
-	(global_label "D4_GPIO24"
-		(shape input)
-		(at 340.36 129.54 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "b109b758-bace-4bd5-88e1-82baffa662f7")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 340.36 129.54 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "RS485_8"
 		(shape input)
 		(at 386.08 134.62 0)
@@ -8113,28 +7369,6 @@
 			)
 		)
 	)
-	(global_label "C6_GPIO33"
-		(shape input)
-		(at 50.8 124.46 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "b4fb7585-2476-4f0c-91f2-00d44228ddcd")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 50.8 124.46 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "RS485_1"
 		(shape input)
 		(at 200.66 60.96 0)
@@ -8191,28 +7425,6 @@
 		(uuid "b6703bc3-dcf9-4132-ab08-c0ae8c223e68")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 167.64 193.04 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C2_GPIO5"
-		(shape input)
-		(at 63.5 106.68 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "b7e52447-db7e-44f3-abbd-355d1ed3dd04")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 63.5 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8333,28 +7545,6 @@
 			)
 		)
 	)
-	(global_label "C5_GPIO46"
-		(shape input)
-		(at 63.5 132.08 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "c67e85b1-7112-40d2-822c-fc82a64e7788")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 63.5 132.08 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "D2_GPIO4"
 		(shape input)
 		(at 340.36 68.58 0)
@@ -8377,28 +7567,6 @@
 			)
 		)
 	)
-	(global_label "D6_GPIO32"
-		(shape input)
-		(at 386.08 68.58 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "cc8b698b-b354-4032-a717-c91d907c30ee")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 68.58 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "D3_GPIO22"
 		(shape input)
 		(at 340.36 99.06 0)
@@ -8411,28 +7579,6 @@
 		(uuid "ce0cd2e4-518d-4bf1-85bb-2ca8eaafb432")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 340.36 99.06 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "TFT_CS"
-		(shape input)
-		(at 167.64 154.94 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "ce3d7888-d439-4138-be21-6b47a9b7c3f3")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 167.64 154.94 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8565,28 +7711,6 @@
 		(uuid "d750e706-55c3-459f-9108-de8872590de7")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 269.24 60.96 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C5_GPIO46"
-		(shape input)
-		(at 261.62 35.56 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "d79a4791-5363-41e7-95f6-cc54be2b4cf5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 261.62 35.56 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8751,28 +7875,6 @@
 			)
 		)
 	)
-	(global_label "C1_GPIO3"
-		(shape input)
-		(at 340.36 40.64 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "e7fd27da-0b51-4da0-98f6-210559ec3aae")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 340.36 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "TFT_SCLK_GPIO0"
 		(shape input)
 		(at 50.8 116.84 180)
@@ -8861,28 +7963,6 @@
 			)
 		)
 	)
-	(global_label "C5_GPIO46"
-		(shape input)
-		(at 386.08 40.64 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "edf4a394-3e09-4639-b7c4-654139b1f7c5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 386.08 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "RS485_1"
 		(shape input)
 		(at 167.64 55.88 0)
@@ -8917,28 +7997,6 @@
 		(uuid "f658df2f-5863-423b-afe3-d30eb7486d4f")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 386.08 43.18 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
-	(global_label "C3_GPIO23"
-		(shape input)
-		(at 50.8 96.52 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "f9383af2-c9b0-4692-9318-3715591c7fab")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 50.8 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9037,15 +8095,1172 @@
 			)
 		)
 	)
+	(global_label "D4_GPIO23"
+		(shape input)
+		(at 50.8 96.52 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "cb295e65-05cb-4545-a245-03014bc03b78")
+	)
+	(global_label "D4_GPIO23"
+		(shape input)
+		(at 208.28 35.56 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e0868dfb-9246-41f3-9650-3a031356da60")
+	)
+	(global_label "D6_GPIO27"
+		(shape input)
+		(at 63.5 134.62 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "cbe7230d-cc32-4034-b0ed-3d90b7779aad")
+	)
+	(global_label "D6_GPIO27"
+		(shape input)
+		(at 223.52 35.56 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e61e2802-51f4-4d92-8cfa-3348a7503497")
+	)
+	(global_label "D7_GPIO5"
+		(shape input)
+		(at 63.5 106.68 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "60904ca5-98e1-403a-b7fe-d62e5f9d24c6")
+	)
+	(global_label "D7_GPIO5"
+		(shape input)
+		(at 226.06 35.56 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "11d93cbc-d8b3-4dda-ba94-997b57cb1061")
+	)
+	(global_label "D8_GPIO3"
+		(shape input)
+		(at 50.8 111.76 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "42a4ddb5-5425-42e0-b970-32d1117bbcf5")
+	)
+	(global_label "D8_GPIO3"
+		(shape input)
+		(at 228.6 35.56 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "aede97b3-7926-457f-b6d5-9d6064d87108")
+	)
+	(global_label "CLK_GPIO46"
+		(shape input)
+		(at 63.5 132.08 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2e4eae6e-0071-4bac-82fd-6f028f9f8769")
+	)
+	(global_label "CLK_GPIO46"
+		(shape input)
+		(at 248.92 36.83 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "31a29182-de11-48b4-b60c-eb37fdc14614")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 248.92 44.45 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "a08111d8-9433-4608-b53f-29abbfa06d06")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 264.16 36.83 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "b5221f49-a322-46da-ab5c-024261fdef5b")
+	)
+	(global_label "TFT_RES_GPIO47"
+		(shape input)
+		(at 50.8 134.62 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "672ce9de-2020-4dc6-9e64-c83392cbef96")
+	)
+	(global_label "TFT_RES_GPIO47"
+		(shape input)
+		(at 154.94 251.46 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "06fa20b4-c885-49af-a2ea-4a6d86f6f6ad")
+	)
+	(global_label "TFT_RES_GPIO47"
+		(shape input)
+		(at 190.5 237.49 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "79a60196-1675-4b4e-9ff3-583dc2719a1a")
+	)
+	(global_label "TFT_CS_GPIO48"
+		(shape input)
+		(at 50.8 129.54 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "c453c44a-fbd8-415e-ad80-e74d522b87b6")
+	)
+	(global_label "TFT_CS_GPIO48"
+		(shape input)
+		(at 154.94 256.54 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e51da8d4-4b34-44eb-87b9-6bb57321ae54")
+	)
+	(global_label "TFT_CS_GPIO48"
+		(shape input)
+		(at 200.66 245.11 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "cb591dcb-0f2b-472c-831a-983e17870c86")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 340.36 40.64 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2b52d3b9-0d1e-4193-82f4-a993a49cdf63")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 340.36 71.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "6b1a0832-b636-432d-815c-e6f799e3e6ff")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 340.36 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d2443715-f569-49e4-82e2-1f4379d87235")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 340.36 132.08 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "80f26940-4b53-4a97-b81f-e4d455038e14")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 386.08 40.64 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "70cafdcc-5376-4897-bb25-0455dc17ed7f")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 386.08 71.12 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "17a52815-751a-4151-a539-2001fdb91591")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 386.08 101.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d2e93cde-dff7-489a-93df-3b0b92c7dbde")
+	)
+	(global_label "CLK"
+		(shape input)
+		(at 386.08 132.08 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "0e2bea97-e45f-42e6-b570-cf6ce1032527")
+	)
+	(global_label "D4_GPIO23"
+		(shape input)
+		(at 340.36 129.54 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "c11635be-4905-4513-8553-2955c7b36a6f")
+	)
+	(global_label "D6_GPIO27"
+		(shape input)
+		(at 386.08 68.58 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e4838f7b-d882-4a0d-ac65-002266a72750")
+	)
+	(global_label "D7_GPIO5"
+		(shape input)
+		(at 386.08 99.06 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "03b27dc4-8228-4ecc-a933-0e6b15003699")
+	)
+	(global_label "D8_GPIO3"
+		(shape input)
+		(at 386.08 129.54 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "529a6ef3-ca1c-4e28-a123-b088da725ffb")
+	)
+	(sheet
+		(at 355.6 127)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "162213c2-cb40-481b-a74e-910c0f45e1c7")
+		(property "Sheetname" "CH8"
+			(at 355.6 126.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 355.6 147.955 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 386.08 129.54 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "571a0111-e2de-4509-be89-32d3bc8ee962")
+		)
+		(pin "C" input
+			(at 386.08 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "220f4289-66d8-45a8-98ad-bb8e7a85bafc")
+		)
+		(pin "RS485" input
+			(at 386.08 134.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "936ae585-5455-41ec-ac2f-c2976868bd85")
+		)
+		(pin "TXEN1" input
+			(at 386.08 137.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "7337da1d-dbe5-40f7-9589-a37f992db319")
+		)
+		(pin "TXEN2" input
+			(at 386.08 139.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "a575da6f-01f5-42e6-a69e-37dcb5fb0aec")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "10")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 309.88 35.56)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "27e9d732-7258-45e8-bf74-9c12ed509f80")
+		(property "Sheetname" "CH1"
+			(at 309.88 34.925 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 309.88 56.515 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 340.36 38.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "7c31b633-723a-4568-b7dd-d591a6af7648")
+		)
+		(pin "C" input
+			(at 340.36 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "8f62c0fb-59c2-4f5e-a1c4-4d8c72278dee")
+		)
+		(pin "RS485" input
+			(at 340.36 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "2d955de6-b356-4920-8d79-3a8e68fc28c1")
+		)
+		(pin "TXEN1" input
+			(at 340.36 45.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "11d86e39-f9ff-4e65-ab27-b219ff0755e6")
+		)
+		(pin "TXEN2" input
+			(at 340.36 48.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "0aca7359-42b5-45c4-a50c-f5d5b529f1b8")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 355.6 35.56)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "2a4d39c4-af0f-4490-9f35-0ccf9ffaef3a")
+		(property "Sheetname" "CH5"
+			(at 355.6 34.925 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 355.6 56.515 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 386.08 38.1 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "21c4c66f-55f5-4735-b65f-d9dcc10a57c5")
+		)
+		(pin "C" input
+			(at 386.08 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "e957f2a3-041b-42cf-ada8-9c7d550e7ace")
+		)
+		(pin "RS485" input
+			(at 386.08 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "99931c8a-0d9c-4376-9313-4e26e2797c3d")
+		)
+		(pin "TXEN1" input
+			(at 386.08 45.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "01a299a7-e64c-488b-a623-d8ec2db8204f")
+		)
+		(pin "TXEN2" input
+			(at 386.08 48.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "b4677008-bc50-4dd1-9627-1501e08d22dd")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 355.6 96.52)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "35e942ce-da98-43d4-a22a-0195b0f3bb35")
+		(property "Sheetname" "CH7"
+			(at 355.6 95.885 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 355.6 117.475 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 386.08 99.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "cb340cd9-f5b8-4724-8061-4e1a046411d3")
+		)
+		(pin "C" input
+			(at 386.08 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "aceba07b-f10a-441d-adf9-dafc1598b878")
+		)
+		(pin "RS485" input
+			(at 386.08 104.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "cfaf397b-b81c-4477-a42e-5084ab4d63c4")
+		)
+		(pin "TXEN1" input
+			(at 386.08 106.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "e0e6f94b-b979-4cf2-91d0-fb2592d00cf8")
+		)
+		(pin "TXEN2" input
+			(at 386.08 109.22 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "d811eeb3-651d-449d-ac9b-6623d11e0b6e")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "9")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 309.88 96.52)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "4bfab02e-115e-45d3-a6bc-71ff36846734")
+		(property "Sheetname" "CH3"
+			(at 309.88 95.885 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 309.88 117.475 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 340.36 99.06 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "7adf0fed-f137-450e-80a3-ff281a6823ba")
+		)
+		(pin "C" input
+			(at 340.36 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "3a0eb6e0-1348-4429-891b-187770fc1c1a")
+		)
+		(pin "RS485" input
+			(at 340.36 104.14 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "f088c53b-49c7-4a29-8138-cf14a0877303")
+		)
+		(pin "TXEN1" input
+			(at 340.36 106.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "3bfdd73e-dffb-4599-aab5-010a19f5ca10")
+		)
+		(pin "TXEN2" input
+			(at 340.36 109.22 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "4e40f6bc-9e69-4afe-a857-7b3cb85c70b3")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 309.88 170.18)
+		(size 30.48 15.24)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "7526169a-62d5-4fbe-9f13-2919c6c2ea07")
+		(property "Sheetname" "DMX_IN"
+			(at 309.88 169.545 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "dmx_in.kicad_sch"
+			(at 309.88 186.055 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 309.88 127)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "79e32d04-1ccb-4ccf-be46-e373144823ab")
+		(property "Sheetname" "CH4"
+			(at 309.88 126.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 309.88 147.955 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 340.36 129.54 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "25555d41-b8e5-49fa-8306-694a11493a8a")
+		)
+		(pin "C" input
+			(at 340.36 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "53bc5e3c-b05e-4302-a34c-092d36210d9a")
+		)
+		(pin "RS485" input
+			(at 340.36 134.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "72389018-73e2-4d49-a1b9-b1a17a9c2c34")
+		)
+		(pin "TXEN1" input
+			(at 340.36 137.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "b83dc32d-7a8c-4de8-b4b9-93f9912d9984")
+		)
+		(pin "TXEN2" input
+			(at 340.36 139.7 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "77182efc-da21-44db-9609-2a944f01ea6d")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 355.6 66.04)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8218cac9-15d1-435a-bd4d-9fc2d3ea74ac")
+		(property "Sheetname" "CH6"
+			(at 355.6 65.405 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 355.6 86.995 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 386.08 68.58 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "445d2918-a62d-4d3c-98c9-355d56883fe1")
+		)
+		(pin "C" input
+			(at 386.08 71.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "5584d5be-8e6c-4533-95d5-bb3829aedd4f")
+		)
+		(pin "RS485" input
+			(at 386.08 73.66 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "6868fb34-3f3e-452c-ac54-3ecdab425f95")
+		)
+		(pin "TXEN1" input
+			(at 386.08 76.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "e14a8a83-7e31-433c-9bd3-734720448c7c")
+		)
+		(pin "TXEN2" input
+			(at 386.08 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "796940e4-c4ce-45a7-8f01-874fdd2c391f")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "8")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 309.88 66.04)
+		(size 30.48 20.32)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "badb2da5-e908-404b-87de-c874d0a41cf2")
+		(property "Sheetname" "CH2"
+			(at 309.88 65.405 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "channel.kicad_sch"
+			(at 309.88 86.995 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "D" input
+			(at 340.36 68.58 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "f7e0348f-b027-4c3e-908d-c85d430ed021")
+		)
+		(pin "C" input
+			(at 340.36 71.12 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "7bd56da3-a1cf-42ed-9770-96e4eddbfb68")
+		)
+		(pin "RS485" input
+			(at 340.36 73.66 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "1b7f1acc-86f0-45ad-9246-2f6209c31819")
+		)
+		(pin "TXEN1" input
+			(at 340.36 76.2 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "2748e9f0-bdbe-4283-9aba-f3e5abd3b26a")
+		)
+		(pin "TXEN2" input
+			(at 340.36 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+			(uuid "d75db378-6e12-4d78-b48b-ed555ccce6c8")
+		)
+		(instances
+			(project "pixfrog_shield_v2"
+				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
+					(page "4")
+				)
+			)
+		)
+	)
+  (text "J1 pins left free: 32 (GPIO54, reset of the Wi-Fi coprocessor, 1 uF to ground), 35 (GPIO53, speaker amplifier), 27 and 28 (GPIO24, 25: USB1.1 port),\n26 and 29 (GPIO32, 33: 2.2 k to 3V3). Pin 40 (GPIO45) switches the microSD supply. GPIO46 to 48 (CLK, TFT reset and chip select) are fed by the\nLDO VO4 of the ESP32-P4, about 1.2 V until the firmware sets it to 3.3 V: outputs only, pulled to ground and never to 3V3."
+    (at 25.4 20.32 0)
+    (effects (font (size 1.8 1.8)) (justify left top))
+    (uuid "cab449a4-0e04-47d3-8a7a-43877f826dd1")
+  )
+  (text "U1 = 0x20: P0n = RS485_n, P1n = TXEN1_n. 0 0 (at reset): TTL without clock. 0 1: TTL with clock.\n1 0: RS-485, transmits while TXEN2 is 1, else listens (RibBit). 1 1: RS-485, always transmits (DMX512 output).\nTXEN2 = GPIO1, common to the eight outputs: 1 = transmit, 0 = listen. R4 holds it low from reset.\nCLK: one clock for the eight outputs, from GPIO46. R64 damps it at its source, R65 holds it low from reset.\nRN1, RN2 hold the DATA lines high: idle of RS-485, and pin 2 low in TTL, where DATA is inverted."
+    (at 121.92 110.5 0)
+    (effects (font (size 2 2)) (justify left top))
+    (uuid "758c9cdf-e8e5-48e0-8a07-dbca97025436")
+  )
+  (text "U2 = 0x21: P02 status LED (0 = lit), P10..P17 on J15, P00, P01 and P03 free.\nP04..P07 = VER0..VER3, hardware version of the board: RN9 pulls VER0, VER1, VER2 to ground\nand VER3 to 3V3 through 10 k each. Read as P07..P04 = 1000."
+    (at 121.92 207.5 0)
+    (effects (font (size 2 2)) (justify left top))
+    (uuid "4d295525-28b3-4dc9-b2c7-3636d0ae28b7")
+  )
 	(symbol
 		(lib_id "power:PWR_FLAG")
 		(at 86.36 215.9 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "0b389d09-3882-4555-86ef-fe04535ad3e0")
 		(property "Reference" "#FLG03"
@@ -9102,6 +9317,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "f5bf7bf8-eee9-41cc-b837-8565af8a33f2")
 		)
@@ -9118,11 +9335,9 @@
 		(lib_id "power:PWR_FLAG")
 		(at 76.2 215.9 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "0cd41f7c-a27b-4052-9745-10e7bed15ef2")
 		(property "Reference" "#FLG02"
@@ -9179,6 +9394,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "6f820f6a-434a-42b6-bf60-2667fa215358")
 		)
@@ -9195,11 +9412,9 @@
 		(lib_id "Device:R_Pack04")
 		(at 205.74 40.64 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "1638e37d-652d-40d5-bc88-ca4a68c3af86")
 		(property "Reference" "RN1"
@@ -9266,6 +9481,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "4676ddbe-7d26-468b-a897-a8ecf6417a3b")
 		)
@@ -9303,11 +9520,9 @@
 		(lib_id "Device:R")
 		(at 200.66 248.92 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "1b272eb0-8062-425c-af50-9dec8a8baba2")
 		(property "Reference" "R6"
@@ -9374,6 +9589,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "a2d19972-56be-4258-b61e-27efefed264e")
 		)
@@ -9393,11 +9610,9 @@
 		(lib_id "Device:R_Pack04")
 		(at 246.38 66.04 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "1b31f828-a01d-485d-8969-6b910a19ce20")
 		(property "Reference" "RN7"
@@ -9464,6 +9679,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "6"
 			(uuid "722cc2ff-555f-4679-b303-f9d539929ee0")
 		)
@@ -9501,11 +9718,9 @@
 		(lib_id "Connector_Generic:Conn_01x10")
 		(at 205.74 165.1 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "1d9a9233-e597-4e18-b2c3-18c85d069429")
 		(property "Reference" "J15"
@@ -9583,6 +9798,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "8"
 			(uuid "4212ed5d-8051-43db-acfb-abf7b71353b3")
 		)
@@ -9626,11 +9843,9 @@
 		(lib_id "power:PWR_FLAG")
 		(at 66.04 215.9 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "2005eb67-bcbd-4d19-abe0-31f7d082df75")
 		(property "Reference" "#FLG01"
@@ -9687,6 +9902,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "bdb1ec00-4147-419a-8320-28b1c240b30c")
 		)
@@ -9703,11 +9920,9 @@
 		(lib_id "Interface_Expansion:TCA9535PWR")
 		(at 149.86 76.2 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "23294d86-fc2e-49b0-94e6-d38f14b04fab")
 		(property "Reference" "U1"
@@ -9774,6 +9989,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "4"
 			(uuid "0a4eeffa-2d4b-4b82-ad8d-cd391d4d09b6")
 		)
@@ -9859,11 +10076,9 @@
 		(lib_id "Device:R_Pack04")
 		(at 266.7 66.04 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "2c7a40cd-ca9d-4403-80cf-e8bb09021d3d")
 		(property "Reference" "RN8"
@@ -9930,6 +10145,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "6"
 			(uuid "7ee0b2de-ad04-4aca-b6ab-37431639a76a")
 		)
@@ -9967,11 +10184,9 @@
 		(lib_id "Connector_Generic:Conn_02x20_Odd_Even")
 		(at 55.88 111.76 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "31bbf681-ac52-44cf-913a-fcbf7f457084")
 		(property "Reference" "J1"
@@ -10049,6 +10264,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "a0f63258-4d0a-4b09-97a8-d70b8504a364")
 		)
@@ -10182,11 +10399,9 @@
 		(lib_id "Connector_Generic:Conn_01x08")
 		(at 160.02 248.92 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "33f2d84d-3ec9-4dca-b8d8-a60066ec9b9f")
 		(property "Reference" "J13"
@@ -10264,6 +10479,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "5"
 			(uuid "36e1b1cc-5735-4340-847f-a320a6e34749")
 		)
@@ -10301,11 +10518,9 @@
 		(lib_id "Mechanical:MountingHole")
 		(at 30.48 264.16 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board yes)
-		(in_pos_files no)
 		(dnp no)
 		(uuid "366eb87d-efb6-41d0-95e2-7a491cc20df1")
 		(property "Reference" "H1"
@@ -10361,6 +10576,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files no)
 		(instances
 			(project "pixfrog_shield_v2"
 				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
@@ -10374,11 +10591,9 @@
 		(lib_id "Device:R_Pack04")
 		(at 261.62 205.74 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "369b4ac5-b4d7-41d0-ad92-63c96415791f")
 		(property "Reference" "RN9"
@@ -10445,6 +10660,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "5"
 			(uuid "c46d5131-9bdb-4b55-8c5b-d22dbcaa1829")
 		)
@@ -10482,11 +10699,9 @@
 		(lib_id "Device:R")
 		(at 96.52 55.88 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "391c9147-90ce-4f0e-9efa-008a3a864d18")
 		(property "Reference" "R1"
@@ -10553,6 +10768,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "0b5b01ab-86c0-4147-8e0c-be3513a76801")
 		)
@@ -10572,11 +10789,9 @@
 		(lib_id "Device:R")
 		(at 195.58 190.5 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "41ff9bb3-49d2-4628-bb32-da7fe632f6c6")
 		(property "Reference" "R8"
@@ -10643,6 +10858,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "9201472b-e02d-4250-8f32-bb7fd359ff41")
 		)
@@ -10659,122 +10876,12 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:R_Pack04")
-		(at 266.7 40.64 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "44f5ab9a-6326-4c6a-8f0b-3d7b73409388")
-		(property "Reference" "RN4"
-			(at 259.08 40.64 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "10k"
-			(at 271.78 40.64 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_Array_Convex_4x0603"
-			(at 266.7 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 266.7 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "4 resistor network, parallel topology"
-			(at 266.7 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC PN" "C29718"
-			(at 266.7 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "2"
-			(uuid "ea368a44-b059-4059-8a9b-296252704670")
-		)
-		(pin "3"
-			(uuid "e2b6d313-4127-49f6-9a2f-e30f8b02b64b")
-		)
-		(pin "4"
-			(uuid "d7a2f574-ce65-442a-b126-1b4a89d51f34")
-		)
-		(pin "7"
-			(uuid "49f20c55-9ca0-4e20-abd1-5cf009298c93")
-		)
-		(pin "8"
-			(uuid "9c91b027-7b36-477a-bcfb-d8303738fd08")
-		)
-		(pin "1"
-			(uuid "4ec2927c-22a8-49d6-af4e-253627c96538")
-		)
-		(pin "5"
-			(uuid "0334a2bf-e4a0-453b-9465-7c75a819ca5c")
-		)
-		(pin "6"
-			(uuid "748ad3ee-da67-4db2-bbf7-7c40cf635996")
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(reference "RN4")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Device:C")
 		(at 121.92 137.16 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "5c84c90b-2346-436d-b79f-df487099609a")
 		(property "Reference" "C2"
@@ -10843,6 +10950,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "42694d9e-fa14-4838-a945-ca31cd9d88cc")
 		)
@@ -10862,11 +10971,9 @@
 		(lib_id "Device:R_Pack04")
 		(at 226.06 66.04 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "67be2ba6-eccd-46e4-ba28-0c3c5ea357a4")
 		(property "Reference" "RN6"
@@ -10933,6 +11040,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "c56a4121-7976-4ef1-b92e-f730ac0e4db3")
 		)
@@ -10970,11 +11079,9 @@
 		(lib_id "Mechanical:MountingHole")
 		(at 55.88 264.16 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board yes)
-		(in_pos_files no)
 		(dnp no)
 		(uuid "6b5d0f5f-b466-450d-aa9c-7f615af6824d")
 		(property "Reference" "H3"
@@ -11030,6 +11137,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files no)
 		(instances
 			(project "pixfrog_shield_v2"
 				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
@@ -11041,121 +11150,11 @@
 	)
 	(symbol
 		(lib_id "Device:R_Pack04")
-		(at 246.38 40.64 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "7facb7a2-0cbf-4d25-9b03-49512bc51f41")
-		(property "Reference" "RN3"
-			(at 238.76 40.64 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "10k"
-			(at 251.46 40.64 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Resistor_SMD:R_Array_Convex_4x0603"
-			(at 246.38 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 246.38 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "4 resistor network, parallel topology"
-			(at 246.38 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "LCSC PN" "C29718"
-			(at 246.38 40.64 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "4"
-			(uuid "a1ff2f52-fb6c-41b1-a58d-deaf1df23e52")
-		)
-		(pin "6"
-			(uuid "7f1a974b-60bd-422b-a388-518529a92cc3")
-		)
-		(pin "1"
-			(uuid "da5ad438-0933-472f-b91e-b951d1a44014")
-		)
-		(pin "2"
-			(uuid "40610ad3-d88e-4fae-9407-167d94e65efc")
-		)
-		(pin "3"
-			(uuid "5ce94488-1cbc-49c7-b2c5-8ee95a30278c")
-		)
-		(pin "5"
-			(uuid "de66ecb4-10a9-4d7b-af22-62ca49410aed")
-		)
-		(pin "7"
-			(uuid "d88df06f-8ac2-41ca-a777-f5b9863440cf")
-		)
-		(pin "8"
-			(uuid "284e3018-79e9-42b4-8a5e-f03d900daa83")
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(reference "RN3")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:R_Pack04")
 		(at 205.74 66.04 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "8145ce03-1d1d-4e86-8ba3-42502ec85c8d")
 		(property "Reference" "RN5"
@@ -11222,6 +11221,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "4"
 			(uuid "262599e6-a9d4-4c69-882a-2ce656a607c5")
 		)
@@ -11259,11 +11260,9 @@
 		(lib_id "Device:R_Pack04")
 		(at 226.06 40.64 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "853092ff-ac57-46e7-a399-8cc0d88102ff")
 		(property "Reference" "RN2"
@@ -11330,6 +11329,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "3"
 			(uuid "19dd645a-c38d-4818-9056-0c0c6e3af339")
 		)
@@ -11367,11 +11368,9 @@
 		(lib_id "Device:C")
 		(at 121.92 40.64 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "85ed67fd-526d-48b0-be1c-b269fd1f1fef")
 		(property "Reference" "C1"
@@ -11440,6 +11439,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "4bf283fb-dce5-4acb-a588-001dc4e2985c")
 		)
@@ -11459,11 +11460,9 @@
 		(lib_id "Device:R")
 		(at 96.52 238.76 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "8775ff09-1f72-49ec-8ee8-e81303682605")
 		(property "Reference" "R3"
@@ -11530,6 +11529,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "6b54001b-4674-49a9-846b-0e55c6721e9f")
 		)
@@ -11549,11 +11550,9 @@
 		(lib_id "Connector_Generic:Conn_01x02")
 		(at 30.48 198.12 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "87e082c5-20fa-42ff-bffb-21a9bca8f147")
 		(property "Reference" "J10"
@@ -11631,6 +11630,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "871f4981-eba8-4859-a53e-2179c7b33c83")
 		)
@@ -11650,11 +11651,9 @@
 		(lib_id "power:+3V3")
 		(at 109.22 36.83 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "893d5f48-6853-4ac7-8c74-0db5b68899cc")
 		(property "Reference" "#PWR01"
@@ -11711,6 +11710,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "c6605883-5e8c-4b95-8854-0bd6d7bb2ca5")
 		)
@@ -11727,11 +11728,9 @@
 		(lib_id "Device:C")
 		(at 50.8 215.9 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "ad907e5f-6fd2-4394-8963-d57c66a56b0c")
 		(property "Reference" "C6"
@@ -11800,6 +11799,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "ff8c7182-0305-4ec7-8de1-fa3480912536")
 		)
@@ -11819,11 +11820,9 @@
 		(lib_id "Device:C")
 		(at 40.64 215.9 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "ae00e5bf-5fce-4b1b-9b80-8f3cc29d384b")
 		(property "Reference" "C5"
@@ -11892,6 +11891,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "ed94f32f-d5b8-4e2b-b99d-3dee20b6b86c")
 		)
@@ -11911,11 +11912,9 @@
 		(lib_id "Device:R")
 		(at 30.48 180.34 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "b3aa21f7-22f9-4686-87e2-28ea338b7179")
 		(property "Reference" "R4"
@@ -11982,6 +11981,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "250684ff-e1ab-4fb3-8d18-43f31c30bcb2")
 		)
@@ -12001,11 +12002,9 @@
 		(lib_id "Device:C")
 		(at 109.22 40.64 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "b4e87b83-462d-498e-a60f-19388e447459")
 		(property "Reference" "C3"
@@ -12074,6 +12073,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "f6155003-a41e-4465-9424-d74d6b55cdcf")
 		)
@@ -12093,11 +12094,9 @@
 		(lib_id "Device:R")
 		(at 104.14 55.88 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "b694542e-e441-431c-b0f9-34678dfac2fd")
 		(property "Reference" "R2"
@@ -12164,6 +12163,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "b3e2bec9-6928-4766-b70a-072384255e0a")
 		)
@@ -12183,11 +12184,9 @@
 		(lib_id "Device:R")
 		(at 190.5 233.68 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "b8fd4ae0-e739-4ba2-96a7-fbb9db5bd464")
 		(property "Reference" "R5"
@@ -12254,6 +12253,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "5e7b9a36-ecbf-412b-a763-9c56cdda0caa")
 		)
@@ -12273,11 +12274,9 @@
 		(lib_id "Device:LED")
 		(at 210.82 190.5 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "c4756156-de84-4a5c-ac3a-5c9c545f3bb5")
 		(property "Reference" "D1"
@@ -12344,6 +12343,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "99a3fb29-5a31-44c3-bccb-997b63df7c6d")
 		)
@@ -12363,11 +12364,9 @@
 		(lib_id "Device:C")
 		(at 30.48 215.9 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "c7563d75-03ac-4aec-b6ed-1fb58e879b8f")
 		(property "Reference" "C4"
@@ -12436,6 +12435,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "ad4c6d41-29d4-4f80-b02e-337e14a80c4b")
 		)
@@ -12455,11 +12456,9 @@
 		(lib_id "power:GND")
 		(at 30.48 219.71 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "d37c4c60-ace2-4173-a203-d92ec67e4e16")
 		(property "Reference" "#PWR03"
@@ -12516,6 +12515,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "58e69953-e3c0-4112-939b-cca58ec08703")
 		)
@@ -12532,11 +12533,9 @@
 		(lib_id "power:+5V")
 		(at 30.48 212.09 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "d4dde8d4-0825-4bf2-8442-2e76555cb75f")
 		(property "Reference" "#PWR02"
@@ -12593,6 +12592,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "1"
 			(uuid "c9e4139b-6958-48b5-820c-6afa43a2b533")
 		)
@@ -12609,11 +12610,9 @@
 		(lib_id "Mechanical:MountingHole")
 		(at 68.58 264.16 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board yes)
-		(in_pos_files no)
 		(dnp no)
 		(uuid "d6c0423a-2bf5-42a6-995e-c49dff25de99")
 		(property "Reference" "H4"
@@ -12669,6 +12668,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files no)
 		(instances
 			(project "pixfrog_shield_v2"
 				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
@@ -12682,11 +12683,9 @@
 		(lib_id "Connector_Generic:Conn_01x04")
 		(at 96.52 198.12 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "f19c8f1f-533b-4878-b2b1-c5b84f4b55c8")
 		(property "Reference" "J14"
@@ -12753,6 +12752,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "2"
 			(uuid "08f42bb4-3215-4a77-be16-27fe11b63935")
 		)
@@ -12778,11 +12779,9 @@
 		(lib_id "Mechanical:MountingHole")
 		(at 43.18 264.16 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board yes)
-		(in_pos_files no)
 		(dnp no)
 		(uuid "f30db243-c7ad-42dd-b39f-b8024a73b18b")
 		(property "Reference" "H2"
@@ -12838,6 +12837,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files no)
 		(instances
 			(project "pixfrog_shield_v2"
 				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
@@ -12851,11 +12852,9 @@
 		(lib_id "Interface_Expansion:TCA9535PWR")
 		(at 149.86 172.72 0)
 		(unit 1)
-		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
-		(in_pos_files yes)
 		(dnp no)
 		(uuid "fa0be4b4-6afe-498a-858b-4da7b739b31e")
 		(property "Reference" "U2"
@@ -12922,6 +12921,8 @@
 				)
 			)
 		)
+		(body_style 1)
+		(in_pos_files yes)
 		(pin "5"
 			(uuid "9877ec50-94c0-4685-b267-03331b5e2642")
 		)
@@ -13003,824 +13004,148 @@
 			)
 		)
 	)
-	(sheet
-		(at 355.6 127)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
+	(symbol
+		(lib_id "Device:R")
+		(at 248.92 40.64 0)
+		(unit 1)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "162213c2-cb40-481b-a74e-910c0f45e1c7")
-		(property "Sheetname" "CH8"
-			(at 355.6 126.365 0)
-			(show_name no)
-			(do_not_autoplace no)
+		(uuid "45ab6653-a811-45cc-8b2a-c2419e54c2a8")
+		(property "Reference" "R64"
+			(at 250.952 40.64 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 355.6 147.955 0)
-			(show_name no)
-			(do_not_autoplace no)
+		(property "Value" "33"
+			(at 248.92 40.64 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left top)
 			)
 		)
-		(pin "D" input
-			(at 386.08 129.54 0)
-			(uuid "571a0111-e2de-4509-be89-32d3bc8ee962")
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 248.92 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
-		(pin "C" input
-			(at 386.08 132.08 0)
-			(uuid "220f4289-66d8-45a8-98ad-bb8e7a85bafc")
+		(property "Datasheet" ""
+			(at 248.92 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
-		(pin "RS485" input
-			(at 386.08 134.62 0)
-			(uuid "936ae585-5455-41ec-ac2f-c2976868bd85")
+		(property "Description" "Resistor"
+			(at 248.92 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
-		(pin "TXEN1" input
-			(at 386.08 137.16 0)
-			(uuid "7337da1d-dbe5-40f7-9589-a37f992db319")
+		(property "LCSC PN" "C23140"
+			(at 248.92 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 386.08 139.7 0)
-			(uuid "a575da6f-01f5-42e6-a69e-37dcb5fb0aec")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
 			)
 		)
 		(instances
 			(project "pixfrog_shield_v2"
 				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "10")
+					(reference "R64")
+					(unit 1)
 				)
 			)
 		)
 	)
-	(sheet
-		(at 309.88 35.56)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
+	(symbol
+		(lib_id "Device:R")
+		(at 264.16 40.64 0)
+		(unit 1)
 		(in_bom yes)
 		(on_board yes)
 		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "27e9d732-7258-45e8-bf74-9c12ed509f80")
-		(property "Sheetname" "CH1"
-			(at 309.88 34.925 0)
-			(show_name no)
-			(do_not_autoplace no)
+		(uuid "0f1d0f29-8814-4a0c-ae2f-76fedfc6b41d")
+		(property "Reference" "R65"
+			(at 266.192 40.64 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left bottom)
 			)
 		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 309.88 56.515 0)
-			(show_name no)
-			(do_not_autoplace no)
+		(property "Value" "10k"
+			(at 264.16 40.64 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left top)
 			)
 		)
-		(pin "D" input
-			(at 340.36 38.1 0)
-			(uuid "7c31b633-723a-4568-b7dd-d591a6af7648")
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 264.16 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
-		(pin "C" input
-			(at 340.36 40.64 0)
-			(uuid "8f62c0fb-59c2-4f5e-a1c4-4d8c72278dee")
+		(property "Datasheet" ""
+			(at 264.16 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
-		(pin "RS485" input
-			(at 340.36 43.18 0)
-			(uuid "2d955de6-b356-4920-8d79-3a8e68fc28c1")
+		(property "Description" "Resistor"
+			(at 264.16 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
 			)
 		)
-		(pin "TXEN1" input
-			(at 340.36 45.72 0)
-			(uuid "11d86e39-f9ff-4e65-ab27-b219ff0755e6")
+		(property "LCSC PN" "C25804"
+			(at 264.16 40.64 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 340.36 48.26 0)
-			(uuid "0aca7359-42b5-45c4-a50c-f5d5b529f1b8")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
 			)
 		)
 		(instances
 			(project "pixfrog_shield_v2"
 				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "2")
+					(reference "R65")
+					(unit 1)
 				)
 			)
 		)
 	)
-	(sheet
-		(at 355.6 35.56)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "2a4d39c4-af0f-4490-9f35-0ccf9ffaef3a")
-		(property "Sheetname" "CH5"
-			(at 355.6 34.925 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 355.6 56.515 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "D" input
-			(at 386.08 38.1 0)
-			(uuid "21c4c66f-55f5-4735-b65f-d9dcc10a57c5")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "C" input
-			(at 386.08 40.64 0)
-			(uuid "e957f2a3-041b-42cf-ada8-9c7d550e7ace")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "RS485" input
-			(at 386.08 43.18 0)
-			(uuid "99931c8a-0d9c-4376-9313-4e26e2797c3d")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN1" input
-			(at 386.08 45.72 0)
-			(uuid "01a299a7-e64c-488b-a623-d8ec2db8204f")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 386.08 48.26 0)
-			(uuid "b4677008-bc50-4dd1-9627-1501e08d22dd")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "7")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 355.6 96.52)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "35e942ce-da98-43d4-a22a-0195b0f3bb35")
-		(property "Sheetname" "CH7"
-			(at 355.6 95.885 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 355.6 117.475 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "D" input
-			(at 386.08 99.06 0)
-			(uuid "cb340cd9-f5b8-4724-8061-4e1a046411d3")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "C" input
-			(at 386.08 101.6 0)
-			(uuid "aceba07b-f10a-441d-adf9-dafc1598b878")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "RS485" input
-			(at 386.08 104.14 0)
-			(uuid "cfaf397b-b81c-4477-a42e-5084ab4d63c4")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN1" input
-			(at 386.08 106.68 0)
-			(uuid "e0e6f94b-b979-4cf2-91d0-fb2592d00cf8")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 386.08 109.22 0)
-			(uuid "d811eeb3-651d-449d-ac9b-6623d11e0b6e")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "9")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 309.88 96.52)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "4bfab02e-115e-45d3-a6bc-71ff36846734")
-		(property "Sheetname" "CH3"
-			(at 309.88 95.885 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 309.88 117.475 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "D" input
-			(at 340.36 99.06 0)
-			(uuid "7adf0fed-f137-450e-80a3-ff281a6823ba")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "C" input
-			(at 340.36 101.6 0)
-			(uuid "3a0eb6e0-1348-4429-891b-187770fc1c1a")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "RS485" input
-			(at 340.36 104.14 0)
-			(uuid "f088c53b-49c7-4a29-8138-cf14a0877303")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN1" input
-			(at 340.36 106.68 0)
-			(uuid "3bfdd73e-dffb-4599-aab5-010a19f5ca10")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 340.36 109.22 0)
-			(uuid "4e40f6bc-9e69-4afe-a857-7b3cb85c70b3")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "5")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 309.88 170.18)
-		(size 30.48 15.24)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "7526169a-62d5-4fbe-9f13-2919c6c2ea07")
-		(property "Sheetname" "DMX_IN"
-			(at 309.88 169.545 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "dmx_in.kicad_sch"
-			(at 309.88 186.055 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "3")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 309.88 127)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "79e32d04-1ccb-4ccf-be46-e373144823ab")
-		(property "Sheetname" "CH4"
-			(at 309.88 126.365 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 309.88 147.955 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "D" input
-			(at 340.36 129.54 0)
-			(uuid "25555d41-b8e5-49fa-8306-694a11493a8a")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "C" input
-			(at 340.36 132.08 0)
-			(uuid "53bc5e3c-b05e-4302-a34c-092d36210d9a")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "RS485" input
-			(at 340.36 134.62 0)
-			(uuid "72389018-73e2-4d49-a1b9-b1a17a9c2c34")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN1" input
-			(at 340.36 137.16 0)
-			(uuid "b83dc32d-7a8c-4de8-b4b9-93f9912d9984")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 340.36 139.7 0)
-			(uuid "77182efc-da21-44db-9609-2a944f01ea6d")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "6")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 355.6 66.04)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "8218cac9-15d1-435a-bd4d-9fc2d3ea74ac")
-		(property "Sheetname" "CH6"
-			(at 355.6 65.405 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 355.6 86.995 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "D" input
-			(at 386.08 68.58 0)
-			(uuid "445d2918-a62d-4d3c-98c9-355d56883fe1")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "C" input
-			(at 386.08 71.12 0)
-			(uuid "5584d5be-8e6c-4533-95d5-bb3829aedd4f")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "RS485" input
-			(at 386.08 73.66 0)
-			(uuid "6868fb34-3f3e-452c-ac54-3ecdab425f95")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN1" input
-			(at 386.08 76.2 0)
-			(uuid "e14a8a83-7e31-433c-9bd3-734720448c7c")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 386.08 78.74 0)
-			(uuid "796940e4-c4ce-45a7-8f01-874fdd2c391f")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "8")
-				)
-			)
-		)
-	)
-	(sheet
-		(at 309.88 66.04)
-		(size 30.48 20.32)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "badb2da5-e908-404b-87de-c874d0a41cf2")
-		(property "Sheetname" "CH2"
-			(at 309.88 65.405 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "channel.kicad_sch"
-			(at 309.88 86.995 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(pin "D" input
-			(at 340.36 68.58 0)
-			(uuid "f7e0348f-b027-4c3e-908d-c85d430ed021")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "C" input
-			(at 340.36 71.12 0)
-			(uuid "7bd56da3-a1cf-42ed-9770-96e4eddbfb68")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "RS485" input
-			(at 340.36 73.66 0)
-			(uuid "1b7f1acc-86f0-45ad-9246-2f6209c31819")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN1" input
-			(at 340.36 76.2 0)
-			(uuid "2748e9f0-bdbe-4283-9aba-f3e5abd3b26a")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(pin "TXEN2" input
-			(at 340.36 78.74 0)
-			(uuid "d75db378-6e12-4d78-b48b-ed555ccce6c8")
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(instances
-			(project "pixfrog_shield_v2"
-				(path "/0835fceb-5514-437b-9cde-8d46fa374c06"
-					(page "4")
-				)
-			)
-		)
-	)
+	(embedded_fonts no)
 	(sheet_instances
 		(path "/"
 			(page "1")
 		)
 	)
-	(embedded_fonts no)
 )

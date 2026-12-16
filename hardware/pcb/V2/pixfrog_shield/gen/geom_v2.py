@@ -49,7 +49,7 @@ LOGIC_POLY = [(XD, YTOP), (XR, YTOP), (XR, YBOT), (X0 + EDGE, YBOT), (X0 + EDGE,
               (XK, YTB), (X0 + EDGE, YTB), (X0 + EDGE, YDMX + GAP), (XD, YDMX + GAP)]
 
 # DM, DP: the wires of pins 2 and 3 of a port. DM is DATA in TTL and D- in RS-485, DP is CLOCK in TTL and D+ in RS-485.
-ISO_NETS = {'VISO', 'GNDISO', 'D_I', 'C_I', 'DE_I', 'DE2', 'RO_I', 'DRV_DM', 'DRV_DP', 'B_SW', 'LINE_DM', 'LINE_DP', 'TERM'}
+ISO_NETS = {'VISO', 'GNDISO', 'D_I', 'C_I', 'DE_I', 'DE2', 'RO_I', 'DRV_DM', 'DRV_DP', 'A_SW', 'LINE_DM', 'LINE_DP', 'TERM'}
 
 
 def domain(net):

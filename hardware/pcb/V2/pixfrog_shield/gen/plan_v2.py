@@ -17,7 +17,7 @@ PART = {
  'ISO':   ('CA-IS3741LW', 'Isolator:ADuM1401xRW', 'Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm', 'C428891'),   # same pins as the ISO7741F
  'XCVR':  ('THVD2450DR', 'Interface_UART:THVD1450DR', 'Package_SO:SOIC-8_3.9x4.9mm_P1.27mm', 'C2672621'),
  'OR3':   ('74LVC1G332', '74xGxx:74LVC1G332', 'Package_TO_SOT_SMD:SOT-23-6', 'C51939612'),
- 'INV':   ('74LVC1G04', '74xGxx:74LVC1G04', 'Package_TO_SOT_SMD:SOT-23-5', 'C7827'),
+ 'INV2':  ('74LVC2G04', '74xGxx:74LVC2G04', 'Package_TO_SOT_SMD:SOT-23-6', 'C10428'),
  'SSR':   ('TLP172AM', 'Relay_SolidState:TLP175A', 'Package_SO:Toshiba_SOIC-4-6_4.4x3.6mm_P1.27mm', 'C2152276'),
  'DCDC':  ('B0505S-1WR3', 'Converter_DCDC_Isolated:CRE1S0505SC', 'pixfrog_shield_v2:B0505S_SIP4_RoundPads', 'C7465178'),   # project footprint: gen/make_footprints.py
  'OPTO':  ('EL357N', 'Isolator:LTV-357T', 'Package_SO:SO-4_4.4x3.6mm_P2.54mm', 'C42379244'),
@@ -37,7 +37,7 @@ PART = {
 }
 def R(v, lcsc): return (v, 'Device:R', R0603, lcsc)
 def C(v, fp, lcsc): return (v, 'Device:C', fp, lcsc)
-RES = {'0': 'C21189', '100': 'C22775', '120': 'C22787', '330': 'C23138', '1k': 'C21190', '2.2k': 'C4190', '10k': 'C25804'}
+RES = {'0': 'C21189', '33': 'C23140', '100': 'C22775', '120': 'C22787', '330': 'C23138', '1k': 'C21190', '2.2k': 'C4190', '10k': 'C25804'}
 C100n, C10u, C22u = C('100nF', C0603, 'C14663'), C('10uF', C0805, 'C15850'), C('22uF', C0805, 'C45783')
 # Parts that JLCPCB draws in another direction than KiCad: degrees added to their angle in the position file by the
 # Fabrication Toolkit plugin (field "FT Rotation Offset"). Seen in the placement viewer of JLCPCB, see the README.
@@ -47,16 +47,18 @@ JLC_ROT = {'C7465178': '270', 'C2152276': '270', 'C132132': '270', 'C492409': '2
 class Sheet:
     def __init__(self, path):
         self.path = path; self.comps = []; self.pos = {}; self.nets = {}; self.kind = {}; self.ops_tail = []; self.lcsc = {}; self.rot = {}
-    def add(self, ref, part, x, y, value=None):
-        v, lib, fp, lcsc = part
-        self.comps.append(dict(lib_id=lib, x=x, y=y, reference=ref, value=value or v, **({'footprint': fp} if fp else {})))
-        self.pos[ref] = (lib, x, y)
+    def add(self, ref, part, x, y, value=None, units=()):
+        """units: where the other units of the symbol go, ((unit, x, y), ...); x, y: unit 1"""
+        v, lib, fp, lcsc = part; at = {1: (x, y), **{u: (xu, yu) for u, xu, yu in units}}
+        for u, (xu, yu) in at.items():
+            self.comps.append(dict(lib_id=lib, x=xu, y=yu, reference=ref, value=value or v, **({'unit': u} if units else {}), **({'footprint': fp} if fp else {})))
+        self.pos[ref] = (lib, at)
         if lcsc: self.lcsc[ref] = lcsc
         if lcsc in JLC_ROT: self.rot[ref] = JLC_ROT[lcsc]
     def xy(self, ref, pin):
-        lib, x, y = self.pos[ref]
+        lib, at = self.pos[ref]
         for u, num, name, px, py, ang, typ in sympins(lib)['pins']:
-            if num == str(pin): return round(x + px, 2), round(y - py, 2), ang
+            if num == str(pin): x, y = at[u if u in at else 1]; return round(x + px, 2), round(y - py, 2), ang
         raise KeyError((ref, pin))
     def net(self, name, pins, kind='local'):
         """pins: 'U3.7 R5.1' ; kind: local (label of the sheet) or global"""
@@ -100,48 +102,51 @@ def port(S, o, receive_only=False):
 
 
 # ================================================================== channel sheet (drawn once, used eight times)
-# Two fault-protected transceivers and nothing else on the cable. U4: DATA in TTL (output A), disabled in RS-485.
-# U5: CLOCK in TTL (output A), the pair in RS-485. K1 keeps the B output of U5 (CLOCK inverted, in TTL) off pin 2 unless
-# RS-485. So pin 2 is DATA or D- and pin 3 is CLOCK or D+: the nets of the two wires are named DM and DP.
+# Two fault-protected transceivers and nothing else on the cable. U4: DATA in TTL (output B, so DATA is D inverted and the
+# controller inverts it back), the pair in RS-485. U5: CLOCK (output A), on only in TTL with TXEN1 = 1. K1 keeps the A
+# output of U4 off pin 3 unless RS-485. So pin 2 is DATA or D- and pin 3 is CLOCK or D+: the nets of the two wires are
+# named DM and DP. Three modes on two bits, RS485 and TXEN1: TTL without clock, TTL with clock, RS-485 (TXEN1: always on).
 ch = Sheet(CHAN)
 port(ch, 0)
-ch.add('U1', PART['OR3'], 45.72, 50.80); ch.add('U2', PART['INV'], 45.72, 88.90)
+ch.add('U1', PART['OR3'], 45.72, 50.80); ch.add('U2', PART['INV2'], 45.72, 88.90, units=((2, 45.72, 109.22), (3, 73.66, 105.41)))
 ch.add('U5', PART['XCVR'], 182.88, 111.76); ch.add('U6', PART['OPTO'], 157.48, 88.90)
 ch.add('K1', PART['SSR'], 223.52, 106.68)
 ch.add('R1', R('0', RES['0']), 238.76, 68.58); ch.add('R2', R('0', RES['0']), 251.46, 68.58)
 ch.add('R3', R('330', RES['330']), 208.28, 93.98); ch.add('R4', R('330', RES['330']), 134.62, 88.90)
 ch.add('R5', R('100', RES['100']), 86.36, 83.82); ch.add('R7', R('10k', RES['10k']), 160.02, 121.92)
 ch.add('C6', C100n, 147.32, 106.68); ch.add('C7', C100n, 66.04, 73.66)
-ch.net('+3V3', 'U1.5 U2.5 C7.1 R3.1'); ch.net('GND', 'U1.2 U2.3 C7.2 U6.2')
-ch.net('VISO', 'U5.8 U4.2 C6.1 U6.4'); ch.net('GNDISO', 'U5.5 U5.2 C6.2 R7.2')   # U4.2 = /RE high: that receiver is never used; U5.2 low: this one is always on
-ch.net('DE', 'U1.4 U3.5'); ch.net('TTL_ON', 'U2.4 U1.3 R4.1 K1.3')              # U1: DE of U5 = TTL or TXEN1 or TXEN2
-ch.net('LED1', 'R3.2 K1.1'); ch.net('LED2', 'R4.2 U6.1')                        # relay lit in RS-485, opto lit in TTL
-ch.net('D_I', 'U3.14 U4.4'); ch.net('C_I', 'U3.13 U5.4'); ch.net('DE_I', 'U3.12 U5.3'); ch.net('RO_I', 'U5.1 U3.11')
-ch.net('DE2', 'U6.3 U4.3 R7.1')                                                 # DE of U4: the opto pulls it to VISO in TTL
+ch.net('+3V3', 'U1.5 U2.5 C7.1 R3.1'); ch.net('GND', 'U1.2 U2.2 C7.2')
+ch.net('VISO', 'U5.8 U5.2 C6.1 U6.4'); ch.net('GNDISO', 'U5.5 U4.2 C6.2 R7.2')   # U5.2 = /RE high: that receiver is never used; U4.2 low: this one is always on
+ch.net('TTL_ON', 'U2.6 U1.3 K1.3'); ch.net('DE', 'U1.4 U3.5 U2.3')              # U1: DE of U4 = TTL or TXEN1 or TXEN2
+ch.net('RO_EN', 'U2.4 U3.7')                                                    # the return of the isolator is open only while the output listens
+ch.net('LED1', 'R3.2 K1.1'); ch.net('LED2', 'R4.2 U6.1')                        # relay lit in RS-485; opto lit from TXEN1 to RS485: TTL with clock
+ch.net('D_I', 'U3.14 U4.4'); ch.net('C_I', 'U3.13 U5.4'); ch.net('DE_I', 'U3.12 U4.3'); ch.net('RO_I', 'U4.1 U3.11')
+ch.net('DE2', 'U6.3 U5.3 R7.1')                                                 # DE of U5: the opto pulls it to VISO
 ch.net('RO_L', 'U3.6 R5.2')
-ch.net('DRV_DM', 'U4.6 K1.4 R1.1'); ch.net('LINE_DM', 'R1.2 J1.2')              # pin 2: DATA in TTL, D- in RS-485
-ch.net('B_SW', 'U5.7 K1.6'); ch.net('DRV_DP', 'U5.6 R2.1'); ch.net('LINE_DP', 'R2.2 J1.3')   # pin 3: CLOCK in TTL, D+ in RS-485
-for name, pin in (('D', 'U3.3'), ('D', 'R5.1'), ('C', 'U3.4'), ('RS485', 'U3.7'), ('RS485', 'U2.2'),
-                  ('TXEN1', 'U1.1'), ('TXEN2', 'U1.6')):          # the two transmit enables, ORed: the root says what drives each
+ch.net('DRV_DM', 'U4.7 R1.1'); ch.net('LINE_DM', 'R1.2 J1.2')                   # pin 2: DATA in TTL, D- in RS-485
+ch.net('A_SW', 'U4.6 K1.6'); ch.net('DRV_DP', 'U5.6 K1.4 R2.1'); ch.net('LINE_DP', 'R2.2 J1.3')   # pin 3: CLOCK in TTL, D+ in RS-485
+for name, pin in (('D', 'U3.3'), ('D', 'R5.1'), ('C', 'U3.4'), ('RS485', 'U2.1'), ('RS485', 'U6.2'),
+                  ('TXEN1', 'U1.1'), ('TXEN1', 'R4.1'), ('TXEN2', 'U1.6')):   # the two transmit enables, ORed: the root says what drives each
     ch.hlabel(name, *pin.split('.'))
-ch.nc('U4.1 U4.7')
+ch.nc('U5.1 U5.7')
 ch.text('One output of the pixfrog shield V2 (sheet used 8 times)\n'
         'Left of the isolator: 3.3 V logic of the controller. Right: isolated side, on its own DC/DC.', 25.4, 17.0, 2.2)
-ch.text('RS485 = 0 (state at reset): TTL. The top transceiver drives DATA on its A output and the\n'
-        'bottom one drives CLOCK. The relay is open: the B output of the bottom one carries CLOCK inverted.\n'
-        'RS485 = 1: the opto turns the top transceiver off and the relay puts the B output of the bottom\n'
-        'one on pin 2 of the connector: the bottom transceiver is on the pair, D+ (its A) on pin 3 and\n'
-        'D- (its B) on pin 2. It transmits when TXEN1 or TXEN2 is 1.\n'
-        'TXEN1: one bit per output, from the I2C expander. 1 = always transmits (DMX512 output).\n'
+ch.text('RS485 = 0, TXEN1 = 0 (state at reset): TTL without clock. The top transceiver drives DATA on pin 2,\n'
+        'by its B output: DATA is D inverted, the controller inverts it back. The bottom one is off, pin 3 is released.\n'
+        'RS485 = 0, TXEN1 = 1: TTL with clock. The opto turns the bottom transceiver on: CLOCK on pin 3.\n'
+        'C is one clock for the eight outputs. In TTL the relay is open and keeps the A output of the top one off pin 3.\n'
+        'RS485 = 1: the bottom transceiver is off and the relay puts the A output of the top one on pin 3:\n'
+        'the top one is on the pair, D- (its B) on pin 2 and D+ (its A) on pin 3, with nothing inverted.\n'
+        'It transmits while TXEN1 or TXEN2 is 1. TXEN1 = 1: always (DMX512 output).\n'
         'TXEN2: GPIO1, common to the eight outputs. 1 = transmit, 0 = listen (RibBit link).\n'
-        'In RS-485 the frames go out on C, and the reply of the line comes back on D through the\n'
-        'isolator (output enabled by RS485).\n'
-        'Connector numbered as the XLR: 1 = isolated common, 2 = DATA or D-, 3 = CLOCK or D+.\n'
-        'That is the order of DMX512 (ANSI E1.11): nothing is inverted, in DMX512 or on the RibBit link.\n'
+        'In RS-485 the frames go out on D and the reply comes back on D: RO_EN opens the return of the isolator\n'
+        'only while the output listens. The controller releases D before it drops TXEN2 (a pull-up holds D at 1).\n'
+        'Connector numbered as the XLR, in the order of DMX512 (ANSI E1.11):\n'
+        '1 = isolated common, 2 = DATA or D-, 3 = CLOCK or D+.\n'
         'Only the transceivers (+/-70 V) and the open relay (60 V) face the cable: 48 V can stay.\n'
         'The two 0 ohm are there for damping trials: a real value can overheat on a short to 5..24 V.\n'
         'Symbols: ADuM1401 for the CA-IS3741LW (same pins), LTV-357T for the EL357N (same pins).\n'
-        'The 330 ohm across the isolated 5 V is the minimum load of the unregulated DC/DC.', 25.4, 150.0, 1.8)
+        'The 330 ohm across the isolated 5 V is the minimum load of the unregulated DC/DC.', 25.4, 150.0, 1.65)
 
 # ================================================================== DMX512 input sheet
 dm = Sheet(DMX)
@@ -171,49 +176,54 @@ rt.add('R3', R('2.2k', RES['2.2k']), 96.52, 238.76); rt.add('R4', R('10k', RES['
 rt.add('R5', R('10k', RES['10k']), 190.50, 233.68); rt.add('R6', R('10k', RES['10k']), 200.66, 248.92)
 rt.add('R8', R('1k', RES['1k']), 195.58, 190.50)
 rt.add('D1', PART['LED'], 210.82, 190.50)
-for k in range(8): rt.add('RN%d' % (k + 1), PART['RN10k'], 205.74 + 20.32 * (k % 4), 40.64 + 25.4 * (k // 4))
+for k in (0, 1, 4, 5, 6, 7): rt.add('RN%d' % (k + 1), PART['RN10k'], 205.74 + 20.32 * (k % 4), 40.64 + 25.4 * (k // 4))   # RN1/2 on D, RN5/6 RS485, RN7/8 TXEN1
+rt.add('R64', R('33', RES['33']), 248.92, 40.64); rt.add('R65', R('10k', RES['10k']), 264.16, 40.64)   # the clock: series resistor at its source, pull-down
 rt.add('J10', PART['XH2'], 30.48, 198.12); rt.add('J13', PART['XH8'], 160.02, 248.92); rt.add('J14', PART['SH4V'], 96.52, 198.12)   # I2C encoder (seesaw), vertical socket
 rt.add('J15', PART['HDR10'], 205.74, 165.10)
 rt.add('RN9', PART['RN10k'], 261.62, 205.74)                           # the four hardware version straps
 for k, (x, y) in enumerate(((30.48, 264.16), (43.18, 264.16), (55.88, 264.16), (68.58, 264.16))): rt.add('H%d' % (k + 1), PART['HOLE'], x, y)
 for k in range(3): rt.add('#FLG0%d' % (k + 1), PART['FLG'], 66.04 + 10.16 * k, 215.90)
-GPIO = {1: ('D', 2), 2: ('D', 4), 3: ('D', 22), 4: ('D', 24), 5: ('D', 26), 6: ('D', 32), 7: ('D', 47), 8: ('D', 54)}
-CLK = {1: 3, 2: 5, 3: 23, 4: 25, 5: 46, 6: 33, 7: 48, 8: 27}
-DN = {n: 'D%d_GPIO%d' % (n, GPIO[n][1]) for n in range(1, 9)}; CN = {n: 'C%d_GPIO%d' % (n, CLK[n]) for n in range(1, 9)}
-J1PIN = {2: 21, 3: 19, 4: 18, 5: 16, 22: 12, 23: 7, 24: 27, 25: 28, 26: 31, 46: 36, 32: 26, 33: 29, 47: 37, 48: 33, 54: 32, 27: 38,
+GPIO = {1: ('D', 2), 2: ('D', 4), 3: ('D', 22), 4: ('D', 23), 5: ('D', 26), 6: ('D', 27), 7: ('D', 5), 8: ('D', 3)}   # all under 32: one register releases them
+DN = {n: 'D%d_GPIO%d' % (n, GPIO[n][1]) for n in range(1, 9)}; CLK = 46                 # one clock for the eight outputs
+J1PIN = {2: 21, 4: 18, 22: 12, 23: 7, 26: 31, 27: 38, 5: 16, 3: 19, 46: 36, 47: 37, 48: 33,
          1: 22, 20: 13, 0: 23, 6: 15, 21: 11, 36: 24, 7: 3, 8: 5}       # GPIO -> pin of the 2x20 header
-rt.net('+3V3', 'J1.1 J1.17 U1.24 U2.24 U2.21 RN9.4 C1.1 C2.1 C3.1 R1.1 R2.1 R3.1 R5.1 D1.2 J13.2 J14.2 J15.1 #FLG01.1')
+rt.net('+3V3', 'J1.1 J1.17 U1.24 U2.24 U2.21 RN9.4 C1.1 C2.1 C3.1 R1.1 R2.1 R3.1 D1.2 J13.2 J14.2 J15.1 #FLG01.1 '
+       + ' '.join('RN%d.%d' % (k, p) for k in (1, 2) for p in (1, 2, 3, 4)))   # RN1, RN2: pull-ups
 rt.net('+5V', 'J1.2 J1.4 J10.1 C4.1 C5.1 C6.1 #FLG02.1')
 rt.net('GND', ' '.join('J1.%d' % p for p in (6, 9, 14, 20, 25, 30, 34, 39)) + ' U1.12 U1.21 U1.2 U1.3 U2.12 U2.2 U2.3 RN9.1 RN9.2 RN9.3 C1.2 C2.2 C3.2 C4.2 C5.2 C6.2 '
-       'R4.2 R6.2 J10.2 J13.1 J14.1 J15.10 #FLG03.1 ' + ' '.join('RN%d.%d' % (k, p) for k in range(1, 9) for p in (1, 2, 3, 4)))
+       'R4.2 R5.1 R6.2 R65.2 J10.2 J13.1 J14.1 J15.10 #FLG03.1 ' + ' '.join('RN%d.%d' % (k, p) for k in range(5, 9) for p in (1, 2, 3, 4)))
 rt.net('SDA_GPIO7', 'J1.3 U1.23 U2.23 R1.2 J14.3', 'global'); rt.net('SCL_GPIO8', 'J1.5 U1.22 U2.22 R2.2 J14.4', 'global')
 for n in range(1, 9):
-    a, i = divmod(n - 1, 4)                                            # arrays of four: RN1/2 on D, RN3/4 on C, RN5/6 RS485, RN7/8 TXEN1
+    a, i = divmod(n - 1, 4)                                            # arrays of four
     rt.net(DN[n], 'J1.%d RN%d.%d' % (J1PIN[GPIO[n][1]], 1 + a, 8 - i), 'global')
-    rt.net(CN[n], 'J1.%d RN%d.%d' % (J1PIN[CLK[n]], 3 + a, 8 - i), 'global')
     rt.net('RS485_%d' % n, 'U1.%d RN%d.%d' % (3 + n, 5 + a, 8 - i), 'global')
     rt.net('TXEN1_%d' % n, 'U1.%d RN%d.%d' % (12 + n, 7 + a, 8 - i), 'global')
     rt.net('AUX%d' % (n - 1), 'U2.%d J15.%d' % (12 + n, 1 + n), 'global')
+rt.net('CLK_GPIO%d' % CLK, 'J1.%d R64.1' % J1PIN[CLK], 'global'); rt.net('CLK', 'R64.2 R65.1', 'global')
 rt.net('TXEN2_GPIO1', 'J1.22 R4.1', 'global'); rt.net('DMX_RX_GPIO20', 'J1.13', 'global')
 rt.net('TFT_BL_GPIO36', 'J1.24 R3.2 J13.8', 'global')                  # as on V1.1: the display module has its own backlight switch
 rt.net('TFT_SCLK_GPIO0', 'J1.23 J13.3', 'global'); rt.net('TFT_MOSI_GPIO6', 'J1.15 J13.4', 'global'); rt.net('TFT_DC_GPIO21', 'J1.11 J13.6', 'global')
-rt.net('TFT_RES', 'U2.4 R5.2 J13.5', 'global'); rt.net('TFT_CS', 'U2.5 R6.1 J13.7', 'global')
+rt.net('TFT_RES_GPIO47', 'J1.37 R5.2 J13.5', 'global'); rt.net('TFT_CS_GPIO48', 'J1.33 R6.1 J13.7', 'global')   # pulled to ground: VO4 feeds these two pads
 rt.net('STAT_LED_N', 'U2.6 R8.2'); rt.net('LED_K', 'R8.1 D1.1')
 for k in range(4): rt.net('VER%d' % k, 'U2.%d RN9.%d' % (8 + k, 8 - k))      # U2 P04..P07: hardware version, 10 k to ground, ground, ground, 3V3
-rt.nc('J1.8 J1.10 J1.35 J1.40 U1.1 U2.1 U2.7')
+rt.nc('J1.8 J1.10 J1.26 J1.27 J1.28 J1.29 J1.32 J1.35 J1.40 U1.1 U2.1 U2.4 U2.5 U2.7')
 rt.power('+3V3', 'C3', 1); rt.power('+5V', 'C4', 1); rt.power('GND', 'C4', 2)
 rt.text('pixfrog shield V2 - 8 isolated outputs, each TTL (as V1) or RS-485, and a DMX512 input. Study: nothing built.', 25.4, 17.78, 3.0)
-rt.text('U1 = 0x20: P0n = RS485_n (0 at reset = TTL), P1n = TXEN1_n (1 = always transmits: DMX512 output).\n'
-        'TXEN2 = GPIO1, common to the eight outputs: 1 = transmit, 0 = listen (RibBit link).\n'
-        'R4 holds TXEN2 low from reset. In RS-485 an output transmits while TXEN1 or TXEN2 is 1.', 121.92, 110.5)
-rt.text('U2 = 0x21: P00 TFT reset, P01 TFT chip select, P02 status LED (0 = lit), P10..P17 on J15.\n'
+rt.text('U1 = 0x20: P0n = RS485_n, P1n = TXEN1_n. 0 0 (at reset): TTL without clock. 0 1: TTL with clock.\n'
+        '1 0: RS-485, transmits while TXEN2 is 1, else listens (RibBit). 1 1: RS-485, always transmits (DMX512 output).\n'
+        'TXEN2 = GPIO1, common to the eight outputs: 1 = transmit, 0 = listen. R4 holds it low from reset.\n'
+        'CLK: one clock for the eight outputs, from GPIO46. R64 damps it at its source, R65 holds it low from reset.\n'
+        'RN1, RN2 hold the DATA lines high: idle of RS-485, and pin 2 low in TTL, where DATA is inverted.', 121.92, 110.5)
+rt.text('U2 = 0x21: P02 status LED (0 = lit), P10..P17 on J15, P00, P01 and P03 free.\n'
         'P04..P07 = VER0..VER3, hardware version of the board: RN9 pulls VER0, VER1, VER2 to ground\n'
         'and VER3 to 3V3 through 10 k each. Read as P07..P04 = 1000.', 121.92, 207.5)
-rt.text('J1 pin 35 (GPIO53) stays free: the devkit uses it to enable its speaker amplifier. Pin 40 (GPIO45) switches the microSD supply.', 25.4, 25.40)
+rt.text('J1 pins left free: 32 (GPIO54, reset of the Wi-Fi coprocessor, 1 uF to ground), 35 (GPIO53, speaker amplifier), 27 and 28 (GPIO24, 25: USB1.1 port),\n'
+        '26 and 29 (GPIO32, 33: 2.2 k to 3V3). Pin 40 (GPIO45) switches the microSD supply. GPIO46 to 48 (CLK, TFT reset and chip select) are fed by the\n'
+        'LDO VO4 of the ESP32-P4, about 1.2 V until the firmware sets it to 3.3 V: outputs only, pulled to ground and never to 3V3.', 25.4, 20.32, 1.8)
 rt.text('GPIO36 is a boot strap (high at reset to flash): R3 pulls it up, as R33 does on the V1.1 shield.\n'
         'It drives the BL input of the display module directly (PWM, active high), as on V1.1.', 25.4, 275.5)
 SHEETS = [dict(name='CH%d' % n, file='channel.kicad_sch', x=309.88 + 45.72 * ((n - 1) // 4), y=35.56 + 30.48 * ((n - 1) % 4), width=30.48, height=20.32,
-               pins={'D': DN[n], 'C': CN[n], 'RS485': 'RS485_%d' % n, 'TXEN1': 'TXEN1_%d' % n, 'TXEN2': 'TXEN2_GPIO1'}) for n in range(1, 9)]
+               pins={'D': DN[n], 'C': 'CLK', 'RS485': 'RS485_%d' % n, 'TXEN1': 'TXEN1_%d' % n, 'TXEN2': 'TXEN2_GPIO1'}) for n in range(1, 9)]
 SHEETS.append(dict(name='DMX_IN', file='dmx_in.kicad_sch', x=309.88, y=170.18, width=30.48, height=15.24, pins={}))
 
 json.dump(dict(schematic=CHAN, steps=ch.ops()), open(os.path.join(outd, 'channel.json'), 'w', encoding='utf-8'), indent=1)
