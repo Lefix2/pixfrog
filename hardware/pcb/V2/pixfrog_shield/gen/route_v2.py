@@ -114,11 +114,12 @@ for row in range(4):
     T(V5, [(XW, yr), (xr, yr), (xl, yl)], 0.45, P); ROWS.append((yl, xl, xr))
 T(V5, [(XW, YTR), (XW, ROWS[0][0])], 0.6, P)                 # the lane of the corridor stops at the first row: nothing through the mouth
 xd, yd = B.pad(ports['/DMX_IN/']['PS'], '2')                 # to the DMX512 input: east of H2 (In2 only: its head is on the outer
-T(V5, [(XE, y2), (XE, yd), (xd, yd)], 0.45, P)               # layers), then straight along the top band at the height of pin 2
+Y5T = 49.57                                                  # layers), then straight along the top band, above the 3.3 V line, and
+T(V5, [(XE, y2), (XE, Y5T), (xd, Y5T), (xd, yd)], 0.45, P)   # down to pin 2
 
 # ------------------------------------------------------------------ 1c. +3V3
 X3, XV = 178.66, 178.81                                      # lane down the corridor, 0.15 mm east of the 5 V one; its vias, clear of the 5 V
-Y3T = gy(yd + 1.02)                                          # line along the top band, under the 5 V one
+Y3T = gy(Y5T + 1.02)                                         # line along the top band, under the 5 V one
 x1, y1 = B.pad('J1', '1'); assert B.nn('J1', '1') == V33     # pin 1: up along the west side of H2, 0.35 mm from its hole
 OPEN.append(T(V33, [(x1, y1), (x1, y1 - 1.77), (x1 - 0.79, y1 - 2.57), (x1 - 0.79, Y3T), (110.0, Y3T)], 0.3, P)[-1])
 x, y = B.pad('J13', '2'); assert B.nn('J13', '2') == V33     # the display: under the 5 V line on B.Cu, a via on the 3.3 V line
