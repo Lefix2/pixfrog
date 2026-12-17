@@ -243,16 +243,20 @@ where it was, and the notch of V1 is filled.
   along the 2×20 socket. All the logic of the board goes through it, so
   whatever can stay out of it does: the supplies go round it, and each group
   of parts sits at the end of the corridor its lines come from.
-- **Top band**: DMX512 input on the left. On the edge, the header of the spare
-  lines (J15, AUX) and the display connector (J13). Under them the two
-  expanders: U2 with the four version straps (RN9) on its back, then U1 with
-  the pull-down arrays of its sixteen mode lines, which leave for the
-  corridor. Then the status LED and the encoder socket (J14, vertical) with
-  the I2C pull-ups on its back.
+- **Top band**: on the edge, left to right, the header of the spare lines (J15,
+  AUX), the encoder socket (J14, vertical, the I2C pull-ups on its back) and
+  the display connector (J13), their outer sides on one line. Under them the
+  two expanders: U2 with the four version straps (RN9) on its back, then U1
+  with the pull-down arrays of its sixteen mode lines, which leave for the
+  corridor. Then the status LED.
+- **DMX512 input**: one more row above CH8, at the pitch of the others, its
+  island below its barrier line. Its connector is further left than those of
+  the outputs, clear of the screw H1; the termination jumper is between the
+  two.
 - **Bottom band**: 5 V input (J10) and its capacitors; next to the foot of the
   corridor, the pull-up arrays of the DATA lines, the series resistor and the
   pull-down of the clock, and the pull-down of TXEN2.
-- **Two sides**: 98 parts on the component side, 134 on the solder side. The
+- **Two sides**: 97 parts on the component side, 135 on the solder side. The
   solder side carries the 2×20 socket, the 17 transceivers (SOIC-8, 1.75 mm
   high), one SOT-23, one resistor array and the capacitors and resistors; the
   two 0 Ω of each output and the termination jumper stay on the component
@@ -290,22 +294,23 @@ is on the side of the barrier its net belongs to.
   the socket down its east side on three layers, to a 1.4 mm trunk on In2 that
   goes to the 5 V input (the way of the devkit's own current); from that trunk
   up the west side of the corridor, then one line per row of outputs through
-  pin 2 of its two DC/DC; and round the screw H2 to the DC/DC of the DMX512
-  input. 3.3 V: from pin 1 round H2 to a line along the top band; from pin 17
-  across the corridor to a lane against the 5 V one, and from it a line along
-  the middle of each band of logic. Nothing of the supplies goes through the
-  mouth of the corridor, next to H2: it is the narrowest place of the board.
-  The two lanes of the corridor are on In2, against its west side and against
-  each other: no via can be put above them, so they are kept narrow.
+  pin 2 of its two DC/DC; and round the screw H2, along the top band, to the
+  DC/DC of the DMX512 input. 3.3 V: from pin 1 round H2 to a line along the top
+  band; from pin 17 across the corridor to a lane against the 5 V one, and from
+  it a line along the middle of each band of logic. Nothing of the supplies
+  goes through the mouth of the corridor, next to H2: it is the narrowest place
+  of the board. The two lanes of the corridor are on In2, against its west side
+  and against each other: no via can be put above them, so they are kept
+  narrow.
 - **Each DC/DC** has its two capacitors and its minimum load tied to its pins
   by short tracks of 0.5 mm.
 - **Everything else is routed by `gen/gridroute4.py`**, a maze router on a
   0.15 mm grid: the signals, the short tracks from each pad to the supply
   lines, and a via from each ground or isolated-supply pad to its plane.
-  4773 tracks and 501 vias. The nets negotiate their place: each is routed
+  4700 tracks and 493 vias. The nets negotiate their place: each is routed
   again and again by the cheapest way, where passing too close to another
   net is allowed but has a price that goes up round after round, until no two
-  routes are within clearance (41 rounds here). Two nets that go on clashing
+  routes are within clearance (31 rounds here). Two nets that go on clashing
   pay more and more for each other's ground, so that one of them ends up
   going somewhere else instead of crossing the other a little further along.
   The router keeps the clearance of the board, the larger one that a
@@ -313,7 +318,7 @@ is on the side of the barrier its net belongs to.
   hole clearance between two vias of one net. Where a way ends in the copper
   of a wider line, or where two ways of a net meet half a grid step apart,
   its last segment joins nothing more and KiCad reports one as a dangling
-  end: `drop_stubs` takes them out (688).
+  end: `drop_stubs` takes them out (687).
 - **Planes**: on In1 the ground of the logic and the isolated ground of each
   island; on In2 the isolated 5 V of each island and, around the tracks of
   the logic, ground again. That last fill is tied to the plane of In1 by the
@@ -331,7 +336,9 @@ is on the side of the barrier its net belongs to.
 - **Not checked**: the assembly has no enclosure, so the room above the old
   top edge (8.5 mm) is unknown. The shield in the assembly is an earlier
   placement (it still has the second I2C socket): export the routed board to
-  STEP and look again.
+  STEP and look again. The DMX512 input was moved 8 mm down on 2026-12-17: the
+  pins of its connector and its transceiver used to be beyond the old top
+  edge, they are now above the devkit.
 - The lower left of the board (30 × 7 mm) is free.
 
 ## Assembly files for JLCPCB
@@ -427,7 +434,7 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
   some of it: nothing reads that wire on a WS281x strip, and the satellite
   has 10 kΩ to ground on it.
 - Clock: one GPIO drives eight isolators through R64 and a tree of tracks with
-  no termination, 112 mm long to the farthest one (output 8). Look at the
+  no termination, 115 mm long to the farthest one (output 8). Look at the
   edges there at 8 MHz; a bounce would be a clock pulse too many. R64 (33 Ω)
   and the drive strength of the pad are the two settings.
 - The optocoupler LED is fed by the expander: P1n gives about 5 mA and P0n
@@ -517,7 +524,7 @@ cp placed/pixfrog_shield_v2.kicad_pro routed/
 python gen/check_v2.py routed chk      # then copy the board (zones refilled) and the .kicad_pro of chk/ over the project's
 ```
 
-The routing takes about 8 minutes and gives the same board at every run.
+The routing takes about 5 minutes and gives the same board at every run.
 The KiCad DRC is the judge, not the router's own account.
 
 The schematic is drawn with labels, not wires, and it is raw: labels overlap
@@ -532,7 +539,8 @@ name on the same net, on three sheets). Netlist: 232 parts, no net with a
 single pin other than the pins left unconnected on purpose, every part with
 its LCSC code except the mounting holes and the solder jumper. Board: KiCad
 DRC with refilled zones 0 violation, 0 unconnected item, 0 difference with the
-schematic; 4178 tracks and 511 vias in all. The four modes of the eight
+schematic; 4107 tracks and 503 vias in all. The four modes of the eight
 outputs, worked out from the netlist (who drives pins 2 and 3, what comes back
-on D_n), are those of the table above. Checked on 2026-12-16, after the change
-to one common clock; two runs from scratch gave the same copper.
+on D_n), are those of the table above (2026-12-16, with the change to one
+common clock). Board checked on 2026-12-17, after the encoder socket was put in
+line with the display connector; two runs from scratch gave the same copper.

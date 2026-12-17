@@ -134,10 +134,10 @@ def roles(sheet):
     return R
 
 
-def port(R, name, col, yc, d, xj, dx=0.0):
+def port(R, name, col, yc, d, xj):
     """One isolated port. col: 0 = drawn from the left edge, 1 = mirrored. yc: barrier line. d: side of the island.
     xj: centre of the connector, in left-column coordinates."""
-    X = (lambda x: x + dx) if col == 0 else (lambda x: 2 * XM - x - dx)   # dx: the whole port moved away from its edge
+    X = (lambda x: x) if col == 0 else (lambda x: 2 * XM - x)
     Y = lambda v: yc + d * v                                   # v: distance from the line, positive into the island
     far = lambda x: (X(x), Y(9))
     # ---- on the line, component side: DC/DC, isolator, then optocoupler and relay next to the connector
@@ -159,8 +159,9 @@ def port(R, name, col, yc, d, xj, dx=0.0):
         turn(R['XD'], X(122.36), Y(3.3), (0, 180), '6', (X(xj), Y(3.3)), back=True)
         put(R['C_XD'], X(127.04), Y(3.0), 90, back=True); put(R['R_DE2'], X(128.65), Y(3.0), 90, back=True)
     else:
-        put(R['TVS'], X(130.3), Y(3.1), 0, back=True)
-        put(R['JP'], X(131.9), Y(4.0)); put(R['R_TERM'], X(131.9), Y(1.7))            # the termination jumper stays on the component side
+        put(R['TVS'], X(129.7), Y(3.1), 0, back=True)                                 # between pin 1 of the connector and the screw
+        put(R['JP'], X(131.0), Y(3.2), 90)                                            # the termination jumper stays on the component side
+        put(R['R_TERM'], X(123.0), Y(4.7), 0, back=True)                              # its resistor, under the pins of the connector
     # ---- beside the pins of the DC/DC, solder side: its two capacitors and its minimum load
     l, t, r, bb = cbox(placed[R['PS']]); px = B.pad(R['PS'], '4')[0]
     lo = l + 0.15 if px - l > r - px else px + 1.05
@@ -181,7 +182,7 @@ def port(R, name, col, yc, d, xj, dx=0.0):
 # ------------------------------------------------------------------ the eight outputs and the DMX512 input
 for (col, row), n in sorted(CHAN.items(), key=lambda kv: -kv[1]):
     port(roles('/CH%d/' % n), 'CH%d' % n, col, YC[row], DIR[row], 133.1)
-port(roles('/DMX_IN/'), 'DMX IN', 0, YDMX, -1, 124.3, dx=DMX_DX)
+port(roles('/DMX_IN/'), 'DMX IN', 0, YDMX, +1, XJ_DMX)
 
 # ------------------------------------------------------------------ what does not move
 for ref, (x, y) in HOLES.items(): put(ref, x, y, origin=True)
@@ -192,11 +193,13 @@ for num, xy in want.items():
     assert abs(got[0] - xy[0]) < 0.01 and abs(got[1] - xy[1]) < 0.01, 'J1 pad %s at %s, V1 has it at %s' % (num, got, xy)
 
 # ------------------------------------------------------------------ top band
-# On the edge: the spare lines of U2 (J15) and the display (J13). The header J15 is the lower of the two, so the two
-# expanders go under it, where there is room around their pins: U2 on the left, its spare lines straight up to J15,
-# then U1 and the pull-downs of its sixteen lines, which then run east to the mouth of the corridor and down to the
-# outputs. Under the display connector: the status LED and the encoder socket (vertical).
-turn('J15', 149.45, 43.96, (90, 270), '10', (100.0, 43.96))  # pin 1 (+3V3) towards the display, pin 10 (GND) towards the DMX512 input
+# On the edge, left to right: the spare lines of U2 (J15), the encoder (J14) and the display (J13), the outer sides of
+# the three on one line. The header J15 is the lower of the three, so the two expanders go under it, where there is room
+# around their pins: U2 on the left, its spare lines up to J15, then U1 and the pull-downs of its sixteen lines, which
+# then run east to the mouth of the corridor and down to the outputs. Under the display connector: the status LED.
+turn('J15', 141.26, 43.96, (90, 270), '10', (100.0, 43.96))  # pin 1 (+3V3) towards the encoder, pin 10 (GND) above the DMX512 input
+turn('J14', 158.6, 44.54, (0, 180), '1', (158.6, 60.0))      # encoder (I2C), vertical: contacts on the lower side, as the pins of J13
+put('R1', 158.6, 44.6, 90, back=True); put('R2', 160.4, 44.6, 90, back=True)      # I2C pull-ups, under it
 put('J13', 174.75, 45.52, 180)                               # display
 turn('U2', 144.4, 51.7, (90, 270), '16', (144.4, 40.0))      # P10..P17 look at J15
 put('RN9', 144.4, 51.7, 0, back=True)                        # under U2: the four version straps,
@@ -207,11 +210,9 @@ for k in range(4):                                           # their pull-downs,
 for u, c in (('U1', 'C1'), ('U2', 'C2')):                    # decoupling: on the solder side, at the corner of pin 24
     x24, y24 = B.pad(u, '24'); yu = cbox(placed[u]); up = y24 < (yu[1] + yu[3]) / 2
     put(c, x24 + (0.6 if x24 < (yu[0] + yu[2]) / 2 else -0.6), y24 + (-1.4 if up else 1.4), 0, back=True)
-put('C3', 158.4, 46.95, 0, back=True)                        # 10 uF of the 3.3 V, next to pin 1 of J15
+put('C3', 155.7, 44.6, 0, back=True)                         # 10 uF of the 3.3 V, next to pin 1 of J15 and to J14
 put('R3', 163.3, 47.4, 0, back=True)                         # backlight pull-up, next to pin 8 of J13
 put('D1', 166.3, 51.2, 90); put('R8', 166.3, 54.6, 90)       # status LED
-turn('J14', 171.5, 52.0, (0, 180), '1', (171.5, 60.0))       # encoder (I2C), vertical: contacts on the lower side
-put('R1', 170.3, 52.0, 90, back=True); put('R2', 172.7, 52.0, 90, back=True)      # I2C pull-ups, under it
 
 # ------------------------------------------------------------------ bottom band: 5 V in, the pull-ups of the data lines next
 # to the corridor they come down, and the series resistor of the clock as close to its pin of the 2x20 socket as it can be
@@ -258,7 +259,7 @@ for ref, (x, y) in HOLES.items():                            # no copper under a
     b.Add(z)
 
 for name, x, y in labels: B.text(name, x, y, 0.8)
-B.text('AUX', 138.0, 46.6, 0.8); B.text('TFT', 184.9, 49.45, 0.8); B.text('ENC', 171.5, 55.7, 0.8)
+B.text('AUX', 129.8, 46.6, 0.8); B.text('TFT', 184.9, 49.45, 0.8); B.text('ENC', 160.6, 47.9, 0.8)
 B.text('5V IN', 156.2, 113.7, 0.8)
 B.text('pixfrog shield V2', 116.0, 110.2, 1.5)
 for name, (xa, ya, xb, yb) in islands.items():                            # the isolated islands, as a comment layer: nothing is fabricated from it
