@@ -336,9 +336,15 @@ is on the side of the barrier its net belongs to.
 - **Not checked**: the assembly has no enclosure, so the room above the old
   top edge (8.5 mm) is unknown. The shield in the assembly is an earlier
   placement (it still has the second I2C socket): export the routed board to
-  STEP and look again. The DMX512 input was moved 8 mm down on 2026-12-17: the
-  pins of its connector and its transceiver used to be beyond the old top
-  edge, they are now above the devkit.
+  STEP and look again.
+- **Placement of 2026-12-17** (encoder socket on the edge, DMX512 input one
+  row down), checked on 2026-12-20 with the coordinates of the board against
+  the bodies of the devkit. The devkit only covers board x 132.5 to 188.5:
+  the DMX512 input is beside it, not above it. Under that block there is only
+  the edge of the devkit and a USB-C connector that overhangs it by 1.1 mm,
+  top 3.25 mm above the devkit board; the pins of the DMX512 connector end
+  6 mm higher. Nothing of the devkit is under the header J15 and the encoder
+  socket: they are beyond its top edge.
 - The lower left of the board (30 × 7 mm) is free.
 
 ## Assembly files for JLCPCB
