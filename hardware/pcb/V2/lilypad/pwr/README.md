@@ -61,7 +61,7 @@ Deux points de montage :
 
 ## Fonctions
 
-**Disjoncteur (feuille B).** LM5069-2, MOSFET Q1 (Infineon IPB017N10N5LF, 100 V, 1,7 mΩ, D2PAK-7) et shunt R5
+**Disjoncteur (feuille B).** LM5069-2, MOSFET Q1 (Infineon IPB020N10N5LF, 100 V, 2,0 mΩ, D2PAK) et shunt R5
 de 6 mΩ. Chiffres tirés de la fiche technique du LM5069 (SNVS452G) :
 
 | Grandeur | Valeur | Réglée par |
@@ -70,7 +70,7 @@ de 6 mΩ. Chiffres tirés de la fiche technique du LM5069 (SNVS452G) :
 | Coupure rapide | vers 17,5 A (13 à 22 A) | R5 (seuil 80 / 105 / 130 mV) |
 | Puissance maxi dans Q1 au démarrage et en limitation | environ 52 W sous 48 V | R10 = 33 kΩ (équation 9) |
 | Durée admise en limitation | 22 ms, puis coupure et réarmement automatique | C6 = 470 nF |
-| Mise en service | au-dessus de 26,2 V, arrêt sous 22 V | R7, R8, R9 |
+| Mise en service | au-dessus de 30,4 V, arrêt sous 26,2 V | R7, R8, R9 |
 | Surtension | coupure au-dessus de 60,7 V | R7, R8, R9 |
 
 Le démarrage charge les condensateurs des barres à puissance constante : 22 ms suffisent pour environ 1 mF,
@@ -78,7 +78,7 @@ Le démarrage charge les condensateurs des barres à puissance constante : 22 ms
 0,64 mF.
 
 **Tenue de Q1.** Au démarrage ou sur un court-circuit, Q1 porte environ 54 V et 1 A (52 W) pendant 22 ms. TI
-demande une tenue de 1,3 fois ce besoin (fiche du LM5069, § 9.2.1.2.5). L'IPB017N10N5LF est fait pour ce
+demande une tenue de 1,3 fois ce besoin (fiche du LM5069, § 9.2.1.2.5). L'IPB020N10N5LF est fait pour ce
 régime ; valeurs lues sur son diagramme 3 à 54 V :
 
 | Durée | Boîtier à 25 °C | Boîtier à 85 °C |
@@ -89,6 +89,9 @@ régime ; valeurs lues sur son diagramme 3 à 54 V :
 
 Même en continu il tient deux fois le besoin. Les deux MOSFET en boîtier 5 × 6 mm de l'étude ne le tenaient pas :
 STL90N10F7, 1,2 A à 85 °C sur une courbe extrapolée (sa fiche s'arrête à 1 ms) ; CSD19532Q5B, 0,5 A.
+
+Remplacement possible sur la même empreinte : IPB033N10N5LF (C536498), 7 A pendant 10 ms et 2,5 A en continu à 25 °C. Le
+suffixe « LF » compte : l'IPB017N10N5 sans « LF » ne tient que 0,55 A pendant 10 ms.
 
 **Commande.** `PROT_OFF` (GPIO8) : à l'état haut ou en l'air, le 48 V est coupé ; le firmware le met à l'état
 bas pour mettre la sortie en service. Une carte non programmée ne sort donc pas de 48 V. `PROT_PG` (GPIO9) passe
@@ -233,7 +236,7 @@ a la section d'une piste de 0,65 mm : IPC-2221 lui donne 1,7 A pour 10 °C d'éc
 borniers traversent la carte et relient elles aussi les couches.
 
 Calculé, pas mesuré, pour un cuivre de 35 µm dehors et de 17,5 µm dedans (supposés) : ces quatre tronçons font
-environ 3 mΩ, soit 0,2 W à 8 A, à côté de 0,38 W dans le shunt et de 0,11 W dans Q1. IPC-2221 donne environ 20 °C
+environ 3 mΩ, soit 0,2 W à 8 A, à côté de 0,38 W dans le shunt et de 0,13 W dans Q1. IPC-2221 donne environ 20 °C
 d'échauffement pour une piste longue de 3,6 mm à 8 A ; ici le passage fait 3 mm, entre la plage du shunt et la
 semelle de Q1.
 
@@ -313,7 +316,9 @@ main dans KiCad est perdue à la régénération : la reporter dans `gen/`.
   d'alimentation.
 - Raccordements : quatre borniers à vis à la place des vis M3 sur écrou CMS et des fils soudés ; quatre vis de
   fixation au lieu de deux.
-- Q1 : IPB017N10N5LF en D2PAK-7 à la place du STL90N10F7 en boîtier 5 × 6 mm, voir « Tenue de Q1 ».
+- Q1 : MOSFET « Linear FET » en D2PAK à la place du STL90N10F7 en boîtier 5 × 6 mm, voir « Tenue de Q1 ». D'abord
+  l'IPB017N10N5LF (D2PAK-7) ; IPB020N10N5LF (D2PAK à trois broches) depuis le 2026-12-23, JLCPCB n'ayant plus que 5 pièces
+  du premier. Deux vias relient au plan la plage de masse voisine de Q1.
 - Ajoutés : fusible de secours F1, fusible F2 de l'alimentation logique, mesure de la tension de sortie
   (R42, R43, C37), rappels R70 et R71, option R1 (blindage amont au 0 V), pastilles de test SWD, RUN, TX et 3V3.
 - Retirés : connecteur Tag-Connect (remplacé par les pastilles), LED d'alimentation 3,3 V, LED « données »
@@ -333,7 +338,7 @@ main dans KiCad est perdue à la régénération : la reporter dans `gen/`.
    THVD2450. Non essayé. R1 (0 Ω, non monté) donne cette référence par le blindage.
 6. **Échauffement du trajet 48 V** : calculé seulement (voir « Trajet du 48 V »). À mesurer à 8 A sur la première
    carte, au shunt et sous la borne 0 V de J1.
-7. **Q1 chez JLCPCB** : son empreinte KiCad et celle de JLCPCB ne répartissent pas le cuivre de la même façon
+7. **Q1 chez JLCPCB** : JLCPCB le dessine à l'envers de KiCad et autour d'un autre point ; deux champs le corrigent
    (voir « Assemblage »). À regarder sur le visualiseur de JLCPCB à la commande.
 8. **Trous des borniers** : 1,5 mm (DB128V) et 1,3 mm (DB125), repris des empreintes que LCSC donne pour ces
    pièces. Les fiches techniques DORABO n'ont pas été lues (téléchargement refusé) : à comparer à leur plan de
@@ -346,7 +351,7 @@ main dans KiCad est perdue à la régénération : la reporter dans `gen/`.
 Tous les composants à acheter ont un code LCSC, présent dans la base JLCPCB du 2026-11-15 : 112 composants
 (dont les cinq non montés), 61 codes. Stock le plus bas : U3 (LM5164DDAR, C477928), 183 pièces. Les quatre
 borniers sont traversants : J1 DB128V-5.08-3P (C2915640), J3 DB128V-5.08-2P (C2915639, 23 481 pièces), J2 et J4
-DB125-3.5-3P (C466971, 22 489 pièces).
+DB125-3.5-3P (C466971, 22 489 pièces). Q1 (IPB020N10N5LF, C536484) : 281 pièces le 2026-12-23.
 
 Attributs KiCad posés : « ne pas monter » sur C2, R3, R1, D11, D12 ; « exclu de la nomenclature » et « exclu des
 fichiers de position » sur H1 à H4 et sur les pastilles TP1 à TP10.
@@ -358,17 +363,19 @@ Fabrication Toolkit. Deux champs du plugin corrigent ce que JLCPCB pose :
 |---|---|---|
 | U5 (RP2040), U3 (LM5164) | `FT Rotation Offset` 270 | posé un quart de tour à côté (trouvé sur la carte LED) |
 | U4 (AP2112K), U7 (USBLC6-2SC6) | `FT Rotation Offset` 90 | posé un quart de tour à côté (trouvé sur la carte LED) |
-| Q1 (IPB017N10N5LF) | `FT Position Offset` −2.86,0 | posé 2,86 mm à côté, vers la semelle : l'empreinte KiCad et celle de JLCPCB n'ont pas la même origine |
+| D2 (SS310) | `FT Rotation Offset` 180 | montée à l'envers, sortie 48 V en court-circuit : JLCPCB numérote 1 l'anode de cette pièce, KiCad la cathode (trouvé le 2026-12-22) |
+| Q1 (IPB020N10N5LF) | `FT Rotation Offset` 180 et `FT Position Offset` −3.37,0 | posé à l'envers et 3,37 mm à côté : JLCPCB dessine les pattes de l'autre côté et ne prend pas le centre du boîtier comme origine |
 
 Contrôle du 2026-11-20 avec `../../pixfrog_shield/gen/jlc_check_v2.py`, sur le fichier de positions sorti du
 plugin dans un dossier de travail : il pose chaque empreinte de la bibliothèque JLCPCB là où le fichier le dit
-et la compare à la carte.
+et la compare à la carte. Il compare des numéros de plages : une diode numérotée à l'envers chez JLCPCB (D2) lui
+échappe, la polarité se juge sur le nom des broches.
 
-- 107 pièces contrôlées, toutes sur leurs plages sauf Q1, signalé à 1,20 mm. Les numéros de plages ne diffèrent
+- 107 pièces contrôlées, toutes sur leurs plages sauf Q1, signalé à 0,54 mm (refait le 2026-12-23). Les numéros de plages ne diffèrent
   que pour SW1 et J5, où plusieurs plages portent le même signal ;
-- Q1 : le boîtier est bien posé, centré dans l'emprise de l'empreinte. L'écart vient des deux dessins de plages,
-  celui de KiCad (Infineon PG-TO263-7) et celui de JLCPCB (`TO-263-7_L10.2-W9.2-P1.27-LS15.0-TL`), qui ne
-  répartissent pas le cuivre de la même façon devant et derrière les pattes ;
+- Q1 : le boîtier est bien posé, corps centré à 0,00 mm, grille, drain et source sur les bonnes plages (contrôle par
+  nom de broche). L'écart est dans la longueur des pattes : JLCPCB dessine leurs plages 0,54 mm plus loin du corps que
+  KiCad ;
 - borniers : plages confondues avec celles de JLCPCB (0,00 mm), mêmes numéros. D'après le contour des empreintes
   JLCPCB, le corps est à 0,3 mm du bord de carte pour J1 et J3, à 1,5 mm environ pour J2 et J4. Pour J2 et J4, le
   côté des entrées de fil est déduit de ce contour (le corps dépasse plus des broches de ce côté) : à regarder sur
@@ -382,9 +389,7 @@ et la compare à la carte.
 ## Bibliothèques et bloc commun
 
 - `../lib/pixfrog_lilypad.kicad_sym` et `../lib/pixfrog_lilypad.pretty` : la bibliothèque des cartes lilypad,
-  référencée par `${KIPRJMOD}/../lib/...`. Cette carte en utilise l'empreinte de l'USB-C vertical, le symbole
-  `NMOS_D2PAK-7_G1_D4_S23567` de Q1 (grille 1, drain 4 et semelle, source 2, 3, 5, 6, 7 ; KiCad n'a pas de
-  symbole pour ce brochage) et les trois empreintes de borniers `TerminalBlock_DORABO_…`. Celles-ci sont les
+  référencée par `${KIPRJMOD}/../lib/...`. Cette carte en utilise l'empreinte de l'USB-C vertical et les trois empreintes de borniers `TerminalBlock_DORABO_…`. Celles-ci sont les
   empreintes Phoenix de KiCad de même pas, avec les trous que LCSC donne pour les pièces DORABO (1,5 mm au lieu de
   1,3 pour le pas de 5,08 ; 1,3 mm au lieu de 1,2 pour le pas de 3,5) : `../lib/terminal_blocks.py` les fabrique.
 - `../core/` : l'alimentation logique et le RP2040, placés et routés une fois. La carte les pose décalés de

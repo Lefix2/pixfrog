@@ -125,7 +125,7 @@ def finish(fp, ref, hide_ref, solid):
         if solid: pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
     fp.Reference().SetVisible(not hide_ref)
     fp.Value().SetVisible(False)
-    for k2 in ('LCSC', 'POP', 'DNP', 'Description', 'Datasheet'):
+    for k2 in ('LCSC', 'FT Rotation Offset', 'POP', 'DNP', 'Description', 'Datasheet'):
         v = c['fields'].get(k2)
         if v:
             fp.SetField(k2, v); fp.GetField(k2).SetVisible(False)

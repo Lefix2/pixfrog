@@ -42,7 +42,7 @@ F2;630mA 72V 1206;Fuse_1206_3216Metric;C2925004;1;1;1;
 J5;USB-C vertical;USB_C_Receptacle_G-Switch_GT-USB-7055BB_Vertical;C7450621;1;1;1;
 J7;FEED JST PH 6P CMS couche;JST_PH_S6B-PH-SM4-TB_1x06-1MP_P2.00mm_Horizontal;C265405;1;1;1;2 contacts JST PH de 2 A pour VSTRIP : 4 A au plus, donc la variante 5 V 8 A ne peut pas sortir 8 A par ce connecteur
 L1;22uH SWPA6045S220MT;L_Sunlord_SWPA6045S;C83454;1;1;1;
-Q3 Q4;BSC0805LS;Infineon_PG-TDSON-8_6.15x5.15mm;C534374;2;2;2;
+Q3 Q4;ISC0805NLS;Infineon_PG-TDSON-8_6.15x5.15mm;C3278703;2;2;2;"remplace le 2026-12-23 le BSC0805LS (C534374), arrete par Infineon et epuise chez JLCPCB ; remplacant designe par Infineon, memes broches et meme empreinte"
 R5;20mR 1% 3W;R_2512_6332Metric;C5375467;1;1;1;
 R14 R25 R27 R34;1k;R_0603_1608Metric;C21190;4;4;4;
 R15 R21 R42 R60;100k;R_0603_1608Metric;C25803;4;4;4;
@@ -75,7 +75,7 @@ U8;THVD2450DR (UP);SOIC-8_3.9x4.9mm_P1.27mm;C2672621;1;1;1;
 U9;THVD2450DR (DOWN);SOIC-8_3.9x4.9mm_P1.27mm;C2672621;1;1;1;
 U10;LM5148RGYR;LM5148_RGY_VQFN-24-1EP_3.5x5.5mm_P0.5mm_EP2.05x3.1mm;C7470701;1;1;1;
 U11;TPS70950DBVR;SOT-23-5;C96028;1;1;1;
-U12;74HCT2G17GW-Q100H;SOT-363_SC-70-6;C547569;1;1;1;"entrees a hysteresis ; retenu le 2026-11-15 (71 en stock JLCPCB). Meme boitier et meme brochage : 74HCT2G34GW-Q100H (C547575), 19 en stock ce jour-la"
+U12;74HCT2G17GV;SOT-23-6;C547566;1;1;1;"entrees a hysteresis et seuils TTL ; retenu le 2026-12-23 (448 en stock JLCPCB) a la place du 74HCT2G17GW-Q100H (C547569, SOT363), epuise : meme circuit, memes broches, boitier SOT457. Pas de 74LVC2G17 : seuil haut trop eleve pour du 3,3 V"
 Y1;12MHz X322512MSB4SI;Crystal_SMD_3225-4Pin_3.2x2.5mm;C9002;1;1;1;
 Non montes dans les trois variantes (empreintes d'option)
 C2;10nF 1kV;C_1206_3216Metric;C77498;;;;option RC masse-blindage

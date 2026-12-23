@@ -2,7 +2,7 @@
 	(version "E")
 	(design
 		(source "pixfrog_pcb_led_120.kicad_sch")
-		(date "2026-11-11T21:22:45")
+		(date "2026-12-22T23:55:35")
 		(tool "Eeschema 10.0.7")
 		(sheet
 			(number "1")
@@ -61,7 +61,7 @@
 				(company)
 				(rev)
 				(date)
-				(source "L_leds.kicad_sch")
+				(source "pixfrog_pcb_led_120.kicad_sch")
 				(comment
 					(number "1")
 					(value "")
@@ -4009,9 +4009,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 1 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4027,11 +4029,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 1 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4079,9 +4085,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 1 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4097,11 +4105,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 1 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4149,9 +4161,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 2 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4167,11 +4181,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 2 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4219,9 +4237,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 2 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4237,11 +4257,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 2 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4289,9 +4313,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 3 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4307,11 +4333,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 3 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4359,9 +4389,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 3 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4377,11 +4409,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 3 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4429,9 +4465,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 4 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4447,11 +4485,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 4 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4499,9 +4541,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 4 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4517,11 +4561,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 4 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4569,9 +4617,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 5 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4587,11 +4637,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 5 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4639,9 +4693,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 5 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4657,11 +4713,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 5 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4709,9 +4769,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 6 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4727,11 +4789,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 6 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4779,9 +4845,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 6 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4797,11 +4865,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 6 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4849,9 +4921,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 7 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4867,11 +4941,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 7 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4919,9 +4997,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 7 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -4937,11 +5017,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 7 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -4989,9 +5073,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 8 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5007,11 +5093,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 8 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5059,9 +5149,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 8 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5077,11 +5169,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 8 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5129,9 +5225,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 9 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5147,11 +5245,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 9 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5199,9 +5301,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 9 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5217,11 +5321,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 9 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5269,9 +5377,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 10 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5287,11 +5397,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 10 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5339,9 +5453,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 10 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5357,11 +5473,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 10 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5409,9 +5529,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 11 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5427,11 +5549,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 11 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5479,9 +5605,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 11 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5497,11 +5625,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 11 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5549,9 +5681,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 12 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5567,11 +5701,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 12 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5619,9 +5757,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 12 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5637,11 +5777,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 12 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5689,9 +5833,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 13 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5707,11 +5853,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 13 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5759,9 +5909,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 13 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5777,11 +5929,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 13 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5829,9 +5985,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 14 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5847,11 +6005,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 14 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5899,9 +6061,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 14 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5917,11 +6081,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 14 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -5969,9 +6137,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 15 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -5987,11 +6157,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 15 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6039,9 +6213,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 15 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6057,11 +6233,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 15 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6109,9 +6289,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 16 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6127,11 +6309,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 16 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6179,9 +6365,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 16 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6197,11 +6385,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 16 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6249,9 +6441,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 17 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6267,11 +6461,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 17 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6319,9 +6517,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 17 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6337,11 +6537,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 17 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6389,9 +6593,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 18 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6407,11 +6613,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 18 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6459,9 +6669,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 18 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6477,11 +6689,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 18 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6529,9 +6745,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 19 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6547,11 +6765,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 19 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6599,9 +6821,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 19 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6617,11 +6841,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 19 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6669,9 +6897,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 20 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6687,11 +6917,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 20 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6739,9 +6973,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 20 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6757,11 +6993,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 20 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6809,9 +7049,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 21 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6827,11 +7069,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 21 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6879,9 +7125,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 21 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6897,11 +7145,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 21 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -6949,9 +7201,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 22 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -6967,11 +7221,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 22 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7019,9 +7277,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 22 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7037,11 +7297,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 22 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7089,9 +7353,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 23 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7107,11 +7373,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 23 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7159,9 +7429,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 23 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7177,11 +7449,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 23 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7229,9 +7505,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 24 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7247,11 +7525,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 24 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7299,9 +7581,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 24 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7317,11 +7601,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 24 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7369,9 +7657,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 25 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7387,11 +7677,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 25 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7439,9 +7733,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 25 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7457,11 +7753,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 25 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7509,9 +7809,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 26 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7527,11 +7829,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 26 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7579,9 +7885,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 26 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7597,11 +7905,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 26 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7649,9 +7961,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 27 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7667,11 +7981,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 27 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7719,9 +8037,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 27 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7737,11 +8057,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 27 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7789,9 +8113,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 28 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7807,11 +8133,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 28 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7859,9 +8189,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 28 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7877,11 +8209,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 28 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7929,9 +8265,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 29 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -7947,11 +8285,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 29 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -7999,9 +8341,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 29 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -8017,11 +8361,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 29 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -8069,9 +8417,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 30 row A")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -8087,11 +8437,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 30 row A")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")
@@ -8139,9 +8493,11 @@
 			(datasheet "https://www.world-semi.com/")
 			(fields
 				(field
-					(name "LCSC") "C22371536")
+					(name "LCSC") "C5446699")
 				(field
 					(name "POP") "pixel 30 row B")
+				(field
+					(name "FT Rotation Offset") "180")
 				(field
 					(name "Footprint") "LED_SMD:LED_WS2812_PLCC6_5.0x5.0mm_P1.6mm")
 				(field
@@ -8157,11 +8513,15 @@
 			)
 			(property
 				(name "LCSC")
-				(value "C22371536")
+				(value "C5446699")
 			)
 			(property
 				(name "POP")
 				(value "pixel 30 row B")
+			)
+			(property
+				(name "FT Rotation Offset")
+				(value "180")
 			)
 			(property
 				(name "Sheetname")

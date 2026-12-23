@@ -102,9 +102,13 @@ gives them:
 - `bom.csv` / `positions.csv` — SMT assembly with LCSC part numbers
 - `netlist.ipc`, `designators.csv`
 
-With `fab.py` the rotations are KiCad's, without the plugin's JLCPCB
-correction table. Check the placement preview before ordering, or export with
-the plugin.
+The tables come from the code of the plugin itself (`../gen/ftk.py`), so the
+angles are the ones JLCPCB expects: its rotation table, plus the field
+`FT Rotation Offset` of U1 (90) and J5 (180), which the table
+does not cover or turns wrong.
+Checked on 2026-12-22 against the footprints of the JLCPCB library: every
+polarised part and every connector falls on its pads, pin for pin. The placement
+preview is still worth a look before ordering.
 
 The board itself is placed and routed by `../gen/layout_satellite.py` from the
 netlist of the schematic. See [`../gen/README.md`](../gen/README.md).

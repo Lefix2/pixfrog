@@ -6,6 +6,10 @@ LED face au diffuseur avec un 100 nF par LED entre les deux rangées, **au dos l
 de 10 µF**. KiCad 10.
 Rien n'a encore été fabriqué : la révision est A.
 
+LED : **WS2815B-V1 à face blanche** (C5446699) depuis le 2026-12-22, à la place de la WS2815B-B-V1 à face noire
+(C22371536) : mêmes broches, mêmes plages. JLCPCB la dessine à l'envers de l'empreinte KiCad : le champ
+`FT Rotation Offset` = 180 de chaque LED la remet dans le bon sens, sans lui elle serait montée GND sur le +12 V.
+
 | Dossier | Densité | LED | État |
 |---|---|---|---|
 | `pcb_led_120/` | 120 px/m | 2 × 30 au pas de 8,333 mm | schéma ERC 0/0, PCB routé DRC 0/0, parité 0 |

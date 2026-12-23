@@ -4520,7 +4520,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 135.89 96.52 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Mechanical:MountingHole_Pad")
 		(at 66.04 93.98 0)
