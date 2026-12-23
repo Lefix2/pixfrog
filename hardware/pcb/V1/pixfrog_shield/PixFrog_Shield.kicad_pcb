@@ -3617,6 +3617,17 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "00c3ac85-0e22-4018-8021-bbe8afaa60dd")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(path "/4c5fac89-eddc-43e7-9e4e-2ddd23e87dd7")
 		(sheetname "/")
 		(sheetfile "PixFrog_Shield.kicad_sch")
@@ -12880,6 +12891,17 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5c2923f0-b188-46ac-bd44-d1d391bbdc08")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(path "/d8bdd0c6-b86a-4c88-8741-c0adf94374d2")
 		(sheetname "/")
 		(sheetfile "PixFrog_Shield.kicad_sch")
@@ -14022,6 +14044,17 @@
 					(thickness 0.15)
 				)
 				(justify mirror)
+			)
+		)
+		(property "FT Rotation Offset" "270"
+			(at 0 0 0)
+			(layer "B.SilkS")
+			(hide yes)
+			(uuid "e57024e8-fad5-4a05-901c-2e0fd17ffe11")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
 			)
 		)
 		(property ki_fp_filters "Connector*:*_2x??_*")

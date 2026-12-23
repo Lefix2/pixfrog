@@ -317,7 +317,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -338,6 +338,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "9d403d48-8457-4e7f-aa80-9fd86ed065fe")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -634,7 +645,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -655,6 +666,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4771979e-50e6-4cc3-b684-90e60b7ca4c4")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -1299,7 +1321,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1320,6 +1342,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "6a09623a-afe7-4777-95b1-63934b18a760")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -1964,7 +1997,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1985,6 +2018,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "0f9d58c8-8900-4c2e-94fc-f8f1ed3820a3")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -2455,7 +2499,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2476,6 +2520,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7c7ac702-6265-45b0-820c-855b91b4462b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -2946,7 +3001,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2967,6 +3022,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3ab2b661-c21e-41c7-a79f-7e9ce0bb6e92")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -3785,7 +3851,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -3806,6 +3872,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "96522e9e-8777-4b43-ba73-4e78c7bf68b6")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -4102,7 +4179,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -4123,6 +4200,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ba1b0c8b-61eb-449e-8c6b-34b25c304f9a")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -4419,7 +4507,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -4440,6 +4528,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5788a4e1-29fa-4b45-9096-984eb8f1e53c")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -4736,7 +4835,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -4757,6 +4856,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "72170b42-4845-4807-a9b0-46a8ad7bd302")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -5053,7 +5163,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5074,6 +5184,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3b9dc768-f2ff-48be-a393-1b45d5aacd93")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -6762,7 +6883,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -6783,6 +6904,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1f266826-e308-40fc-9ef0-cb2ea23237ce")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -7079,7 +7211,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -7100,6 +7232,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1091d05a-63c9-4d82-a115-f52476a7bf85")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -7744,7 +7887,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -7765,6 +7908,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ba6740a1-7ffa-43d3-a00d-fe88ecbd3951")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -8757,7 +8911,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -8778,6 +8932,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1401da0b-2543-4c18-bd11-010def6f8c6d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -9248,7 +9413,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -9269,6 +9434,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "2af09594-61ea-4977-9567-d4ba8b986393")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -10435,7 +10611,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -10456,6 +10632,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "33edcabf-825c-4141-97aa-6970c21ff49d")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -10752,7 +10939,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -10773,6 +10960,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e6b8cb72-824d-4fde-ac81-042c4378884b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -11069,7 +11267,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11090,6 +11288,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "093b27c5-ecfb-4671-b9c2-809e61a4d76f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -11386,7 +11595,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11407,6 +11616,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7ba24023-5731-455d-99a0-1edb18bd3fc3")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -11703,7 +11923,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11724,6 +11944,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b42becae-846b-48f0-af40-9ff3a99f095a")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -12194,7 +12425,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -12215,6 +12446,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "dcfee3d4-be72-4ab0-9cd9-02e9ca7a77db")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -12511,7 +12753,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -12532,6 +12774,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "44e318b7-8f87-4566-bd7e-93501e64b9d1")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -12828,7 +13081,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -12849,6 +13102,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "599eaf7e-c61b-4c8c-be7c-791ab496c8ec")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -13145,7 +13409,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -13166,6 +13430,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "ae97f019-2e24-4071-a491-756cac60a558")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -13636,7 +13911,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -13657,6 +13932,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7e81b967-1d68-437d-bb53-5d0e44864ead")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -13953,7 +14239,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -13974,6 +14260,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a855e5c1-8895-4a17-8451-9510db2ff5d5")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -14444,7 +14741,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -14465,6 +14762,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fd251b58-13bb-4962-b08e-9c6c8f72b0f7")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -14761,7 +15069,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -14782,6 +15090,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b36fb822-f6c9-4e8b-8c48-96ed7c119b69")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -15078,7 +15397,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -15099,6 +15418,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fbea0ee5-3f1a-41e5-86f7-e2f8a910c488")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -15395,7 +15725,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -15416,6 +15746,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "5b079dab-6193-4ce4-80ef-ce6d601bd472")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -15712,7 +16053,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -15733,6 +16074,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "72aee940-ec73-424d-8639-47d4228a0f86")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -16029,7 +16381,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -16050,6 +16402,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "e159943f-e54c-41b5-b773-ea0e7ca5cce0")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -16346,7 +16709,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -16367,6 +16730,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "89639f3d-81ec-4fea-8a77-21ad798b411f")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -16663,7 +17037,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -16684,6 +17058,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "801e1e4e-f817-49f5-9ca3-219afecc6b88")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -17154,7 +17539,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17175,6 +17560,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "de6a1d8d-0c19-4fef-ab3d-7c7c89747eef")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -17471,7 +17867,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17492,6 +17888,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8d25cba4-2e99-4514-9ea2-ff688f87eee6")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -17788,7 +18195,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17809,6 +18216,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "10661246-7e69-49b3-bc15-08217fc75716")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -18105,7 +18523,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18126,6 +18544,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "82b72afa-f3df-48cc-bd9a-ce2d1a26c999")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -19292,7 +19721,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -19313,6 +19742,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4f0ca7bd-ce7e-497f-8c79-ca87fb49b946")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -20131,7 +20571,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -20152,6 +20592,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d8db4cec-a675-4e74-b276-ef5dbc6b8a63")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -20622,7 +21073,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -20643,6 +21094,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "a1d35c73-27b9-44be-92af-45883b77b3f4")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -21287,7 +21749,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21308,6 +21770,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b3e9c6f1-bca6-4882-8540-65f11dc25376")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -21952,7 +22425,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21973,6 +22446,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "572546a5-4021-4601-9410-d082a2bef397")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -22269,7 +22753,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -22290,6 +22774,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "8fefce11-40d1-4060-adfc-5db69c8e2003")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -22934,7 +23429,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -22955,6 +23450,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "3f51c233-1c25-4c42-b226-3c1f6b0c413e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -23251,7 +23757,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -23272,6 +23778,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "56381ece-2ad6-4f10-becd-dc3e39b4cb21")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -23568,7 +24085,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -23589,6 +24106,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "c8090460-e4f9-4146-8391-f1ea1d3a9099")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -24407,7 +24935,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -24428,6 +24956,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d1e1bdde-b717-4a38-bff4-ac65d54550ff")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -24724,7 +25263,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -24745,6 +25284,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "7b486be1-5bed-4c66-a8aa-55e7e5b5421b")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -25041,7 +25591,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25062,6 +25612,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4d3454f6-7bcf-46d9-bc23-c93fe1fccdec")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -25532,7 +26093,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -25553,6 +26114,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "1e1b0fbe-8912-413a-9b86-701fe0a72f54")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -26893,7 +27465,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -26914,6 +27486,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "fe2bc6c8-aeab-4b38-9cd9-99a421b45aa5")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -27210,7 +27793,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -27231,6 +27814,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "95266cdb-dead-4be9-8c2d-270063f17b46")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -27527,7 +28121,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -27548,6 +28142,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d4ba0149-f7c9-4d7b-acaf-ca119959d454")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -27844,7 +28449,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -27865,6 +28470,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "40210cce-2ce3-48bf-9de3-5e2bf32b79e7")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -28335,7 +28951,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -28356,6 +28972,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "b9867414-882d-4e0d-9e59-a2a5e9efc1ad")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -28652,7 +29279,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -28673,6 +29300,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "64da5b7f-78bd-4acf-965d-1bfe77f631fb")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -28969,7 +29607,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -28990,6 +29628,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "76e1a610-5f8f-426e-b4f2-971ed69865cd")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)
@@ -29286,7 +29935,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -29307,6 +29956,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "018e8ca6-89cc-44a9-a0e2-82a8e97ecc62")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)

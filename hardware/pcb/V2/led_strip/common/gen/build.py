@@ -195,6 +195,7 @@ for key, f, title, groups in SHEETS:
             c = COMP[ref]; fl = {}
             if c['lcsc']: fl['LCSC'] = c['lcsc']
             if c.get('pop'): fl['POP'] = c['pop']
+            if c.get('ftrot'): fl['FT Rotation Offset'] = c['ftrot']
             if c.get('dnp'): fl['DNP'] = 'DNP'
             if fl: fields.append(dict(reference=ref, fields=fl))
             fields_out[ref] = dict(fl)

@@ -4201,7 +4201,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "BSC0805LS"
+		(property "Value" "ISC0805NLS"
 			(at 105.41 137.16 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4223,7 +4223,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/gpn/csd19534q5a"
+		(property "Datasheet" "https://www.infineon.com/part/ISC0805NLS"
 			(at 100.33 137.16 0)
 			(hide yes)
 			(show_name no)
@@ -4234,7 +4234,7 @@
 				)
 			)
 		)
-		(property "Description" "50A Id, 100V Vds, NexFET N-Channel Power MOSFET, 15.1mOhm Ron, 17nC Qg(typ), SON8 5x6mm"
+		(property "Description" "71A Id, 100V Vds, OptiMOS 5 N-Channel Power MOSFET, 7.8mOhm Ron at 10V, 10.7mOhm at 4.5V, 13nC Qg(typ, 4.5V), PG-TDSON-8 5x6mm"
 			(at 100.33 137.16 0)
 			(hide yes)
 			(show_name no)
@@ -4245,7 +4245,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C534374"
+		(property "LCSC" "C3278703"
 			(at 100.33 137.16 0)
 			(hide yes)
 			(show_name no)
@@ -4290,7 +4290,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Position Offset" "-0.93,0"
+			(at 100.33 137.16 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 298.45 135.89 0)
@@ -7206,7 +7215,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "BSC0805LS"
+		(property "Value" "ISC0805NLS"
 			(at 55.88 138.43 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7228,7 +7237,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "http://www.ti.com/lit/gpn/csd19534q5a"
+		(property "Datasheet" "https://www.infineon.com/part/ISC0805NLS"
 			(at 50.8 138.43 0)
 			(hide yes)
 			(show_name no)
@@ -7239,7 +7248,7 @@
 				)
 			)
 		)
-		(property "Description" "50A Id, 100V Vds, NexFET N-Channel Power MOSFET, 15.1mOhm Ron, 17nC Qg(typ), SON8 5x6mm"
+		(property "Description" "71A Id, 100V Vds, OptiMOS 5 N-Channel Power MOSFET, 7.8mOhm Ron at 10V, 10.7mOhm at 4.5V, 13nC Qg(typ, 4.5V), PG-TDSON-8 5x6mm"
 			(at 50.8 138.43 0)
 			(hide yes)
 			(show_name no)
@@ -7250,7 +7259,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C534374"
+		(property "LCSC" "C3278703"
 			(at 50.8 138.43 0)
 			(hide yes)
 			(show_name no)
@@ -7295,7 +7304,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Position Offset" "-0.93,0"
+			(at 50.8 138.43 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "power:GND")
 		(at 208.28 140.97 0)

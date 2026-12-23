@@ -3301,7 +3301,7 @@
 				)
 			)
 		)
-		(property "Value" "74HCT2G17GW-Q100H"
+		(property "Value" "74HCT2G17GV"
 			(at 130.81 45.72 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3311,7 +3311,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-363_SC-70-6"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
 			(at 130.81 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -3322,7 +3322,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GW-Q100H_C547569.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GV-125_C547566.pdf"
 			(at 130.81 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -3333,7 +3333,7 @@
 				)
 			)
 		)
-		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17; same package and pins as the 74HCT2G34 first drawn"
+		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17GV,125 in SOT457 (SC-74); same function and pin numbers as the 74HCT2G17GW (SOT363) first chosen"
 			(at 130.81 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -3344,7 +3344,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C547569"
+		(property "LCSC" "C547566"
 			(at 130.81 41.91 0)
 			(hide yes)
 			(show_name no)
@@ -3827,7 +3827,7 @@
 				)
 			)
 		)
-		(property "Value" "74HCT2G17GW-Q100H"
+		(property "Value" "74HCT2G17GV"
 			(at 130.81 59.69 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -3837,7 +3837,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-363_SC-70-6"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
 			(at 130.81 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3848,7 +3848,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GW-Q100H_C547569.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GV-125_C547566.pdf"
 			(at 130.81 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3859,7 +3859,7 @@
 				)
 			)
 		)
-		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17; same package and pins as the 74HCT2G34 first drawn"
+		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17GV,125 in SOT457 (SC-74); same function and pin numbers as the 74HCT2G17GW (SOT363) first chosen"
 			(at 130.81 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -3870,7 +3870,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C547569"
+		(property "LCSC" "C547566"
 			(at 130.81 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -5089,7 +5089,7 @@
 				)
 			)
 		)
-		(property "Value" "74HCT2G17GW-Q100H"
+		(property "Value" "74HCT2G17GV"
 			(at 176.53 49.53 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5099,7 +5099,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-363_SC-70-6"
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23-6"
 			(at 160.02 48.26 0)
 			(hide yes)
 			(show_name no)
@@ -5110,7 +5110,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GW-Q100H_C547569.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2407241038_Nexperia-74HCT2G17GV-125_C547566.pdf"
 			(at 160.02 48.26 0)
 			(hide yes)
 			(show_name no)
@@ -5121,7 +5121,7 @@
 				)
 			)
 		)
-		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17; same package and pins as the 74HCT2G34 first drawn"
+		(property "Description" "Dual buffer with Schmitt-trigger inputs, TTL levels (3V3 -> 5V level shift), Nexperia 74HCT2G17GV,125 in SOT457 (SC-74); same function and pin numbers as the 74HCT2G17GW (SOT363) first chosen"
 			(at 160.02 48.26 0)
 			(hide yes)
 			(show_name no)
@@ -5132,7 +5132,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C547569"
+		(property "LCSC" "C547566"
 			(at 160.02 48.26 0)
 			(hide yes)
 			(show_name no)

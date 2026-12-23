@@ -46,5 +46,5 @@ Every ground pad has its own way to that plane, since the tracks around J1 cut i
 
 `../gen/layout_shield.py` places and routes the board from its schematic, and
 `../gen/fab.py` writes the JLCPCB files: see [the generators](../gen/README.md). KiCad finds
-no error, nothing unconnected, and the board true to its schematic. Look at the placement
-preview before ordering all the same.
+no error, nothing unconnected, and the board true to its schematic. The parts fall on the pads
+of the JLCPCB library, pin for pin. Look at the placement preview before ordering all the same.

@@ -41,14 +41,14 @@ def D(n):                # DO of U<n> = D<pixel>_<row> (row 1 = A, 2 = B): U1 ->
 
 def comps(board):
     C = []
-    def add(ref, lib, val, fp, lcsc, pop=''):
-        C.append(dict(ref=ref, lib=lib, val=val, fp=fp, lcsc=lcsc, dnp=False, pop=pop))
+    def add(ref, lib, val, fp, lcsc, pop='', ftrot=''):    # ftrot: "FT Rotation Offset", JLCPCB draws the part turned from KiCad's footprint
+        C.append(dict(ref=ref, lib=lib, val=val, fp=fp, lcsc=lcsc, dnp=False, pop=pop, ftrot=ftrot))
     add('J1', 'Connector_Generic:Conn_01x06', 'IN 1x6 male CMS coude', FP['HDR1M'], 'C46061679', '1x6 male header 2.54 mm, right angle, SMD legs (hanxia HX PZ2.54-1x6P WT), back side, left board edge, pins out of the edge into the OUT socket of the previous board: 1,2 +12V - 3 DATA - 4 BI - 5,6 GND (pin 1 at the top edge)')
     add('J3', 'Connector_Generic:Conn_01x06', 'FEED JST PH 6P CMS couche', FP['PH6'], 'C265405', 'JST PH 6P side entry SMD (S6B-PH-SM4-TB), back side right of IN, opening toward the inside of the board, same pinout as IN: 1,2 +12V - 3 DATA - 4 BI - 5,6 GND (pin 1 at the top edge); PHR-6 cable from the lilypad (first board of the chain)')
     add('C61', Cc, '10uF 50V', FP['C1210'], 'C7472976', '12 V bulk capacitor, back side')
     for n in range(1, n_led(board) + 1):
         k = pixel(n); row = 'A' if n % 2 else 'B'
-        add('U%d' % n, 'pixfrog_lilypad:WS2815B', 'WS2815B', FP['LED6'], 'C22371536', 'pixel %d row %s' % (k, row))
+        add('U%d' % n, 'pixfrog_lilypad:WS2815B', 'WS2815B', FP['LED6'], 'C5446699', 'pixel %d row %s' % (k, row), ftrot='180')   # WS2815B-V1, white face (C22371536: black face)
         if n <= caps(board):
             add('C%d' % n, Cc, '100nF', FP['C0603'], 'C14663')
     add('J2', 'Connector_Generic:Conn_01x06', 'OUT 1x6 femelle CMS coude', FP['HDR1F'], 'C46061770', '1x6 female socket 2.54 mm, right angle, SMD legs (hanxia HX PM2.54-1x6P WT), back side, opening flush with the right board edge: takes the IN pins of the next board; 6,5 +12V - 4 DO - 3 BI out - 2,1 GND (pin 6 at the top edge, same positions as IN)')

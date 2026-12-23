@@ -15,7 +15,8 @@ with KiCad 10 (`pcbnew`, numpy, PIL), the others run with any Python 3.
 | `boardlib.py` | KiCad | Board helpers: footprints, fields and nets from the netlist, tracks, vias, zones |
 | `strip_board.py` | KiCad | Removes the copper and the footprints that changed, in a process of its own (pcbnew does not like reading a board again after removals) |
 | `check.py` | any | ERC, DRC with refilled zones and schematic parity on a scratch copy, short summary |
-| `fab.py` | KiCad | `production/` (not kept in the repository): gerbers and drill, BOM, positions, IPC netlist (kicad-cli) |
+| `fab.py` | KiCad | `production/` (not kept in the repository): gerbers and drill (kicad-cli), BOM, positions with the JLCPCB rotations, IPC netlist (code of the Fabrication Toolkit plugin, which must be installed) |
+| `ftk.py` | KiCad | Loads the Fabrication Toolkit plugin as a library, for `fab.py` and the LED strip panel (`V2/led_strip/common/gen/panel_pcb_led.py`) |
 | `schdump.py`, `sympins.py` | any | Read-only: what a schematic holds, where the pins of a library symbol are |
 | `plan_shield_sch.py`, `plan_shield_sch2.py` | any | The V1.1 edits of the shield schematic as lists of operations (applied through the Konnect tools; kept as a record) |
 

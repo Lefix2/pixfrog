@@ -28,11 +28,10 @@
 #     panel is exported again from KiCad, but as plain graphics: the archive to send is the one written here;
 #   - the origin of the files stays the top left corner of the first board, as on the single board.
 # The source board is only read.
-import sys, os, csv, json, shutil, tempfile, argparse, types, importlib
+import sys, os, csv, json, shutil, tempfile, argparse
 
 FITTED = {'A': ('J2', 'J3'), 'B': ('J1', 'J2'), 'C': ('J1',)}           # connectors fitted on each variant
 OPTIONAL = sorted({r for refs in FITTED.values() for r in refs})        # the references the variants play with
-PLUGIN = 'com_github_bennymeg_JLC-Plugin-for-KiCad'
 FID_EDGE = 3.85          # fiducial centre to the panel edge (JLCPCB: clear of the conveyor rails)
 FID_X, HOLE_X = 10.0, 5.0  # fiducials and tooling holes, from the left / right edge
 VCUT_MAX, SMT_MAX, VCUT_LINES = 475.0, 250.0, 25   # JLCPCB: V-cut panel side, published assembly panel side, V-cut lines
@@ -58,25 +57,10 @@ import pcbnew
 MM, mm = pcbnew.FromMM, pcbnew.ToMM
 P = lambda x, y: pcbnew.VECTOR2I(int(x), int(y))
 
-# ---- the plugin: its modules are loaded without its __init__, which would register the KiCad action
-def plugin_dir():
-    ver = '.'.join(pcbnew.GetBuildVersion().split('.')[:2])
-    cands = [args.plugin] if args.plugin else []
-    for var in ('KICAD%s_3RD_PARTY' % ver.split('.')[0], 'KICAD_3RD_PARTY'):
-        if os.environ.get(var): cands.append(os.path.join(os.environ[var], 'plugins', PLUGIN))
-    docs = [os.path.join(os.path.expanduser('~'), 'Documents')]
-    if os.name == 'nt':                                   # the Documents folder may be redirected (OneDrive)
-        import ctypes
-        buf = ctypes.create_unicode_buffer(260)
-        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0: docs.insert(0, buf.value)
-    cands += [os.path.join(d, 'KiCad', ver, '3rdparty', 'plugins', PLUGIN) for d in docs]
-    cands.append(os.path.join(os.path.expanduser('~'), '.local', 'share', 'kicad', ver, '3rdparty', 'plugins', PLUGIN))
-    for c in cands:
-        if c and os.path.isfile(os.path.join(c, 'process.py')): return c
-    sys.exit('Fabrication Toolkit plugin not found (give its folder with --plugin); looked in:\n  ' + '\n  '.join(c for c in cands if c))
-
-pkg = types.ModuleType('ftk'); pkg.__path__ = [plugin_dir()]; sys.modules['ftk'] = pkg
-ProcessManager = importlib.import_module('ftk.process').ProcessManager
+# ---- the plugin, used as a library
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', 'V1', 'gen'))   # ftk.py
+from ftk import process_manager
+ProcessManager = process_manager(args.plugin)
 
 # ---- source board, options of its single-board export
 src_path = os.path.abspath(args.board)

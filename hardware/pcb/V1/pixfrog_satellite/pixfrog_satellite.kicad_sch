@@ -5311,7 +5311,7 @@
 				)
 			)
 		)
-		(property "LCSC PN" "C5183929"
+		(property "LCSC PN" "C480516"
 			(at 38.1 25.4 0)
 			(hide yes)
 			(effects
@@ -6085,7 +6085,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "90"
+			(at 62.23 104.14 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Mechanical:MountingHole_Pad")
 		(at 168.91 24.13 0)
@@ -6505,7 +6514,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 76.2 44.45 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "power:GND")
 		(at 43.18 39.37 0)

@@ -43,9 +43,12 @@ fichier de positions :
 | Pièces | Décalage | Sans lui |
 |---|---|---|
 | U5 (RP2040) | 270 | posé un quart de tour à côté : les pastilles coïncident, pas les broches |
-| U10 (LM5148), U3 (LM5164), Q3, Q4 (BSC0805LS) | 270 | un quart de tour à côté, hors des pastilles |
-| U4 (AP2112K), U7 (USBLC6-2SC6), U12 (74HCT2G34) | 90 | un quart de tour à côté, hors des pastilles |
+| U10 (LM5148), U3 (LM5164), Q3, Q4 (ISC0805NLS) | 270 | un quart de tour à côté, hors des pastilles |
+| U4 (AP2112K), U7 (USBLC6-2SC6), U12 (74HCT2G17GV) | 90 | un quart de tour à côté, hors des pastilles |
 | C50, C55 (22 µF 100 V) | 180 | posé à l'envers, le + sur la masse |
+
+Q3 et Q4 portent en plus `FT Position Offset` −0.93,0 : l'origine du dessin JLCPCB de l'ISC0805NLS est à 0,93 mm du
+centre du boîtier, vers les sources. Sans lui, les deux MOSFET sont posés à côté d'autant.
 
 `../../pixfrog_shield/gen/jlc_check_v2.py` le contrôle sur chaque pastille : il pose chaque empreinte de la
 bibliothèque JLCPCB là où le fichier de positions le dit et la compare à la carte. Avec ces champs, les 132 pièces
@@ -68,9 +71,20 @@ pièces ont été remplacées ce jour-là faute de stock :
   C1206X223KDRACTU à terminaison souple (C2170849, 26 pièces, soit 6 cartes). La terminaison souple reste
   préférable à cet endroit, près des vis.
 - U12 : 74HCT2G17GW-Q100H (C547569, entrées à hystérésis, 71 pièces) à la place du 74HCT2G34GW-Q100H (C547575,
-  19 pièces). Même boîtier, même brochage, même empreinte JLCPCB.
+  19 pièces). Changé encore depuis, voir plus bas.
 
 À surveiller : U3 (LM5164DDAR, C477928), 183 pièces contre 1657 le 12 novembre.
+
+**Q3, Q4 changés le 2026-12-23.** L'ISC0805NLS (ISC0805NLSATMA1, C3278703, 505 pièces ce jour-là) prend la place du
+BSC0805LS (C534374), arrêté par Infineon et épuisé chez JLCPCB ; c'est le remplaçant qu'Infineon désigne. Mêmes broches,
+même empreinte KiCad, 100 V aussi. Résistance maximale de 7,8 mΩ à 10 V (7,0 avant) et de 10,7 mΩ à 4,5 V (8,5 avant),
+charge de grille plus faible (13 nC typiques à 4,5 V au lieu de 16).
+
+**U12 changé le 2026-12-23.** Le 74HCT2G17GV (74HCT2G17GV,125, C547566, 448 pièces ce jour-là) prend la place du
+74HCT2G17GW-Q100H, épuisé chez JLCPCB. Même circuit de Nexperia, mêmes numéros de broches, mais boîtier plus grand :
+SOT457 (2,9 × 1,5 mm) au lieu de SOT363. Empreinte KiCad `SOT-23-6`, pièce décalée de 0,64 et 0,55 mm, pistes voisines
+refaites, et via du `5V_BUF` à côté de C58 passé de 0,8 / 0,4 à 0,45 / 0,2 mm, faute de place : il n'alimente que U12
+et C59. Ne pas prendre un 74LVC2G17 : sous 5 V son seuil haut peut dépasser les 3,3 V du RP2040.
 
 **Empreinte à comparer à la fiche technique.** R5 (shunt 20 mΩ 3 W, C5375467) : JLCPCB dessine deux plages de
 3,6 × 2,5 mm, l'empreinte 2512 de KiCad deux plages de 1,2 × 3,35 mm.

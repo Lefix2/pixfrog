@@ -2357,28 +2357,327 @@
 			)
 			(embedded_fonts no)
 		)
-	)
-	(junction
-		(at 130.81 54.61)
-		(diameter 0)
-		(uuid "c987e116-9ba2-42fc-b8ac-00bfc9528215")
-	)
-	(junction
-		(at 133.35 54.61)
-		(diameter 0)
-		(uuid "d9e4f41d-0997-4df5-82ac-203dc1bf1e64")
-	)
-	(junction
-		(at 135.89 54.61)
-		(diameter 0)
-		(uuid "e4d5d53c-4ac1-4383-869f-d0b3f3b1b8bf")
-	)
-	(wire
-		(pts
-			(xy 128.27 54.61)
-			(xy 138.43 54.61)
+	
+		(symbol
+		  "Transistor_FET:Q_NMOS_GDS"
+		  (pin_names
+		    (offset 0)
+		    (hide yes)
+		  )
+		  (exclude_from_sim no)
+		  (in_bom yes)
+		  (on_board yes)
+		  (in_pos_files yes)
+		  (duplicate_pin_numbers_are_jumpers no)
+		  (property "Reference" "Q"
+		    (at 5.08 1.905 0)
+		    (show_name no)
+		    (do_not_autoplace no)
+		    (effects
+		      (font
+		        (size 1.27 1.27)
+		      )
+		      (justify left)
+		    )
+		  )
+		  (property "Value" "Q_NMOS_GDS"
+		    (at 5.08 0 0)
+		    (show_name no)
+		    (do_not_autoplace no)
+		    (effects
+		      (font
+		        (size 1.27 1.27)
+		      )
+		      (justify left)
+		    )
+		  )
+		  (property "Footprint" ""
+		    (at 5.08 2.54 0)
+		    (show_name no)
+		    (do_not_autoplace no)
+		    (hide yes)
+		    (effects
+		      (font
+		        (size 1.27 1.27)
+		      )
+		    )
+		  )
+		  (property "Datasheet" ""
+		    (at 0 0 0)
+		    (show_name no)
+		    (do_not_autoplace no)
+		    (hide yes)
+		    (effects
+		      (font
+		        (size 1.27 1.27)
+		      )
+		    )
+		  )
+		  (property "Description" "N-MOSFET transistor, gate/drain/source"
+		    (at 0 0 0)
+		    (show_name no)
+		    (do_not_autoplace no)
+		    (hide yes)
+		    (effects
+		      (font
+		        (size 1.27 1.27)
+		      )
+		    )
+		  )
+		  (property "ki_keywords" "transistor NMOS N-MOS N-MOSFET"
+		    (at 0 0 0)
+		    (show_name no)
+		    (do_not_autoplace no)
+		    (hide yes)
+		    (effects
+		      (font
+		        (size 1.27 1.27)
+		      )
+		    )
+		  )
+		  (symbol "Q_NMOS_GDS_0_1"
+		    (polyline
+		      (pts
+		        (xy 0.254 1.905)
+		        (xy 0.254 -1.905)
+		      )
+		      (stroke
+		        (width 0.254)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 0.254 0)
+		        (xy -2.54 0)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 0.762 2.286)
+		        (xy 0.762 1.27)
+		      )
+		      (stroke
+		        (width 0.254)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 0.762 0.508)
+		        (xy 0.762 -0.508)
+		      )
+		      (stroke
+		        (width 0.254)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 0.762 -1.27)
+		        (xy 0.762 -2.286)
+		      )
+		      (stroke
+		        (width 0.254)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 0.762 -1.778)
+		        (xy 3.302 -1.778)
+		        (xy 3.302 1.778)
+		        (xy 0.762 1.778)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 1.016 0)
+		        (xy 2.032 0.381)
+		        (xy 2.032 -0.381)
+		        (xy 1.016 0)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type outline)
+		      )
+		    )
+		    (circle
+		      (center 1.651 0)
+		      (radius 2.794)
+		      (stroke
+		        (width 0.254)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 2.54 2.54)
+		        (xy 2.54 1.778)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (circle
+		      (center 2.54 1.778)
+		      (radius 0.254)
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type outline)
+		      )
+		    )
+		    (circle
+		      (center 2.54 -1.778)
+		      (radius 0.254)
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type outline)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 2.54 -2.54)
+		        (xy 2.54 0)
+		        (xy 0.762 0)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 2.921 0.381)
+		        (xy 3.683 0.381)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		    (polyline
+		      (pts
+		        (xy 3.302 0.381)
+		        (xy 2.921 -0.254)
+		        (xy 3.683 -0.254)
+		        (xy 3.302 0.381)
+		      )
+		      (stroke
+		        (width 0)
+		        (type default)
+		      )
+		      (fill
+		        (type none)
+		      )
+		    )
+		  )
+		  (symbol "Q_NMOS_GDS_1_1"
+		    (pin input line
+		      (at -5.08 0 0)
+		      (length 2.54)
+		      (name "G"
+		        (effects
+		          (font
+		            (size 1.27 1.27)
+		          )
+		        )
+		      )
+		      (number "1"
+		        (effects
+		          (font
+		            (size 1.27 1.27)
+		          )
+		        )
+		      )
+		    )
+		    (pin passive line
+		      (at 2.54 5.08 270)
+		      (length 2.54)
+		      (name "D"
+		        (effects
+		          (font
+		            (size 1.27 1.27)
+		          )
+		        )
+		      )
+		      (number "2"
+		        (effects
+		          (font
+		            (size 1.27 1.27)
+		          )
+		        )
+		      )
+		    )
+		    (pin passive line
+		      (at 2.54 -5.08 90)
+		      (length 2.54)
+		      (name "S"
+		        (effects
+		          (font
+		            (size 1.27 1.27)
+		          )
+		        )
+		      )
+		      (number "3"
+		        (effects
+		          (font
+		            (size 1.27 1.27)
+		          )
+		        )
+		      )
+		    )
+		  )
+		  (embedded_fonts no)
 		)
-		(uuid "ad4db5e6-9348-4f18-b8c1-987d0d7a3804")
 	)
 	(text "Tension de sortie (48V_PROT)"
 		(at 186.5 101.02 0)
@@ -3530,7 +3829,7 @@
 				)
 			)
 		)
-		(property "POP" "UV 26.2 V on / 22 V off"
+		(property "POP" "UV 30.4 V on / 26.2 V off"
 			(at 184.15 49.53 0)
 			(hide yes)
 			(show_name no)
@@ -7001,7 +7300,7 @@
 		)
 	)
 	(symbol
-		(lib_id "pixfrog_lilypad:NMOS_D2PAK-7_G1_D4_S23567")
+		(lib_id "Transistor_FET:Q_NMOS_GDS")
 		(at 130.81 49.53 0)
 		(unit 1)
 		(in_bom yes)
@@ -7016,7 +7315,7 @@
 				)
 			)
 		)
-		(property "Value" "IPB017N10N5LF"
+		(property "Value" "IPB020N10N5LF"
 			(at 143.5 49.5 0)
 			(effects
 				(font
@@ -7024,7 +7323,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:TO-263-7_TabPin4"
+		(property "Footprint" "Package_TO_SOT_SMD:TO-263-2"
 			(at 130.81 49.53 0)
 			(hide yes)
 			(effects
@@ -7033,7 +7332,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/2404031237_Infineon-Technologies-IPB017N10N5LFATMA1_C3289286.pdf"
+		(property "Datasheet" "https://www.lcsc.com/datasheet/lcsc_datasheet_2005292009_Infineon-Technologies-IPB020N10N5LF_C536484.pdf"
 			(at 130.81 49.53 0)
 			(hide yes)
 			(effects
@@ -7042,7 +7341,7 @@
 				)
 			)
 		)
-		(property "Description" "N-channel 100 V, 1.7 mOhm, OptiMOS 5 Linear FET (wide SOA), D2PAK-7: 1 = gate, 2 3 5 6 7 = source, 4 and tab = drain"
+		(property "Description" "N-channel 100 V, 2.0 mOhm, OptiMOS 5 Linear FET (wide SOA), D2PAK (TO-263-3): 1 = gate, 2 = tab = drain, 3 = source"
 			(at 130.81 49.53 0)
 			(hide yes)
 			(effects
@@ -7060,7 +7359,7 @@
 			)
 		)
 	
-		(property "LCSC" "C3289286"
+		(property "LCSC" "C536484"
 			(at 130.81 49.53 0)
 			(hide yes)
 			(effects
@@ -7069,7 +7368,7 @@
 				)
 			)
 		)
-		(property "POP" "Infineon IPB017N10N5LF, linear-mode MOSFET for the hot swap. SOA read on its datasheet (diagram 3) at 54 V, case 25 C: 23 A for 1 ms, 12 A for 10 ms, 4 A continuous. Derated to an 85 C case: 2 A continuous, for 1 A during 22 ms in the worst start. Tab = drain = 48V_SNS"
+		(property "POP" "Infineon IPB020N10N5LF, linear-mode MOSFET for the hot swap. SOA read on its datasheet (diagram 3) at 54 V, case 25 C: 23 A for 1 ms, 12 A for 10 ms, 4 A continuous. Derated to an 85 C case: 2 A continuous, for 1 A during 22 ms in the worst start. Same footprint: IPB033N10N5LF (C536498). Never a MOSFET without LF: IPB017N10N5 holds 0.55 A for 10 ms. Tab = drain = 48V_SNS"
 			(at 130.81 49.53 0)
 			(hide yes)
 			(effects
@@ -7078,7 +7377,16 @@
 				)
 			)
 		)
-		(property "FT Position Offset" "-2.86,0"
+		(property "FT Position Offset" "-3.37,0"
+			(at 130.81 49.53 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "180"
 			(at 130.81 49.53 0)
 			(hide yes)
 			(effects

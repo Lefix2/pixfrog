@@ -33,13 +33,14 @@ NOTE = {
     "C61": "blindage vers profile : X7R 630 V mini. YAGEO CC1206KKX7RZBB223 (630 V, terminaison standard), retenu le 2026-11-15. Une terminaison souple serait mieux ici : KEMET C1206X223KDRACTU (C2170849, 1 kV), 26 en stock JLCPCB ce jour-la, soit 6 cartes",
     "R68": "fuite blindage vers profile, 2 x 510k en serie : 1206, 200 V mini chacun. YAGEO RC1206FR-07510KL",
     "C2": "option RC masse-blindage", "R3": "option RC masse-blindage",
-    "U12": "entrees a hysteresis ; retenu le 2026-11-15 (71 en stock JLCPCB). Meme boitier et meme brochage : 74HCT2G34GW-Q100H (C547575), 19 en stock ce jour-la",
+    "U12": "entrees a hysteresis et seuils TTL ; retenu le 2026-12-23 (448 en stock JLCPCB) a la place du 74HCT2G17GW-Q100H (C547569, SOT363), epuise : meme circuit, memes broches, boitier SOT457. Pas de 74LVC2G17 : seuil haut trop eleve pour du 3,3 V",
+    "Q3": "remplace le 2026-12-23 le BSC0805LS (C534374), arrete par Infineon et epuise chez JLCPCB ; remplacant designe par Infineon, memes broches et meme empreinte",
     "D11": "TVS RS-485 : non monte (le THVD2450 tient +/-70 V, un SM712 de 13 V annulerait cette tenue)",
     "C55": "option : second condensateur de tete", "C56": "option : amortisseur du noeud SW", "R62": "option : amortisseur du noeud SW",
     "R49": "option : PFM a la masse (FPWM)",
     "J7": "2 contacts JST PH de 2 A pour VSTRIP : 4 A au plus, donc la variante 5 V 8 A ne peut pas sortir 8 A par ce connecteur",
 }
-NOTE.update({"C62": NOTE["C61"], "C63": NOTE["C61"], "C64": NOTE["C61"], "R69": NOTE["R68"], "D12": NOTE["D11"]})
+NOTE.update({"Q4": NOTE["Q3"], "C62": NOTE["C61"], "C63": NOTE["C61"], "C64": NOTE["C61"], "R69": NOTE["R68"], "D12": NOTE["D11"]})
 
 def export():
     out = os.path.join(tempfile.gettempdir(), "lilypad_led_bom_raw.csv")

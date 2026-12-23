@@ -1064,7 +1064,7 @@
 				)
 			)
 		)
-		(property "LCSC PN" "C5183929"
+		(property "LCSC PN" "C480516"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -3351,6 +3351,17 @@
 				)
 			)
 		)
+		(property "FT Rotation Offset" "180"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "d4357597-7832-4f81-b648-13532a5d9db0")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
 		(property ki_fp_filters "TerminalBlock*:*")
 		(path "/e8ce9d9d-329c-462d-a04b-3cb7b34cf773")
 		(sheetname "/")
@@ -5064,6 +5075,17 @@
 				(font
 					(size 1.27 1.27)
 					(thickness 0.15)
+				)
+			)
+		)
+		(property "FT Rotation Offset" "90"
+			(at 0 0 0)
+			(layer "F.SilkS")
+			(hide yes)
+			(uuid "4e7469cd-2cae-43e9-bab3-daa0889fe84e")
+			(effects
+				(font
+					(size 1.27 1.27)
 				)
 			)
 		)

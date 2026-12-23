@@ -26,7 +26,7 @@ le contrôle des empreintes JLCPCB, `render_v2.py` les vues).
 | Élément | Carte |
 |---|---|
 | Symboles `LM5148RGY`, `TPS70950DBV`, `Lilypad_End_Pads` | LED |
-| Symbole `NMOS_D2PAK-7_G1_D4_S23567` | PWR |
+| Symbole `NMOS_D2PAK-7_G1_D4_S23567` | plus aucune : Q1 de la carte PWR est passé au D2PAK à trois broches le 2026-12-23 |
 | Empreintes `LM5148_RGY_VQFN-24…`, `Lilypad_End_Left`, `Lilypad_End_Right` | LED |
 | Empreinte `USB_C_Receptacle_G-Switch_GT-USB-7055BB_Vertical` | LED et PWR |
 | Empreintes `TerminalBlock_DORABO_DB128V-5.08-2P…`, `…DB128V-5.08-3P…`, `…DB125-3.5-3P…` | PWR |

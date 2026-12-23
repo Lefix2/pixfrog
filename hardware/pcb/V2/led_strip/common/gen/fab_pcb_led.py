@@ -1,7 +1,14 @@
 # Fabrication outputs of pcb_led_120 / pcb_led_60 (rev A): gerbers, drill, JLCPCB style position file and BOM.
 # Every part is fitted (no populations any more); the board (120 or 60) is read from the file name.
+# The positions come from the code of the Fabrication Toolkit plugin (V1/gen/ftk.py): angles as JLCPCB expects them.
 # usage: fab_pcb_led.py pcb_led_120/pixfrog_pcb_led_120.kicad_pcb pcb_led_120/fab   (KiCad 10 python)
-import sys, os, csv, subprocess, importlib.util
+import sys, os, csv, subprocess, tempfile, importlib.util
+try:
+    import wx; _quiet = wx.LogNull()     # or wxWidgets logs a line per image handler, loaded by pcbnew and by the plugin
+except ImportError: pass
+import pcbnew
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', 'V1', 'gen'))   # ftk.py
+from ftk import process_manager
 
 board_path, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,20 +32,21 @@ LAYERS = 'F.Cu,B.Cu,F.Paste,B.Paste,F.Mask,B.Mask,F.SilkS,B.SilkS,Edge.Cuts'
 for f in os.listdir(out):
     if f.startswith(NAME + '-') or f.endswith('.drl'):
         os.remove(os.path.join(out, f))
-run(['pcb', 'export', 'gerbers', '-o', out + os.sep, '--layers', LAYERS, '--subtract-soldermask', board_path])
-run(['pcb', 'export', 'drill', '-o', out + os.sep, '--format', 'excellon', '--excellon-units', 'mm',
+run(['pcb', 'export', 'gerbers', '-o', out + os.sep, '--layers', LAYERS, '--subtract-soldermask', '--use-drill-file-origin', board_path])
+run(['pcb', 'export', 'drill', '-o', out + os.sep, '--format', 'excellon', '--drill-origin', 'plot', '--excellon-units', 'mm',
      '--excellon-separate-th', '--generate-map', '--map-format', 'gerberx2', board_path])
-pos_all = os.path.join(out, NAME + '-pos-all.csv')
-run(['pcb', 'export', 'pos', '-o', pos_all, '--format', 'csv', '--units', 'mm', '--side', 'both', board_path])
 
 # ---- JLCPCB position file and BOM
-rows = list(csv.DictReader(open(pos_all, newline='', encoding='utf-8')))
+pm = process_manager()(pcbnew.LoadBoard(board_path))
+with tempfile.TemporaryDirectory() as tmp: pm.generate_tables(tmp, True, True)
+rows = pm.components
 refs = {c['ref'] for c in comps}
-assert {r['Ref'] for r in rows} == refs, 'board and design_pcb_led.py disagree'
+assert {r['Designator'] for r in rows} == refs, 'board and design_pcb_led.py disagree'
 with open(os.path.join(out, NAME + '-pos.csv'), 'w', newline='', encoding='utf-8') as f:
+    part = {c['ref']: (c['val'], c['fp'].split(':')[-1]) for c in comps}
     w = csv.writer(f); w.writerow(['Designator', 'Val', 'Package', 'Mid X', 'Mid Y', 'Rotation', 'Layer'])
     for r in rows:
-        w.writerow([r['Ref'], r['Val'], r['Package'], r['PosX'], r['PosY'], r['Rot'], 'Top' if r['Side'] == 'top' else 'Bottom'])
+        w.writerow([r['Designator'], *part[r['Designator']], r['Mid X'], r['Mid Y'], r['Rotation'], r['Layer'].capitalize()])
 groups = {}
 for c in comps:
     groups.setdefault((c['val'], c['fp'].split(':')[-1], c['lcsc'] or ''), []).append(c['ref'])

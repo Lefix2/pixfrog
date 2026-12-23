@@ -4444,7 +4444,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 175.26 50.8 0)
 			(hide yes)
 			(effects
@@ -4470,7 +4470,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 175.26 50.8 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 200.66 44.45 0)
@@ -4593,7 +4602,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 224.79 50.8 0)
 			(hide yes)
 			(effects
@@ -4619,7 +4628,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 224.79 50.8 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 250.19 44.45 0)
@@ -4742,7 +4760,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 274.32 50.8 0)
 			(hide yes)
 			(effects
@@ -4768,7 +4786,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 274.32 50.8 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 299.72 44.45 0)
@@ -4891,7 +4918,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 175.26 93.98 0)
 			(hide yes)
 			(effects
@@ -4917,7 +4944,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 175.26 93.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 200.66 87.63 0)
@@ -5040,7 +5076,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 224.79 93.98 0)
 			(hide yes)
 			(effects
@@ -5066,7 +5102,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 224.79 93.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 250.19 87.63 0)
@@ -5189,7 +5234,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 274.32 93.98 0)
 			(hide yes)
 			(effects
@@ -5215,7 +5260,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 274.32 93.98 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 299.72 87.63 0)
@@ -5338,7 +5392,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 175.26 138.43 0)
 			(hide yes)
 			(effects
@@ -5364,7 +5418,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 175.26 138.43 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 200.66 132.08 0)
@@ -5487,7 +5550,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 224.79 138.43 0)
 			(hide yes)
 			(effects
@@ -5513,7 +5576,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 224.79 138.43 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 250.19 132.08 0)
@@ -5636,7 +5708,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 274.32 138.43 0)
 			(hide yes)
 			(effects
@@ -5662,7 +5734,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 274.32 138.43 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 299.72 132.08 0)
@@ -5785,7 +5866,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 176.53 182.88 0)
 			(hide yes)
 			(effects
@@ -5811,7 +5892,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 176.53 182.88 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 201.93 176.53 0)
@@ -5934,7 +6024,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 335.28 52.07 0)
 			(hide yes)
 			(effects
@@ -5960,7 +6050,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 335.28 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 360.68 45.72 0)
@@ -6083,7 +6182,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 386.08 52.07 0)
 			(hide yes)
 			(effects
@@ -6109,7 +6208,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 386.08 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 412.75 45.72 0)
@@ -6232,7 +6340,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 438.15 52.07 0)
 			(hide yes)
 			(effects
@@ -6258,7 +6366,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 438.15 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 463.55 45.72 0)
@@ -6381,7 +6498,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 335.28 97.79 0)
 			(hide yes)
 			(effects
@@ -6407,7 +6524,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 335.28 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 360.68 91.44 0)
@@ -6530,7 +6656,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 386.08 97.79 0)
 			(hide yes)
 			(effects
@@ -6556,7 +6682,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 386.08 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 412.75 91.44 0)
@@ -6679,7 +6814,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 438.15 97.79 0)
 			(hide yes)
 			(effects
@@ -6705,7 +6840,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 438.15 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 463.55 91.44 0)
@@ -6828,7 +6972,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 335.28 143.51 0)
 			(hide yes)
 			(effects
@@ -6854,7 +6998,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 335.28 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 360.68 137.16 0)
@@ -6977,7 +7130,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 386.08 143.51 0)
 			(hide yes)
 			(effects
@@ -7003,7 +7156,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 386.08 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 412.75 137.16 0)
@@ -7126,7 +7288,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 438.15 143.51 0)
 			(hide yes)
 			(effects
@@ -7152,7 +7314,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 438.15 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 463.55 137.16 0)
@@ -7275,7 +7446,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 335.28 189.23 0)
 			(hide yes)
 			(effects
@@ -7301,7 +7472,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 335.28 189.23 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 360.68 182.88 0)
@@ -7424,7 +7604,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 499.11 52.07 0)
 			(hide yes)
 			(effects
@@ -7450,7 +7630,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 499.11 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 524.51 45.72 0)
@@ -7573,7 +7762,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 551.18 52.07 0)
 			(hide yes)
 			(effects
@@ -7599,7 +7788,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 551.18 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 576.58 45.72 0)
@@ -7722,7 +7920,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 601.98 52.07 0)
 			(hide yes)
 			(effects
@@ -7748,7 +7946,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 601.98 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 628.65 45.72 0)
@@ -7871,7 +8078,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 499.11 97.79 0)
 			(hide yes)
 			(effects
@@ -7897,7 +8104,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 499.11 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 524.51 91.44 0)
@@ -8020,7 +8236,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 551.18 97.79 0)
 			(hide yes)
 			(effects
@@ -8046,7 +8262,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 551.18 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 576.58 91.44 0)
@@ -8169,7 +8394,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 601.98 97.79 0)
 			(hide yes)
 			(effects
@@ -8195,7 +8420,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 601.98 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 628.65 91.44 0)
@@ -8318,7 +8552,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 499.11 143.51 0)
 			(hide yes)
 			(effects
@@ -8344,7 +8578,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 499.11 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 524.51 137.16 0)
@@ -8467,7 +8710,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 551.18 143.51 0)
 			(hide yes)
 			(effects
@@ -8493,7 +8736,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 551.18 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 576.58 137.16 0)
@@ -8616,7 +8868,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 601.98 143.51 0)
 			(hide yes)
 			(effects
@@ -8642,7 +8894,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 601.98 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 628.65 137.16 0)
@@ -8765,7 +9026,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 499.11 189.23 0)
 			(hide yes)
 			(effects
@@ -8791,7 +9052,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 499.11 189.23 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 524.51 182.88 0)
@@ -8914,7 +9184,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 664.21 52.07 0)
 			(hide yes)
 			(effects
@@ -8940,7 +9210,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 664.21 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 689.61 45.72 0)
@@ -9063,7 +9342,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 715.01 52.07 0)
 			(hide yes)
 			(effects
@@ -9089,7 +9368,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 715.01 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 741.68 45.72 0)
@@ -9212,7 +9500,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 767.08 52.07 0)
 			(hide yes)
 			(effects
@@ -9238,7 +9526,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 767.08 52.07 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 792.48 45.72 0)
@@ -9361,7 +9658,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 664.21 97.79 0)
 			(hide yes)
 			(effects
@@ -9387,7 +9684,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 664.21 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 689.61 91.44 0)
@@ -9510,7 +9816,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 715.01 97.79 0)
 			(hide yes)
 			(effects
@@ -9536,7 +9842,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 715.01 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 741.68 91.44 0)
@@ -9659,7 +9974,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 767.08 97.79 0)
 			(hide yes)
 			(effects
@@ -9685,7 +10000,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 767.08 97.79 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 792.48 91.44 0)
@@ -9808,7 +10132,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 664.21 143.51 0)
 			(hide yes)
 			(effects
@@ -9834,7 +10158,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 664.21 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 689.61 137.16 0)
@@ -9957,7 +10290,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 715.01 143.51 0)
 			(hide yes)
 			(effects
@@ -9983,7 +10316,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 715.01 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 741.68 137.16 0)
@@ -10106,7 +10448,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 767.08 143.51 0)
 			(hide yes)
 			(effects
@@ -10132,7 +10474,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 767.08 143.51 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 792.48 137.16 0)
@@ -10255,7 +10606,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 664.21 189.23 0)
 			(hide yes)
 			(effects
@@ -10281,7 +10632,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 664.21 189.23 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 689.61 182.88 0)
@@ -10404,7 +10764,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 41.91 250.19 0)
 			(hide yes)
 			(effects
@@ -10430,7 +10790,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 41.91 250.19 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 67.31 243.84 0)
@@ -10553,7 +10922,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 92.71 250.19 0)
 			(hide yes)
 			(effects
@@ -10579,7 +10948,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 92.71 250.19 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 119.38 243.84 0)
@@ -10702,7 +11080,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 144.78 250.19 0)
 			(hide yes)
 			(effects
@@ -10728,7 +11106,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 144.78 250.19 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 170.18 243.84 0)
@@ -10851,7 +11238,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 41.91 295.91 0)
 			(hide yes)
 			(effects
@@ -10877,7 +11264,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 41.91 295.91 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 67.31 289.56 0)
@@ -11000,7 +11396,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 92.71 295.91 0)
 			(hide yes)
 			(effects
@@ -11026,7 +11422,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 92.71 295.91 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 119.38 289.56 0)
@@ -11149,7 +11554,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 144.78 295.91 0)
 			(hide yes)
 			(effects
@@ -11175,7 +11580,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 144.78 295.91 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 170.18 289.56 0)
@@ -11298,7 +11712,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 41.91 341.63 0)
 			(hide yes)
 			(effects
@@ -11324,7 +11738,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 41.91 341.63 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 67.31 335.28 0)
@@ -11447,7 +11870,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 92.71 341.63 0)
 			(hide yes)
 			(effects
@@ -11473,7 +11896,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 92.71 341.63 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 119.38 335.28 0)
@@ -11596,7 +12028,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 144.78 341.63 0)
 			(hide yes)
 			(effects
@@ -11622,7 +12054,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 144.78 341.63 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 170.18 335.28 0)
@@ -11745,7 +12186,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 41.91 388.62 0)
 			(hide yes)
 			(effects
@@ -11771,7 +12212,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 41.91 388.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 67.31 382.27 0)
@@ -11894,7 +12344,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 205.74 250.19 0)
 			(hide yes)
 			(effects
@@ -11920,7 +12370,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 205.74 250.19 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 231.14 243.84 0)
@@ -12043,7 +12502,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 257.81 250.19 0)
 			(hide yes)
 			(effects
@@ -12069,7 +12528,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 257.81 250.19 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 283.21 243.84 0)
@@ -12192,7 +12660,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 308.61 250.19 0)
 			(hide yes)
 			(effects
@@ -12218,7 +12686,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 308.61 250.19 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 335.28 243.84 0)
@@ -12341,7 +12818,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 205.74 295.91 0)
 			(hide yes)
 			(effects
@@ -12367,7 +12844,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 205.74 295.91 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 231.14 289.56 0)
@@ -12490,7 +12976,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 257.81 295.91 0)
 			(hide yes)
 			(effects
@@ -12516,7 +13002,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 257.81 295.91 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 283.21 289.56 0)
@@ -12639,7 +13134,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 308.61 295.91 0)
 			(hide yes)
 			(effects
@@ -12665,7 +13160,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 308.61 295.91 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 335.28 289.56 0)
@@ -12788,7 +13292,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 205.74 341.63 0)
 			(hide yes)
 			(effects
@@ -12814,7 +13318,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 205.74 341.63 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 231.14 335.28 0)
@@ -12937,7 +13450,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 257.81 341.63 0)
 			(hide yes)
 			(effects
@@ -12963,7 +13476,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 257.81 341.63 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Device:C")
 		(at 283.21 335.28 0)
@@ -13086,7 +13608,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 308.61 339.09 0)
 			(hide yes)
 			(effects
@@ -13112,7 +13634,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 308.61 339.09 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "pixfrog_lilypad:WS2815B")
 		(at 350.52 339.09 0)
@@ -13164,7 +13695,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C22371536"
+		(property "LCSC" "C5446699"
 			(at 350.52 339.09 0)
 			(hide yes)
 			(effects
@@ -13190,7 +13721,16 @@
 				)
 			)
 		)
-	)
+	
+		(property "FT Rotation Offset" "180"
+			(at 350.52 339.09 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		))
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x06")
 		(at 396.24 245.11 0)
