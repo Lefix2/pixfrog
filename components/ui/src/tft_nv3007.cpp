@@ -248,8 +248,8 @@ bool tft_init(const TftConfig& cfg) {
 
     g_tx_done = xSemaphoreCreateBinary();
     if (!g_tx_done) return false;
-        // spi_master's own rule (esp_cache_get_alignment, private in IDF 5.5): the
-        // L1 line where internal RAM is cached, 4 bytes elsewhere.
+    // spi_master's own rule (esp_cache_get_alignment, private in IDF 5.5): the
+    // L1 line where internal RAM is cached, 4 bytes elsewhere.
 #ifdef CONFIG_CACHE_L1_CACHE_LINE_SIZE
     g_align = CONFIG_CACHE_L1_CACHE_LINE_SIZE;
 #else

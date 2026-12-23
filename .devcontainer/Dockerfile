@@ -3,7 +3,7 @@
 FROM espressif/idf:v5.5
 
 # Tooling for the other CI jobs + repo host tools:
-#  - clang-format 18 (pip, pinned) == what ubuntu-latest installs in the
+#  - clang-format 21 (pip, pinned) == what ubuntu-26.04 installs in the
 #    format-check job; the image's apt only carries an older major.
 #  - build-essential + cmake for the three host test suites.
 #  - libsdl2-dev for tools/emulator.
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libsdl2-dev \
         python3-pip \
     && rm -rf /var/lib/apt/lists/* \
-    && pip3 install --no-cache-dir clang-format==18.1.8
+    && pip3 install --no-cache-dir clang-format==21.1.6
 
 # The image only sources the IDF env via its docker entrypoint, which VS Code
 # bypasses — make every shell an IDF shell.

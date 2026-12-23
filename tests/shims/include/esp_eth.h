@@ -40,22 +40,10 @@ typedef struct {
     uint32_t check_link_period_ms;
 } esp_eth_config_t;
 
-#define ETH_MAC_DEFAULT_CONFIG()                                                                   \
-    eth_mac_config_t {                                                                             \
-        100, 4096, 15, 0                                                                           \
-    }
-#define ETH_ESP32_EMAC_DEFAULT_CONFIG()                                                            \
-    eth_esp32_emac_config_t {                                                                      \
-        { 31, 52 }, 0                                                                              \
-    }
-#define ETH_PHY_DEFAULT_CONFIG()                                                                   \
-    eth_phy_config_t {                                                                             \
-        -1, 100, 4000, 5                                                                           \
-    }
-#define ETH_DEFAULT_CONFIG(emac, ephy)                                                             \
-    esp_eth_config_t {                                                                             \
-        emac, ephy, 2000                                                                           \
-    }
+#define ETH_MAC_DEFAULT_CONFIG() eth_mac_config_t{ 100, 4096, 15, 0 }
+#define ETH_ESP32_EMAC_DEFAULT_CONFIG() eth_esp32_emac_config_t{ { 31, 52 }, 0 }
+#define ETH_PHY_DEFAULT_CONFIG() eth_phy_config_t{ -1, 100, 4000, 5 }
+#define ETH_DEFAULT_CONFIG(emac, ephy) esp_eth_config_t{ emac, ephy, 2000 }
 
 extern const esp_event_base_t ETH_EVENT;
 typedef enum {

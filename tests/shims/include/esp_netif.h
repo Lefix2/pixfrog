@@ -10,10 +10,7 @@ typedef struct esp_netif_obj esp_netif_t;
 typedef struct {
     int unused;
 } esp_netif_config_t;
-#define ESP_NETIF_DEFAULT_ETH()                                                                    \
-    esp_netif_config_t {                                                                           \
-        0                                                                                          \
-    }
+#define ESP_NETIF_DEFAULT_ETH() esp_netif_config_t{ 0 }
 
 typedef struct {
     uint32_t addr;

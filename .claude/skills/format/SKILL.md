@@ -1,6 +1,6 @@
 ---
 name: format
-description: clang-format all C/C++ sources (style from repo .clang-format, must match CI's clang-format 18)
+description: clang-format all C/C++ sources (style from repo .clang-format, must match CI's clang-format 21)
 ---
 
 Format in place:

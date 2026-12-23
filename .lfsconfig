@@ -1,0 +1,5 @@
+# Clones and pulls leave the Fusion archives as pointers: each download counts
+# against the account's monthly LFS bandwidth. To get the real files:
+#   git lfs pull --include="*.f3z" --exclude=""
+[lfs]
+	fetchexclude = *.f3z
