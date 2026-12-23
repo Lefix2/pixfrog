@@ -57,11 +57,12 @@ copy of it per revision — no delta applies to a compressed archive. `*.f3z` is
 therefore tracked with **Git LFS** (see `.gitattributes` at the repo root): the
 commit holds a ~130-byte pointer and the payload lives in LFS storage.
 
-You need `git lfs` installed to get the real file. Without it a clone silently
-yields the pointer text instead, and Fusion will simply report a corrupt
-archive:
+The archive is **not downloaded automatically**: `.lfsconfig` at the repo root
+excludes it, because every clone that fetched it used up ~27 MB of the account's
+monthly LFS bandwidth. A fresh clone therefore holds the pointer text, which
+Fusion reports as a corrupt archive. To get the real file:
 
 ```bash
 git lfs install     # once per machine
-git lfs pull        # if you cloned before installing it
+git lfs pull --include="*.f3z" --exclude=""
 ```
