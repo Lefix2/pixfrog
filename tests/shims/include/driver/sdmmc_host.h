@@ -17,11 +17,5 @@ typedef struct {
 } sdmmc_slot_config_t;
 
 #define SDMMC_FREQ_HIGHSPEED 40000
-#define SDMMC_HOST_DEFAULT()                                                                       \
-    sdmmc_host_t {                                                                                 \
-        20000, 1                                                                                   \
-    }
-#define SDMMC_SLOT_CONFIG_DEFAULT()                                                                \
-    sdmmc_slot_config_t {                                                                          \
-        0, 0, 0, 0, 0, 0, 4, 0                                                                     \
-    }
+#define SDMMC_HOST_DEFAULT() sdmmc_host_t{ 20000, 1 }
+#define SDMMC_SLOT_CONFIG_DEFAULT() sdmmc_slot_config_t{ 0, 0, 0, 0, 0, 0, 4, 0 }
