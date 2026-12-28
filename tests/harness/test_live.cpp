@@ -329,6 +329,16 @@ TEST(a_group_starts_from_what_it_shows) {
     EXPECT_EQ(dmx::fixture_scene(0, 0), kNone);
 }
 
+TEST(colours_picked_for_a_group_replace_the_palette_it_starts_from) {
+    dmx::scene_start(kSceneRed);
+    dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "palette", kPalGreen } }));
+    frame();
+    EXPECT_TRUE(px(0) == kGreen);
+    dmx::live_ride(kCentre, colours({ kBlue }));
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(0, kBar) == kGreen);
+}
+
 TEST(a_group_that_plays_is_recoloured_whole) {
     dmx::scene_start(kSceneTop);
     dmx::group_play(kSceneBlue, 1);  // Centre takes two bars of Top
@@ -962,6 +972,26 @@ TEST(nothing_is_stored_when_there_is_no_room_or_nothing_plays) {
     EXPECT_EQ(dmx::live_store("Full", &why, &wider), -1);
     EXPECT_STREQ(why, "scene list full");
     EXPECT_EQ(config::num_scenes(), config::kMaxScenes);
+}
+
+TEST(a_scene_holds_eight_looks_and_no_more) {
+    static config::GroupsConfig bars;  // a group for each of nine bars
+    bars       = config::GroupsConfig{};
+    bars.count = 9;
+    for (uint8_t g = 0; g < bars.count; ++g) {
+        bars.groups[g].count      = 1;
+        bars.groups[g].members[0] = { static_cast<uint8_t>(g / 5), static_cast<uint8_t>(g % 5) };
+    }
+    config::set_groups(bars);
+    dmx::live_ride(Targets{ 0, 0xFF }, edit({ { "effect", kFxBlue } }));
+    expect_same_when_played("Eight");
+    EXPECT_EQ(config::get_scene(kSceneCount).num_parts, 8);
+    dmx::live_ride(Targets{ 0, 1u << 8 }, edit({ { "effect", kFxBlue } }));
+    const char* why = "";
+    bool wider      = false;
+    EXPECT_EQ(dmx::live_store("Nine", &why, &wider), -1);
+    EXPECT_STREQ(why, "more than 8 looks at once: a scene holds 8 parts");
+    EXPECT_EQ(config::num_scenes(), kSceneCount + 1u);
 }
 
 TEST(live_looks_follow_their_effect_and_their_palette_through_list_edits) {

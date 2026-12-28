@@ -2993,6 +2993,36 @@ static void test_control_across_the_stage() {
     EXPECT_TRUE(is(apply_across_override(levels, o), config::make_across(config::kAcrossRadar)));
 }
 
+// Colours over colours: a list picked whole replaces what is under it, the
+// desk's single ones each stand for one of the list and may make it longer.
+static void test_colours_over_colours() {
+    const auto colour = [](EffectOverride& o, size_t k, int16_t v) {
+        o.color[k][0] = o.color[k][1] = o.color[k][2] = v;
+    };
+    EffectOverride hand, desk;
+    hand.num_colors = 1;
+    colour(hand, 0, 10);
+    colour(desk, 1, 50);  // color 2
+    EffectOverride r = layered(desk, hand);
+    EXPECT_EQ(r.num_colors, 2);
+    EXPECT_EQ(r.color[0][0], 10);
+    EXPECT_EQ(r.color[1][0], 50);
+    colour(desk, 0, 40);
+    r = layered(desk, hand);
+    EXPECT_EQ(r.num_colors, 2);
+    EXPECT_EQ(r.color[0][0], 40);
+
+    EffectOverride under;
+    under.palette   = 3;
+    under.speed     = 77;
+    hand.num_colors = 1;
+    r               = layered(hand, under);
+    EXPECT_EQ(r.palette, -1);
+    EXPECT_EQ(r.num_colors, 1);
+    EXPECT_EQ(r.color[0][0], 10);
+    EXPECT_EQ(r.speed, 77);
+}
+
 static void test_control_evaluate() {
     config::ControlConfig c{};
     c.enabled  = 1;
@@ -3494,6 +3524,7 @@ int main() {
     test_control_group_slots();
     test_control_across_the_stage();
     test_effect_override_applies();
+    test_colours_over_colours();
     test_stage_shapes();
     test_stage_lay_out();
 

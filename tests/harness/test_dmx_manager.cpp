@@ -1425,6 +1425,8 @@ TEST(a_scene_plays_its_parts_on_outputs_and_groups) {
     EXPECT_EQ(dmx::scene_outputs(0), 0x02);
     dmx::PlayInfo plays[4];
     EXPECT_EQ(dmx::active_plays(plays, 4), 2);
+    EXPECT_TRUE(dmx::scene_plays(0));
+    EXPECT_FALSE(dmx::scene_plays(1));
     for (int i = 0; i < 40; ++i) {  // past the crossfade
         shim::advance_us(50'000);
         frame(0);
@@ -1435,9 +1437,11 @@ TEST(a_scene_plays_its_parts_on_outputs_and_groups) {
     dmx::scene_stop_scene(0);
     EXPECT_EQ(dmx::active_plays(plays, 4), 0);
     EXPECT_EQ(dmx::scene_outputs(0), 0);
+    EXPECT_FALSE(dmx::scene_plays(0));
     dmx::scene_start_on(0, 0x0F, 0);
     EXPECT_EQ(dmx::scene_outputs(0), 0x02);
     EXPECT_EQ(dmx::active_plays(plays, 4), 0);
+    EXPECT_TRUE(dmx::scene_plays(0));
     reset_show();
     dmx::scene_stop_on(dmx::kAllOutputs, 0);
 }
@@ -1619,6 +1623,46 @@ TEST(the_control_universe_drives_scenes_and_masters_on_groups) {
     u[0] = 0;                     // selector to 0: Top stops
     ctrl_frame(u, sizeof(u));
     EXPECT_EQ(dmx::fixture_scene(0, 3), -1);
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
+// The desk's pick of an effect crossfades on a group as it does on an output.
+TEST(the_desk_effect_pick_crossfades_on_a_group) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    solid_scene(0, 200, 0, 0);
+    solid_scene(1, 0, 0, 200);
+    auto c     = config::default_control();
+    c.enabled  = 1;
+    c.universe = kCtrlUni;
+    c.address  = 1;
+    c.count    = 3;
+    c.slots[0] = config::control_slot(config::CtlFn::Scene, 0, 0, config::kCtlFlagGroup);  // Top
+    c.slots[1] = config::control_slot(config::CtlFn::Bank, 0, 0, config::kCtlFlagGroup);
+    c.slots[2] = config::control_slot(config::CtlFn::Fade);
+    config::set_control(c);
+    dmx::mark_global_dirty();
+    dmx::handle_pending_remaps();
+    uint8_t u[3] = { 8, 0, 10 };  // scene 1 on Top, its own effect, 1 s fades
+    ctrl_frame(u, sizeof(u));
+    frame(0);
+    shim::advance_ms(1100);  // past the scene's own fade in
+    EXPECT_EQ(frame(0)[4 * 3], 200);
+    u[1] = 16;  // effect 2 of the bank: blue
+    ctrl_frame(u, sizeof(u));
+    for (int i = 0; i < 3; ++i) {  // settling, then the fade starts from red
+        EXPECT_EQ(frame(0)[4 * 3], 200);
+        shim::advance_ms(i < 2 ? 16 : 0);
+    }
+    shim::advance_ms(500);
+    const uint8_t* px = frame(0) + 4 * 3;
+    EXPECT_TRUE(px[0] > 80 && px[0] < 120 && px[2] > 80 && px[2] < 120);
+    shim::advance_ms(600);
+    px = frame(0) + 4 * 3;
+    EXPECT_EQ(px[0], 0);
+    EXPECT_EQ(px[2], 200);
     reset_show();
     dmx::scene_stop_on(dmx::kAllOutputs, 0);
 }

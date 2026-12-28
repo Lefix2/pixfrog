@@ -357,6 +357,7 @@ TEST(fixture_groups_round_trip_and_bad_lists_are_refused) {
     EXPECT_EQ(cJSON_GetArraySize(cfg["groups"]), 2);
     EXPECT_EQ(post("/api/groups", "{\"groups\":[{\"name\":\"X\",\"members\":[[8,0]]}]}").status,
               400);  // output 8 does not exist
+    EXPECT_EQ(post("/api/groups", "{\"groups\":[{\"members\":[]}]}").status, 400);  // no name
     EXPECT_EQ(post("/api/groups", "{\"groups\":{}}").status, 400);
     EXPECT_EQ(post("/api/groups", "{oops").status, 400);
     EXPECT_EQ(config::get_groups().count, 2);  // kept
