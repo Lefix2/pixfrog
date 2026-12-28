@@ -264,7 +264,20 @@ ctrl add bank g0
 ctrl add direction g1
 fx envelope 1 64 128
 ctrl add ph_attack 0f
-ctrl add ph_decay g0""".splitlines()
+ctrl add ph_decay g0
+show master 40
+show tempo 128
+show freeze 1
+show look effect steady 0f
+show look effect 3 g0
+show look palette 12
+show look colors ff0000,0000ff,00ff00 f0
+show look wave ramp_up g15
+show look mode mirror
+show look speed off
+show look clear
+scene store Tonight
+scene part 0 0f steady strip pal=12""".splitlines()
 
 # fuzz_web_api: byte 0 = route index (kRoutes order), byte 1 = wildcard index.
 ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/scene",
@@ -339,6 +352,18 @@ WEB = [
     (R["/api/effect"], 1, '{"phaser":{"wave":"pwm","width":100,"attack":64,"decay":255}}'),
     (R["/api/stage"], 0, '{"stage":[[0,0,"path",0,0,60,0,0],[0,-1,"path",1,0,0,12.5,-3,40,0],'
                          '[2,3,"ring",1,120,34,120,11.25],[7,31,"grid",138,-8,0,8,0,-8,12]]}'),
+    # The live controls: a ride, a scene on groups, a flash held then let go, the
+    # levels and the clock of the box; what plays stored as a scene.
+    (R["/api/show"], 0, '{"outputs":3,"groups":1,"set":{"effect":-1,"palette":4,"speed":200,'
+                        '"wave":"pwm","mode":"mirror","reverse":true},"now":true}'),
+    (R["/api/show"], 0, '{"set":{"colors":["#ff0000","#0000ff"],"generator":4,"param":null}}'),
+    (R["/api/show"], 0, '{"groups":1,"scene":2,"fade_ms":800}'),
+    (R["/api/show"], 0, '{"hold":77,"outputs":255,"set":{"effect":-1,"colors":["#ffffff"]},'
+                        '"strobe_hz":12.5}'),
+    (R["/api/show"], 0, '{"release":77,"scene":null,"clear":true}'),
+    (R["/api/show"], 0, '{"groups":3,"master":55.5,"blackout":true,"strobe_hz":3}'),
+    (R["/api/show"], 0, '{"bpm":128.5,"beat":true,"freeze":"toggle","fade_ms":null}'),
+    (R["/api/scenes/add"], 0, '{"name":"Tonight","from":"live"}'),
 ]
 
 

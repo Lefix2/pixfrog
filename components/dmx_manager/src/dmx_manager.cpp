@@ -15,6 +15,7 @@
 #include "board_logic.h"
 #include "dmx_logic.h"
 #include "led_protocols.h"
+#include "store_logic.h"
 
 namespace pixfrog::dmx {
 
@@ -204,7 +205,10 @@ std::atomic<uint16_t> g_local_master[config::kNumChannels];
 std::atomic<uint16_t> g_local_gmaster[config::kMaxGroups];
 std::atomic<uint32_t> g_local_gblackout{ 0 };
 std::atomic<uint8_t> g_local_gstrobe[config::kMaxGroups]{};
-std::atomic<int32_t> g_local_fade_ms{ -1 };  // -1 = the configured one
+// The crossfade time set by hand, with the configured one it stands in for in
+// the upper half: once that is changed, by whoever, it holds again.
+constexpr uint32_t kNoFadeSet = 0xFFFFFFFF;
+std::atomic<uint32_t> g_local_fade{ kNoFadeSet };
 std::atomic<uint32_t> g_tempo{ kTempoAsStored };
 std::atomic<uint32_t> g_frozen{ 0 };
 std::atomic<uint32_t> g_beat{ 0 };  // a beat falls now: the next frame snaps to it
@@ -808,13 +812,16 @@ uint32_t show_revision() {
 uint32_t scene_fade_ms() {
     const int32_t desk = g_dmx_fade_ms.load(std::memory_order_relaxed);
     if (desk >= 0) return static_cast<uint32_t>(desk);
-    const int32_t live = g_local_fade_ms.load(std::memory_order_relaxed);
-    return live >= 0 ? static_cast<uint32_t>(live) : config::get_global().scene_fade_ms;
+    const uint32_t stored = config::get_global().scene_fade_ms;
+    const uint32_t live   = g_local_fade.load(std::memory_order_relaxed);
+    return live != kNoFadeSet && live >> 16 == stored ? live & 0xFFFF : stored;
 }
 
 void fade_set(int32_t ms) {
     if (ms > config::kMaxSceneFadeMs) ms = config::kMaxSceneFadeMs;
-    g_local_fade_ms.store(ms < 0 ? -1 : ms, std::memory_order_relaxed);
+    const uint32_t stored = config::get_global().scene_fade_ms;
+    g_local_fade.store(ms < 0 ? kNoFadeSet : stored << 16 | static_cast<uint32_t>(ms),
+                       std::memory_order_relaxed);
     note_show_change();
 }
 
@@ -919,9 +926,21 @@ uint8_t scene_outputs(uint8_t index) {
     return mask;
 }
 
+bool scene_plays(uint8_t index) {
+    PlayInfo on[logic::kMaxPlays];
+    const size_t n = active_plays(on, logic::kMaxPlays);
+    for (size_t i = 0; i < n; ++i)
+        if (on[i].scene == static_cast<int8_t>(index)) return true;
+    return scene_outputs(index) != 0;
+}
+
 int active_scene() {
     for (size_t o = 0; o < config::kNumChannels; ++o)
         if (const int sc = scene_on_output(o); sc >= 0) return sc;
+    PlayInfo on[logic::kMaxPlays];
+    const size_t n = active_plays(on, logic::kMaxPlays);
+    for (size_t i = 0; i < n; ++i)
+        if (on[i].scene >= 0) return on[i].scene;
     return -1;
 }
 
@@ -948,6 +967,31 @@ void live_view(LiveView& out) {
     for (size_t g = 0; g < config::kMaxGroups; ++g)
         out.groups[g] = b->groups[g].now;
     out.holds = b->num_holds;
+}
+
+int live_store(const char* name, const char** why, bool* wider) {
+    *why   = nullptr;
+    *wider = false;
+    config::ScopedLock lock;  // the places in the banks stay what they are
+    logic::Stored st;
+    if (OnBoard b; b)
+        *why = logic::store_board(*b, name, st);
+    else
+        *why = "nothing plays";
+    if (*why) return -1;
+    if (config::num_scenes() >= config::kMaxScenes)
+        *why = "scene list full";
+    else if (config::num_effects() + st.num_effects > config::kMaxEffects)
+        *why = "effect bank full";
+    else if (config::num_palettes() + st.num_palettes > config::kMaxPalettes)
+        *why = "palette bank full";
+    if (*why) return -1;
+    for (size_t j = 0; j < st.num_effects; ++j)
+        config::add_effect(st.effects[j]);
+    for (size_t j = 0; j < st.num_palettes; ++j)
+        config::add_palette(st.palettes[j]);
+    *wider = st.wider;
+    return config::add_scene(st.scene);
 }
 
 namespace {
@@ -982,8 +1026,9 @@ void publish_holds(const logic::Board& b) {
 }  // namespace
 
 void hold(const Hold& h) {
+    const uint32_t now = now_ms();
     if (OnBoard b; b) {
-        b->hold(h);
+        b->hold(h, now);
         publish_holds(*b);
     }
     note_show_change();
@@ -1338,7 +1383,7 @@ void render_source(size_t ch, const config::ChannelConfig& cc, const logic::Look
         // only on the channels the scene targets; the others black out.
         logic::Drawn d;
         if (g.failsafe_mode == config::kFailsafeScene &&
-            logic::resolve(g.failsafe_scene, logic::kPlainPart, ch, -1, EffectOverride{}, d)) {
+            logic::resolve(g.failsafe_scene, logic::kSteadyPart, ch, -1, EffectOverride{}, d)) {
             logic::fill_effect_on_channel(buf, kMaxBytesPerChan, cc, bpp, d.effect, d.mode,
                                           place_time(g_out_clock[ch], d.motion, joins, d.effect));
             return;
@@ -1416,6 +1461,10 @@ void frame_begin() {
     {
         OnBoard b;
         tick_clocks();  // with the board locked: nothing on it is of later
+        if (b->drop_stale_holds(static_cast<uint32_t>(g_wall_ms))) {
+            publish_holds(*b);
+            note_show_change();
+        }
         *g_frame = *b;
         b->frame_taken(static_cast<uint32_t>(g_wall_ms));
     }

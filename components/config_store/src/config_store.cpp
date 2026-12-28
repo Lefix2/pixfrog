@@ -335,7 +335,7 @@ bool remap_parts(uint8_t ScenePart::* ref, int base, SceneEdit op, size_t a, siz
             uint8_t& v     = g_bank.scenes[i].parts[k].*ref;
             const int from = v - base;
             const int to   = remap_scene_index(from, op, a, b);
-            if (to < 0 || to == from) continue;
+            if (to < 0 || to == from || v == kSteadyEffect) continue;
             v       = static_cast<uint8_t>(to + base);
             changed = true;
         }
@@ -970,15 +970,15 @@ namespace {
 // the banks in place of its own when there is one at `bank` / `palette`.
 void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t& mode,
                uint8_t* which) {
-    const bool other  = bank == kPlainEffect || (bank >= 0 && bank < g_fx.count);
+    const bool other  = bank == kSteadyEffect || (bank >= 0 && bank < g_fx.count);
     const uint8_t fx  = other ? static_cast<uint8_t>(bank) : p.effect;
-    const int own     = part_palette(p);
+    const int own     = palette == kNoPalette ? -1 : part_palette(p);
     const int colour  = palette >= 0 && palette < g_palettes.count ? palette : own;
     const bool tinted = colour >= 0 && colour < g_palettes.count;
     effect            = fx < g_fx.count ? g_fx.effects[fx] : Effect{};
-    if (fx == kPlainEffect) {
+    if (fx == kSteadyEffect) {
         std::memset(effect.colors, 255, sizeof(effect.colors));
-        effect.num_colors = tinted ? kSceneColorsMax : 1;
+        effect.num_colors = tinted || palette == kNoPalette ? kSceneColorsMax : 1;
     }
     if (tinted) apply_palette(effect, g_palettes.palettes[colour]);
     mode = p.fixture_mode;

@@ -32,15 +32,55 @@ uint8_t build_main(ListItem* items, OnClick* fns) {
 }
 
 // ── SHOW NODE ───────────────────────────────────────────────────────────────
-// Running the show: the grand master, blackout and strobe (runtime, all
-// outputs), the scene crossfade time, what plays — scenes, FSEQ files — and
-// what the strips do when the live input drops.
+// Running the show: what plays — a scene, and over it an effect, colours and a
+// tempo of the moment —, the grand master, blackout and strobe, the scene
+// crossfade time, FSEQ files, and what the strips do when the live input drops.
+
+namespace {
+// What the live controls ask for, anywhere: a browser may ride one bar alone.
+struct Riding {
+    int32_t effect  = kPickScene;
+    int32_t palette = 0;
+    bool own_colors = false;  // picked by hand, in no palette
+};
+Riding riding() {
+    static dmx::LiveView v;  // 1.4 kB, and one UI task
+    dmx::live_view(v);
+    Riding r;
+    const auto look = [&](const dmx::EffectOverride& o) {
+        if (r.effect == kPickScene && o.bank >= 0) r.effect = effect_pick(o.bank);
+        if (r.palette || r.own_colors) return;
+        r.palette    = o.palette + 1;
+        r.own_colors = o.num_colors > 0;
+    };
+    for (const auto& o : v.outputs)
+        look(o);
+    for (const auto& g : v.groups)
+        look(g);
+    return r;
+}
+}  // namespace
 
 uint8_t build_show(ListItem* items, OnClick* fns) {
+    static char vscene[10], veffect[10], vcolors[10], vtempo[8];
     static char vmaster[8], vbo[8], vstrobe[8], vfade[8], vfsm[8], vfst[8];
-    const auto& g = config::get_global();
+    const auto& g   = config::get_global();
+    const Riding on = riding();
+    if (const int sc = dmx::active_scene(); sc >= 0)
+        truncate(vscene, sizeof(vscene), config::get_scene(static_cast<size_t>(sc)).name);
+    else
+        vscene[0] = '\0';
+    if (on.effect == kPickScene)
+        std::snprintf(veffect, sizeof(veffect), "-");
+    else
+        effect_label(on.effect, veffect, sizeof(veffect));
+    if (on.palette)
+        palette_label(on.palette, vcolors, sizeof(vcolors));
+    else
+        std::snprintf(vcolors, sizeof(vcolors), "%s", on.own_colors ? "Custom" : "-");
+    std::snprintf(vtempo, sizeof(vtempo), "%uBPM", (dmx::tempo() + 5u) / 10u);
     std::snprintf(vmaster, sizeof(vmaster), "%u%%",
-                  (static_cast<unsigned>(dmx::master_local(0)) * 100u + 32767u) / 65535u);
+                  (static_cast<unsigned>(dmx::grand_master()) * 100u + 32767u) / 65535u);
     std::snprintf(vbo, sizeof(vbo), "%s", dmx::blackout_local() ? "ON" : "OFF");
     const uint8_t hz10 = dmx::strobe_local(0);
     if (hz10)
@@ -52,11 +92,28 @@ uint8_t build_show(ListItem* items, OnClick* fns) {
     std::snprintf(vfsm, sizeof(vfsm), "%s", failsafe_name(g.failsafe_mode));
     std::snprintf(vfst, sizeof(vfst), "%us", g.failsafe_timeout_s);
     uint8_t n = 0;
-    items[n]  = { "Master", vmaster };
+    items[n]  = { "Scenes", vscene };
+    fns[n++]  = [](uint8_t) { go(NodeId::Scenes); };
+    items[n]  = { "Effect", veffect };
     fns[n++]  = [](uint8_t) {
+        enter_edit(Field::ShowEffect, ValueKind::Effect, riding().effect, kPickScene,
+                    static_cast<int32_t>(config::num_effects()) - 1, 1, "Effect", Screen::Menu);
+    };
+    items[n] = { "Colours", vcolors };
+    fns[n++] = [](uint8_t) {
+        enter_edit(Field::ShowPalette, ValueKind::Palette, riding().palette, 0,
+                   static_cast<int32_t>(config::num_palettes()), 1, "Colours", Screen::Menu);
+    };
+    items[n] = { "Tempo", vtempo };
+    fns[n++] = [](uint8_t) {
+        enter_edit(Field::ShowTempo, ValueKind::Int, (dmx::tempo() + 5) / 10, 0,
+                   dmx::kTempoMax / 10, 1, "Tempo", Screen::Menu);
+    };
+    items[n] = { "Master", vmaster };
+    fns[n++] = [](uint8_t) {
         enter_edit(Field::ShowMaster, ValueKind::Int,
-                    (static_cast<int32_t>(dmx::master_local(0)) * 100 + 32767) / 65535, 0, 100, 5,
-                    "Master", Screen::Menu);
+                   (static_cast<int32_t>(dmx::grand_master()) * 100 + 32767) / 65535, 0, 100, 5,
+                   "Master", Screen::Menu);
     };
     items[n] = { "Blackout", vbo };
     fns[n++] = [](uint8_t) { dmx::blackout_toggle(); };  // instant, like the desk button
@@ -70,8 +127,6 @@ uint8_t build_show(ListItem* items, OnClick* fns) {
         enter_edit(Field::ShowFade, ValueKind::Tenths, config::get_global().scene_fade_ms / 100, 0,
                    config::kMaxSceneFadeMs / 100, 1, "Fade", Screen::Menu);
     };
-    items[n] = { "Scenes", "" };
-    fns[n++] = [](uint8_t) { go(NodeId::Scenes); };
     items[n] = { "FSEQ", "" };
     fns[n++] = [](uint8_t) {
         // Refresh the SD listing as we open the file browser.
@@ -353,15 +408,15 @@ uint8_t build_testpattern(ListItem* items, OnClick* fns) {
 
 // ── SCENES NODE ──────────────────────────────────────────────────────────────
 // Play/stop only: one click starts a scene (they are edited under "Edit
-// scenes"). Every playing scene is starred: several play at once when their
-// output masks differ (a scene claims only its own outputs).
+// scenes"). Every playing scene is starred: several play at once when they are
+// on different outputs or groups (a scene claims only its own).
 
 uint8_t build_scenes(ListItem* items, OnClick* fns) {
     static char marked[config::kMaxScenes][kOledCols + 1];
     const auto count = static_cast<uint8_t>(config::num_scenes());
     for (uint8_t i = 0; i < count; ++i) {
         const auto& sc = config::get_scene(i);
-        if (dmx::scene_outputs(i)) {
+        if (dmx::scene_plays(i)) {
             std::snprintf(marked[i], sizeof(marked[i]), "%s *", sc.name);
             items[i] = { marked[i], "" };
         } else {
@@ -1214,7 +1269,7 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
             group_label(g + 1, plabel[k], sizeof(plabel[k]));
         else
             format_mask(sc.parts[k].mask, plabel[k], sizeof(plabel[k]));
-        effect_label(sc.parts[k].effect, pvalue[k], sizeof(pvalue[k]));
+        effect_label(effect_pick(sc.parts[k].effect), pvalue[k], sizeof(pvalue[k]));
         items[n] = { plabel[k], pvalue[k] };
         fns[n++] = [](uint8_t row) { open_part(static_cast<uint8_t>(row - kFirstPartRow)); };
     }
@@ -1266,7 +1321,7 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
     static char vgroup[10], vmask[10], veffect[10], vpalette[10];
     group_label(config::part_group(p) + 1, vgroup, sizeof(vgroup));
     format_mask(p.mask, vmask, sizeof(vmask));
-    effect_label(p.effect, veffect, sizeof(veffect));
+    effect_label(effect_pick(p.effect), veffect, sizeof(veffect));
     palette_label(p.palette, vpalette, sizeof(vpalette));
     items[n] = { "Plays on", vgroup };
     fns[n++] = [](uint8_t) {
@@ -1286,15 +1341,14 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
             go(NodeId::PartOutputs);
         };
     }
-    if (config::num_effects() > 0) {
-        items[n] = { "Effect", veffect };
-        fns[n++] = [](uint8_t) {
-            const int32_t hi = static_cast<int32_t>(config::num_effects()) - 1;
-            int32_t cur      = config::get_scene(g_scene_index).parts[g_part_index].effect;
-            if (cur > hi) cur = 0;
-            enter_edit(Field::PartEffect, ValueKind::Effect, cur, 0, hi, 1, "Effect", Screen::Menu);
-        };
-    }
+    items[n] = { "Effect", veffect };
+    fns[n++] = [](uint8_t) {
+        const int32_t hi  = static_cast<int32_t>(config::num_effects()) - 1;
+        const int32_t cur = effect_pick(
+            config::get_scene(g_scene_index).parts[g_part_index].effect);
+        enter_edit(Field::PartEffect, ValueKind::Effect, cur > hi ? hi : cur, kPickSteady, hi, 1,
+                   "Effect", Screen::Menu);
+    };
     items[n] = { "Colours", vpalette };
     fns[n++] = [](uint8_t) {
         const int32_t hi = static_cast<int32_t>(config::num_palettes());

@@ -2213,6 +2213,7 @@ inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
     take(e.block, o.block);
     take(e.groups, o.groups);
     take(e.wings, o.wings);
+    const uint8_t takes = config::effect_num_colors(e);
     for (size_t k = 0; k < config::kSceneColorsMax; ++k) {
         const int16_t* c = o.color[k];
         if (c[0] < 0 && c[1] < 0 && c[2] < 0) continue;
@@ -2220,6 +2221,9 @@ inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
             e.colors[k][j] = static_cast<uint8_t>(c[j] < 0 ? 0 : c[j]);
         if (k + 1 > config::effect_num_colors(e)) e.num_colors = static_cast<uint8_t>(k + 1);
     }
+    // A palette, as config::apply_palette: it gives no more than the look takes.
+    if (o.num_colors > 0)
+        e.num_colors = o.num_colors < takes ? static_cast<uint8_t>(o.num_colors) : takes;
 }
 
 // An Attack / Decay channel: 0 is "the effect's own" (the caller's), 1 hard

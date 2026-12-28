@@ -1367,8 +1367,15 @@ int main(int argc, char** argv) {
 
 TEST(show_endpoint_sets_master_blackout_strobe) {
     Json r(post("/api/show", "{\"master\":50}").body);
-    EXPECT_EQ(dmx::master_local(0), 32768);
+    EXPECT_EQ(dmx::grand_master(), 32768);  // over everything, the outputs' levels alone
+    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
+    EXPECT_TRUE(r["grand"]->valuedouble == 50.0);
     EXPECT_TRUE(cJSON_GetArrayItem(r["master"], 0)->valuedouble == 50.0);
+    EXPECT_TRUE(cJSON_GetArrayItem(r["master_local"], 0)->valuedouble == 100.0);
+    Json one(post("/api/show", "{\"outputs\":2,\"master\":50}").body);
+    EXPECT_EQ(dmx::master_local(1), 32768);
+    EXPECT_TRUE(cJSON_GetArrayItem(one["master"], 1)->valuedouble == 25.0);
+    EXPECT_TRUE(cJSON_GetArrayItem(one["master_local"], 1)->valuedouble == 50.0);
     EXPECT_STREQ(r["control"]->valuestring, "off");
     EXPECT_EQ(post("/api/show", "{\"outputs\":3,\"blackout\":true}").status, 200);
     EXPECT_EQ(dmx::blackout_local(), 0x03);
@@ -1376,6 +1383,7 @@ TEST(show_endpoint_sets_master_blackout_strobe) {
     EXPECT_EQ(dmx::blackout_local(), 0xFF);
     EXPECT_EQ(post("/api/show", "{\"blackout\":false,\"strobe_hz\":12,\"master\":100}").status,
               200);
+    EXPECT_EQ(post("/api/show", "{\"outputs\":2,\"master\":100}").status, 200);
     EXPECT_EQ(dmx::blackout_local(), 0);
     EXPECT_EQ(dmx::strobe_local(5), 120);
     EXPECT_EQ(post("/api/show", "{\"master\":101}").status, 400);
@@ -1387,6 +1395,200 @@ TEST(show_endpoint_sets_master_blackout_strobe) {
     EXPECT_TRUE(cJSON_IsObject(st["show"]));
     EXPECT_EQ(cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(st["show"], "scenes")), 8);
     post("/api/show", "{\"strobe_hz\":0}");
+}
+
+// What the live controls ride, as the status tells it: places alike together.
+const cJSON* ride(const Json& show, size_t i) {
+    return cJSON_GetArrayItem(show["live"], static_cast<int>(i));
+}
+const cJSON* ridden(const Json& show, size_t i, const char* field) {
+    return cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(ride(show, i), "set"),
+                                            field);
+}
+double at(const Json& show, const char* list, int i) {
+    return cJSON_GetArrayItem(show[list], i)->valuedouble;
+}
+
+TEST(live_controls_ride_the_looks) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"Top\",\"members\":[[0,0]]}]}");
+    Json r(post("/api/show", "{\"outputs\":3,\"groups\":1,\"set\":{\"palette\":2,\"speed\":200,"
+                             "\"effect\":1,\"wave\":\"sin\",\"reverse\":true,\"mode\":\"chain\"}}")
+               .body);
+    EXPECT_EQ(cJSON_GetArraySize(r["live"]), 1);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(r, 0), "outputs")->valuedouble == 3);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(r, 0), "groups")->valuedouble == 1);
+    EXPECT_TRUE(ridden(r, 0, "palette")->valuedouble == 2);
+    EXPECT_TRUE(ridden(r, 0, "effect")->valuedouble == 1);
+    EXPECT_STREQ(ridden(r, 0, "wave")->valuestring, "sin");
+    EXPECT_STREQ(ridden(r, 0, "mode")->valuestring, "chain");
+    EXPECT_TRUE(cJSON_IsTrue(ridden(r, 0, "reverse")));
+    EXPECT_TRUE(ridden(r, 0, "param") == nullptr);
+    // They show it: a look of the live controls', not a scene.
+    EXPECT_TRUE(at(r, "scenes", 0) == dmx::kLiveLook);
+    EXPECT_TRUE(at(r, "scenes", 2) == -1);
+    EXPECT_EQ(cJSON_GetArraySize(r["plays"]), 1);
+
+    // One output apart, in two colours picked by hand; the palette goes.
+    Json two(post("/api/show", "{\"outputs\":2,\"now\":true,"
+                               "\"set\":{\"colors\":[\"#ff0000\",\"#0000ff\"],\"speed\":0}}")
+                 .body);
+    EXPECT_EQ(cJSON_GetArraySize(two["live"]), 2);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(two, 0), "outputs")->valuedouble == 1);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(two, 1), "outputs")->valuedouble == 2);
+    EXPECT_TRUE(ridden(two, 1, "palette") == nullptr);
+    EXPECT_TRUE(ridden(two, 1, "speed") == nullptr);  // 0 = as stored
+    EXPECT_EQ(cJSON_GetArraySize(ridden(two, 1, "colors")), 2);
+    EXPECT_STREQ(cJSON_GetArrayItem(ridden(two, 1, "colors"), 1)->valuestring, "#0000ff");
+
+    // Given back, one field or all of them.
+    Json back(post("/api/show", "{\"outputs\":2,\"set\":{\"effect\":-1,\"wave\":null}}").body);
+    EXPECT_TRUE(ridden(back, 1, "effect")->valuedouble == -1);  // the colours alone
+    EXPECT_TRUE(ridden(back, 1, "wave") == nullptr);
+    Json none(post("/api/show", "{\"clear\":true}").body);
+    EXPECT_EQ(cJSON_GetArraySize(none["live"]), 0);
+    EXPECT_TRUE(at(none, "scenes", 0) == -1);
+    EXPECT_EQ(cJSON_GetArraySize(none["plays"]), 0);
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+TEST(live_controls_play_scenes_and_hold_them) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"Top\",\"members\":[[0,0]]}]}");
+    Json r(post("/api/show", "{\"scene\":0,\"outputs\":2,\"groups\":1}").body);
+    EXPECT_TRUE(at(r, "scenes", 0) == -1);
+    EXPECT_TRUE(at(r, "scenes", 1) == 0);
+    EXPECT_TRUE(cJSON_GetArrayItem(cJSON_GetArrayItem(r["plays"], 0), 1)->valuedouble == 0);
+    Json stop(post("/api/show", "{\"scene\":null,\"outputs\":2}").body);
+    EXPECT_TRUE(at(stop, "scenes", 1) == -1);
+    EXPECT_EQ(cJSON_GetArraySize(stop["plays"]), 1);  // the group plays on
+    post("/api/show", "{\"scene\":null}");
+    EXPECT_EQ(dmx::active_plays(nullptr, 0), 0u);
+
+    // Held: over the show, and no trace of it.
+    EXPECT_EQ(
+        post("/api/show", "{\"hold\":7,\"outputs\":4,\"blackout\":true,\"strobe_hz\":10}").status,
+        200);
+    EXPECT_EQ(dmx::blackout_effective(), 0x04);
+    EXPECT_EQ(dmx::blackout_local(), 0);
+    EXPECT_EQ(dmx::strobe_effective(2), 100);
+    static dmx::LiveView v;
+    dmx::live_view(v);
+    EXPECT_EQ(v.holds, 1);
+    EXPECT_EQ(post("/api/show", "{\"release\":7}").status, 200);
+    EXPECT_EQ(dmx::blackout_effective(), 0);
+    EXPECT_EQ(post("/api/show", "{\"hold\":8,\"scene\":0}").status, 200);
+    EXPECT_EQ(dmx::scene_on_output(0), -1);  // it is not what plays
+    post("/api/show", "{\"release\":8}");
+    dmx::live_view(v);
+    EXPECT_EQ(v.holds, 0);
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+TEST(live_controls_of_groups_and_of_the_box) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"A\",\"members\":[[0,0]]},"
+                        "{\"name\":\"B\",\"members\":[[1,0]]}]}");
+    Json r(post("/api/show", "{\"groups\":2,\"master\":40,\"strobe_hz\":5,\"blackout\":\"toggle\"}")
+               .body);
+    EXPECT_EQ(cJSON_GetArraySize(r["group_master"]), 2);
+    EXPECT_TRUE(at(r, "group_master", 0) == 100.0 && at(r, "group_master", 1) == 40.0);
+    EXPECT_TRUE(at(r, "group_strobe_hz", 1) == 5.0);
+    EXPECT_TRUE(r["group_blackout"]->valuedouble == 2);
+    EXPECT_TRUE(r["blackout"]->valuedouble == 0 && r["grand"]->valuedouble == 100.0);
+    // Half of them dark: a toggle darkens the rest first.
+    post("/api/show", "{\"outputs\":1,\"groups\":3,\"blackout\":\"toggle\"}");
+    EXPECT_EQ(dmx::group_blackout_local(), 3u);
+    EXPECT_EQ(dmx::blackout_local(), 1);
+    post("/api/show", "{\"outputs\":1,\"groups\":3,\"blackout\":\"toggle\"}");
+    EXPECT_EQ(dmx::group_blackout_local(), 0u);
+    EXPECT_EQ(dmx::blackout_local(), 0);
+
+    Json t(post("/api/show", "{\"bpm\":128.5,\"beat\":true,\"freeze\":\"toggle\",\"fade_ms\":250}")
+               .body);
+    EXPECT_TRUE(t["bpm"]->valuedouble == 128.5);
+    EXPECT_TRUE(cJSON_IsTrue(t["freeze"]));
+    EXPECT_TRUE(t["fade_ms"]->valuedouble == 250);
+    Json back(post("/api/show", "{\"bpm\":120,\"freeze\":false,\"fade_ms\":null}").body);
+    EXPECT_TRUE(cJSON_IsFalse(back["freeze"]));
+    EXPECT_TRUE(back["fade_ms"]->valuedouble == config::get_global().scene_fade_ms);
+    post("/api/show", "{\"groups\":3,\"master\":100,\"strobe_hz\":0}");
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+TEST(a_refused_live_command_changes_nothing) {
+    const uint32_t before = dmx::show_revision();
+    for (const char* body : { "[]",
+                              "3",
+                              "{\"set\":3}",
+                              "{\"set\":{\"laser\":1}}",
+                              "{\"set\":{\"palette\":99}}",
+                              "{\"set\":{\"effect\":-2}}",
+                              "{\"set\":{\"wave\":\"flat\"}}",
+                              "{\"set\":{\"wave\":2}}",
+                              "{\"set\":{\"param\":256}}",
+                              "{\"set\":{\"reverse\":2}}",
+                              "{\"set\":{\"colors\":[]}}",
+                              "{\"set\":{\"colors\":[\"red\"]}}",
+                              "{\"outputs\":0,\"groups\":0,\"set\":{}}",
+                              "{\"outputs\":256}",
+                              "{\"groups\":65536}",
+                              "{\"scene\":99}",
+                              "{\"scene\":\"Red\"}",
+                              "{\"hold\":-1}",
+                              "{\"release\":70000}",
+                              "{\"bpm\":481}",
+                              "{\"freeze\":1}",
+                              "{\"fade_ms\":99999}",
+                              "{\"master\":10,\"strobe_hz\":\"fast\"}" })
+        EXPECT_EQ(post("/api/show", body).status, 400);
+    EXPECT_EQ(dmx::show_revision(), before);
+    EXPECT_EQ(post("/api/show", "{\"groups\":32768,\"set\":{\"palette\":0}}").status,
+              200);  // no such group
+    EXPECT_EQ(dmx::active_plays(nullptr, 0), 0u);
+    post("/api/show", "{\"clear\":true}");
+}
+
+TEST(what_plays_live_becomes_a_scene) {
+    const size_t scenes = config::num_scenes();
+    EXPECT_EQ(post("/api/scenes/add", "{\"name\":\"Dark\",\"from\":\"live\"}").status, 409);
+    post("/api/show", "{\"outputs\":5,\"set\":{\"palette\":1}}");
+    Json r(post("/api/scenes/add", "{\"name\":\"Mine\",\"from\":\"live\"}").body);
+    EXPECT_EQ(static_cast<size_t>(r["index"]->valuedouble), scenes);
+    EXPECT_TRUE(cJSON_IsFalse(r["wider"]));
+    Json cfg(get("/api/config").body);
+    const cJSON* sc   = cJSON_GetArrayItem(cfg["scenes"], static_cast<int>(scenes));
+    const cJSON* part = cJSON_GetArrayItem(cJSON_GetObjectItem(sc, "parts"), 0);
+    EXPECT_STREQ(cJSON_GetObjectItem(sc, "name")->valuestring, "Mine");
+    EXPECT_TRUE(cJSON_GetObjectItem(part, "mask")->valuedouble == 5);
+    EXPECT_TRUE(cJSON_GetObjectItem(part, "effect")->valuedouble == -1);  // the colours alone
+    EXPECT_TRUE(cJSON_GetObjectItem(part, "palette")->valuedouble == 1);
+    // And such a part goes back in as it came out.
+    const std::string at = "/api/scene/" + std::to_string(scenes);
+    EXPECT_EQ(post(at, "{\"parts\":[{\"mask\":1,\"effect\":-1,\"palette\":0}]}").status, 200);
+    EXPECT_EQ(config::get_scene(scenes).parts[0].effect, config::kSteadyEffect);
+    EXPECT_EQ(post(at, "{\"parts\":[{\"mask\":1,\"palette\":0}]}").status, 400);
+    post(at + "/delete");
+    post("/api/show", "{\"clear\":true}");
+}
+
+// Every page sees a fader move, five times a second at most.
+TEST(a_change_of_the_show_is_pushed_at_once) {
+    static int fd, tick;
+    static std::vector<int> pushed;  // the ticks a status came at
+    fd   = shim::ws_open("/api/ws");
+    tick = 0;
+    pushed.clear();
+    shim::run_task_for(
+        "web_push", 60,
+        [] {
+            if (frames_of(fd, '{') > pushed.size()) pushed.push_back(tick);
+            ++tick;
+            if (tick >= 8 && tick < 20) dmx::grand_set(static_cast<uint16_t>(40000 + tick));
+        },
+        true);
+    // The first change, two in the course of the move, where it ended; then the
+    // second that passes without any.
+    EXPECT_TRUE((pushed == std::vector<int>{ 8, 13, 18, 23, 48 }));
+    dmx::grand_set(dmx::kMasterFull);
+    shim::ws_close(fd);
 }
 
 // A control slot can aim at a fixture group; the fixture profile names it.

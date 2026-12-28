@@ -9,29 +9,18 @@ and its removal.
 
     tools/emulator/scenario_fixtures_scenes.py [build/pixfrog_emu]
 """
-import json
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from crawl import Emu, goto  # noqa: E402
+from crawl import Emu, dump, goto  # noqa: E402
 from scenario_editors import click_until_leaves, expect  # noqa: E402
 
 CH1 = [0, 1, 0]  # main menu → Rig → output 1: Proto, Pixels, Dead px, Fixtures, …
 CH_FIXTURES = 3
 PATCH1 = [0, 3, 0, 0]  # main menu → DMX → Patch → output 1: Pixel map, Layout, Uni, DMX, Fixtures
 SCENES = [0, 2, 0]  # main menu → Looks → Scenes (to edit)
-
-
-def dump(emu, what):
-    emu.cmd("dump " + what)
-    while True:
-        line = emu.p.stdout.readline()
-        if not line:
-            raise RuntimeError("emulator exited")
-        if line.startswith("{"):
-            return json.loads(line)
 
 
 def edit_to(emu, path, lo, hi, target):
@@ -257,9 +246,15 @@ def scenes(emu):
     expect(d["count"] == 9 and d["parts"] == [[255, 0, 0, 0, -1, -1]], f"a new scene ({d})")
     goto(emu, SCENES + [8, 5])
     expect(dump(emu, "scene 0")["count"] == 8, "the new scene is deleted")
-    # Scene 8 plays an effect that left the bank: its editor offers the first.
+    # Scene 8 plays an effect that left the bank: its editor offers the last. Down
+    # past the first one, the colours alone.
     pick(emu, SCENES + [7, 1, 2], 0)
-    expect(dump(emu, "scene 7")["parts"][0][1] == 0, "a missing effect becomes the first")
+    fx = dump(emu, "scene 7")["parts"][0][1]
+    expect(1 < fx < 31, f"a missing effect becomes the last ({fx})")
+    pick(emu, SCENES + [7, 1, 2], -20)
+    expect(dump(emu, "scene 7")["parts"][0][1] == -1, "a steady part")
+    pick(emu, SCENES + [7, 1, 2], 1)
+    expect(dump(emu, "scene 7")["parts"][0][1] == 0, "and the first effect after it")
     # The last palette and the last group have no name: the pickers number
     # them. On a group, the Colours row is the third.
     pick(emu, SCENES + [7, 1, 0], 3)

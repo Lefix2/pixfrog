@@ -241,10 +241,19 @@ uint16_t strip_end(const config::ChannelConfig& cc);
 // Short names of the DMX layouts and the fixture modes (value column).
 const char* packing_label(uint8_t packing);
 const char* fix_mode_label(uint8_t mode);
-// The effect's name ("Effect 3" when it has none, "?" past the bank), the
-// group picker's ("Outputs" for 0, else group v-1's name) and the palette
-// picker's ("Effect's" for 0: the effect's own colours).
-void effect_label(size_t index, char* out, size_t cap);
+// The effect picker's ("Steady" for kPickSteady, else the bank's name, "Effect 3"
+// when it has none, "?" past the bank), the group picker's ("Outputs" for 0,
+// else group v-1's name) and the palette picker's ("Effect's" for 0: the
+// effect's own colours).
+constexpr int32_t kPickSteady = -1;  // config::kSteadyEffect
+constexpr int32_t kPickScene  = -2;  // live: whatever the scene says
+inline int32_t effect_pick(int index) {
+    return index == config::kSteadyEffect ? kPickSteady : index;
+}
+inline int16_t effect_of_pick(int32_t v) {
+    return static_cast<int16_t>(v == kPickSteady ? config::kSteadyEffect : v);
+}
+void effect_label(int32_t v, char* out, size_t cap);
 void group_label(int32_t v, char* out, size_t cap);
 void palette_label(int32_t v, char* out, size_t cap);
 
@@ -304,6 +313,9 @@ enum class Field : uint8_t {
     ShowMaster,
     ShowStrobe,
     ShowFade,
+    ShowEffect,   // the live controls', over all that plays
+    ShowPalette,  // 0 = the scene's colours, p + 1 = a palette
+    ShowTempo,
     CtlEnabled,
     CtlUniverse,
     CtlAddress,
@@ -562,6 +574,8 @@ void enter_edit(Field field, ValueKind kind, int32_t cur, int32_t mn, int32_t mx
                 const char* label, Screen return_screen, uint8_t channel = 0xFF);
 void render_edit_value();
 void dispatch_edit_value(Event e);
+void cancel_edit();        // leaves the value editor without the click: all as it was
+void end_edit_previews();  // what the strips and the screen showed of the pending value
 void enter_edit_string(StringField field, const char* source, uint8_t max_len, const char* label,
                        Screen return_screen);
 void render_edit_string();

@@ -36,7 +36,7 @@ GOLDEN = {
     "channel1_dead_px": [0, 1, 0, 2],
     "channel1_fixtures": [0, 1, 0, 3],
     "channel1_fixture2": [0, 1, 0, 3, 1],
-    "scenes_menu": [0, 0, 4],
+    "scenes_menu": [0, 0, 0],
     "scene_edit": [0, 2, 0, 1],
     "scene_part": [0, 2, 0, 1, 1],
     "dmx_menu": [0, 3],
@@ -102,6 +102,17 @@ class Emu:
         self.cmd("quit")
         self.p.stdin.close()
         self.p.wait(timeout=10)
+
+
+def dump(emu, what):
+    """The JSON line of one of the emulator's `dump` commands."""
+    emu.cmd("dump " + what)
+    while True:
+        line = emu.p.stdout.readline()
+        if not line:
+            raise RuntimeError("emulator exited")
+        if line.startswith("{"):
+            return json.loads(line)
 
 
 def home(emu):

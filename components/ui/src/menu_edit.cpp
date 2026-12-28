@@ -324,6 +324,14 @@ void render_edit_value() {
 #endif
 }
 
+namespace {
+// What a pick of the live effect or colours asks for.
+dmx::OverrideEdit live_pick(Field f, int32_t v) {
+    if (f == Field::ShowPalette) return dmx::edit_of(&dmx::EffectOverride::palette, v - 1);
+    return dmx::edit_of(&dmx::EffectOverride::bank, v == kPickScene ? -1 : effect_of_pick(v));
+}
+}  // namespace
+
 void commit_edit() {
     const int32_t v = s.edit.current;
     switch (s.edit.field) {
@@ -373,8 +381,12 @@ void commit_edit() {
         // auto_patch_universes persists each channel and marks it dirty itself.
         dmx::auto_patch_universes(static_cast<uint16_t>(v));
         break;
-    case Field::ShowMaster:
-        dmx::master_set(dmx::kAllOutputs, static_cast<uint16_t>(v * 65535 / 100));
+    case Field::ShowMaster: dmx::grand_set(static_cast<uint16_t>(v * 65535 / 100)); break;
+    case Field::ShowTempo: dmx::tempo_set(static_cast<uint16_t>(v * 10)); break;
+    case Field::ShowEffect:
+    case Field::ShowPalette:
+        // As it was: each place keeps its own.
+        if (v != s.edit.original) dmx::live_ride(dmx::Targets{}, live_pick(s.edit.field, v), 0);
         break;
     case Field::ShowStrobe: dmx::strobe_set(dmx::kAllOutputs, static_cast<uint8_t>(v * 10)); break;
     case Field::ShowFade: {
@@ -661,7 +673,7 @@ void commit_edit() {
             p.mask = group >= 0 ? 0
                                 : static_cast<uint8_t>(p.mask ? p.mask : ~config::scene_mask(sc));
             break;
-        case Field::PartEffect: p.effect = static_cast<uint8_t>(v); break;
+        case Field::PartEffect: p.effect = static_cast<uint8_t>(effect_of_pick(v)); break;
         case Field::PartPalette: p.palette = static_cast<uint8_t>(v); break;
         case Field::PartMode: mode = static_cast<uint8_t>(v); break;
         default: rev = v != 0; break;
@@ -675,6 +687,48 @@ void commit_edit() {
 
     default: break;
     }
+}
+
+namespace {
+// The strips follow the knob: a level at once, a look held over the show until
+// the click keeps it.
+void follow_edit() {
+    switch (s.edit.field) {
+    case Field::ShowMaster:
+    case Field::ShowStrobe:
+    case Field::ShowTempo: commit_edit(); break;
+    case Field::ShowEffect:
+    case Field::ShowPalette: {
+        dmx::Hold h;
+        h.id    = dmx::kHoldBox;
+        h.edit  = live_pick(s.edit.field, s.edit.current);
+        h.stays = true;
+        dmx::hold(h);
+        break;
+    }
+    default: break;
+    }
+}
+
+}  // namespace
+
+void cancel_edit() {
+    const bool level = s.edit.field == Field::ShowMaster || s.edit.field == Field::ShowStrobe ||
+                       s.edit.field == Field::ShowTempo;
+    if (level && s.edit.current != s.edit.original) {
+        s.edit.current = s.edit.original;
+        commit_edit();
+    }
+    end_edit_previews();
+}
+
+void end_edit_previews() {
+    dmx::clear_pixel_preview();
+    if (s.edit.field == Field::ShowEffect || s.edit.field == Field::ShowPalette)
+        dmx::hold_release(dmx::kHoldBox);
+#ifdef CONFIG_PIXFROG_DISPLAY_TFT
+    backlight_preview_end();  // hands over to the stored level
+#endif
 }
 
 void dispatch_edit_value(Event e) {
@@ -712,14 +766,12 @@ void dispatch_edit_value(Event e) {
         if (s.edit.field == Field::DisplayBrightness)
             backlight_preview(static_cast<uint8_t>(s.edit.current));
 #endif
+        follow_edit();
     }
     if (e == Event::Click) {
         const Field done = s.edit.field;
-        dmx::clear_pixel_preview();
         commit_edit();
-#ifdef CONFIG_PIXFROG_DISPLAY_TFT
-        backlight_preview_end();  // after commit_edit: hands over to the stored level
-#endif
+        end_edit_previews();
         s.screen = s.edit.return_screen;
         if (done == Field::ChGapPos) enter_gap_len_edit();  // position, then length
     }

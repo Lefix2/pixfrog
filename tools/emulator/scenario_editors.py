@@ -11,7 +11,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from crawl import Emu, goto, home  # noqa: E402
+from crawl import Emu, dump, goto, home  # noqa: E402
 
 # Main: Show, Looks, Rig, DMX, Box. Rig: outputs 1-8, Refresh, Test pattern.
 # DMX: Patch, Control uni, Auto-patch. Box: Network, Settings, About.
@@ -117,7 +117,8 @@ def main():
 
         # FSEQ browser on a fake SD card: play a file, see it starred, stop.
         emu.cmd("set sd 3")
-        st = goto(emu, [0, MAIN_SHOW, 5])  # Master, Blackout, Strobe, Fade, Scenes, FSEQ
+        # Scenes, Effect, Colours, Tempo, Master, Blackout, Strobe, Fade, FSEQ
+        st = goto(emu, [0, MAIN_SHOW, 8])
         expect(st["screen"] == "FSeqMenu", "FSEQ node opens")
         emu.cmd("click")  # show1.fseq
         emu.shot(os.devnull)
@@ -127,16 +128,60 @@ def main():
         emu.cmd("set sd 0")
 
         # Show control rows: blackout on (HOME shows BO), master below 100 %.
-        goto(emu, [0, MAIN_SHOW, 1])  # Blackout: toggles on click
+        goto(emu, [0, MAIN_SHOW, 5])  # Blackout: toggles on click
         home(emu)
         emu.shot(os.devnull)
-        goto(emu, [0, MAIN_SHOW, 1])
-        st = goto(emu, [0, MAIN_SHOW, 0])  # Master
+        goto(emu, [0, MAIN_SHOW, 5])
+        st = goto(emu, [0, MAIN_SHOW, 4])  # Master
         expect(st["screen"] == "EditValue", "Master opens a value editor")
         emu.cmd("left")
+        expect(dump(emu, "show")["grand"] < 100, "the strips follow the knob")
+        emu.cmd("longclick")
+        expect(dump(emu, "show")["grand"] == 100, "a long press puts the level back")
+        goto(emu, [0, MAIN_SHOW, 4])
+        emu.cmd("left")
         emu.cmd("click")
+        expect(dump(emu, "show")["grand"] < 100, "a click keeps it")
         home(emu)
         emu.shot(os.devnull)
+
+        # The look of the moment: seen while the knob turns, kept on the click,
+        # gone on a long press or when the menu is left alone.
+        goto(emu, [0, MAIN_SHOW, 1])  # Effect: Scene's, Steady, then the bank
+        for _ in range(4):
+            emu.cmd("right")
+        expect(dump(emu, "show")["look"] == [-2, -1], "nothing kept while the knob turns")
+        expect(dump(emu, "show")["seen"] == [2, -1], "the strips show the third effect")
+        emu.cmd("longclick")
+        expect(dump(emu, "show")["seen"] == [-2, -1], "a long press lets it go")
+        goto(emu, [0, MAIN_SHOW, 1])
+        emu.cmd("right")
+        emu.cmd("click")
+        goto(emu, [0, MAIN_SHOW, 2])  # Colours: Scene's, then the palettes
+        for _ in range(3):
+            emu.cmd("right")
+        emu.cmd("click")
+        expect(dump(emu, "show")["look"] == [-1, 2], "steady, in the third palette")
+        emu.shot(os.devnull)
+        goto(emu, [0, MAIN_SHOW, 2])
+        emu.cmd("right")
+        emu.cmd("idle")
+        show = dump(emu, "show")
+        expect(show["look"] == [-1, 2] and show["seen"] == [-1, 2], f"left alone: as it was ({show})")
+        goto(emu, [0, MAIN_SHOW, 3])  # Tempo
+        emu.cmd("right")
+        expect(dump(emu, "show")["bpm"] == 121, "the tempo follows the knob")
+        emu.cmd("click")
+        goto(emu, [0, MAIN_SHOW, 0, 0])  # the first scene
+        expect(dump(emu, "show")["scene"] == 0, "the first scene plays")
+        home(emu)
+        emu.shot(os.devnull)
+        for back in (1, 2):  # both back to the scene's
+            goto(emu, [0, MAIN_SHOW, back])
+            for _ in range(10):
+                emu.cmd("left")
+            emu.cmd("click")
+        expect(dump(emu, "show")["look"] == [-2, -1], "the scene's again")
 
         # DMX control slots: the rows that follow the function — a master's
         # 16-bit switch, a colour's number.

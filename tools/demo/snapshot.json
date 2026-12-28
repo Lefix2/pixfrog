@@ -1832,7 +1832,7 @@
    "loop.fseq"
   ]
  },
- "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\n",
+ "logs": "I (1001) WEB: log capture ring installed (8192 B)\nI (1001) WEB: HTTP server started on port 80\nI (1001) WEB: mDNS: pixfrog-3456.local\nI (1001) WEB: mDNS: pixfrog.local now points here\n",
  "playlist": {
   "autostart": false,
   "items": [
@@ -1915,8 +1915,19 @@
   "show": {
    "blackout": 0,
    "blackout_local": 0,
+   "bpm": 120,
    "control": "idle",
    "fade_ms": 1500,
+   "freeze": false,
+   "grand": 100,
+   "group_blackout": 0,
+   "group_master": [
+    100
+   ],
+   "group_strobe_hz": [
+    0
+   ],
+   "live": [],
    "master": [
     100,
     100,

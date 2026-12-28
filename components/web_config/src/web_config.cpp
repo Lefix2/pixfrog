@@ -82,8 +82,23 @@ static esp_err_t no_delay(httpd_handle_t, int fd) {
     return ESP_OK;
 }
 
+// A status is a few hundred nodes, a configuration thousands, small blocks that
+// malloc takes from the internal RAM: several times a second under a live fader,
+// next to the display's and the Ethernet's DMA buffers. In PSRAM they are in
+// nobody's way.
+static void json_in_psram() {
+    cJSON_Hooks hooks{};
+    hooks.malloc_fn = [](size_t n) {
+        void* p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+        return p ? p : malloc(n);
+    };
+    hooks.free_fn = [](void* p) { free(p); };
+    cJSON_InitHooks(&hooks);
+}
+
 void start() {
     if (g_server) return;
+    json_in_psram();
     if (!g_server_mux) g_server_mux = xSemaphoreCreateMutex();
     if (!g_server_mux) return;
 

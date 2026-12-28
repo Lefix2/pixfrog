@@ -111,7 +111,8 @@ static cJSON* build_scenes_json() {
             cJSON* jp     = cJSON_CreateObject();
             cJSON_AddNumberToObject(jp, "mask", p.mask);
             cJSON_AddNumberToObject(jp, "group", config::part_group(p));  // -1 = its outputs
-            cJSON_AddNumberToObject(jp, "effect", p.effect);
+            cJSON_AddNumberToObject(jp, "effect",
+                                    p.effect == config::kSteadyEffect ? -1 : p.effect);
             cJSON_AddNumberToObject(jp, "palette", config::part_palette(p));  // -1 = the effect's
             cJSON_AddStringToObject(jp, "fixture_mode",
                                     config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)));
@@ -627,7 +628,7 @@ static void apply_u8_json(const cJSON* js, const char* key, double hi, uint8_t* 
 }
 
 // 1..kSceneColorsMax "#rrggbb" strings, all valid or nothing. Returns the count.
-static int parse_colors_json(const cJSON* js, uint8_t out[config::kSceneColorsMax][3]) {
+int parse_colors_json(const cJSON* js, uint8_t out[config::kSceneColorsMax][3]) {
     const cJSON* cols = cJSON_GetObjectItemCaseSensitive(js, "colors");
     const int n       = cJSON_IsArray(cols) ? cJSON_GetArraySize(cols) : 0;
     if (n < 1 || static_cast<size_t>(n) > config::kSceneColorsMax) return 0;
@@ -685,9 +686,9 @@ void apply_effect_json(const cJSON* je, config::Effect& e) {
     flag(jp, "reverse", config::kEffectPhaserReverse);
 }
 
-// One part: {"mask"} or {"group"}, "effect", and optionally "palette" (-1 = the
-// effect's own colours), "fixture_mode" and "reverse". nullptr, or the reason
-// it is refused.
+// One part: {"mask"} or {"group"}, "effect" (-1 = none, the colours alone), and
+// optionally "palette" (-1 = the effect's own colours), "fixture_mode" and
+// "reverse". nullptr, or the reason it is refused.
 static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
     auto field = [&](const char* key) { return cJSON_GetObjectItemCaseSensitive(jp, key); };
     // An optional index, -1 = none; false when it is out of range.
@@ -706,8 +707,8 @@ static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
     if (group < 0 && !jm) return "part mask: 0..255";
     if (jm && (!cJSON_IsNumber(jm) || !(jm->valuedouble >= 0 && jm->valuedouble <= 255)))
         return "part mask: 0..255";
-    if (!index("effect", config::kMaxEffects, effect) || effect < 0)
-        return "part effect: an index in the effect bank";
+    if (!field("effect") || !index("effect", config::kMaxEffects, effect))
+        return "part effect: an index in the effect bank (-1 = the colours alone)";
     if (!index("palette", config::kMaxPalettes, palette))
         return "part palette: an index in the palette bank (-1 = the effect's colours)";
     if (const cJSON* jo = field("fixture_mode")) {
@@ -717,7 +718,7 @@ static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
         if (mode < 0) return "part fixture_mode: each, strip, chain or mirror";
     }
     p.mask         = jm ? static_cast<uint8_t>(jm->valuedouble) : 0;
-    p.effect       = static_cast<uint8_t>(effect);
+    p.effect       = effect < 0 ? config::kSteadyEffect : static_cast<uint8_t>(effect);
     p.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode),
                                              cJSON_IsTrue(field("reverse")), group);
     p.palette      = static_cast<uint8_t>(palette + 1);

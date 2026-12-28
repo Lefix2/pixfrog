@@ -87,12 +87,17 @@ dmx::OverrideEdit edit(std::initializer_list<std::pair<const char*, int>> fields
             }
     return e;
 }
-dmx::OverrideEdit colour(size_t k, Rgb c) {
+// A palette picked by hand, as the web API builds it.
+dmx::OverrideEdit colours(std::initializer_list<Rgb> of) {
     dmx::OverrideEdit e;
-    e.colors         = static_cast<uint8_t>(1u << k);
-    e.to.color[k][0] = static_cast<int16_t>(c.r);
-    e.to.color[k][1] = static_cast<int16_t>(c.g);
-    e.to.color[k][2] = static_cast<int16_t>(c.b);
+    e.colors        = true;
+    e.to.num_colors = static_cast<int16_t>(of.size());
+    for (size_t k = 0; k < config::kSceneColorsMax; ++k) {
+        const Rgb& c     = of.begin()[k % of.size()];
+        e.to.color[k][0] = static_cast<int16_t>(c.r);
+        e.to.color[k][1] = static_cast<int16_t>(c.g);
+        e.to.color[k][2] = static_cast<int16_t>(c.b);
+    }
     return e;
 }
 
@@ -219,19 +224,49 @@ TEST(a_look_lights_a_rig_that_plays_nothing) {
 }
 
 TEST(a_colour_or_a_palette_alone_is_a_still_look) {
-    dmx::live_ride(Targets{ 0x04, 0 }, colour(0, kRed));  // output 3 only
+    dmx::live_ride(Targets{ 0x04, 0 }, colours({ kRed }));  // output 3 only
     frame();
     EXPECT_TRUE(px(0) == kDark);
     EXPECT_TRUE(px(2, 0) == kRed && px(2, kLast) == kRed);
-    dmx::live_ride(Targets{ 0x04, 0 }, colour(1, kBlue));  // two of them, blended bar by bar
+    dmx::live_ride(Targets{ 0x04, 0 }, colours({ kRed, kBlue }));  // blended, bar by bar
     frame();
     EXPECT_TRUE(px(2, 0) == kRed && px(2, kBar / 2) == kBlue && px(2, kBar) == kRed);
     // A palette takes the place of the colours set by hand, a speed says nothing.
     dmx::live_ride(Targets{ 0x04, 0 }, edit({ { "palette", kPalGreen } }));
+    EXPECT_EQ(ridden(2).num_colors, kNone);
     dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "speed", 200 } }));
     frame();
     EXPECT_TRUE(px(2, 0) == kGreen && px(2, kLast) == kGreen);
     EXPECT_EQ(dmx::scene_on_output(0), kNone);
+}
+
+// Colours picked by hand are a palette: they replace the scene's, and an effect
+// takes no more of them than it has a use for.
+TEST(hand_picked_colours_stand_in_for_the_palette) {
+    config::Effect stripes = effect(config::kSceneFxStripes, kRed);
+    stripes.param          = 12;  // LEDs a stripe
+    config::set_effect(kFxRed, stripes);
+    config::Scene sc    = config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeStrip);
+    sc.parts[0].palette = kPalGreen + 1;
+    config::set_scene(kSceneRed, sc);
+    dmx::scene_start(kSceneRed);
+    frame();
+    EXPECT_TRUE(px(0) == kGreen && px(0, kBar) == kDark);  // one colour, and black
+    stripes.num_colors   = 2;
+    stripes.colors[1][2] = 150;
+    config::set_effect(kFxRed, stripes);
+    dmx::live_ride(kAll, colours({ kBlue, kRed, kGreen }));
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(0, kBar) == kRed);  // two of the three
+    dmx::live_ride(kAll, colours({ kBlue }));
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(0, kBar) == kDark);
+    EXPECT_EQ(ridden(0).palette, kNone);
+    dmx::OverrideEdit off;
+    off.colors = true;  // given back
+    dmx::live_ride(kAll, off);
+    frame();
+    EXPECT_TRUE(px(0) == kGreen);
 }
 
 TEST(an_effect_comes_as_it_is_and_the_colours_stay) {
@@ -244,7 +279,7 @@ TEST(an_effect_comes_as_it_is_and_the_colours_stay) {
     EXPECT_EQ(ridden(0).palette, kPalGreen);
     frame();
     EXPECT_TRUE(px(0) == kGreen);
-    dmx::live_ride(kAll, edit({ { "effect", config::kPlainEffect } }));  // the colours alone
+    dmx::live_ride(kAll, edit({ { "effect", config::kSteadyEffect } }));  // the colours alone
     frame();
     EXPECT_TRUE(px(0) == kGreen);
 }
@@ -335,7 +370,7 @@ TEST(another_look_crossfades_and_a_dragged_colour_follows_the_hand) {
     later(500);
     EXPECT_TRUE(px(0) == (Rgb{ 100, 90, 0 }));
     // A drag moves the colour it fades to; the fade carries on.
-    dmx::live_ride(kAll, colour(0, Rgb{ 0, 0, 200 }), 0);
+    dmx::live_ride(kAll, colours({ Rgb{ 0, 0, 200 } }), 0);
     frame();
     EXPECT_TRUE(px(0) == (Rgb{ 100, 0, 100 }));
     later(600);
@@ -360,7 +395,7 @@ TEST(a_change_in_mid_fade_starts_from_the_picture) {
     frame();
     later(500);
     EXPECT_TRUE(px(0) == (Rgb{ 100, 90, 0 }));
-    dmx::live_ride(kAll, colour(0, Rgb{ 0, 0, 200 }));  // half way: another tap
+    dmx::live_ride(kAll, colours({ Rgb{ 0, 0, 200 } }));  // half way: another tap
     frame();
     EXPECT_TRUE(px(0) == (Rgb{ 100, 90, 0 }));  // not full green
     later(500);
@@ -379,7 +414,7 @@ TEST(a_change_in_mid_fade_starts_from_the_picture) {
     EXPECT_TRUE(px(0) == kRed);
     later(500);
     EXPECT_TRUE(px(0) == (Rgb{ 100, 90, 0 }));
-    dmx::live_ride(kTop, colour(0, Rgb{ 0, 0, 200 }));
+    dmx::live_ride(kTop, colours({ Rgb{ 0, 0, 200 } }));
     frame();
     EXPECT_TRUE(px(1, kLast) == (Rgb{ 100, 90, 0 }));
     later(500);
@@ -420,7 +455,7 @@ TEST(a_hold_cuts_in_and_leaves_no_trace) {
     dmx::Hold white;
     white.id   = 8;
     white.on   = Targets{ 0x02, 0 };
-    white.edit = colour(0, Rgb{ 255, 255, 255 });
+    white.edit = colours({ Rgb{ 255, 255, 255 } });
     dmx::hold(white);  // over the first
     frame();
     EXPECT_TRUE(px(0) == kBlue && px(1) == (Rgb{ 255, 255, 255 }));
@@ -451,7 +486,7 @@ TEST(a_hold_on_a_group_lights_it_and_gives_it_back) {
     dmx::Hold h;
     h.id   = 1;
     h.on   = kCentre;
-    h.edit = edit({ { "effect", config::kPlainEffect } });
+    h.edit = edit({ { "effect", config::kSteadyEffect } });
     dmx::hold(h);
     frame();
     EXPECT_TRUE(px(0, 0) == (Rgb{ 255, 255, 255 }) && px(1, kBar - 1) == (Rgb{ 255, 255, 255 }));
@@ -485,6 +520,25 @@ TEST(only_so_many_holds_and_the_last_ones_win) {
     dmx::hold_release(99);  // nobody's
     dmx::live_view(v);
     EXPECT_EQ(v.holds, 8);
+}
+
+// The page that held it is gone: nobody says so again.
+TEST(a_hold_nobody_renews_ends) {
+    dmx::scene_start(kSceneRed);
+    dmx::Hold h;
+    h.id   = 3;
+    h.dark = true;
+    dmx::hold(h);
+    later(dmx::kHoldMs - 100);
+    EXPECT_TRUE(px(0) == kDark);
+    dmx::hold(h);  // still down
+    later(dmx::kHoldMs - 100);
+    EXPECT_TRUE(px(0) == kDark);
+    const uint32_t rev = dmx::show_revision();
+    later(200);
+    EXPECT_TRUE(px(0) == kRed);
+    EXPECT_EQ(dmx::blackout_effective(), 0);
+    EXPECT_TRUE(dmx::show_revision() != rev);
 }
 
 TEST(a_blackout_and_a_strobe_can_be_held) {
@@ -577,15 +631,142 @@ TEST(a_place_that_takes_up_a_motion_falls_in_step_with_the_others) {
     dmx::scene_start_at(kSceneChase, Targets{ 0x01, 0 });
     frame();
     dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "speed", 217 } }));  // about five times as fast
+    frame();
+    const int start = head(0);
     later(50);
-    const int fast = head(0);
-    EXPECT_TRUE(fast > 20 * 0 && fast != 5);
+    EXPECT_EQ((head(0) - start + static_cast<int>(kPixels)) % static_cast<int>(kPixels), 25);
     dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "speed", 0 } }));
     frame();
     dmx::scene_start(kSceneChase);  // outputs 2 and 3 join
     later(30);
     EXPECT_EQ(head(1), head(0));
     EXPECT_EQ(head(2), head(0));
+}
+
+// ── Stored as a scene ───────────────────────────────────────────────────────
+
+// Stores what plays, stops it, and plays the scene: the same picture?
+void expect_same_when_played(const char* name, bool wider = false) {
+    static Rgb was[kOutputs][kPixels];
+    dmx::freeze_set(true);  // both at the same instant
+    frame();
+    for (size_t o = 0; o < kOutputs; ++o)
+        for (size_t i = 0; i < kPixels; ++i)
+            was[o][i] = px(o, i);
+    const char* why = "";
+    bool wide       = false;
+    const int n     = dmx::live_store(name, &why, &wide);
+    EXPECT_TRUE(why == nullptr);
+    EXPECT_EQ(n, static_cast<int>(config::num_scenes()) - 1);
+    EXPECT_STREQ(config::get_scene(static_cast<size_t>(n)).name, name);
+    EXPECT_EQ(wide, wider);
+    dmx::scene_stop();
+    dmx::scene_start(static_cast<uint8_t>(n));
+    frame();
+    size_t other = 0;
+    for (size_t o = 0; o < kOutputs; ++o)
+        for (size_t i = 0; i < kPixels; ++i)
+            other += !(px(o, i) == was[o][i]);
+    EXPECT_EQ(other, 0u);
+}
+
+TEST(what_plays_is_stored_as_a_scene) {
+    dmx::scene_start(kSceneBlue);
+    dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "palette", kPalGreen } }));
+    dmx::live_ride(kCentre, edit({ { "effect", kFxRed } }));
+    expect_same_when_played("Both");
+    // Only what is in the banks was asked for: nothing joined them.
+    const auto& sc = config::get_scene(kSceneCount);
+    EXPECT_EQ(sc.num_parts, 3);
+    EXPECT_EQ(sc.parts[0].mask, 0x01);
+    EXPECT_EQ(config::part_palette(sc.parts[0]), kPalGreen);
+    EXPECT_EQ(sc.parts[1].mask, 0x06);
+    EXPECT_EQ(sc.parts[1].effect, kFxBlue);
+    EXPECT_EQ(config::part_group(sc.parts[2]), 1);
+    EXPECT_EQ(config::num_effects(), static_cast<size_t>(kFxCount));
+    EXPECT_EQ(config::num_palettes(), 2u);
+}
+
+TEST(a_tuned_look_brings_its_effect_and_its_colours_along) {
+    dmx::scene_start(kSceneChase);
+    dmx::live_ride(kAll, edit({ { "param", 9 }, { "speed", 160 }, { "reverse", 1 } }));
+    dmx::live_ride(Targets{ 0x03, 0 }, colours({ kBlue, kGreen }));
+    expect_same_when_played("Mine");
+    EXPECT_EQ(config::num_effects(), kFxCount + 1u);  // the same chase in both parts
+    EXPECT_EQ(config::num_palettes(), 3u);
+    const auto& fx = config::get_effect(kFxCount);
+    EXPECT_STREQ(fx.name, "Mine");
+    EXPECT_EQ(fx.param, 9);
+    EXPECT_TRUE(fx.speed > 50);
+    EXPECT_EQ(config::effect_num_colors(fx), 1);
+    EXPECT_EQ(config::palette_num_colors(config::get_palette(2)), 2);
+    const auto& sc = config::get_scene(kSceneCount);
+    EXPECT_EQ(sc.num_parts, 2);
+    EXPECT_TRUE(config::scene_reverse_of(sc.parts[0].fixture_mode));
+    EXPECT_EQ(config::part_palette(sc.parts[1]), kNone);
+    // Stored once more, it finds them there.
+    expect_same_when_played("Again");
+    EXPECT_EQ(config::num_effects(), kFxCount + 1u);
+    EXPECT_EQ(config::num_palettes(), 3u);
+}
+
+TEST(colours_alone_are_stored_without_an_effect) {
+    dmx::live_ride(kAll, edit({ { "palette", kPalGreen } }));
+    expect_same_when_played("Wash");
+    EXPECT_EQ(config::get_scene(kSceneCount).parts[0].effect, config::kSteadyEffect);
+    EXPECT_EQ(config::num_effects(), static_cast<size_t>(kFxCount));
+    // A bank edit leaves it alone.
+    config::delete_effect(kFxChase);
+    EXPECT_EQ(config::get_scene(kSceneCount).parts[0].effect, config::kSteadyEffect);
+    // Two colours blended, and pulsing: there is something to remember now.
+    dmx::live_ride(kAll, colours({ kBlue, kRed }));
+    dmx::live_ride(kAll, edit({ { "wave", config::kPhaserSin }, { "rate", 0 }, { "spread", 40 } }));
+    expect_same_when_played("Pulse");
+    const auto& fx = config::get_effect(config::num_effects() - 1);
+    EXPECT_EQ(fx.generator, config::kSceneFxGradient);
+    EXPECT_EQ(fx.ph_wave, config::kPhaserSin);
+}
+
+TEST(groups_are_stored_in_the_order_they_cover_each_other) {
+    dmx::scene_start(kSceneTop);
+    dmx::live_ride(kCentre, edit({ { "effect", kFxBlue } }));  // over two bars of Top
+    expect_same_when_played("Centre on top");
+    EXPECT_EQ(config::part_group(config::get_scene(kSceneCount).parts[1]), 1);
+    dmx::scene_stop();
+    dmx::live_ride(kCentre, edit({ { "effect", kFxBlue } }));
+    dmx::live_ride(kTop, edit({ { "effect", kFxRed } }));  // and the other way round
+    expect_same_when_played("Top");
+    EXPECT_EQ(config::get_scene(kSceneCount + 1).num_parts, 1);
+    // Output 1 took its bars back: the scene cannot say so.
+    dmx::scene_stop();
+    dmx::scene_start(kSceneTop);
+    dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "effect", kFxBlue } }));
+    const char* why = "";
+    bool wider      = false;
+    EXPECT_TRUE(dmx::live_store("Part of Top", &why, &wider) >= 0);
+    EXPECT_TRUE(wider);
+}
+
+TEST(nothing_is_stored_when_there_is_no_room_or_nothing_plays) {
+    const char* why = nullptr;
+    bool wider      = false;
+    EXPECT_EQ(dmx::live_store("Dark", &why, &wider), -1);
+    EXPECT_STREQ(why, "nothing plays");
+    dmx::scene_start(kSceneChase);
+    dmx::live_ride(kAll, edit({ { "param", 9 } }));
+    while (config::add_effect(effect(config::kSceneFxFire, kRed)) >= 0) {}
+    EXPECT_EQ(dmx::live_store("Full", &why, &wider), -1);
+    EXPECT_STREQ(why, "effect bank full");
+    dmx::live_clear(kAll);
+    dmx::live_ride(kAll, colours({ kBlue }));
+    while (config::add_palette(config::Palette{}) >= 0) {}
+    EXPECT_EQ(dmx::live_store("Full", &why, &wider), -1);
+    EXPECT_STREQ(why, "palette bank full");
+    dmx::live_clear(kAll);
+    while (config::add_scene(config::make_scene("More", 0xFF, 0)) >= 0) {}
+    EXPECT_EQ(dmx::live_store("Full", &why, &wider), -1);
+    EXPECT_STREQ(why, "scene list full");
+    EXPECT_EQ(config::num_scenes(), config::kMaxScenes);
 }
 
 TEST(live_looks_follow_their_effect_and_their_palette_through_list_edits) {
@@ -648,6 +829,10 @@ TEST(the_fade_time_of_the_hand_stands_over_the_configured_one) {
     EXPECT_EQ(dmx::scene_fade_ms(), 0u);
     dmx::fade_set(-1);
     EXPECT_EQ(dmx::scene_fade_ms(), 700u);
+    dmx::fade_set(100);
+    g.scene_fade_ms = 900;  // somebody sets it for good
+    config::set_global(g);
+    EXPECT_EQ(dmx::scene_fade_ms(), 900u);
 }
 
 int main(int argc, char** argv) {

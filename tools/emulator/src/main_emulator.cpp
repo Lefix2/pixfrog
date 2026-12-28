@@ -151,6 +151,9 @@ bool exec_cmd(const std::string& line) {
         emu_push_event(EmuEvent::RotateRight);
     } else if (line == "click") {
         emu_push_event(EmuEvent::Click);
+    } else if (line == "idle") {
+        // Nobody touched the knob for a while: back HOME, as ui.cpp does it.
+        det::menu_on_idle_timeout();
     } else if (line == "longclick") {
         emu_push_event(EmuEvent::LongPress);
     } else if (line.rfind("shot", 0) == 0) {
@@ -343,20 +346,26 @@ bool exec_cmd(const std::string& line) {
         std::fflush(stdout);
     } else if (line.rfind("dump scene ", 0) == 0) {
         // dump scene <idx> — the list's length, then that scene: name, parts as
-        // [mask, effect, mode, reversed, group, palette] (-1 = its outputs, the
-        // effect's colours).
+        // [mask, effect, mode, reversed, group, palette] (-1 = steady, its
+        // outputs, the effect's colours).
         const auto& sc = pixfrog::config::get_scene(
             static_cast<size_t>(std::atoi(line.c_str() + 11)));
         std::printf("{\"count\":%u,\"name\":\"%s\",\"parts\":[",
                     static_cast<unsigned>(pixfrog::config::num_scenes()), sc.name);
         for (size_t k = 0; k < sc.num_parts; ++k)
-            std::printf("%s[%u,%u,%u,%d,%d,%d]", k ? "," : "", sc.parts[k].mask, sc.parts[k].effect,
+            std::printf("%s[%u,%d,%u,%d,%d,%d]", k ? "," : "", sc.parts[k].mask,
+                        sc.parts[k].effect == pixfrog::config::kSteadyEffect ? -1
+                                                                             : sc.parts[k].effect,
                         pixfrog::config::scene_mode_of(sc.parts[k].fixture_mode),
                         pixfrog::config::scene_reverse_of(sc.parts[k].fixture_mode) ? 1 : 0,
                         pixfrog::config::part_group(sc.parts[k]),
                         pixfrog::config::part_palette(sc.parts[k]));
         std::printf("]}\n");
         std::fflush(stdout);
+    } else if (line == "dump show") {
+        // What the SHOW menu drives: the levels, the live [effect, palette] (-2 and
+        // -1 = the scene's) as kept and as seen while the knob turns.
+        emu_dmx_dump_show();
     } else if (line == "quit") {
         return false;
     } else {

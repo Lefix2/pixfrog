@@ -4,8 +4,9 @@
 //                   auth + cross-origin gates, protocol name tables
 //   api_config.cpp  /api/config, /api/global, /api/channel, backup/restore,
 //                   autopatch
-//   api_show.cpp    DMX control universe + OFL fixture, /api/control,
-//                   /api/show, scenes
+//   api_show.cpp    DMX control universe + OFL fixture, /api/control, the
+//                   fixture profiles, effects, palettes, scenes
+//   api_live.cpp    /api/show: what plays, the masters, the live controls
 //   api_stage.cpp   /api/stage: where the strips and the fixtures hang
 //   api_status.cpp  /api/status, /api/diag, logs, log level, core dump
 //   api_fseq.cpp    FSEQ files, play/stop, upload, playlist
@@ -104,8 +105,12 @@ int lookup(const char* const* names, size_t count, const char* s);
 
 cJSON* build_control_json();  // api_show.cpp
 bool apply_control_json(const cJSON* jc, config::ControlConfig& c, const char** why);
-cJSON* build_show_json();
+cJSON* build_show_json();  // api_live.cpp
+// One command of the live controls: nullptr, or why nothing of it was done.
+const char* apply_show_json(const cJSON* j);
 void add_colors_json(cJSON* parent, const uint8_t (*rgb)[3], size_t n);  // api_config.cpp
+// "colors" of `js`: 1 to 4 "#rrggbb", their count, 0 when there is none valid.
+int parse_colors_json(const cJSON* js, uint8_t out[config::kSceneColorsMax][3]);
 void apply_effect_json(const cJSON* je, config::Effect& e);
 void apply_palette_json(const cJSON* j, config::Palette& p);
 bool apply_scene_json(const cJSON* js, config::Scene& sc, const char** why);

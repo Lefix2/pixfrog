@@ -715,9 +715,14 @@ int main(int argc, char** argv) {
 // ── show / ctrl / zones ─────────────────────────────────────────────────────
 
 TEST(show_sets_master_blackout_strobe_and_fade) {
-    EXPECT_TRUE(run("show master 50"));
-    EXPECT_EQ(dmx::master_local(0), 32767);
-    EXPECT_TRUE(run("show master 100 0f"));  // outputs 1-4 back to full
+    EXPECT_TRUE(run("show master 50"));  // the grand master
+    EXPECT_EQ(dmx::grand_master(), 32767);
+    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("grand=50"));
+    EXPECT_TRUE(has("master=50,50,50,50,50,50,50,50"));
+    EXPECT_TRUE(run("show master 100"));
+    EXPECT_TRUE(run("show master 50 f0"));  // outputs 5-8 alone
     EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
     EXPECT_EQ(dmx::master_local(7), 32767);
     EXPECT_TRUE(run("show blackout on 02"));
@@ -738,8 +743,107 @@ TEST(show_sets_master_blackout_strobe_and_fade) {
     EXPECT_FALSE(run("show fade 30000"));
     EXPECT_FALSE(run("show master 50 1"));  // mask must be 2 hex digits
     run("show master 100");
+    run("show master 100 ff");
     run("show strobe 0");
     run("show fade 0");
+}
+
+TEST(show_look_rides_what_plays) {
+    run("scene stop");
+    EXPECT_TRUE(run("scene play 0"));
+    EXPECT_TRUE(run("show look speed 200 01"));
+    EXPECT_TRUE(run("show look palette 2 01"));
+    EXPECT_TRUE(run("show look wave ramp_up 01"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("look_out0=palette:2 speed:200 wave:ramp_up"));
+    EXPECT_TRUE(run("show look colors ff0000,0000ff 01"));  // in place of the palette
+    EXPECT_TRUE(run("show look speed off 01"));
+    EXPECT_TRUE(run("show look effect steady 01"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("look_out0=effect:steady colors:ff0000,0000ff"));
+    EXPECT_FALSE(has("look_out1="));
+    EXPECT_TRUE(run("show look colors off 01"));
+    EXPECT_TRUE(run("show look clear"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_FALSE(has("look_"));
+
+    config::GroupsConfig groups{};
+    groups.count           = 1;
+    groups.groups[0].count = 1;
+    config::set_groups(groups);
+    EXPECT_TRUE(run("show look effect 1 g0"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("look_group0=effect:1"));
+    for (const char* bad :
+         { "show look", "show look speed", "show look speed 256", "show look speed 10 zz",
+           "show look speed 10 00", "show look speed 10 g16", "show look tint 3",
+           "show look wave sine", "show look effect 99", "show look palette 99",
+           "show look colors zz", "show look colors 00", "show look clear 01 02 03" })
+        EXPECT_FALSE(run(bad));
+    run("scene stop");
+    EXPECT_TRUE(run("show"));
+    EXPECT_FALSE(has("look_"));
+    config::set_groups(config::GroupsConfig{});
+}
+
+TEST(show_tempo_and_freeze) {
+    EXPECT_TRUE(run("show tempo 90"));
+    EXPECT_EQ(dmx::tempo(), 900);
+    EXPECT_TRUE(run("show freeze 1"));
+    EXPECT_TRUE(dmx::frozen());
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("bpm10=900"));
+    EXPECT_TRUE(has("freeze=1"));
+    EXPECT_FALSE(run("show tempo 481"));
+    EXPECT_FALSE(run("show freeze maybe"));
+    EXPECT_TRUE(run("show freeze 0"));
+    EXPECT_TRUE(run("show tempo 120"));
+}
+
+// The bank under a look moves: the look stays what it was.
+TEST(a_live_look_follows_the_banks) {
+    run("scene stop");
+    EXPECT_TRUE(run("scene play 0"));
+    EXPECT_TRUE(run("show look palette 5 01"));
+    EXPECT_TRUE(run("show look effect 5 01"));
+    EXPECT_TRUE(run("palette move 5 1"));
+    EXPECT_TRUE(run("fx move 5 2"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("look_out0=effect:2 palette:1"));
+    EXPECT_TRUE(run("palette move 1 5"));
+    EXPECT_TRUE(run("fx move 2 5"));
+    EXPECT_TRUE(run("palette add Mine"));
+    const auto last = std::to_string(config::num_palettes() - 1);
+    EXPECT_TRUE(run(("show look palette " + last + " 01").c_str()));
+    EXPECT_TRUE(run(("palette del " + last).c_str()));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("look_out0=effect:5\n"));
+    run("scene stop");
+}
+
+TEST(scene_store_keeps_what_plays) {
+    run("scene stop");
+    EXPECT_FALSE(run("scene store Nothing"));
+    EXPECT_TRUE(has("nothing plays"));
+    EXPECT_FALSE(run("scene store"));
+    const size_t before = config::num_scenes();
+    EXPECT_TRUE(run("scene play 0"));
+    EXPECT_TRUE(run("show look effect steady"));
+    EXPECT_TRUE(run("show look palette 3"));
+    EXPECT_TRUE(run("scene store Blue"));
+    EXPECT_TRUE(has(("index=" + std::to_string(before)).c_str()));
+    EXPECT_TRUE(has("wider=0"));
+    EXPECT_EQ(config::num_scenes(), before + 1);
+    EXPECT_TRUE(run("scene"));
+    EXPECT_TRUE(has(("scene" + std::to_string(before) + " name=Blue").c_str()));
+    EXPECT_TRUE(has(":steady:"));
+    EXPECT_TRUE(has(":pal=3"));
+    // The same, by hand.
+    EXPECT_TRUE(run(("scene part " + std::to_string(before) + " 01 steady strip pal=4").c_str()));
+    EXPECT_TRUE(run("scene"));
+    EXPECT_TRUE(has("01:steady:strip:pal=4"));
+    EXPECT_TRUE(run(("scene del " + std::to_string(before)).c_str()));
+    run("scene stop");
 }
 
 TEST(ctrl_composes_the_control_mode) {

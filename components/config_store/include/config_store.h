@@ -563,10 +563,10 @@ inline void apply_palette(Effect& e, const Palette& p) {
 constexpr size_t kMaxSceneParts = 8;
 // In place of an effect of the bank: the colours alone, still — one over the
 // whole run, or several blended along it. White without a palette.
-constexpr uint8_t kPlainEffect = 0xFE;
+constexpr uint8_t kSteadyEffect = 0xFE;
 struct ScenePart {
     uint8_t mask;          // bit n = output n; 0 for a part on a group
-    uint8_t effect;        // index in the effect bank; a missing effect renders black
+    uint8_t effect;        // index in the effect bank, or kSteadyEffect; a missing one is black
     uint8_t fixture_mode;  // pack_scene_mode: kFixtureMode*, the direction, the group
     uint8_t palette;       // index in the palette bank + 1; 0 (or missing) = the effect's colours
 };
@@ -1081,7 +1081,8 @@ bool copy_scene(size_t scene_index, Scene& out);
 // own) put another effect or palette of the banks in their place. Read in one
 // go, so a list edit on another task cannot pair a part with the wrong effect.
 // False when the scene leaves that output alone; a part whose effect is gone
-// gives a blank one. `which`: the effect's place in the bank, or kPlainEffect.
+// gives a blank one. `which`: the effect's place in the bank, or kSteadyEffect.
+constexpr int kNoPalette = -2;  // as `palette`: the effect in its own colours
 bool copy_scene_part(size_t scene_index, size_t output, Effect& effect, uint8_t& fixture_mode,
                      int bank = -1, int palette = -1, uint8_t* which = nullptr);
 // The same on a fixture group (scene_part_for_group). False, with `effect`

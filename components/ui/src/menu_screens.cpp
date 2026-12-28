@@ -24,6 +24,21 @@ void format_cpu_load(const dmx::Stats& st, char* out, size_t cap, bool* hot) {
     std::snprintf(out, cap, "%u/%u%%", static_cast<unsigned>(a), static_cast<unsigned>(b));
     *hot = a >= kCpuHotPct || b >= kCpuHotPct;
 }
+
+// The scene that plays, "LIVE" for a look of the live controls' alone; false
+// when the strips follow the network.
+bool playing_label(char* out, size_t cap) {
+    if (const int scene = dmx::active_scene(); scene >= 0) {
+        truncate(out, cap, config::get_scene(static_cast<size_t>(scene)).name);
+        return true;
+    }
+    dmx::PlayInfo one;
+    bool live = dmx::active_plays(&one, 1) > 0;
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        live |= dmx::scene_on_output(o) == dmx::kLiveLook;
+    std::snprintf(out, cap, "LIVE");
+    return live;
+}
 #endif
 
 void render_home() {
@@ -76,6 +91,8 @@ void render_home() {
             strip.label(mst, color::Gold);
         }
         if (dmx::control_live()) strip.label("CTL", color::FrogLine);
+        char playing[13];
+        if (playing_label(playing, sizeof(playing))) strip.label(playing, color::Gold);
 
         // Right group (flush right): net icon · data icon · "fps" · cur/cap.
         const int iconY = (h - kIconSize) / 2;
@@ -249,15 +266,13 @@ void render_home() {
                       (static_cast<unsigned>(dmx::master_effective(0)) * 100u + 32767u) / 65535u);
         draw_pill(px, py, line, color::Gold, color::Black, color::Black);
     }
-    const int scene = dmx::active_scene();
+    char playing[13];
     if (output::get_calibration_mode() >= 0) {
         draw_text_r(kTW - kIndent, ry, "TEST PATTERN", color::Orange, color::Black);
     } else if (dmx::fseq_is_active()) {
         draw_text_r(kTW - kIndent, ry, "FSEQ PLAYING", color::Gold, color::Black);
-    } else if (scene >= 0) {
-        char nm[13];
-        truncate(nm, sizeof(nm), config::get_scene(static_cast<size_t>(scene)).name);
-        std::snprintf(line, sizeof(line), ">%s", nm);
+    } else if (playing_label(playing, sizeof(playing))) {
+        std::snprintf(line, sizeof(line), ">%s", playing);
         draw_text_r(kTW - kIndent, ry, line, color::Gold, color::Black);
     }
 

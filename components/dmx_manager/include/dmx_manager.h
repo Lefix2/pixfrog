@@ -332,11 +332,12 @@ void effect_list_edited(config::SceneEdit op, size_t a, size_t b = 0);
 void palette_list_edited(config::SceneEdit op, size_t a, size_t b = 0);
 int scene_on_output(size_t ch);        // -1 = the live input, or kLiveLook
 uint8_t scene_outputs(uint8_t index);  // outputs playing scene `index`
-int active_scene();                    // lowest output's scene, -1 = none (summary)
+bool scene_plays(uint8_t index);       // on an output or on a group
+int active_scene();                    // one that plays, the lowest output's first; -1 = none
 // The crossfade: the desk's Fade channel, else fade_set's, else the configured
 // one.
 uint32_t scene_fade_ms();
-void fade_set(int32_t ms);  // -1 = back to the configured one
+void fade_set(int32_t ms);  // -1 = the configured one, as when that one is changed
 
 // ── Show control: masters, blackout, strobe ─────────────────────────────────
 // Local values (web / TFT / UART / ArtTrigger) combine with the control
@@ -381,9 +382,19 @@ struct LiveView {
 };
 void live_view(LiveView& out);
 
+// Adds a scene that shows what plays now — not the levels, nor what a desk or a
+// hold puts over it. The effects and the colours tuned by hand join their banks
+// under its name. Returns its index, or -1 with the reason in *why; *wider when
+// a group plays on some of its bars only: the scene takes them all.
+int live_store(const char* name, const char** why, bool* wider);
+
 // Something held down — a flash pad: it cuts in over the show and leaves no
 // trace once released. Up to eight at once, in the order they were pressed;
-// the same `id` again replaces it.
+// the same `id` again replaces it. Whoever holds it says so again now and then:
+// after kHoldMs without a word it is let go, so that a page that went away does
+// not leave the rig strobing. The box's own knob goes nowhere (`stays`).
+constexpr uint32_t kHoldMs  = 10'000;
+constexpr uint16_t kHoldBox = 0;  // the id of the box's own; the others' are up to them
 struct Hold {
     uint16_t id = 0;
     Targets on;
@@ -391,6 +402,7 @@ struct Hold {
     OverrideEdit edit;        // ridden as live_ride would (none = nothing),
     uint8_t strobe_hz10 = 0;  // strobing,
     bool dark           = false;
+    bool stays          = false;
 };
 void hold(const Hold& h);
 void hold_release(uint16_t id);

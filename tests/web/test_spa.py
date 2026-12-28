@@ -719,10 +719,10 @@ def test_every_slider_takes_a_typed_value(page, device):
     expect(page.locator("#sh-strobe-val")).to_have_value("2.5 Hz")
     for _ in range(40):
         show = device.get("/api/status")["show"]
-        if show["master_local"][0] == 35 and show["strobe_hz"][0] == 2.5:
+        if show["grand"] == 35 and show["strobe_hz"][0] == 2.5:
             break
         time.sleep(0.05)
-    assert show["master_local"][0] == 35 and show["strobe_hz"][0] == 2.5
+    assert show["grand"] == 35 and show["strobe_hz"][0] == 2.5
     nav(page, "auto")
     page.locator("#a-fsdelay-val").fill("2 min")
     page.locator("#a-fsdelay-val").press("Tab")
@@ -1142,10 +1142,10 @@ def test_show_card_master_and_blackout(page, device):
     page.locator("#sh-master").fill("40")
     page.wait_for_function("() => true")
     for _ in range(40):
-        if device.get("/api/status")["show"]["master_local"][0] == 40:
+        if device.get("/api/status")["show"]["grand"] == 40:
             break
         time.sleep(0.05)
-    assert device.get("/api/status")["show"]["master_local"][0] == 40
+    assert device.get("/api/status")["show"]["grand"] == 40
     page.locator('[data-action="blackout"]').click()
     expect(page.locator("#sh-bo")).to_have_css("background-color", "rgb(217, 83, 79)")
     assert device.get("/api/status")["show"]["blackout"] == 255

@@ -26,7 +26,7 @@ constexpr uint16_t kNoFadeReq = 0xFFFF;
 constexpr int8_t kNoScene     = -1;  // the live input; a free play slot
 
 // The start of a live look on a place that shows nothing.
-constexpr config::ScenePart kPlainPart{ 0, config::kPlainEffect, config::kFixtureModeEach, 0 };
+constexpr config::ScenePart kSteadyPart{ 0, config::kSteadyEffect, config::kFixtureModeEach, 0 };
 
 // When a change happens and how long it takes. 0 is at once: a scene cuts in,
 // a colour that is dragged follows the hand — inside whatever fade is still
@@ -39,16 +39,16 @@ struct Fade {
 
 // What an output shows.
 struct Look {
-    int8_t scene           = kNoScene;    // of the list, kLiveLook, or the live input
-    config::ScenePart part = kPlainPart;  // kLiveLook: what the ride starts from
-    EffectOverride ride;                  // what the live controls ask of it
+    int8_t scene           = kNoScene;     // of the list, kLiveLook, or the live input
+    config::ScenePart part = kSteadyPart;  // kLiveLook: what the ride starts from
+    EffectOverride ride;                   // what the live controls ask of it
 };
 
 // A scene, or a live look, running along a fixture group.
 struct Play {
     int8_t scene           = kNoScene;
     int8_t group           = -1;
-    config::ScenePart part = kPlainPart;
+    config::ScenePart part = kSteadyPart;
 };
 
 // The same picture before any ride.
@@ -62,7 +62,7 @@ template <typename A, typename B> inline bool same_source(const A& a, const B& b
 inline bool same_pick(const EffectOverride& a, const EffectOverride& b) {
     for (const auto& f : kOverrideFields)
         if ((f.flags & kRideShows) && a.*f.at != b.*f.at) return false;
-    return std::memcmp(a.color, b.color, sizeof(a.color)) == 0;
+    return same_colors(a, b);
 }
 
 // What stays of a ride on a place where a scene starts.
@@ -85,21 +85,22 @@ struct Drawn {
 inline bool resolve(int scene, const config::ScenePart& part, size_t output, int group,
                     const EffectOverride& ride, Drawn& out) {
     const auto n  = static_cast<size_t>(scene);
-    uint8_t which = config::kPlainEffect;
+    const int pal = ride.num_colors >= 0 ? config::kNoPalette : ride.palette;
+    uint8_t which = config::kSteadyEffect;
     if (scene == kLiveLook)
-        config::copy_part_look(part, out.effect, out.mode, ride.bank, ride.palette, &which);
+        config::copy_part_look(part, out.effect, out.mode, ride.bank, pal, &which);
     else if (scene < 0)
         return false;
-    else if (!(group >= 0 ? config::copy_scene_look(n, group, out.effect, out.mode, ride.bank,
-                                                    ride.palette, &which)
-                          : config::copy_scene_part(n, output, out.effect, out.mode, ride.bank,
-                                                    ride.palette, &which)))
+    else if (!(group >= 0
+                   ? config::copy_scene_look(n, group, out.effect, out.mode, ride.bank, pal, &which)
+                   : config::copy_scene_part(n, output, out.effect, out.mode, ride.bank, pal,
+                                             &which)))
         return false;
     apply_effect_override(out.effect, ride);
     out.mode   = apply_mode_override(out.mode, ride);
     out.motion = which | (static_cast<uint32_t>(ride.generator + 1) << 8);
     // The colours alone, still: one is a wash, several blend along the run.
-    if (which == config::kPlainEffect && ride.generator < 0)
+    if (which == config::kSteadyEffect && ride.generator < 0)
         out.effect.generator = config::effect_num_colors(out.effect) > 1 ? config::kSceneFxGradient
                                                                          : config::kSceneFxSolid;
     return true;
@@ -126,7 +127,10 @@ struct Board {
     // crossfade asked for with its last change, until the next frame takes it.
     int8_t owner[config::kNumChannels][config::kMaxFixtures];
     uint16_t fix_fade[config::kNumChannels][config::kMaxFixtures];
-    Hold holds[kMaxHolds];
+    struct Held : Hold {
+        uint32_t said = 0;  // the last time somebody held it
+    };
+    Held holds[kMaxHolds];
     uint8_t num_holds = 0;
 
     Board() {
@@ -167,7 +171,8 @@ struct Board {
         const uint8_t mask = config::scene_mask(sc) & (all ? kAllOutputs : on.outputs);
         release([&](size_t o, const Play&) { return ((mask >> o) & 1) != 0; }, f.ms);
         for (size_t o = 0; o < config::kNumChannels; ++o)
-            if ((mask >> o) & 1) show(o, Look{ id, kPlainPart, kept_ride(outputs[o].now.ride) }, f);
+            if ((mask >> o) & 1)
+                show(o, Look{ id, kSteadyPart, kept_ride(outputs[o].now.ride) }, f);
         bool ok = true;
         for (size_t k = 0; all && k < sc.num_parts; ++k)
             if (const int g = config::part_group(sc.parts[k]); g >= 0)
@@ -240,20 +245,34 @@ struct Board {
 
     // ── Holds ───────────────────────────────────────────────────────────────
 
-    void hold(const Hold& h) {
-        release_hold(h.id);
-        if (num_holds == kMaxHolds) release_hold(holds[0].id);  // the oldest makes room
-        holds[num_holds++] = h;
+    void hold(const Hold& h, uint32_t now) {
+        size_t at = 0;
+        while (at < num_holds && holds[at].id != h.id)
+            ++at;
+        if (at == kMaxHolds) {  // the oldest makes room
+            release_hold(holds[0].id);
+            at = num_holds;
+        }
+        if (at == num_holds) ++num_holds;
+        static_cast<Hold&>(holds[at]) = h;
+        holds[at].said                = now;
     }
     bool release_hold(uint16_t id) {
         for (size_t i = 0; i < num_holds; ++i) {
             if (holds[i].id != id) continue;
             for (size_t k = i + 1; k < num_holds; ++k)
                 holds[k - 1] = holds[k];
-            holds[--num_holds] = Hold{};
+            holds[--num_holds] = Held{};
             return true;
         }
         return false;
+    }
+    // Lets go of what nobody holds any more. True when there was something.
+    bool drop_stale_holds(uint32_t now) {
+        const uint8_t before = num_holds;
+        for (size_t i = num_holds; i-- > 0;)
+            if (!holds[i].stays && now - holds[i].said >= kHoldMs) release_hold(holds[i].id);
+        return num_holds != before;
     }
     // On the copy a frame is drawn from: what is held down, in the order it
     // was pressed, cut in.
@@ -287,13 +306,13 @@ struct Board {
     }
     void effects_edited(config::SceneEdit op, size_t a, size_t b, Fade f) {
         const auto follow = [&](int index, int gone) {
-            if (index < 0 || index == config::kPlainEffect) return index;
+            if (index < 0 || index == config::kSteadyEffect) return index;
             const int to = config::remap_scene_index(index, op, a, b);
             return to < 0 ? gone : to;
         };
         each_look(
             [&](config::ScenePart& p) {
-                p.effect = static_cast<uint8_t>(follow(p.effect, config::kPlainEffect));
+                p.effect = static_cast<uint8_t>(follow(p.effect, config::kSteadyEffect));
             },
             [&](EffectOverride& o) { o.bank = static_cast<int16_t>(follow(o.bank, -1)); });
         end_bare_looks(f);
@@ -316,7 +335,7 @@ struct Board {
     void show(size_t o, Look to, Fade f) {
         Output& out = outputs[o];
         if (to.scene == kLiveLook && !override_asks(to.ride, kRideShows)) to.scene = kNoScene;
-        if (to.scene != kLiveLook) to.part = kPlainPart;
+        if (to.scene != kLiveLook) to.part = kSteadyPart;
         const bool other  = !same_source(out.now, to);
         const bool ridden = to.scene != kNoScene && (f.ms || f.cut) &&
                             !same_pick(out.now.ride, to.ride);
@@ -330,7 +349,7 @@ struct Board {
         out.now = to;
     }
     void show_nothing(size_t o, Fade f) {
-        show(o, Look{ kNoScene, kPlainPart, kept_ride(outputs[o].now.ride) }, f);
+        show(o, Look{ kNoScene, kSteadyPart, kept_ride(outputs[o].now.ride) }, f);
     }
 
     // Rides `to` on group `g`. A change of look fades from the last one, or
@@ -358,7 +377,7 @@ struct Board {
             ride_group(g, kept, f);
         else
             groups[g] = GroupRide{ kept, kept };  // its fixtures fade in, from what they show
-        return play(Play{ scene, static_cast<int8_t>(g), kPlainPart }, f.ms);
+        return play(Play{ scene, static_cast<int8_t>(g), kSteadyPart }, f.ms);
     }
 
     const Play* play_on(size_t g) const {
@@ -439,7 +458,7 @@ struct Board {
             if (owner[o][k] >= 0) covered = static_cast<int>(k);
         if (to.scene == kNoScene) {
             const EffectOverride own = to.ride;
-            to                       = Look{ kLiveLook, kPlainPart, own };
+            to                       = Look{ kLiveLook, kSteadyPart, own };
             if (covered >= 0) {
                 to      = shown_at(o, static_cast<size_t>(covered));
                 to.ride = layered(own, to.ride);

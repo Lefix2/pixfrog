@@ -164,7 +164,7 @@ static void push_leds() {
 static void push_status() {
     cJSON* root = build_status_json();
     cJSON_AddStringToObject(root, "type", "status");
-    constexpr size_t kMax = 4096;  // the status is ~1 KB
+    constexpr size_t kMax = 12288;  // ~1.5 KB, and 200 B per look of the live controls
     auto* text            = frame_alloc(kMax);
     const bool ok         = text && cJSON_PrintPreallocated(root, reinterpret_cast<char*>(text),
                                                             static_cast<int>(kMax), false);
@@ -175,16 +175,26 @@ static void push_status() {
         free(text);
 }
 
-// 25 Hz LEDs (asked for), 5 Hz preview, 1 Hz status, while a WebSocket client
-// is connected. The status goes first: with the server behind, the last of the
-// tick is what gets dropped.
+// 25 Hz LEDs (asked for), 5 Hz preview, 1 Hz status — at once when the show
+// changes, 5 Hz at most: every open page follows the same faders. While a
+// WebSocket client is connected. The status goes first: with the server behind,
+// the last of the tick is what gets dropped.
 void web_push_task(void*) {
-    uint32_t tick = 0;
+    uint32_t tick = 0, told = dmx::show_revision(), told_at = 0;
     while (g_push_run.load(std::memory_order_acquire)) {
         vTaskDelay(pdMS_TO_TICKS(40));
-        if (!g_ws_seen.load(std::memory_order_relaxed)) continue;  // nobody listening yet
+        if (!g_ws_seen.load(std::memory_order_relaxed)) {  // nobody listening yet
+            told = dmx::show_revision();
+            continue;
+        }
         if (ws_backlog_full()) continue;  // the server is behind: build nothing it would drop
-        if (++tick % 25 == 0) push_status();
+        ++tick;
+        const uint32_t show = dmx::show_revision();
+        if (tick - told_at >= (show != told ? 5u : 25u)) {
+            told    = show;
+            told_at = tick;
+            push_status();
+        }
         if (g_leds_wanted.load(std::memory_order_relaxed)) push_leds();
         if (tick % 5 == 0) push_preview();
     }

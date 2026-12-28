@@ -343,7 +343,7 @@
     }
     if (p === '/api/show') {
       var sh = S.status.show;
-      if (body.master !== undefined) sh.master = sh.master_local = sh.master.map(function () { return +body.master; });
+      if (body.master !== undefined) sh.grand = +body.master;
       if (body.blackout !== undefined) {
         var on = body.blackout === 'toggle' ? !sh.blackout : !!body.blackout;
         sh.blackout = sh.blackout_local = on ? 255 : 0;
@@ -451,7 +451,7 @@
     var lit = function (since) { return (now - since) % 500 < 250 ? 255 : 0; };
     for (o = 0; o < 8; ++o) {
       var leds = out[at] | out[at + 1] << 8, n = out[at + 2] | out[at + 3] << 8, px = at + 4;
-      var dim = (sh.blackout >> o) & 1 ? 0 : sh.master[o] / 100;
+      var dim = (sh.blackout >> o) & 1 ? 0 : sh.master_local[o] * sh.grand / 1e4;
       if (dim < 1) for (var b = px; b < px + n * 3; ++b) out[b] *= dim;
       if (seq === o) out.fill(lit(identify.t0), px, px + n * 3);
       if (now - flash.t0 < 1500) flash.on.forEach(function (f) {  // whole fixtures, or the output

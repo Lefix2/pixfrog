@@ -239,13 +239,15 @@ const char* fix_mode_label(uint8_t mode) {
     return kLabels[mode < config::kFixtureModeCount ? mode : 0];
 }
 
-void effect_label(size_t index, char* out, size_t cap) {
-    if (index >= config::num_effects())
+void effect_label(int32_t v, char* out, size_t cap) {
+    if (v < 0)
+        std::snprintf(out, cap, "%s", v == kPickSteady ? "Steady" : "Scene's");
+    else if (v >= static_cast<int32_t>(config::num_effects()))
         std::snprintf(out, cap, "?");
-    else if (config::get_effect(index).name[0])
-        truncate(out, cap, config::get_effect(index).name);
+    else if (const auto& e = config::get_effect(static_cast<size_t>(v)); e.name[0])
+        truncate(out, cap, e.name);
     else
-        std::snprintf(out, cap, "Effect %u", static_cast<unsigned>(index + 1));
+        std::snprintf(out, cap, "Effect %ld", static_cast<long>(v + 1));
 }
 
 void group_label(int32_t v, char* out, size_t cap) {
@@ -429,9 +431,14 @@ void format_value(const EditCtx& e, int32_t v, char* out, size_t cap) {
     case ValueKind::FixMode:
         std::snprintf(out, cap, "%s", fix_mode_label(static_cast<uint8_t>(v)));
         return;
-    case ValueKind::Effect: effect_label(static_cast<size_t>(v), out, cap); return;
+    case ValueKind::Effect: effect_label(v, out, cap); return;
     case ValueKind::Group: group_label(v, out, cap); return;
-    case ValueKind::Palette: palette_label(v, out, cap); return;
+    case ValueKind::Palette:
+        if (v <= 0 && e.field == Field::ShowPalette)
+            effect_label(kPickScene, out, cap);
+        else
+            palette_label(v, out, cap);
+        return;
     case ValueKind::Profile: {
         const auto& bank = config::get_profiles();
         if (v >= 0 && v < bank.count && bank.profiles[v].name[0])

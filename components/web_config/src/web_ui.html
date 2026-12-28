@@ -1417,6 +1417,11 @@ function lookColors(e,pal){
   var p=PALETTES[pal]; return p?p.colors.slice(0,e.colors.length):e.colors;
 }
 function lookSwatch(e,pal){ return swatchBg(lookColors(e,pal)); }
+// The colours alone, still, in place of an effect of the bank (its index -1):
+// one is a wash, several blend along the run. White when nobody gives any.
+var STEADY=-1;
+function steadyIn(cols){ return {name:t('Steady'),steady:true,gen:cols.length>1?4:0,colors:cols,speed:0,param:0,ph:phaserOf(),invert:false,mx:matricksOf()}; }
+function partFx(p){ return p.effect===STEADY?steadyIn((PALETTES[p.pal]||{colors:['#ffffff']}).colors):EFFECTS[p.effect]; }
 function fxSwatch(e){ return lookSwatch(e,-1); }
 // The dimmer phaser: waveform ids as the API names them.
 var PH_WAVES=[['none','No phaser'],['sin','Sine'],['cos','Cosine'],['ramp_up','Ramp up'],['ramp_down','Ramp down'],['triangle','Triangle'],['pwm','PWM'],['bump','Bump']];
@@ -1818,11 +1823,12 @@ function groupName(g){ return (GROUPS[g]&&GROUPS[g].name)||(t('group')+' '+(g+1)
 // What a part plays on: outputs, or one group.
 function partPlace(p){ return p.group>=0?groupName(p.group):(p.mask?outsText(p.mask):'—'); }
 function partRowHTML(sc,k){
-  var p=sc.parts[k], e=EFFECTS[p.effect], chips='';
+  var p=sc.parts[k], e=partFx(p), chips='';
   for(var c=0;c<8;c++) chips+='<span data-pt-out="'+k+'" data-o="'+c+'" style="'+chip(p.group<0&&!!(p.mask&(1<<c)))+'">'+(c+1)+'</span>';
   if(GROUPS.length||p.group>=0) chips+='<span style="width:1px;background:var(--line-3);margin:3px 4px"></span>';
   for(var g=0;g<Math.max(GROUPS.length,p.group+1);g++) chips+='<span data-pt-grp="'+k+'" data-g="'+g+'" title="'+esc(t('Along the group, across the outputs'))+'" style="'+chip(p.group===g)+'width:auto;padding:0 9px">'+esc(groupName(g))+'</span>';
-  var fxOpts=EFFECTS.map(function(e,i){ return '<option value="'+i+'"'+(i===p.effect?' selected':'')+'>'+(i+1)+' · '+esc(e.name||'—')+'</option>'; }).join('');
+  var fxOpts='<option value="-1">'+esc(t('Steady: the colors alone'))+'</option>'
+    +EFFECTS.map(function(e,i){ return '<option value="'+i+'"'+(i===p.effect?' selected':'')+'>'+(i+1)+' · '+esc(e.name||'—')+'</option>'; }).join('');
   if(p.effect>=EFFECTS.length) fxOpts+='<option value="'+p.effect+'" selected>'+(p.effect+1)+' · '+esc(t('missing effect'))+'</option>';
   var modeOpts=FIX_MODES.map(function(m){ return '<option value="'+m[0]+'"'+((p.mode||'each')===m[0]?' selected':'')+'>'+esc(t(m[1]))+'</option>'; }).join('');
   var pal=PALETTES[p.pal], own=!e||fxOf(e).nocol;
@@ -1834,7 +1840,7 @@ function partRowHTML(sc,k){
     +'<div><div class="eyebrow-sm">'+t('EFFECT')+'</div><select data-pt-fx="'+k+'" style="'+SEL_STYLE+'">'+fxOpts+'</select></div>'
     +'<div><div class="eyebrow-sm">'+t('COLORS')+'</div><button data-pt-colors="'+k+'"'+(own?' disabled':'')+' style="'+SEL_STYLE+';display:flex;align-items:center;gap:9px;padding:6px 11px 6px 7px;text-align:left;cursor:'+(own?'default':'pointer')+'">'
       +'<span style="width:40px;height:21px;background:'+lookSwatch(e,p.pal)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
-      +'<span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap'+(own||!pal?';color:var(--fg-3)':'')+'">'+esc(own?t('Makes its own'):(pal?(pal.name||'—'):t('Its own')))+'</span>'
+      +'<span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap'+(own||!pal?';color:var(--fg-3)':'')+'">'+esc(own?t('Makes its own'):(pal?(pal.name||'—'):t(e.steady?'White':'Its own')))+'</span>'
       +(own?'':'<i data-lucide="chevron-down" class="ic14 fg-4"></i>')+'</button></div>'
     +'<div><div class="eyebrow-sm">'+t('FIXTURES')+'</div><select data-pt-mode="'+k+'" title="'+esc(t(FIX_HINTS[p.mode||'each']))+'" style="'+SEL_STYLE+'">'+modeOpts+'</select></div>'
     +'<label style="grid-column:1/-1;display:flex;align-items:center;gap:8px;font:500 12px \'DM Mono\';color:var(--fg-2);cursor:pointer"><input type="checkbox" data-pt-rev="'+k+'"'+(p.rev?' checked':'')+'/>'+esc(t('From the far end (in mirror: from the centre out)'))+'</label>'
@@ -1861,7 +1867,7 @@ function partTakeGroup(sc,k,g){
 }
 function sceneCardHTML(sc){
   var rows=''; for(var k=0;k<sc.parts.length;k++) rows+=partRowHTML(sc,k);
-  var canAdd=sc.parts.length<MAX_PARTS && EFFECTS.length>0 && !!freePlace(sc);
+  var canAdd=sc.parts.length<MAX_PARTS && !!freePlace(sc);
   var btn='display:inline-flex;align-items:center;gap:6px;border-radius:0;padding:8px 13px;font:500 12px \'DM Mono\';cursor:pointer;';
   return '<div data-scene-card="'+sc.n+'" class="edit-card">'
     +'<div class="row-12">'
@@ -1880,16 +1886,16 @@ function sceneCardHTML(sc){
 // A scene's swatch: the colours of its parts, side by side.
 function sceneSwatch(sc){
   var n=sc.parts.length; if(!n) return 'var(--well)';
-  if(n===1) return lookSwatch(EFFECTS[sc.parts[0].effect],sc.parts[0].pal);
+  if(n===1) return lookSwatch(partFx(sc.parts[0]),sc.parts[0].pal);
   return sc.parts.map(function(p,k){
-    var cols=lookColors(EFFECTS[p.effect],p.pal); if(cols.length===1) cols=[cols[0],cols[0]];
+    var cols=lookColors(partFx(p),p.pal); if(cols.length===1) cols=[cols[0],cols[0]];
     return 'linear-gradient(135deg,'+cols.join(',')+') '+(k*100/(n-1))+'% 0/'+(100/n)+'% 100% no-repeat';
   }).join(',');
 }
 // "Chase" for one part, "Chase + 2" for more, "—" for none.
 function sceneSummary(sc){
   if(!sc.parts.length) return '—';
-  var e=EFFECTS[sc.parts[0].effect];
+  var e=partFx(sc.parts[0]);
   return (e?(e.name||t(fxOf(e).n)):t('missing effect'))+(sc.parts.length>1?' + '+(sc.parts.length-1):'');
 }
 /* The colours of a part, picked in the pool: the effect's own, a palette, or
@@ -1904,19 +1910,20 @@ function partColorsHTML(){
     +'<input data-pal-name="'+ptPop.edit+'" value="'+esc(PALETTES[ptPop.edit].name)+'" placeholder="'+esc(t('Unnamed palette — click to name'))+'" maxlength="15" class="field-text"/>'
     +colorChips('pal'+ptPop.edit)
     +(function(u){ return u.length?'<div class="hint">'+esc(t('Used by scene ')+u.join(', ')+' — '+t('a change here changes them'))+'</div>':''; })(palUsers(ptPop.edit).filter(function(n){ return n!==curScene+1; }));
-  var e=EFFECTS[p.effect], pal=PALETTES[p.pal];
+  var e=partFx(p), pal=PALETTES[p.pal];
   return head(false,t('PART')+' '+(ptPop.k+1)+' · '+t('COLORS'))
-    +'<div class="pads">'+padHTML('data-pp-pick="-1"',!pal,fxSwatch(e),t('Its own'))
+    +'<div class="pads">'+(e&&e.steady?padHTML('data-pp-pick="-1"',!pal,'#ffffff',t('White')):padHTML('data-pp-pick="-1"',!pal,fxSwatch(e),t('Its own')))
     +PALETTES.map(function(q,i){ return padHTML('data-pp-pick="'+i+'"',i===p.pal,swatchBg(q.colors),q.name); }).join('')+'</div>'
     +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
     +'<button class="btn-sec btn-sm-sec" data-pp-new><i data-lucide="plus" class="ic14"></i>'+t('New colors')+'</button>'
     +(pal?'<button class="btn-sec btn-sm-sec" data-pp-edit><i data-lucide="pencil" class="ic14"></i>'+t('Edit')+' « '+esc(pal.name||'—')+' »</button>':'')+'</div>'
-    +(e&&e.colors.length>0?'<div class="hint">'+esc((e.colors.length>1?t('The effect takes the first {n} colors of the palette.'):t('The effect takes the first color of the palette.')).replace('{n}',e.colors.length))+'</div>':'');
+    +(e&&e.steady?'<div class="hint">'+esc(t('Several colors blend along the run.'))+'</div>'
+      :e&&e.colors.length>0?'<div class="hint">'+esc((e.colors.length>1?t('The effect takes the first {n} colors of the palette.'):t('The effect takes the first color of the palette.')).replace('{n}',e.colors.length))+'</div>':'');
 }
 function partSetPalette(i){ SCENES[curScene].parts[ptPop.k].pal=i; markDirty('scene'+curScene); renderScene(curScene+1); popDraw(); }
 function partNewColors(){
   if(PALETTES.length>=MAX_PALETTES){ toast(t('Palette pool full (31)'),true); return; }
-  var s=curScene, k=ptPop.k, sc=SCENES[s], p=sc.parts[k], e=EFFECTS[p.effect];
+  var s=curScene, k=ptPop.k, sc=SCENES[s], p=sc.parts[k], e=partFx(p);
   listEdit(function(){ return api('POST','/api/palettes/add',{name:sc.name,colors:lookColors(e,p.pal)}); },'Palette added',function(r){
     if(!r||r.index==null) return;
     SCENES[s].parts[k].pal=r.index; markDirty('scene'+s); ptPop.edit=r.index; popDraw(); });
@@ -3455,7 +3462,7 @@ function sceneFrame(sc,now){
   if(!sc||!ENGINE.on()) return null;
   ENGINE.stop();
   [false,true].forEach(function(onGroup){ sc.parts.forEach(function(p,k){
-    var e=EFFECTS[p.effect]; if(!e||(p.group>=0)!==onGroup) return;
+    var e=partFx(p); if(!e||(p.group>=0)!==onGroup) return;
     ENGINE.effect(effectBody(e),fxOf(e).nocol?e.colors:lookColors(e,p.pal));
     if(onGroup) ENGINE.play(8+p.group,p.mode,p.rev,k+1);
     else for(var o=0;o<8;o++) if((p.mask>>o)&1) ENGINE.play(o,p.mode,p.rev,k+1);
@@ -3845,8 +3852,7 @@ function ctlBody(){ return {enabled:!!CTL.enabled,universe:CTL.universe,address:
 var SHOW={master:100,blackout:0,strobe:0}, PLAYING={}, PLAYING_G={};
 function applyShow(sh){
   if(!sh) return;
-  var ml=(sh.master_local&&sh.master_local.length)?Math.round(sh.master_local[0]):100;
-  slSet('sh-master',ml); slSet('sh-strobe',(sh.strobe_hz&&sh.strobe_hz[0])||0);
+  slSet('sh-master',sh.grand!=null?Math.round(sh.grand):100); slSet('sh-strobe',(sh.strobe_hz&&sh.strobe_hz[0])||0);
   SHOW.blackout=sh.blackout||0;
   var bo=el('sh-bo'); if(bo){ var on=!!SHOW.blackout; bo.style.background=on?'var(--danger-2)':'transparent'; bo.style.color=on?'#1a0908':'var(--danger)'; bo.style.borderColor=on?'var(--danger-2)':'var(--danger-line)'; bo.classList.toggle('btn-dng',!on); }
   CTL_STATE=sh.control||'off'; renderCtlState();
@@ -4161,7 +4167,7 @@ function onClick(e){
   var ptg=e.target.closest('[data-pt-grp]'); if(ptg){ partTakeGroup(SCENES[curScene],+ptg.getAttribute('data-pt-grp'),+ptg.getAttribute('data-g')); markDirty('scene'+curScene); renderScene(curScene+1); return; }
   var ptd=e.target.closest('[data-pt-del]'); if(ptd){ SCENES[curScene].parts.splice(+ptd.getAttribute('data-pt-del'),1); markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(e.target.closest('[data-pt-add]')){ var pa=SCENES[curScene], at=freePlace(pa);
-    if(pa.parts.length<MAX_PARTS && at){ pa.parts.push({mask:at.mask,group:at.group,effect:0,pal:-1,mode:'each',rev:false}); markDirty('scene'+curScene); renderScene(curScene+1); } return; }
+    if(pa.parts.length<MAX_PARTS && at){ pa.parts.push({mask:at.mask,group:at.group,effect:EFFECTS.length?0:STEADY,pal:-1,mode:'each',rev:false}); markDirty('scene'+curScene); renderScene(curScene+1); } return; }
   var ptc=e.target.closest('[data-pt-colors]'); if(ptc){ openPartColors(+ptc.getAttribute('data-pt-colors'),ptc); return; }
   var ppp=e.target.closest('[data-pp-pick]'); if(ppp){ partSetPalette(+ppp.getAttribute('data-pp-pick')); return; }
   if(e.target.closest('[data-pp-new]')){ partNewColors(); return; }

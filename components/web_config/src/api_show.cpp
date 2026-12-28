@@ -1,5 +1,5 @@
 // Show control API: the DMX control universe and its OFL fixture profile,
-// /api/control, /api/show, scenes.
+// /api/control, the fixtures' DMX profiles, the effects, palettes and scenes.
 
 #include "web_internal.h"
 
@@ -521,91 +521,6 @@ esp_err_t handle_post_control(httpd_req_t* req) {
     return send_json(req, build_control_json());
 }
 
-// ── POST /api/show — grand master, blackout, strobe (runtime) ───────────────
-// {"outputs":255, "master":80, "blackout":true|false|"toggle", "strobe_hz":5}
-
-cJSON* build_show_json() {
-    cJSON* js  = cJSON_CreateObject();
-    cJSON* jm  = cJSON_CreateArray();
-    cJSON* jl  = cJSON_CreateArray();
-    cJSON* jst = cJSON_CreateArray();
-    for (size_t o = 0; o < config::kNumChannels; ++o) {
-        cJSON_AddItemToArray(
-            jm,
-            cJSON_CreateNumber((static_cast<unsigned>(dmx::master_effective(o)) * 1000u + 32767u) /
-                               65535u / 10.0));
-        cJSON_AddItemToArray(
-            jl, cJSON_CreateNumber((static_cast<unsigned>(dmx::master_local(o)) * 1000u + 32767u) /
-                                   65535u / 10.0));
-        cJSON_AddItemToArray(jst, cJSON_CreateNumber(dmx::strobe_effective(o) / 10.0));
-    }
-    cJSON_AddItemToObject(js, "master", jm);
-    cJSON_AddItemToObject(js, "master_local", jl);
-    cJSON_AddNumberToObject(js, "blackout", dmx::blackout_effective());
-    cJSON_AddNumberToObject(js, "blackout_local", dmx::blackout_local());
-    cJSON_AddItemToObject(js, "strobe_hz", jst);
-    cJSON_AddNumberToObject(js, "fade_ms", dmx::scene_fade_ms());
-    cJSON_AddStringToObject(js, "control",
-                            !config::get_control().enabled ? "off"
-                            : dmx::control_live()          ? "live"
-                                                           : "idle");
-    cJSON* jso = cJSON_CreateArray();
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        cJSON_AddItemToArray(jso, cJSON_CreateNumber(dmx::scene_on_output(o)));
-    cJSON_AddItemToObject(js, "scenes", jso);
-    // Scenes on groups: [[scene, group], ...] (the fixtures they own).
-    dmx::PlayInfo plays[16];
-    const size_t np = dmx::active_plays(plays, 16);
-    cJSON* jpl      = cJSON_CreateArray();
-    for (size_t i = 0; i < np && i < 16; ++i) {
-        cJSON* p = cJSON_CreateArray();
-        cJSON_AddItemToArray(p, cJSON_CreateNumber(plays[i].scene));
-        cJSON_AddItemToArray(p, cJSON_CreateNumber(plays[i].group));
-        cJSON_AddItemToArray(jpl, p);
-    }
-    cJSON_AddItemToObject(js, "plays", jpl);
-    return js;
-}
-
-esp_err_t handle_post_show(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    char buf[256];
-    if (!read_body(req, buf, sizeof(buf) - 1)) return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(buf);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    uint8_t outs    = dmx::kAllOutputs;
-    const char* why = nullptr;
-    const cJSON* it = cJSON_GetObjectItemCaseSensitive(j, "outputs");
-    if (it && (!cJSON_IsNumber(it) || !(it->valuedouble >= 1 && it->valuedouble <= 255)))
-        why = "outputs: 1..255";
-    else if (it)
-        outs = static_cast<uint8_t>(it->valuedouble);
-    const cJSON* jm = cJSON_GetObjectItemCaseSensitive(j, "master");
-    const cJSON* jb = cJSON_GetObjectItemCaseSensitive(j, "blackout");
-    const cJSON* js = cJSON_GetObjectItemCaseSensitive(j, "strobe_hz");
-    if (!why && jm && (!cJSON_IsNumber(jm) || !(jm->valuedouble >= 0 && jm->valuedouble <= 100)))
-        why = "master: 0..100";
-    if (!why && jb && !cJSON_IsBool(jb) &&
-        !(cJSON_IsString(jb) && !strcmp(jb->valuestring, "toggle")))
-        why = "blackout: true|false|\"toggle\"";
-    if (!why && js && (!cJSON_IsNumber(js) || !(js->valuedouble >= 0 && js->valuedouble <= 25)))
-        why = "strobe_hz: 0..25";
-    if (why) {
-        cJSON_Delete(j);
-        return send_err(req, 400, why);
-    }
-    if (jm) dmx::master_set(outs, static_cast<uint16_t>(jm->valuedouble * 65535.0 / 100.0 + 0.5));
-    if (jb) {
-        if (cJSON_IsString(jb))
-            dmx::blackout_toggle(outs);
-        else
-            dmx::blackout_set(outs, cJSON_IsTrue(jb));
-    }
-    if (js) dmx::strobe_set(outs, static_cast<uint8_t>(js->valuedouble * 10.0 + 0.5));
-    cJSON_Delete(j);
-    return send_json(req, build_show_json());
-}
-
 // ── Fixture DMX profiles ─────────────────────────────────────────────────────
 // POST /api/profiles              {"profiles":[{name, slots:[{fn, index?, fine?}]} | {preset}]}
 //                                 replaces the bank, whole or not at all
@@ -927,17 +842,19 @@ template <typename T> struct BankApi {
     int (*add)(const T&);
     bool (*erase)(size_t);
     bool (*move)(size_t, size_t);
+    void (*edited)(config::SceneEdit, size_t, size_t);  // what plays follows
     void (*apply)(const cJSON*, T&);
     const char *missing, *in_use, *full;
 };
 static constexpr BankApi<config::Effect> kEffectApi{
-    config::num_effects,        config::get_effect,  config::set_effect, config::add_effect,
-    config::delete_effect,      config::move_effect, apply_effect_json,  "no such effect",
-    "effect in use by a scene", "effect bank full"
+    config::num_effects,   config::get_effect,         config::set_effect,      config::add_effect,
+    config::delete_effect, config::move_effect,        dmx::effect_list_edited, apply_effect_json,
+    "no such effect",      "effect in use by a scene", "effect bank full"
 };
 static constexpr BankApi<config::Palette> kPaletteApi{
-    config::num_palettes,        config::get_palette,  config::set_palette, config::add_palette,
-    config::delete_palette,      config::move_palette, apply_palette_json,  "no such palette",
+    config::num_palettes,        config::get_palette,    config::set_palette,
+    config::add_palette,         config::delete_palette, config::move_palette,
+    dmx::palette_list_edited,    apply_palette_json,     "no such palette",
     "palette in use by a scene", "palette bank full"
 };
 
@@ -947,8 +864,11 @@ static esp_err_t bank_post(httpd_req_t* req, const char* tail, const BankApi<T>&
     const int n = atoi(tail);
     if (n < 0 || static_cast<size_t>(n) >= bank.count()) return send_err(req, 404, bank.missing);
     const auto i = static_cast<size_t>(n);
-    if (strstr(tail, "/delete"))
-        return bank.erase(i) ? send_ok(req) : send_err(req, 409, bank.in_use);
+    if (strstr(tail, "/delete")) {
+        if (!bank.erase(i)) return send_err(req, 409, bank.in_use);
+        bank.edited(config::SceneEdit::Delete, i, 0);
+        return send_ok(req);
+    }
 
     cJSON* j = read_scene_body(req);
     if (!j) return ESP_OK;
@@ -978,6 +898,7 @@ template <typename T> static esp_err_t bank_move(httpd_req_t* req, const BankApi
     size_t from, to;
     if (!read_move(req, bank.count(), from, to)) return ESP_OK;
     bank.move(from, to);
+    bank.edited(config::SceneEdit::Move, from, to);
     return send_ok(req);
 }
 
@@ -1022,7 +943,8 @@ esp_err_t handle_palettes_move(httpd_req_t* req) {
 // POST /api/scene/{n}          partial update (apply_scene_json)
 // POST /api/scene/{n}/play     play it
 // POST /api/scene/{n}/delete   remove it; later scenes shift down by one
-// POST /api/scenes/add         append (optional scene JSON body) → {"index":n}
+// POST /api/scenes/add         append (optional scene JSON body) → {"index":n};
+//                              {"name":"…","from":"live"} = what plays now
 // POST /api/scenes/move        {"from":a,"to":b}
 // POST /api/scenes/stop
 
@@ -1088,13 +1010,28 @@ esp_err_t handle_scenes_add(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // A new scene plays the first effect everywhere until its parts are set.
     config::Scene sc = config::make_scene("New scene", 0xFF, 0);
+    bool live        = false;
     if (req->content_len > 0) {
         cJSON* j = read_scene_body(req);
         if (!j) return ESP_OK;
-        const char* why = nullptr;
-        const bool ok   = apply_scene_json(j, sc, &why);
+        const char* why  = nullptr;
+        const cJSON* src = cJSON_GetObjectItemCaseSensitive(j, "from");
+        live             = cJSON_IsString(src) && std::strcmp(src->valuestring, "live") == 0;
+        const bool ok    = apply_scene_json(j, sc, &why);
         cJSON_Delete(j);
         if (!ok) return send_err(req, 400, why);
+    }
+    if (live) {
+        const char* why = nullptr;
+        bool wider      = false;
+        const int idx   = dmx::live_store(sc.name, &why, &wider);
+        if (idx < 0) return send_err(req, 409, why);
+        cJSON* root = cJSON_CreateObject();
+        cJSON_AddBoolToObject(root, "ok", true);
+        cJSON_AddNumberToObject(root, "index", idx);
+        // A group played on some of its bars only: the scene takes them all.
+        cJSON_AddBoolToObject(root, "wider", wider);
+        return send_json(req, root);
     }
     const int idx = config::add_scene(sc);
     if (idx < 0) return send_err(req, 409, "scene list full");
