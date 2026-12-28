@@ -312,7 +312,7 @@ rather than misread.
 
 Which scene or look is on each output and on each group, what was changed there by
 hand and the pads held down are one struct, the **board** (`board_logic.h`,
-4.7 kB). Any task changes it — `httpd`, `ui_task`, the console, `artnet_rx` for a
+5.4 kB). Any task changes it — `httpd`, `ui_task`, the console, `artnet_rx` for a
 live command or a trigger, `compose_task` for the desk's bands — under
 **`g_play_mux`**, for the time of the change. `compose_task` takes that lock once
 a frame: it moves the clock of the effects on, copies the board, and draws from
