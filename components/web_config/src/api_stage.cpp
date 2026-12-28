@@ -103,7 +103,10 @@ bool set_stage_json(const cJSON* j, const char** why) {
         return false;
     }
     const bool ok = parse_stage(j, *s, why);
-    if (ok) config::set_stage(*s);
+    if (ok) {
+        config::set_stage(*s);
+        dmx::mark_stage_dirty();
+    }
     heap_caps_free(s);
     return ok;
 }

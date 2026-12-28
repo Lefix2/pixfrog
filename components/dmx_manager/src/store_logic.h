@@ -72,6 +72,7 @@ inline bool part_of_look(int scene, const config::ScenePart& own, size_t output,
     out.mask         = group >= 0 ? 0 : static_cast<uint8_t>(1u << output);
     out.fixture_mode = config::pack_scene_mode(config::scene_mode_of(shown.mode),
                                                config::scene_reverse_of(shown.mode), group);
+    out.across       = shown.across;
 
     if (ride.num_colors > 0) {
         config::Palette p{};
@@ -125,9 +126,10 @@ inline const char* store_board(const Board& b, const char* name, Stored& st) {
     std::strncpy(sc.name, name, sizeof(sc.name) - 1);
     const auto add = [&](const config::ScenePart& p) {
         for (size_t k = 0; k < sc.num_parts; ++k) {
-            config::ScenePart& at = sc.parts[k];
-            if (config::part_group(p) < 0 && at.effect == p.effect && at.palette == p.palette &&
-                at.fixture_mode == p.fixture_mode) {
+            config::ScenePart& at  = sc.parts[k];
+            config::ScenePart same = p;
+            same.mask              = at.mask;
+            if (config::part_group(p) < 0 && std::memcmp(&same, &at, sizeof(at)) == 0) {
                 at.mask |= p.mask;
                 return true;
             }

@@ -611,7 +611,7 @@ TEST(a_scene_of_parts_plays_an_effect_per_output_group) {
     solid_scene(4, 0, 150, 0);
     config::Scene sc = config::make_scene("Two looks", 0x01, 3);
     sc.num_parts     = 2;
-    sc.parts[1]      = { 0x02, 4, config::kFixtureModeEach, 0 };
+    sc.parts[1]      = { 0x02, 4, config::kFixtureModeEach, 0, {} };
     config::set_scene(5, sc);
 
     const uint8_t live[3] = { 5, 5, 5 };
@@ -1418,8 +1418,8 @@ TEST(a_scene_plays_its_parts_on_outputs_and_groups) {
         solid_scene(i, i == 0 ? 200 : 0, i == 1 ? 200 : 0, i == 2 ? 200 : 0);
     config::Scene sc = config::make_scene("All", 0x02, 0);  // red on output 2
     sc.num_parts     = 3;
-    sc.parts[1]      = { 0, 1, config::pack_scene_mode(0, false, 0), 0 };  // green on Top
-    sc.parts[2]      = { 0, 2, config::pack_scene_mode(0, false, 1), 0 };  // blue on Centre
+    sc.parts[1]      = { 0, 1, config::pack_scene_mode(0, false, 0), 0, {} };  // green on Top
+    sc.parts[2]      = { 0, 2, config::pack_scene_mode(0, false, 1), 0, {} };  // blue on Centre
     config::set_scene(0, sc);
     dmx::scene_start(0);
     EXPECT_EQ(dmx::scene_outputs(0), 0x02);
@@ -1440,6 +1440,91 @@ TEST(a_scene_plays_its_parts_on_outputs_and_groups) {
     EXPECT_EQ(dmx::active_plays(plays, 4), 0);
     reset_show();
     dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
+// The ten bars side by side on the plan, output 1's then output 2's, upright. A
+// scene whose effect crosses the stage gives each bar the colour of its place,
+// over the two outputs or within a group — and goes with the plan.
+TEST(a_scene_crosses_the_stage_as_the_plan_lays_it) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    const auto hang = [](bool backwards) {
+        static config::StageConfig plan;
+        plan = config::StageConfig{};
+        for (int k = 0; k < 10; ++k) {
+            const auto x = static_cast<int16_t>((backwards ? 9 - k : k) * 10 * 4);
+            EXPECT_TRUE(config::stage_add(plan, config::StageItem{ static_cast<uint8_t>(k / 5),
+                                                                   static_cast<uint8_t>(k % 5),
+                                                                   config::kStagePath,
+                                                                   0,
+                                                                   2,
+                                                                   { { x, 0 }, { x, 16 } } }));
+        }
+        config::set_stage(plan);
+        dmx::mark_stage_dirty();
+        dmx::handle_pending_remaps();
+    };
+    hang(false);
+    config::Effect e{};
+    e.generator    = config::kSceneFxGradient;  // red on the left, blue in the middle
+    e.num_colors   = 2;
+    e.colors[0][0] = e.colors[1][2] = 255;
+    config::set_effect(0, e);
+    config::Scene sc   = config::make_scene("Across", 0x03, 0);
+    sc.parts[0].across = config::make_across(config::kAcrossSweep, 0);
+    config::set_scene(0, sc);
+    dmx::scene_start(0);
+    // The red of bar `k`, the same on its four LEDs.
+    const auto bar = [](int k) {
+        const uint8_t* px = frame(static_cast<size_t>(k / 5)) + k % 5 * 4 * 3;
+        for (int i = 1; i < 4; ++i)
+            EXPECT_EQ(px[i * 3], px[0]);
+        return px[0];
+    };
+    const int first = bar(0), second = bar(1);
+    EXPECT_TRUE(first > 240);
+    for (int k = 1; k < 5; ++k)
+        EXPECT_TRUE(bar(k) < bar(k - 1));
+    for (int k = 6; k < 10; ++k)
+        EXPECT_TRUE(bar(k) > bar(k - 1));
+
+    // Hung the other way round while it plays: seen at the next frame.
+    hang(true);
+    EXPECT_EQ(bar(9), first);
+    EXPECT_EQ(bar(8), second);
+    EXPECT_TRUE(bar(0) != first);
+    // Nothing placed: two rows, one under the other, the bars end to end.
+    static const config::StageConfig none{};
+    config::set_stage(none);
+    EXPECT_EQ(bar(9), first);  // no word of it yet
+    dmx::mark_channel_dirty(0);
+    dmx::handle_pending_remaps();
+    const uint8_t* px = frame(0);
+    EXPECT_TRUE(px[0] > 230 && px[3] < px[0]);
+    hang(false);
+
+    // On a group it has the group's width: Centre is a bar of each output.
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    dmx::group_play(0, 1, 0);
+    EXPECT_EQ(bar(0), first);
+    EXPECT_TRUE(bar(5) > 230);  // the end of it: red again, not the blue of the middle
+    dmx::group_stop(1, 0);
+
+    // And as the look a lost signal falls back on.
+    set_failsafe(config::kFailsafeScene, 1);
+    auto gl           = config::get_global();
+    gl.failsafe_scene = 0;
+    config::set_global(gl);
+    dmx::note_channel_activity(0);
+    shim::advance_ms(1500);
+    EXPECT_EQ(bar(0), first);
+    EXPECT_EQ(bar(1), second);
+    set_failsafe(config::kFailsafeHold, 0);
+    config::set_stage(none);
+    dmx::mark_stage_dirty();
+    dmx::handle_pending_remaps();
+    reset_show();
 }
 
 // A scene's palette recolours its effect; the desk's Palette channel swaps it,

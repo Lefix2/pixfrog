@@ -302,10 +302,10 @@ TEST(unreadable_banks_fall_back_without_touching_the_rest) {
     EXPECT_EQ(num_scenes(), 8);
     EXPECT_EQ(num_effects(), 0);
     Effect out{};
-    uint8_t mode = 99;
-    EXPECT_TRUE(copy_scene_part(1, 0, out, mode));                         // the part is there
+    ScenePart part{};
+    EXPECT_TRUE(copy_scene_part(1, 0, out, part));                         // the part is there
     EXPECT_EQ(out.colors[0][0] + out.colors[0][1] + out.colors[0][2], 0);  // its effect is not
-    EXPECT_EQ(mode, kFixtureModeEach);
+    EXPECT_EQ(part.effect, 1);
 
     // A count past the capacity is not trusted either.
     fresh_boot();
@@ -358,7 +358,7 @@ TEST(scene_list_capacity_and_bounds) {
     EXPECT_EQ(num_scenes(), kMaxScenes);
     s           = make_scene("twice", 0x0F, 1);
     s.num_parts = 2;
-    s.parts[1]  = { 0x1F, 2, 200, 0 };  // overlapping, no such group → sanitized on write
+    s.parts[1]  = { 0x1F, 2, 200, 0, {} };  // overlapping, no such group → sanitized on write
     EXPECT_TRUE(set_scene(0, s));
     EXPECT_EQ(get_scene(0).parts[1].mask, 0x10);
     EXPECT_EQ(get_scene(0).parts[1].fixture_mode, kFixtureModeEach);
@@ -378,7 +378,7 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
     // A scene of two parts on effects 2 and 8.
     Scene s     = make_scene("two", 0x0F, 2);
     s.num_parts = 2;
-    s.parts[1]  = { 0xF0, 8, kFixtureModeStrip, 0 };
+    s.parts[1]  = { 0xF0, 8, kFixtureModeStrip, 0, {} };
     EXPECT_TRUE(set_scene(0, s));
 
     EXPECT_FALSE(delete_effect(8));  // in use: the scene would lose its look
@@ -402,15 +402,17 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
 
     // What an output plays, read as one.
     Effect out{};
-    uint8_t mode = 0;
-    EXPECT_TRUE(copy_scene_part(0, 6, out, mode));
+    ScenePart part{};
+    EXPECT_TRUE(copy_scene_part(0, 6, out, part));
     EXPECT_STREQ(out.name, "ninth");
-    EXPECT_EQ(mode, kFixtureModeStrip);
-    EXPECT_TRUE(copy_scene_part(0, 1, out, mode));
+    EXPECT_EQ(part.fixture_mode, kFixtureModeStrip);
+    EXPECT_TRUE(copy_scene_part(0, 1, out, part));
     EXPECT_STREQ(out.name, "Rainbow");
-    EXPECT_EQ(mode, kFixtureModeEach);
-    EXPECT_FALSE(copy_scene_part(99, 0, out, mode));  // no such scene: blanked
+    EXPECT_EQ(part.fixture_mode, kFixtureModeEach);
+    EXPECT_EQ(part.mask, 0x0F);
+    EXPECT_FALSE(copy_scene_part(99, 0, out, part));  // no such scene: blanked
     EXPECT_EQ(out.name[0], 0);
+    EXPECT_EQ(part.mask, 0);
     EXPECT_TRUE(copy_effect(0, out));
     EXPECT_STREQ(out.name, "ninth");
     EXPECT_FALSE(copy_effect(99, out));
@@ -454,7 +456,7 @@ TEST(palette_bank_edits_persist_and_the_scenes_follow) {
     set_effect(2, run);
     Scene s            = make_scene("In colours", 0x0F, 2);
     s.parts[0].palette = static_cast<uint8_t>(n + 1);
-    s.parts[1]         = { 0, 3, pack_scene_mode(kFixtureModeChain, false, 1), 1 };
+    s.parts[1]         = { 0, 3, pack_scene_mode(kFixtureModeChain, false, 1), 1, {} };
     s.num_parts        = 2;
     EXPECT_TRUE(set_scene(0, s));
     EXPECT_TRUE(palette_in_use(n));
@@ -464,27 +466,27 @@ TEST(palette_bank_edits_persist_and_the_scenes_follow) {
 
     // The scene's part, in its palette — or in the desk's pick of the banks.
     Effect out{};
-    uint8_t mode = 0;
-    EXPECT_TRUE(copy_scene_part(0, 0, out, mode));
+    ScenePart part{};
+    EXPECT_TRUE(copy_scene_part(0, 0, out, part));
     EXPECT_EQ(out.generator, kSceneFxChase);
     EXPECT_EQ(out.num_colors, 2);
     EXPECT_EQ(out.colors[1][2], 6);
-    EXPECT_TRUE(copy_scene_part(0, 0, out, mode, 1, -1));  // effect 1, still in its colours
+    EXPECT_TRUE(copy_scene_part(0, 0, out, part, 1, -1));  // effect 1, still in its colours
     EXPECT_STREQ(out.name, get_effect(1).name);
     EXPECT_EQ(out.colors[0][0], 1);
-    EXPECT_TRUE(copy_scene_part(0, 0, out, mode, -1, 3));  // in palette 3
+    EXPECT_TRUE(copy_scene_part(0, 0, out, part, -1, 3));  // in palette 3
     EXPECT_EQ(out.num_colors, 1);
     EXPECT_EQ(out.colors[0][1], 255);
-    EXPECT_TRUE(copy_scene_part(0, 0, out, mode, 99, 99));  // past the banks: its own
+    EXPECT_TRUE(copy_scene_part(0, 0, out, part, 99, 99));  // past the banks: its own
     EXPECT_EQ(out.generator, kSceneFxChase);
     EXPECT_EQ(out.colors[0][0], 1);
-    EXPECT_FALSE(copy_scene_part(0, 7, out, mode, 1, 1));  // an output it leaves alone
-    EXPECT_TRUE(copy_scene_look(0, 1, out, mode));         // the part on that group
-    EXPECT_EQ(scene_mode_of(mode), kFixtureModeChain);
+    EXPECT_FALSE(copy_scene_part(0, 7, out, part, 1, 1));  // an output it leaves alone
+    EXPECT_TRUE(copy_scene_look(0, 1, out, part));         // the part on that group
+    EXPECT_EQ(scene_mode_of(part.fixture_mode), kFixtureModeChain);
     EXPECT_EQ(out.colors[0][0], 255);
-    EXPECT_TRUE(copy_scene_look(0, 5, out, mode));  // no part on it: the first one
+    EXPECT_TRUE(copy_scene_look(0, 5, out, part));  // no part on it: the first one
     EXPECT_EQ(out.generator, kSceneFxChase);
-    EXPECT_FALSE(copy_scene_look(99, 0, out, mode));
+    EXPECT_FALSE(copy_scene_look(99, 0, out, part));
 
     EXPECT_TRUE(move_palette(n, 0));  // the others shift down, the parts follow
     EXPECT_EQ(part_palette(get_scene(0).parts[0]), 0);
@@ -527,7 +529,7 @@ TEST(a_store_from_before_the_palettes_upgrades) {
     fresh_boot();
     auto raw = shim::nvs_raw(kNs, "scenes4");
     // Scene 2 as those firmwares wrote it: a group (+ 1) after the part count.
-    raw[4 + sizeof(Scene) + offsetof(Scene, legacy_group)] = 3;
+    raw[4 + sizeof(SceneRecord) + offsetof(SceneRecord, legacy_group)] = 3;
     shim::nvs_put_raw(kNs, "scenes4", raw.data(), raw.size());
     shim::nvs_erase_key(kNs, "palettes");
     init();
@@ -538,6 +540,124 @@ TEST(a_store_from_before_the_palettes_upgrades) {
     EXPECT_EQ(scene_mask(get_scene(1)), 0);
     EXPECT_EQ(scene_groups(get_scene(1)), 1u << 2);
     EXPECT_EQ(get_scene(1).parts[0].effect, 1);
+}
+
+namespace {
+bool same(const Across& a, const Across& b) {
+    return std::memcmp(&a, &b, sizeof(a)) == 0;
+}
+}  // namespace
+
+// How the scenes cross the stage is kept beside their list, which stays the one
+// an earlier firmware reads.
+TEST(scenes_that_cross_the_stage_are_stored) {
+    fresh_boot();
+    EXPECT_FALSE(shim::nvs_has(kNs, "across"));
+    const auto list = shim::nvs_raw(kNs, "scenes4");
+
+    Scene sc           = get_scene(2);
+    sc.parts[0].mask   = 0x0F;
+    sc.parts[0].across = make_across(kAcrossSweep, 315);
+    sc.parts[1]        = { 0xF0, 1, kFixtureModeEach, 0, {} };
+    sc.parts[2]        = { 0, 2, pack_scene_mode(kFixtureModeEach, true, 5), 0,
+                           make_across(kAcrossRadar, 90, 0, 255, true) };
+    sc.num_parts       = 3;
+    EXPECT_TRUE(set_scene(2, sc));
+    Scene other           = get_scene(5);
+    other.parts[0].across = make_across(kAcrossCircles, 0, 10, 200);
+    EXPECT_TRUE(set_scene(5, other));
+    EXPECT_EQ(shim::nvs_raw(kNs, "scenes4").size(), list.size());
+    EXPECT_EQ(shim::nvs_raw(kNs, "across").size(), 1 + (4 + 2 * 4) + (4 + 4));
+    init();
+    EXPECT_TRUE(std::memcmp(&get_scene(2), &sc, sizeof(sc)) == 0);
+    EXPECT_TRUE(std::memcmp(&get_scene(5), &other, sizeof(other)) == 0);
+    EXPECT_EQ(across_shape(get_scene(1).parts[0].across), kAcrossOff);
+
+    // They move with their scenes, and leave nothing behind.
+    EXPECT_TRUE(move_scene(5, 0));
+    EXPECT_TRUE(delete_scene(3));  // the first one, a place further
+    init();
+    EXPECT_TRUE(same(get_scene(0).parts[0].across, other.parts[0].across));
+    for (size_t i = 1; i < num_scenes(); ++i)
+        EXPECT_EQ(across_shape(get_scene(i).parts[0].across), kAcrossOff);
+    other.parts[0].across = {};
+    EXPECT_TRUE(set_scene(0, other));
+    EXPECT_FALSE(shim::nvs_has(kNs, "across"));
+}
+
+// An earlier firmware, booted for a while, moves and edits the scenes without a
+// thought for what it does not know: each finds its own again, but one that is
+// no longer the same.
+TEST(scenes_an_earlier_firmware_moved_cross_the_stage_again) {
+    fresh_boot();
+    const auto at = [](size_t i) { return make_across(kAcrossSweep, static_cast<int>(i) * 40); };
+    for (size_t i = 1; i < 6; ++i) {
+        Scene sc           = get_scene(i);
+        sc.parts[0].across = at(i);
+        EXPECT_TRUE(set_scene(i, sc));
+    }
+    auto bank = load_raw<SceneBankRecord>("scenes4");
+    std::swap(bank.scenes[1], bank.scenes[4]);
+    bank.scenes[2].parts[0][0] = 0x01;  // on output 1 only
+    for (size_t i = 3; i + 1 < bank.count; ++i)
+        bank.scenes[i] = bank.scenes[i + 1];
+    --bank.count;
+    shim::nvs_put_raw(kNs, "scenes4", &bank, scene_bank_bytes(bank.count));
+    init();
+    EXPECT_EQ(num_scenes(), 7);
+    EXPECT_EQ(across_shape(get_scene(0).parts[0].across), kAcrossOff);
+    EXPECT_TRUE(same(get_scene(1).parts[0].across, at(4)));
+    EXPECT_EQ(across_shape(get_scene(2).parts[0].across), kAcrossOff);  // edited
+    EXPECT_TRUE(same(get_scene(3).parts[0].across, at(1)));             // was 4th, then 3rd
+    EXPECT_TRUE(same(get_scene(4).parts[0].across, at(5)));
+    for (size_t i = 5; i < 7; ++i)
+        EXPECT_EQ(across_shape(get_scene(i).parts[0].across), kAcrossOff);
+}
+
+TEST(every_scene_may_cross_the_stage_with_every_part) {
+    fresh_boot();
+    static SceneBank full;
+    full.count = kMaxScenes;
+    for (size_t i = 0; i < kMaxScenes; ++i) {
+        // All alike but for how they cross it: the place tells them apart.
+        Scene& sc    = full.scenes[i];
+        sc           = make_scene("Same", 0x01, 0);
+        sc.num_parts = kMaxSceneParts;
+        for (size_t k = 0; k < kMaxSceneParts; ++k)
+            sc.parts[k] = { static_cast<uint8_t>(1u << k), 0, kFixtureModeEach, 0,
+                            make_across(static_cast<uint8_t>(1 + (i + k) % 3),
+                                        static_cast<int>(i * 11 + k), static_cast<uint8_t>(i * 8),
+                                        static_cast<uint8_t>(k * 32), (k & 1) != 0) };
+    }
+    EXPECT_TRUE(replace_scenes(full.scenes, full.count));
+    EXPECT_EQ(shim::nvs_raw(kNs, "across").size(), kAcrossBytesMax);
+    init();
+    EXPECT_EQ(num_scenes(), kMaxScenes);
+    for (size_t i = 0; i < kMaxScenes; ++i)
+        EXPECT_TRUE(std::memcmp(&get_scene(i), &full.scenes[i], sizeof(Scene)) == 0);
+
+    // Cut short anywhere, or anything else: what can be read is, nothing more.
+    auto raw = shim::nvs_raw(kNs, "across");
+    for (size_t n = 1; n < raw.size(); n += 7) {
+        shim::nvs_put_raw(kNs, "across", raw.data(), n);
+        init();
+        EXPECT_EQ(num_scenes(), kMaxScenes);
+        EXPECT_EQ(across_shape(get_scene(0).parts[0].across) != kAcrossOff, n >= 9);
+        EXPECT_EQ(across_shape(get_scene(31).parts[7].across), kAcrossOff);
+    }
+    uint32_t seed = 1;
+    for (int round = 0; round < 64; ++round) {
+        for (size_t n = 1; n < raw.size(); ++n)
+            raw[n] = static_cast<uint8_t>((seed = seed * 1664525u + 1013904223u) >> 24);
+        shim::nvs_put_raw(kNs, "across", raw.data(), raw.size());
+        init();
+    }
+    raw[0] = 2;  // a layout to come
+    shim::nvs_put_raw(kNs, "across", raw.data(), raw.size());
+    init();
+    for (size_t i = 0; i < kMaxScenes; ++i)
+        for (const ScenePart& p : get_scene(i).parts)
+            EXPECT_EQ(across_shape(p.across), kAcrossOff);
 }
 
 TEST(fixture_profiles_default_persist_and_reset) {
@@ -707,22 +827,26 @@ TEST(copy_scene_and_the_config_lock) {
     EXPECT_EQ(get_global().home_timeout_s, 42);
 }
 
-// Every blob records its layout version; one written by a newer firmware
-// (a downgrade) is not misread — defaults instead.
+// A blob in its first layout records no version, and one an earlier firmware
+// recorded goes at the next save: it makes room in a small partition. One
+// written by a newer firmware (a downgrade) is not misread — defaults instead.
 TEST(blobs_record_their_layout_version) {
     for (const char* k :
          { "v_global", "v_ch0", "v_ch7", "v_effects", "v_scenes4", "v_control", "v_playlist" })
-        EXPECT_TRUE(shim::nvs_has("pixfrog", k));
-    EXPECT_EQ(shim::nvs_raw("pixfrog", "v_scenes4")[0], 1);
-    EXPECT_EQ(shim::nvs_raw("pixfrog", "v_global")[0], 1);
+        EXPECT_FALSE(shim::nvs_has("pixfrog", k));
+    const uint8_t first = 1, newer = 9;
     auto c        = get_channel(2);
     c.pixel_count = 77;
     set_channel(2, c);
-    const uint8_t newer = 9;
+    shim::nvs_put_raw("pixfrog", "v_ch2", &first, 1);
+    init();
+    EXPECT_EQ(get_channel(2).pixel_count, 77);  // as an earlier firmware left it
+    set_channel(2, c);
+    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_ch2"));
     shim::nvs_put_raw("pixfrog", "v_ch2", &newer, 1);
     init();
-    EXPECT_TRUE(get_channel(2).pixel_count != 77);       // not read: a future layout
-    EXPECT_EQ(shim::nvs_raw("pixfrog", "v_ch2")[0], 1);  // rewritten by this firmware
+    EXPECT_TRUE(get_channel(2).pixel_count != 77);    // not read: a future layout
+    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_ch2"));  // rewritten by this firmware
 }
 
 namespace {

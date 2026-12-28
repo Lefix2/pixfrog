@@ -569,12 +569,72 @@ constexpr size_t kMaxSceneParts = 8;
 // In place of an effect of the bank: the colours alone, still — one over the
 // whole run, or several blended along it. White without a palette.
 constexpr uint8_t kSteadyEffect = 0xFE;
+
+// How an effect crosses the stage plan rather than run along its fixtures: it
+// is drawn on one line laid over the stage, and every LED takes the colour of
+// the place where it hangs (dmx_manager's across_logic.h).
+//   sweep    from one side to the other, the way `turn` points
+//   circles  from a point outwards
+//   radar    around a point, clockwise from `turn`
+// The turn is in degrees, clockwise from the right: 90 is down, as y is on the
+// plan. The point sits in the box around the fixtures the effect plays on, 0
+// to 255 from one side to the other, 128 in the middle.
+constexpr uint8_t kAcrossOff     = 0;
+constexpr uint8_t kAcrossSweep   = 1;
+constexpr uint8_t kAcrossCircles = 2;
+constexpr uint8_t kAcrossRadar   = 3;
+constexpr uint8_t kAcrossCount   = 4;
+constexpr int kAcrossTurns       = 360;
+inline const char* across_id(uint8_t shape) {
+    static const char* const kIds[] = { "off", "sweep", "circles", "radar" };
+    return shape < kAcrossCount ? kIds[shape] : "off";
+}
+// Bytes only and zero when it does not cross: parts are compared as they are,
+// and a record of before it reads as it always played.
+struct Across {
+    uint8_t bits;      // the shape (0-1), kAcrossPhaserOnly, bit 8 of the turn
+    uint8_t turn_low;  // the other bits of it
+    uint8_t cx, cy;    // the point ^ 0x80: 0 in the middle
+};
+constexpr uint8_t kAcrossPhaserOnly = 0x04;  // the pattern stays on its fixtures
+constexpr uint8_t kAcrossTurnBit    = 0x08;
+inline uint8_t across_shape(const Across& a) {
+    return a.bits & 0x03;
+}
+inline bool across_phaser_only(const Across& a) {
+    return (a.bits & kAcrossPhaserOnly) != 0;
+}
+inline int across_turn(const Across& a) {
+    return ((a.bits & kAcrossTurnBit) ? 256 : 0) + a.turn_low;
+}
+inline uint8_t across_x(const Across& a) {
+    return a.cx ^ 0x80;
+}
+inline uint8_t across_y(const Across& a) {
+    return a.cy ^ 0x80;
+}
+inline Across make_across(uint8_t shape, int turn = 0, uint8_t x = 128, uint8_t y = 128,
+                          bool phaser_only = false) {
+    if (shape == kAcrossOff || shape >= kAcrossCount) return Across{};
+    turn = (turn % kAcrossTurns + kAcrossTurns) % kAcrossTurns;
+    return Across{ static_cast<uint8_t>(shape | (phaser_only ? kAcrossPhaserOnly : 0) |
+                                        (turn > 255 ? kAcrossTurnBit : 0)),
+                   static_cast<uint8_t>(turn), static_cast<uint8_t>(x ^ 0x80),
+                   static_cast<uint8_t>(y ^ 0x80) };
+}
+inline Across sanitize_across(const Across& a) {
+    return make_across(across_shape(a), across_turn(a), across_x(a), across_y(a),
+                       across_phaser_only(a));
+}
+
 struct ScenePart {
     uint8_t mask;          // bit n = output n; 0 for a part on a group
     uint8_t effect;        // index in the effect bank, or kSteadyEffect; a missing one is black
     uint8_t fixture_mode;  // pack_scene_mode: kFixtureMode*, the direction, the group
     uint8_t palette;       // index in the palette bank + 1; 0 (or missing) = the effect's colours
+    Across across;         // over the stage; the mode then holds for what does not cross it
 };
+static_assert(sizeof(ScenePart) == 8, "bytes only: parts are compared and packed as they are");
 struct Scene {
     char name[kSceneNameMax];  // NUL-terminated
     uint8_t num_parts;
@@ -585,16 +645,112 @@ struct Scene {
     uint8_t reserved[2];
     ScenePart parts[kMaxSceneParts];
 };
-static_assert(sizeof(Scene) == 52, "Scene is an NVS record: bytes only, no padding");
 
 struct SceneBank {
     uint8_t count;
     uint8_t reserved[3];
     Scene scenes[kMaxScenes];
 };
-static_assert(sizeof(SceneBank) == 4 + kMaxScenes * sizeof(Scene), "SceneBank is packed");
+
+// What NVS keeps of a scene. Its size is frozen: a rolled-back firmware that
+// does not read its list writes the factory scenes and effects over the user's.
+// How the parts cross the stage is therefore a record of its own, below.
+struct SceneRecord {
+    char name[kSceneNameMax];
+    uint8_t num_parts, legacy_group, reserved[2];
+    uint8_t parts[kMaxSceneParts][4];  // the first four bytes of a ScenePart
+};
+static_assert(sizeof(SceneRecord) == 52 && offsetof(ScenePart, across) == 4,
+              "SceneRecord is an NVS record");
+struct SceneBankRecord {
+    uint8_t count;
+    uint8_t reserved[3];
+    SceneRecord scenes[kMaxScenes];
+};
+static_assert(sizeof(SceneBankRecord) == 4 + kMaxScenes * sizeof(SceneRecord),
+              "SceneBankRecord is packed");
 inline size_t scene_bank_bytes(size_t count) {
-    return 4 + count * sizeof(Scene);
+    return 4 + count * sizeof(SceneRecord);
+}
+inline SceneRecord scene_record(const Scene& s) {
+    SceneRecord r{};
+    std::memcpy(r.name, s.name, sizeof(r.name));
+    r.num_parts    = s.num_parts;
+    r.legacy_group = s.legacy_group;
+    for (size_t k = 0; k < kMaxSceneParts; ++k)
+        std::memcpy(r.parts[k], &s.parts[k], sizeof(r.parts[k]));
+    return r;
+}
+inline Scene scene_from_record(const SceneRecord& r) {
+    Scene s{};
+    std::memcpy(s.name, r.name, sizeof(s.name));
+    s.num_parts    = r.num_parts;
+    s.legacy_group = r.legacy_group;
+    for (size_t k = 0; k < kMaxSceneParts; ++k)
+        std::memcpy(&s.parts[k], r.parts[k], sizeof(r.parts[k]));
+    return s;
+}
+
+// How the scenes cross the stage, as NVS keeps it: a version, then for each
+// scene with parts that do its index, those parts (a bit each), a sum of its
+// record and an Across a part. A firmware that knows nothing of this may have
+// moved or changed the scenes since: the sum says which one each belongs to,
+// and one that is no longer there is left out.
+constexpr uint8_t kAcrossVersion = 1;
+constexpr size_t kAcrossBytesMax = 1 + kMaxScenes * (4 + kMaxSceneParts * sizeof(Across));
+inline uint16_t record_sum(const SceneRecord& r) {  // FNV-1a, folded
+    uint32_t h    = 2166136261u;
+    const auto* b = reinterpret_cast<const uint8_t*>(&r);
+    for (size_t i = 0; i < sizeof(r); ++i)
+        h = (h ^ b[i]) * 16777619u;
+    return static_cast<uint16_t>(h ^ (h >> 16));
+}
+// Returns the bytes written to `out` (kAcrossBytesMax at most), 0 when no part
+// crosses it.
+inline size_t pack_across(const SceneBank& bank, uint8_t* out) {
+    size_t n = 1;
+    out[0]   = kAcrossVersion;
+    for (size_t i = 0; i < bank.count && i < kMaxScenes; ++i) {
+        const Scene& s = bank.scenes[i];
+        size_t at      = n + 4;
+        uint8_t mask   = 0;
+        for (size_t k = 0; k < s.num_parts && k < kMaxSceneParts; ++k) {
+            if (across_shape(s.parts[k].across) == kAcrossOff) continue;
+            mask |= static_cast<uint8_t>(1u << k);
+            std::memcpy(out + at, &s.parts[k].across, sizeof(Across));
+            at += sizeof(Across);
+        }
+        if (!mask) continue;
+        const uint16_t sum = record_sum(scene_record(s));
+        out[n]             = static_cast<uint8_t>(i);
+        out[n + 1]         = mask;
+        out[n + 2]         = static_cast<uint8_t>(sum);
+        out[n + 3]         = static_cast<uint8_t>(sum >> 8);
+        n                  = at;
+    }
+    return n > 1 ? n : 0;
+}
+inline void unpack_across(const uint8_t* in, size_t bytes, SceneBank& bank) {
+    if (bytes < 1 || in[0] != kAcrossVersion) return;
+    const size_t scenes = bank.count < kMaxScenes ? bank.count : kMaxScenes;
+    for (size_t n = 1; n + 4 <= bytes;) {
+        const size_t index  = in[n];
+        const uint8_t mask  = in[n + 1];
+        const auto sum      = static_cast<uint16_t>(in[n + 2] | (in[n + 3] << 8));
+        n                  += 4;
+        // Its own place first: two scenes may well be the same.
+        Scene* s = nullptr;
+        for (size_t k = 0; k < scenes && !s; ++k) {
+            Scene& at = bank.scenes[(index + k) % scenes];
+            if (record_sum(scene_record(at)) == sum) s = &at;
+        }
+        for (size_t k = 0; k < kMaxSceneParts; ++k) {
+            if (!((mask >> k) & 1)) continue;
+            if (n + sizeof(Across) > bytes) return;
+            if (s && k < s->num_parts) std::memcpy(&s->parts[k].across, in + n, sizeof(Across));
+            n += sizeof(Across);
+        }
+    }
 }
 
 // The fixture group a part plays on, -1 = its outputs.
@@ -684,6 +840,7 @@ inline void sanitize_scene(Scene& s) {
         if (g >= static_cast<int>(kMaxGroups)) g = -1;
         p.fixture_mode = pack_scene_mode(scene_mode_of(p.fixture_mode),
                                          scene_reverse_of(p.fixture_mode), g);
+        p.across       = sanitize_across(p.across);
         if (p.palette > kMaxPalettes) p.palette = 0;
         p.mask = g >= 0 ? 0 : static_cast<uint8_t>(p.mask & ~seen);
         if (i == 0) s.parts[0] = p;
@@ -708,10 +865,12 @@ inline Scene make_scene(const char* name, uint8_t mask, uint8_t effect,
     for (size_t i = 0; i + 1 < kSceneNameMax && name[i]; ++i)
         s.name[i] = name[i];
     s.num_parts = 1;
-    s.parts[0]  = ScenePart{
-        mask, effect,
-        pack_scene_mode(scene_mode_of(fixture_mode), scene_reverse_of(fixture_mode), group), 0
-    };
+    s.parts[0]  = ScenePart{ mask,
+                            effect,
+                            pack_scene_mode(scene_mode_of(fixture_mode),
+                                             scene_reverse_of(fixture_mode), group),
+                            0,
+                             {} };
     sanitize_scene(s);
     return s;
 }
@@ -1081,22 +1240,23 @@ const Scene& get_scene(size_t scene_index);
 // A consistent copy of a scene without the config lock (render path).
 // False, with `out` blanked, past the last scene.
 bool copy_scene(size_t scene_index, Scene& out);
-// What scene `scene_index` plays on `output`: the part's effect, in the part's
-// colours, and its fixture-mode byte. `bank` and `palette` (-1 = the scene's
-// own) put another effect or palette of the banks in their place. Read in one
-// go, so a list edit on another task cannot pair a part with the wrong effect.
-// False when the scene leaves that output alone; a part whose effect is gone
-// gives a blank one. `which`: the effect's place in the bank, or kSteadyEffect.
+// What scene `scene_index` plays on `output`: its part there, and the part's
+// effect in the part's colours. `bank` and `palette` (-1 = the scene's own) put
+// another effect or palette of the banks in their place. Read in one go, so a
+// list edit on another task cannot pair a part with the wrong effect. False,
+// with both blanked, when the scene leaves that output alone; a part whose
+// effect is gone gives a blank one. `which`: the effect's place in the bank, or
+// kSteadyEffect.
 constexpr int kNoPalette = -2;  // as `palette`: the effect in its own colours
-bool copy_scene_part(size_t scene_index, size_t output, Effect& effect, uint8_t& fixture_mode,
+bool copy_scene_part(size_t scene_index, size_t output, Effect& effect, ScenePart& part,
                      int bank = -1, int palette = -1, uint8_t* which = nullptr);
-// The same on a fixture group (scene_part_for_group). False, with `effect`
-// blanked, when the scene has no part.
-bool copy_scene_look(size_t scene_index, int group, Effect& effect, uint8_t& fixture_mode,
-                     int bank = -1, int palette = -1, uint8_t* which = nullptr);
-// And of a part that is in no scene (the live controls').
-void copy_part_look(const ScenePart& part, Effect& effect, uint8_t& fixture_mode, int bank = -1,
-                    int palette = -1, uint8_t* which = nullptr);
+// The same on a fixture group (scene_part_for_group). False when the scene has
+// no part.
+bool copy_scene_look(size_t scene_index, int group, Effect& effect, ScenePart& part, int bank = -1,
+                     int palette = -1, uint8_t* which = nullptr);
+// The effect of a part that is in no scene (the live controls').
+void copy_part_look(const ScenePart& part, Effect& effect, int bank = -1, int palette = -1,
+                    uint8_t* which = nullptr);
 bool set_scene(size_t scene_index, const Scene& scene);
 // Structural edits also remap boot_scene / failsafe_scene; a deleted
 // reference is cleared (boot → none, failsafe scene mode → blackout).
@@ -1615,9 +1775,10 @@ bool set_groups(const GroupsConfig& g);
 
 // ── Stage plan ──────────────────────────────────────────────────────────────
 // Where the strips and the fixtures hang, seen from the front of the stage:
-// what the web UI draws the rig on. The box only keeps it — nothing it plays
-// depends on it. An item puts one fixture, or the LEDs an output has outside
-// its fixtures (all of them when it has none), on a shape:
+// what the web UI draws the rig on, and what an effect that crosses the stage
+// crosses (Across; everything else plays the same with or without it). An item
+// puts one fixture, or the LEDs an output has outside its fixtures (all of them
+// when it has none), on a shape:
 //   Path  2..8 points, the LEDs evenly along the line through them.
 //         arg 1 = closed, back to the first point
 //   Ring  the centre, then the first LED. arg 1 = counter-clockwise

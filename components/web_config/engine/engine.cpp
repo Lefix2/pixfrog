@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstring>
 
+#include "across_logic.h"
 #include "config_store.h"
 #include "dmx_logic.h"
 #include "stage_logic.h"
@@ -27,11 +28,13 @@ constexpr int kPlaces   = kOutputs + kGroups;  // the outputs, then the groups
 constexpr int kOutputPx = led::kMaxPixelsPerChannel;
 
 config::Effect g_effect{};  // the one being described, and drawn by pf_render
+config::Across g_across{};  // how it crosses the stage
 config::ChannelConfig g_output[kOutputs]{};
 config::FixtureGroup g_group[kGroups]{};
 
 struct Play {
     config::Effect effect;
+    config::Across across;
     uint8_t place, mode;
     uint32_t key;
 };
@@ -42,8 +45,9 @@ dmx::logic::FxClock g_run_clock{};
 
 config::StageConfig g_plan{};
 int16_t g_point[config::kStagePointsMax][2];
-dmx::stage::Unit g_unit[dmx::stage::kMaxUnits];
-size_t g_units = 0;
+dmx::stage::Stage g_stage{};
+bool g_stage_due = true;  // the rig or the plan changed since it was laid out
+dmx::stage::Lines g_lines{};
 
 char g_str[32];
 uint8_t g_px[kOutputs][kOutputPx * 3];
@@ -64,6 +68,12 @@ uint64_t ms(double t) {
     return static_cast<uint64_t>(t < 0 ? 0 : t);
 }
 
+const dmx::stage::Stage& stage_now() {
+    if (g_stage_due) dmx::stage::build(g_stage, output_of, g_plan);
+    g_stage_due = false;
+    return g_stage;
+}
+
 // Play `p` along its group: one strip, then each member's slice into its
 // fixture.
 void draw_on_group(const Play& p, uint64_t t) {
@@ -77,8 +87,9 @@ void draw_on_group(const Play& p, uint64_t t) {
         lens[m]  = spans[m].count;
     }
     const FxTime at = dmx::logic::clock_tick(g_clock[p.place], p.key, p.effect, t);
-    if (!dmx::logic::render_group_strip(g_strip, sizeof(g_strip), lens, g.count, p.effect, p.mode,
-                                        at))
+    const auto span = [&](size_t m) { return spans[m]; };
+    if (!dmx::stage::fill_group(g_strip, sizeof(g_strip), g, lens, span, p.effect, p.mode, p.across,
+                                at, &stage_now(), &g_lines))
         return;
     size_t from = 0;
     for (size_t m = 0; m < g.count; from += lens[m++])
@@ -117,6 +128,7 @@ PF_EXPORT void pf_output(int ch, int live, int grouping, int invert) {
     c.pixel_count            = u16(live > kOutputPx ? kOutputPx : live);
     c.grouping               = u8(grouping < 1 ? 1 : grouping);
     c.invert_direction       = invert != 0;
+    g_stage_due              = true;
 }
 PF_EXPORT void pf_gap(int ch, int first, int count) {
     if (ch < 0 || ch >= kOutputs || count < 1) return;
@@ -126,6 +138,7 @@ PF_EXPORT void pf_gap(int ch, int first, int count) {
     gaps[n].pos = u16(first);
     gaps[n].len = u16(count);
     led::normalize_gaps(gaps, led::kMaxPixelGaps);
+    g_stage_due = true;
 }
 PF_EXPORT void pf_fixture(int ch, int first, int count, int reversed) {
     if (ch < 0 || ch >= kOutputs || count < 1) return;
@@ -134,6 +147,7 @@ PF_EXPORT void pf_fixture(int ch, int first, int count, int reversed) {
     if (n >= config::kMaxFixtures) return;
     fix[n] = config::make_fixture(u16(first), u16(count), reversed != 0);
     config::normalize_fixtures(fix, config::kMaxFixtures);
+    g_stage_due = true;
 }
 // Group `g`, empty until its members are added, in order.
 PF_EXPORT void pf_group(int g) {
@@ -154,7 +168,8 @@ PF_EXPORT void pf_member(int g, int output, int fixture) {
 // LEDs of no fixture), its points put at pf_points() first, in quarters of an
 // LED pitch. Returns whether the plan took it.
 PF_EXPORT void pf_plan() {
-    g_plan = config::StageConfig{};
+    g_plan      = config::StageConfig{};
+    g_stage_due = true;
 }
 PF_EXPORT int16_t* pf_points() {
     return &g_point[0][0];
@@ -164,6 +179,7 @@ PF_EXPORT int pf_plan_item(int output, int fixture, int shape, int arg, int coun
                           u8(shape),  u8(arg),
                           u8(count),  {} };
     std::memcpy(it.points, g_point, sizeof(it.points));
+    g_stage_due = true;
     return config::stage_add(g_plan, it);
 }
 
@@ -173,10 +189,10 @@ PF_EXPORT int pf_plan_item(int output, int fixture, int shape, int arg, int coun
 constexpr size_t kUnitFields = 7 + config::kStagePointsMax * 2;
 static_assert(sizeof(g_out) >= dmx::stage::kMaxUnits * kUnitFields * sizeof(int16_t));
 PF_EXPORT int pf_lay_out() {
-    g_units   = dmx::stage::lay_out(output_of, g_plan, g_unit, dmx::stage::kMaxUnits);
-    auto* out = reinterpret_cast<int16_t*>(g_out);
-    for (size_t k = 0; k < g_units; ++k, out += kUnitFields) {
-        const dmx::stage::Unit& u = g_unit[k];
+    const dmx::stage::Stage& s = stage_now();
+    auto* out                  = reinterpret_cast<int16_t*>(g_out);
+    for (size_t k = 0; k < s.num_units; ++k, out += kUnitFields) {
+        const dmx::stage::Unit& u = s.units[k];
         out[0]                    = u.at.output;
         out[1] = u.at.fixture == config::kStageRest ? int16_t{ -1 } : int16_t{ u.at.fixture };
         out[2] = u.at.shape;
@@ -186,7 +202,7 @@ PF_EXPORT int pf_lay_out() {
         out[6] = static_cast<int16_t>(u.leds);
         std::memcpy(out + 7, u.at.points, sizeof(u.at.points));
     }
-    return static_cast<int>(g_units);
+    return static_cast<int>(s.num_units);
 }
 // Where each LED of output `ch` hangs after that, in strip order, into pf_out()
 // as floats: x and y in LED pitches, and which of the things placed it is on —
@@ -199,8 +215,9 @@ PF_EXPORT int pf_where(int ch) {
     if (n * 3 * sizeof(float) > sizeof(g_out)) return 0;
     for (uint32_t i = 0; i < n * 3; ++i)
         out[i] = -1;
-    for (size_t k = 0; k < g_units; ++k) {
-        const dmx::stage::Unit& u = g_unit[k];
+    const dmx::stage::Stage& s = stage_now();
+    for (size_t k = 0; k < s.num_units; ++k) {
+        const dmx::stage::Unit& u = s.units[k];
         if (u.at.output != ch) continue;
         const dmx::stage::Shape shape(u.at, u.leds);
         dmx::stage::each_led(g_output[ch], [&](uint8_t fixture, uint16_t i, uint32_t p) {
@@ -219,6 +236,7 @@ PF_EXPORT int pf_where(int ch) {
 // An effect, field by field (the API's numbers; colours as 0xRRGGBB, up to
 // kSceneColorsMax).
 PF_EXPORT void pf_effect(int generator, int speed, int param) {
+    g_across           = config::Across{};
     g_effect           = config::Effect{};
     g_effect.generator = u8(generator);
     g_effect.speed     = u8(speed);
@@ -249,10 +267,26 @@ PF_EXPORT void pf_effect_matricks(int invert, int block, int groups, int wings) 
     g_effect.wings  = u8(wings);
 }
 
+// Across the stage (config::Across), the shape as its number.
+PF_EXPORT void pf_across(int shape, int turn, int x, int y, int phaser_only) {
+    g_across = config::make_across(u8(shape), turn, u8(x), u8(y), phaser_only != 0);
+}
+
+// The box an effect on `place` crosses, x0 y0 x1 y1 in LED pitches at pf_out(),
+// as floats: where its point is a share of the way from one side to the other.
+PF_EXPORT void pf_box(int place) {
+    const bool group           = place >= kOutputs && place < kPlaces;
+    const dmx::stage::Reach on = group ? reach_of(stage_now(), g_group[place - kOutputs])
+                                       : stage_now().whole;
+    const auto from = on.inside(0, 0), to = on.inside(1, 1);
+    const float box[4] = { from.x, from.y, to.x, to.y };
+    std::memcpy(g_out, box, sizeof(box));
+}
+
 // Nothing plays. Then, in the order a scene starts its parts, the effect just
 // described on a place: an output (0..7) or a group (8..23), spread over the
-// fixtures as `mode` says. `key` names the look there: while it stays the same,
-// a change of speed carries on from where the motion is.
+// fixtures as `mode` says or across the stage. `key` names the look there: while
+// it stays the same, a change of speed carries on from where the motion is.
 PF_EXPORT void pf_stop() {
     g_plays = 0;
 }
@@ -260,6 +294,7 @@ PF_EXPORT void pf_play(int place, int mode, int reverse, int key) {
     if (place < 0 || place >= kPlaces || g_plays >= kPlaces) return;
     Play& p  = g_play[g_plays++];
     p.effect = g_effect;
+    p.across = g_across;
     p.place  = u8(place);
     p.mode   = config::pack_scene_mode(u8(mode), reverse != 0, -1);
     p.key    = static_cast<uint32_t>(key);
@@ -283,9 +318,10 @@ PF_EXPORT int pf_frame(double t_ms, int max_samples) {
         if (p.place >= kOutputs) {
             draw_on_group(p, t);
         } else if (!led::is_off(g_output[p.place].protocol)) {
-            dmx::logic::fill_effect_on_channel(
-                g_px[p.place], sizeof(g_px[0]), g_output[p.place], 3, p.effect, p.mode,
-                dmx::logic::clock_tick(g_clock[p.place], p.key, p.effect, t));
+            dmx::stage::fill_output(g_px[p.place], sizeof(g_px[0]), g_output[p.place], 3, p.place,
+                                    p.effect, p.mode, p.across,
+                                    dmx::logic::clock_tick(g_clock[p.place], p.key, p.effect, t),
+                                    &stage_now(), &g_lines);
         }
     }
     size_t len   = 0;

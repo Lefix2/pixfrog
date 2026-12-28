@@ -154,7 +154,9 @@ void seed_demo() {
     const int fx         = cfg::add_effect(breathe);
     cfg::Scene wash      = cfg::make_scene("Wash", 0x0F, 0);  // warm white on 1-4…
     wash.num_parts       = 2;
-    wash.parts[1] = { 0x70, static_cast<uint8_t>(fx), cfg::kFixtureModeEach, 0 };  // …breathing 5-7
+    wash.parts[1]        = {
+        0x70, static_cast<uint8_t>(fx), cfg::kFixtureModeEach, 0, {}
+    };  // …breathing 5-7
     cfg::set_scene(0, wash);
     auto ctl     = cfg::default_control();
     ctl.enabled  = 1;

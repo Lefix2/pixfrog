@@ -594,12 +594,12 @@ static void test_scene_parts_sanitize() {
     Scene s{};
     std::memset(s.name, 'y', sizeof(s.name));
     s.num_parts = 200;  // past the capacity
-    s.parts[0]  = { 0x0F, 3, kFixtureModeChain, kMaxPalettes + 1 };
-    s.parts[1]  = { 0x00, 4, 0, 0 };  // empty: dropped
+    s.parts[0]  = { 0x0F, 3, kFixtureModeChain, kMaxPalettes + 1, {} };
+    s.parts[1]  = { 0x00, 4, 0, 0, {} };  // empty: dropped
     // Overlaps part 0 on outputs 2-3; a group past the last one: on its outputs.
-    s.parts[2]     = { 0x3C, 5, 0xF8 | kSceneReverseBit | kFixtureModeStrip, 31 };
-    s.parts[3]     = { 0x03, 6, 0, 0 };  // wholly inside part 0: dropped
-    s.parts[7]     = { 0x80, 30, kFixtureModeMirror, 0 };
+    s.parts[2]     = { 0x3C, 5, 0xF8 | kSceneReverseBit | kFixtureModeStrip, 31, {} };
+    s.parts[3]     = { 0x03, 6, 0, 0, {} };  // wholly inside part 0: dropped
+    s.parts[7]     = { 0x80, 30, kFixtureModeMirror, 0, {} };
     s.reserved[1]  = 5;
     s.legacy_group = 99;  // past the groups
     sanitize_scene(s);
@@ -642,7 +642,7 @@ static void test_scene_parts_sanitize() {
     EXPECT_TRUE(scene_reverse_of(look.parts[0].fixture_mode));
     EXPECT_EQ(scene_mask(look), 0);
     Scene two     = look;  // ... but not next to a part that has outputs
-    two.parts[1]  = { 0x01, 7, 0, 0 };
+    two.parts[1]  = { 0x01, 7, 0, 0, {} };
     two.num_parts = 2;
     sanitize_scene(two);
     EXPECT_EQ(two.num_parts, 1);
@@ -655,9 +655,9 @@ static void test_scene_parts_sanitize() {
 static void test_scene_parts_on_groups() {
     Scene s     = make_scene("Mixed", 0xFF, 4, kFixtureModeChain | kSceneReverseBit, 2);
     s.num_parts = 4;
-    s.parts[1]  = { 0x0F, 5, kFixtureModeEach, 0 };
-    s.parts[2]  = { 0x80, 6, pack_scene_mode(kFixtureModeStrip, false, 0), 3 };
-    s.parts[3]  = { 0x00, 7, pack_scene_mode(kFixtureModeEach, false, 2), 0 };  // taken: dropped
+    s.parts[1]  = { 0x0F, 5, kFixtureModeEach, 0, {} };
+    s.parts[2]  = { 0x80, 6, pack_scene_mode(kFixtureModeStrip, false, 0), 3, {} };
+    s.parts[3] = { 0x00, 7, pack_scene_mode(kFixtureModeEach, false, 2), 0, {} };  // taken: dropped
     sanitize_scene(s);
     EXPECT_EQ(s.num_parts, 3);
     EXPECT_EQ(part_group(s.parts[0]), 2);
@@ -675,7 +675,7 @@ static void test_scene_parts_on_groups() {
     // An older record's scene-wide group: it played its first part there and
     // nothing else. It still does.
     Scene old        = make_scene("Old", 0x0F, 3, kFixtureModeMirror | kSceneReverseBit);
-    old.parts[1]     = { 0xF0, 8, 0, 0 };
+    old.parts[1]     = { 0xF0, 8, 0, 0, {} };
     old.num_parts    = 2;
     old.legacy_group = 6;
     sanitize_scene(old);
@@ -687,13 +687,47 @@ static void test_scene_parts_on_groups() {
     EXPECT_EQ(old.legacy_group, 0);
 }
 
+// How a part crosses the stage: read back as it was asked, and zero when it does
+// not — parts are compared as bytes.
+static void test_across() {
+    for (uint8_t shape = kAcrossSweep; shape < kAcrossCount; ++shape)
+        for (int turn = 0; turn < kAcrossTurns; ++turn) {
+            const auto x = static_cast<uint8_t>(turn), y = static_cast<uint8_t>(turn * 7);
+            const Across a = make_across(shape, turn, x, y, (turn & 1) != 0);
+            EXPECT_EQ(across_shape(a), shape);
+            EXPECT_EQ(across_turn(a), turn);
+            EXPECT_EQ(across_x(a), x);
+            EXPECT_EQ(across_y(a), y);
+            EXPECT_EQ(across_phaser_only(a), (turn & 1) != 0);
+            const Across again = sanitize_across(a);
+            EXPECT_TRUE(std::memcmp(&a, &again, sizeof(a)) == 0);
+        }
+    EXPECT_EQ(across_turn(make_across(kAcrossSweep, -90)), 270);
+    EXPECT_EQ(across_turn(make_across(kAcrossSweep, 765)), 45);
+
+    const Across none{};
+    const Across off[] = { make_across(kAcrossOff, 200, 1, 2, true), make_across(kAcrossCount),
+                           sanitize_across(Across{ 0xFC, 9, 9, 9 }) };
+    for (const Across& a : off)
+        EXPECT_TRUE(std::memcmp(&a, &none, sizeof(a)) == 0);
+    // 0x1FF is no turn, and the bits without a meaning yet are dropped.
+    const Across wild = sanitize_across(Across{ 0xFA, 0xFF, 0, 0 });
+    EXPECT_EQ(wild.bits, kAcrossCircles);
+    EXPECT_EQ(across_turn(wild), 511 - 360);
+    EXPECT_EQ(across_x(wild), 128);
+
+    EXPECT_EQ(std::strcmp(across_id(kAcrossOff), "off"), 0);
+    EXPECT_EQ(std::strcmp(across_id(kAcrossRadar), "radar"), 0);
+    EXPECT_EQ(std::strcmp(across_id(kAcrossCount), "off"), 0);
+}
+
 // Editing one part: the others give up what it asks for, and go when nothing
 // is left of them.
 static void test_scene_set_part() {
     Scene s     = make_scene("Edit", 0x0F, 0);
     s.num_parts = 3;
-    s.parts[1]  = { 0x30, 1, 0, 0 };
-    s.parts[2]  = { 0, 2, pack_scene_mode(0, false, 4), 0 };
+    s.parts[1]  = { 0x30, 1, 0, 0, {} };
+    s.parts[2]  = { 0, 2, pack_scene_mode(0, false, 4), 0, {} };
     ScenePart p = s.parts[1];
     p.mask      = 0x33;  // two more, off part 0
     EXPECT_EQ(scene_set_part(s, 1, p), 1);
@@ -704,19 +738,20 @@ static void test_scene_set_part() {
     EXPECT_EQ(s.num_parts, 2);
     EXPECT_EQ(s.parts[0].effect, 1);
     EXPECT_EQ(part_group(s.parts[1]), 4);
-    EXPECT_EQ(scene_set_part(s, 2, { 0, 9, pack_scene_mode(0, false, 4), 0 }), 1);  // a new one
+    EXPECT_EQ(scene_set_part(s, 2, { 0, 9, pack_scene_mode(0, false, 4), 0, {} }), 1);  // a new one
     EXPECT_EQ(s.num_parts, 2);  // it took the group over
     EXPECT_EQ(s.parts[1].effect, 9);
     EXPECT_EQ(s.parts[2].mask + s.parts[2].fixture_mode, 0);
 
     Scene full{};
     for (uint8_t o = 0; o < kMaxSceneParts; ++o)
-        full.parts[o] = { static_cast<uint8_t>(1u << o), o, 0, 0 };
+        full.parts[o] = { static_cast<uint8_t>(1u << o), o, 0, 0, {} };
     full.num_parts = kMaxSceneParts;
-    EXPECT_EQ(scene_set_part(full, kMaxSceneParts, { 0, 0, pack_scene_mode(0, false, 0), 0 }), -1);
+    EXPECT_EQ(scene_set_part(full, kMaxSceneParts, { 0, 0, pack_scene_mode(0, false, 0), 0, {} }),
+              -1);
     EXPECT_EQ(full.num_parts, kMaxSceneParts);  // untouched
     EXPECT_EQ(full.parts[7].mask, 0x80);
-    EXPECT_EQ(scene_set_part(full, kMaxSceneParts, { 0x80, 3, 0, 0 }), 7);  // room made
+    EXPECT_EQ(scene_set_part(full, kMaxSceneParts, { 0x80, 3, 0, 0, {} }), 7);  // room made
     EXPECT_EQ(full.parts[7].effect, 3);
 }
 
@@ -808,7 +843,7 @@ static void test_scenes_v3_migration() {
     // The bank images: a 4-byte header then the records, nothing in between.
     EXPECT_EQ(effect_bank_bytes(0), 4);
     EXPECT_EQ(effect_bank_bytes(kMaxEffects), sizeof(EffectBank));
-    EXPECT_EQ(scene_bank_bytes(kMaxScenes), sizeof(SceneBank));
+    EXPECT_EQ(scene_bank_bytes(kMaxScenes), sizeof(SceneBankRecord));
     EXPECT_TRUE(kMaxEffects >= kMaxScenes);  // every migrated scene gets its effect
 }
 
@@ -1038,6 +1073,7 @@ int main() {
     test_effect_from_scene_v3_and_sanitize();
     test_scene_parts_sanitize();
     test_scene_parts_on_groups();
+    test_across();
     test_scene_set_part();
     test_palettes();
     test_scenes_v3_migration();

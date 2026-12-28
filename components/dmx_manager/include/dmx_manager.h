@@ -129,6 +129,7 @@ void note_universe_terminated(uint16_t universe_number);
 // use a FreeRTOS event group:
 //   bit n (0..7)   — channel n config changed, remap LUT
 //   bit 8          — global config changed (ArtNet net/subnet, network)
+//   bit 9          — stage plan changed: only the effects across it care
 //
 // UI calls `mark_channel_dirty(n)` or `mark_global_dirty()` after each
 // successful NVS commit. render_task calls `handle_pending_remaps()` at
@@ -137,9 +138,11 @@ void note_universe_terminated(uint16_t universe_number);
 // Bit 8 currently triggers a global LUT rebuild as well (cheap).
 constexpr uint32_t kRemapAllChannelsMask = 0xFFu;
 constexpr uint32_t kRemapGlobalBit       = 1u << 8;
+constexpr uint32_t kRemapStageBit        = 1u << 9;
 
 void mark_channel_dirty(size_t channel_index);
 void mark_global_dirty();
+void mark_stage_dirty();
 void handle_pending_remaps();
 
 // ── Auto-patch ──────────────────────────────────────────────────────────────

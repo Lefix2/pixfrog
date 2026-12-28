@@ -26,7 +26,9 @@ constexpr uint16_t kNoFadeReq = 0xFFFF;
 constexpr int8_t kNoScene     = -1;  // the live input; a free play slot
 
 // The start of a live look on a place that shows nothing.
-constexpr config::ScenePart kSteadyPart{ 0, config::kSteadyEffect, config::kFixtureModeEach, 0 };
+constexpr config::ScenePart kSteadyPart{
+    0, config::kSteadyEffect, config::kFixtureModeEach, 0, {}
+};
 
 // When a change happens and how long it takes. 0 is at once: a scene cuts in,
 // a colour that is dragged follows the hand — inside whatever fade is still
@@ -127,8 +129,9 @@ inline EffectOverride kept_ride(EffectOverride o) {
 // What a place draws.
 struct Drawn {
     config::Effect effect;
-    uint8_t mode;     // config::ScenePart::fixture_mode
-    uint32_t motion;  // the same effect moving: the key of its clock (FxClock)
+    uint8_t mode;           // config::ScenePart::fixture_mode
+    config::Across across;  // and ::across
+    uint32_t motion;        // the same effect moving: the key of its clock (FxClock)
 };
 
 // Of the part `scene` has on `output` — or on `group`, when it is not -1 —, or
@@ -139,17 +142,21 @@ inline bool resolve(int scene, const config::ScenePart& part, size_t output, int
     const auto n  = static_cast<size_t>(scene);
     const int pal = ride.num_colors >= 0 ? config::kNoPalette : ride.palette;
     uint8_t which = config::kSteadyEffect;
-    if (scene == kLiveLook)
-        config::copy_part_look(part, out.effect, out.mode, ride.bank, pal, &which);
-    else if (scene < 0)
+    config::ScenePart own;
+    if (scene == kLiveLook) {
+        own = part;
+        config::copy_part_look(part, out.effect, ride.bank, pal, &which);
+    } else if (scene < 0) {
         return false;
-    else if (!(group >= 0
-                   ? config::copy_scene_look(n, group, out.effect, out.mode, ride.bank, pal, &which)
-                   : config::copy_scene_part(n, output, out.effect, out.mode, ride.bank, pal,
-                                             &which)))
+    } else if (!(group >= 0
+                     ? config::copy_scene_look(n, group, out.effect, own, ride.bank, pal, &which)
+                     : config::copy_scene_part(n, output, out.effect, own, ride.bank, pal,
+                                               &which))) {
         return false;
+    }
     apply_effect_override(out.effect, ride);
-    out.mode   = apply_mode_override(out.mode, ride);
+    out.mode   = apply_mode_override(own.fixture_mode, ride);
+    out.across = apply_across_override(own.across, ride);
     out.motion = which | (static_cast<uint32_t>(ride.generator + 1) << 8);
     // The colours alone, still: one is a wash, several blend along the run.
     if (which == config::kSteadyEffect && ride.generator < 0)

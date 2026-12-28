@@ -342,6 +342,81 @@ static void test_the_leds_hang_where_the_plan_says() {
 
 // Whatever the page says: what is no place, no LED or no number is left out,
 // and a frame stays one.
+// Two upright bars and a lying one, on two outputs.
+static void test_a_look_crosses_the_stage() {
+    bare_rig();
+    pf_output(0, 40, 1, 0);
+    pf_fixture(0, 0, 20, 0);
+    pf_fixture(0, 20, 20, 0);
+    pf_output(1, 21, 1, 0);
+    const auto bar = [](int output, int fixture, double x0, double y0, double x1, double y1) {
+        const int16_t p[4] = { static_cast<int16_t>(x0 * 4), static_cast<int16_t>(y0 * 4),
+                               static_cast<int16_t>(x1 * 4), static_cast<int16_t>(y1 * 4) };
+        std::memcpy(pf_points(), p, sizeof(p));
+        EXPECT_TRUE(pf_plan_item(output, fixture, config::kStagePath, 0, 2));
+    };
+    bar(0, 0, 0.5, 0, 0.5, 20);
+    bar(0, 1, 20.5, 0, 20.5, 20);
+    bar(1, -1, 0, 30, 21, 30);
+    pf_member(2, 0, 1);
+
+    gradient();
+    const Leds line = bare_run(21);
+    pf_across(config::kAcrossSweep, 0, 128, 128, 0);
+    for (int o = 0; o < 2; ++o)
+        pf_play(o, config::kFixtureModeEach, 0, 1);
+    Frame f = frame(0);
+    EXPECT_TRUE(f.shows[0] == Leds(20, f.shows[0][0]) + Leds(20, f.shows[0][20]));
+    EXPECT_TRUE(f.shows[1] == line);
+    EXPECT_EQ(f.shows[0][0], line[0]);
+    EXPECT_EQ(f.shows[0][20], line[20]);
+    // The way it was described stays with the look, and the next one starts
+    // on the fixtures again.
+    pf_stop();
+    pf_play(0, config::kFixtureModeEach, 0, 1);
+    gradient();
+    pf_play(1, config::kFixtureModeEach, 0, 1);
+    f = frame(0);
+    EXPECT_EQ(f.shows[0][0], f.shows[0][19]);
+    EXPECT_TRUE(f.shows[1] == bare_run(21));
+
+    // The box the point is a share of: the stage, or the group's own.
+    const auto box = [](int place) {
+        float b[4];
+        pf_box(place);
+        std::memcpy(b, pf_out(), sizeof(b));
+        return std::vector<float>(b, b + 4);
+    };
+    EXPECT_TRUE(box(0) == (std::vector<float>{ 0.5f, 0.5f, 20.5f, 30 }));
+    EXPECT_TRUE(box(-1) == box(0));
+    EXPECT_TRUE(box(kOutputs + 2) == (std::vector<float>{ 20.5f, 0.5f, 20.5f, 19.5f }));
+    EXPECT_TRUE(box(kOutputs + 3) == (std::vector<float>{ 0, 0, 0, 0 }));
+
+    // On a group it runs within it, wherever its point is asked to be.
+    pf_stop();
+    gradient();
+    pf_across(config::kAcrossCircles, 0, 128, 0, 0);
+    pf_play(kOutputs + 2, config::kFixtureModeEach, 0, 3);
+    f = frame(0);
+    EXPECT_TRUE(part(f.shows[0], 0, 20) == dark(20));
+    gradient();
+    EXPECT_TRUE(part(f.shows[0], 20, 20) == bare_run(20));
+
+    // The plan changes: so does what is seen, at the next frame. A row now, its
+    // point in the middle.
+    const Leds upright = part(f.shows[0], 20, 20);
+    pf_plan();
+    f              = frame(0);
+    const Leds row = part(f.shows[0], 20, 20);
+    EXPECT_TRUE(row != upright && row == backwards(row) && row[5] != row[9]);
+    pf_stop();
+    gradient();
+    pf_across(config::kAcrossSweep, 90, 128, 128, 0);
+    pf_play(0, config::kFixtureModeEach, 0, 4);
+    f = frame(0);
+    EXPECT_TRUE(f.shows[0] == Leds(40, f.shows[0][0]));  // one row of a sweep down
+}
+
 static void test_nothing_gets_out_of_bounds() {
     bare_rig();
     static constexpr int kWild[] = { INT_MIN, -1, 0, 7, 8, 23, 24, 32, 64, 1025, 70'000, INT_MAX };
@@ -360,6 +435,8 @@ static void test_nothing_gets_out_of_bounds() {
             pf_effect_color(a, b);
             pf_effect_phaser(a, b, a, b, a, b, a, b);
             pf_effect_matricks(a, b, a, b);
+            pf_across(a, b, a, b, a);
+            pf_box(b);
             pf_play(a, b, a, b);
             pf_where(a);
             EXPECT_TRUE(pf_render(a, b, a) <= kOutputPx);
@@ -400,6 +477,7 @@ int main() {
     test_a_change_of_speed_carries_on();
     test_an_effect_is_described_field_by_field();
     test_the_leds_hang_where_the_plan_says();
+    test_a_look_crosses_the_stage();
     test_nothing_gets_out_of_bounds();
 
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);

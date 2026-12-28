@@ -56,6 +56,7 @@ constexpr const char* kKeyScenesV3 = "scenes";  // layouts v1..v3, read once to 
 constexpr const char* kKeyEffects  = "effects";
 constexpr const char* kKeyPalettes = "palettes";
 constexpr const char* kKeyScenes   = "scenes4";
+constexpr const char* kKeyAcross   = "across";
 constexpr const char* kKeyRollback = "rollback";
 constexpr const char* kKeyControl  = "control";
 constexpr const char* kKeyPlaylist = "playlist";
@@ -184,13 +185,13 @@ void fill_default_palettes() {
 // the stored blob is smaller than size (struct grew), the tail is zero-filled
 // so new fields get their safe zero default. Returns false only on hard error
 // or if the stored blob is *larger* than expected (downgrade scenario).
-// Layout version of each blob, kept in its own one-byte "v_<key>" entry.
-// Bump a version when a struct's *layout* changes (fields moved, resized):
-// the loader can then tell old and new images apart without relying on
-// their sizes never colliding. A struct that only grows at the end keeps its
-// version — the shorter image loads zero-filled. An entry written before
-// versioning has no "v_" key: its layout is inferred from its size, as
-// before, and the next save records the version.
+// Layout version of each blob, kept in its own one-byte "v_<key>" entry from
+// the second layout on: the partition is small, an entry takes three of its
+// slots, and having none reads as the first layout, by every firmware. Bump a
+// version when a struct's *layout* changes (fields moved, resized): the loader
+// can then tell old and new images apart without relying on their sizes never
+// colliding. A struct that only grows at the end keeps its version — the
+// shorter image loads zero-filled.
 uint8_t layout_version(const char* key) {
     if (std::strcmp(key, kKeyScenesV3) == 0) return 3;  // v1 8×25 B, v2 8×34 B, v3 count+N×34 B
     return 1;
@@ -208,6 +209,17 @@ int stored_version(nvs_handle_t handle, const char* key) {
     size_t n  = 1;
     if (nvs_get_blob(handle, vk, &v, &n) != ESP_OK || n != 1) return -1;
     return v;
+}
+
+void store_version(nvs_handle_t handle, const char* key) {
+    char vk[16];
+    version_key(key, vk);
+    const uint8_t ver = layout_version(key);
+    const int stored  = stored_version(handle, key);
+    if (ver > 1 && stored != ver)
+        nvs_set_blob(handle, vk, &ver, 1);
+    else if (ver <= 1 && stored >= 0)
+        nvs_erase_key(handle, vk);
 }
 
 bool nvs_load_blob(nvs_handle_t handle, const char* key, void* dst, size_t size) {
@@ -230,10 +242,7 @@ bool nvs_load_blob(nvs_handle_t handle, const char* key, void* dst, size_t size)
 void nvs_save_blob(nvs_handle_t handle, const char* key, const void* src, size_t size) {
     esp_err_t err = nvs_set_blob(handle, key, src, size);
     if (err != ESP_OK) ESP_LOGE(TAG, "nvs_set_blob(%s) failed: %d", key, err);
-    char vk[16];
-    version_key(key, vk);
-    const uint8_t ver = layout_version(key);
-    if (stored_version(handle, key) != ver) nvs_set_blob(handle, vk, &ver, 1);
+    store_version(handle, key);
 }
 
 void save_effects(nvs_handle_t h) {
@@ -244,8 +253,31 @@ void save_palettes(nvs_handle_t h) {
     nvs_save_blob(h, kKeyPalettes, &g_palettes, palette_bank_bytes(g_palettes.count));
 }
 
+// The scenes in RAM and what NVS keeps of them differ (config::SceneRecord):
+// the work area to go from one to the other, on the heap for the time of it.
+union SceneWork {
+    SceneBankRecord bank;
+    uint8_t across[kAcrossBytesMax];
+};
+
 void save_scenes(nvs_handle_t h) {
-    nvs_save_blob(h, kKeyScenes, &g_bank, scene_bank_bytes(g_bank.count));
+    auto* w = static_cast<SceneWork*>(std::malloc(sizeof(SceneWork)));
+    if (!w) {
+        ESP_LOGE(TAG, "no memory to save the scenes");
+        return;
+    }
+    std::memset(w, 0, sizeof(*w));
+    w->bank.count = g_bank.count;
+    for (size_t i = 0; i < g_bank.count; ++i)
+        w->bank.scenes[i] = scene_record(g_bank.scenes[i]);
+    nvs_save_blob(h, kKeyScenes, &w->bank, scene_bank_bytes(g_bank.count));
+    // What an older image says of the same scenes must not come back: with
+    // nothing to keep, it goes.
+    if (const size_t bytes = pack_across(g_bank, w->across))
+        nvs_save_blob(h, kKeyAcross, w->across, bytes);
+    else
+        nvs_erase_key(h, kKeyAcross);
+    std::free(w);
 }
 
 // One blob, already up to date in RAM; false = not persisted.
@@ -313,6 +345,27 @@ bool load_bank(nvs_handle_t h, const char* key, Bank& bank, size_t max_count, si
     if (nvs_get_blob(h, key, nullptr, &size) != ESP_OK) return false;
     if (!nvs_load_blob(h, key, &bank, sizeof(bank))) return false;
     return size >= 4 && bank.count <= max_count && size == 4 + bank.count * record;
+}
+
+// The scenes, and how they cross the stage. False when there is no list this
+// firmware can read.
+bool load_scenes(nvs_handle_t h) {
+    auto* w = static_cast<SceneWork*>(std::malloc(sizeof(SceneWork)));
+    // Going on would read as "no list" and write the factory scenes over it.
+    ESP_ERROR_CHECK(w ? ESP_OK : ESP_ERR_NO_MEM);
+    const bool ok = load_bank(h, kKeyScenes, w->bank, kMaxScenes, sizeof(SceneRecord));
+    if (ok) {
+        BankEdit edit;
+        std::memset(&g_bank, 0, sizeof(g_bank));
+        g_bank.count = w->bank.count;
+        for (size_t i = 0; i < g_bank.count; ++i)
+            g_bank.scenes[i] = scene_from_record(w->bank.scenes[i]);
+        size_t n = sizeof(w->across);
+        if (nvs_get_blob(h, kKeyAcross, w->across, &n) == ESP_OK)
+            unpack_across(w->across, n, g_bank);
+    }
+    std::free(w);
+    return ok;
 }
 
 template <typename T> void sanitize_list(T* a, size_t count, size_t cap, void (*fix)(T&)) {
@@ -494,7 +547,7 @@ void init() {
     // layouts v1..v3) are converted once and left in place: a rolled-back
     // firmware finds its list as it left it. The v4 scene list is written
     // last, so its presence means the conversion completed.
-    if (load_bank(h, kKeyScenes, g_bank, kMaxScenes, sizeof(Scene))) {
+    if (load_scenes(h)) {
         if (!load_bank(h, kKeyEffects, g_fx, kMaxEffects, sizeof(Effect))) {
             ESP_LOGW(TAG, "effect bank unreadable — the scenes play black until it is rebuilt");
             std::memset(&g_fx, 0, sizeof(g_fx));
@@ -985,8 +1038,7 @@ namespace {
 
 // Within read_banks(): the look of part `p`, with another effect or palette of
 // the banks in place of its own when there is one at `bank` / `palette`.
-void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t& mode,
-               uint8_t* which) {
+void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t* which) {
     const bool other  = bank == kSteadyEffect || (bank >= 0 && bank < g_fx.count);
     const uint8_t fx  = other ? static_cast<uint8_t>(bank) : p.effect;
     const int own     = palette == kNoPalette ? -1 : part_palette(p);
@@ -998,42 +1050,46 @@ void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_
         effect.num_colors = tinted || palette == kNoPalette ? kSceneColorsMax : 1;
     }
     if (tinted) apply_palette(effect, g_palettes.palettes[colour]);
-    mode = p.fixture_mode;
     if (which) *which = fx;
 }
 
 }  // namespace
 
-void copy_part_look(const ScenePart& part, Effect& effect, uint8_t& fixture_mode, int bank,
-                    int palette, uint8_t* which) {
-    read_banks([&] { part_look(part, bank, palette, effect, fixture_mode, which); });
+void copy_part_look(const ScenePart& part, Effect& effect, int bank, int palette, uint8_t* which) {
+    read_banks([&] { part_look(part, bank, palette, effect, which); });
 }
 
-bool copy_scene_part(size_t i, size_t output, Effect& effect, uint8_t& fixture_mode, int bank,
-                     int palette, uint8_t* which) {
+namespace {
+
+// Of the part of scene `i` that `find` picks.
+template <typename Find>
+bool copy_look(size_t i, Find find, Effect& effect, ScenePart& part, int bank, int palette,
+               uint8_t* which) {
     bool ok = false;
     read_banks([&] {
-        const ScenePart* p = i < g_bank.count ? scene_part_for(g_bank.scenes[i], output) : nullptr;
+        const ScenePart* p = i < g_bank.count ? find(g_bank.scenes[i]) : nullptr;
         ok                 = p != nullptr;
         effect             = Effect{};
-        fixture_mode       = kFixtureModeEach;
-        if (ok) part_look(*p, bank, palette, effect, fixture_mode, which);
+        part               = ok ? *p : ScenePart{};
+        if (ok) part_look(part, bank, palette, effect, which);
     });
     return ok;
 }
 
-bool copy_scene_look(size_t i, int group, Effect& effect, uint8_t& fixture_mode, int bank,
+}  // namespace
+
+bool copy_scene_part(size_t i, size_t output, Effect& effect, ScenePart& part, int bank,
                      int palette, uint8_t* which) {
-    bool ok = false;
-    read_banks([&] {
-        const ScenePart* p = i < g_bank.count ? scene_part_for_group(g_bank.scenes[i], group)
-                                              : nullptr;
-        ok                 = p != nullptr;
-        effect             = Effect{};
-        fixture_mode       = kFixtureModeEach;
-        if (ok) part_look(*p, bank, palette, effect, fixture_mode, which);
-    });
-    return ok;
+    return copy_look(
+        i, [&](const Scene& s) { return scene_part_for(s, output); }, effect, part, bank, palette,
+        which);
+}
+
+bool copy_scene_look(size_t i, int group, Effect& effect, ScenePart& part, int bank, int palette,
+                     uint8_t* which) {
+    return copy_look(
+        i, [&](const Scene& s) { return scene_part_for_group(s, group); }, effect, part, bank,
+        palette, which);
 }
 
 bool set_scene(size_t i, const Scene& scene) {

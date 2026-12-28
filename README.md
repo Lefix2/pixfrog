@@ -91,8 +91,8 @@ Eight pure-C++ test suites that run anywhere a C++17 compiler is installed (no I
 # LED encoders + timings + encode throughput
 cd components/led_protocols/test && cmake -B build && cmake --build build && ./build/test_led_protocols
 
-# DMX manager logic (sizing, capacity, multi-universe decoder)
-cd components/dmx_manager/test  && cmake -B build && cmake --build build && ./build/test_dmx_logic
+# DMX manager logic (sizing, capacity, multi-universe decoder), effects across the stage
+cd components/dmx_manager/test  && cmake -B build && cmake --build build && ./build/test_dmx_logic && ./build/test_across
 
 # ArtNet parser (header, ArtDmx/Nzs/Address/IpProg, filter, replies)
 cd components/artnet/test       && cmake -B build && cmake --build build && ./build/test_artnet_parser

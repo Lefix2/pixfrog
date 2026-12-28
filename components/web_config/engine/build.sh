@@ -16,6 +16,6 @@ em++ -std=c++17 -Oz -fno-exceptions -fno-rtti -Wall -Wextra \
     -I "$COMPONENTS/dmx_manager/include" \
     -I "$COMPONENTS/dmx_manager/src" \
     -I "$COMPONENTS/led_protocols/include" \
-    -s STANDALONE_WASM -s PURE_WASI=0 -s INITIAL_MEMORY=262144 --no-entry \
+    -s STANDALONE_WASM -s PURE_WASI=0 -s INITIAL_MEMORY=524288 --no-entry \
     "$HERE/engine.cpp" -o "$HERE/engine.wasm"
 ls -l "$HERE/engine.wasm"

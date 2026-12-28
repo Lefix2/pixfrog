@@ -12,6 +12,7 @@
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 
+#include "across_logic.h"
 #include "board_logic.h"
 #include "dmx_logic.h"
 #include "led_protocols.h"
@@ -157,6 +158,12 @@ bool g_play_ok[kMaxPlays];
 uint8_t* g_fix_snap[config::kNumChannels]{};  // PSRAM: what a fading fixture showed
 uint32_t g_fix_fade_start[config::kNumChannels][config::kMaxFixtures];
 uint16_t g_fix_fade_len[config::kNumChannels][config::kMaxFixtures];
+// The stage plan as the effects that cross it need it (across_logic.h), worked
+// out again when one plays after the plan or an output changed, and the lines
+// they are drawn on. PSRAM.
+stage::Stage* g_stage = nullptr;
+bool g_stage_due      = true;
+stage::Lines* g_lines = nullptr;
 
 // ── Effect clocks and look transitions (render task only) ──
 // Where each look is, kept from frame to frame so a speed change bends the
@@ -467,7 +474,16 @@ bool init() {
     for (auto** strip : { &g_play_scratch, &g_play_from })
         if (!*strip)
             *strip = static_cast<uint8_t*>(heap_caps_calloc(1, kMaxStripPx * 3, MALLOC_CAP_SPIRAM));
-    bool all = g_fx_scratch && g_play_scratch && g_play_from;
+    if (!g_stage) {
+        void* at = heap_caps_calloc(1, sizeof(stage::Stage), MALLOC_CAP_SPIRAM);
+        if (at) g_stage = new (at) stage::Stage;
+    }
+    if (!g_lines) {
+        void* at = heap_caps_calloc(1, sizeof(stage::Lines), MALLOC_CAP_SPIRAM);
+        if (at) g_lines = new (at) stage::Lines;
+    }
+    g_stage_due = true;
+    bool all    = g_fx_scratch && g_play_scratch && g_play_from && g_stage && g_lines;
     for (auto* p : g_play_strip)
         all = all && p;
     for (size_t o = 0; o < config::kNumChannels; ++o)
@@ -495,13 +511,20 @@ void mark_global_dirty() {
     xEventGroupSetBits(g_remap_eg, kRemapGlobalBit);
 }
 
+void mark_stage_dirty() {
+    if (!g_remap_eg) return;
+    xEventGroupSetBits(g_remap_eg, kRemapStageBit);
+}
+
 void handle_pending_remaps() {
     if (!g_remap_eg) return;
-    // Only bits 0..8 are ever set (channels + global). Clearing the reserved
-    // top byte (0xFF000000) trips a FreeRTOS assert in xEventGroupClearBits.
-    const EventBits_t bits = xEventGroupClearBits(g_remap_eg,
-                                                  kRemapAllChannelsMask | kRemapGlobalBit);
+    // Only bits 0..9 are ever set (channels, global, stage plan). Clearing the
+    // reserved top byte (0xFF000000) trips a FreeRTOS assert in
+    // xEventGroupClearBits.
+    const EventBits_t bits = xEventGroupClearBits(g_remap_eg, kRemapAllChannelsMask |
+                                                                  kRemapGlobalBit | kRemapStageBit);
     if (!bits) return;
+    g_stage_due = true;
     // Any channel bit (or global) currently triggers a full LUT rebuild.
     // The LUT covers 32k entries × 2 B = 64 kB so the rebuild is cheap
     // (~100 µs) and runs once per UI commit — not per frame.
@@ -1364,6 +1387,23 @@ logic::FxTime place_time(logic::FxClock (&own)[4], uint32_t key, bool joins,
     return logic::clock_tick(c, key, e, g_show_ms);
 }
 
+// The stage, for a look that crosses it. The plan is read without the config's
+// lock, held for as long as a flash write: one being replaced right now reads as
+// a mix of both for a moment, until its change is signalled.
+const stage::Stage* stage_now() {
+    if (g_stage_due) stage::build(*g_stage, effective_channel, config::get_stage());
+    g_stage_due = false;
+    return g_stage;
+}
+
+// `d` on output `ch`, into `buf`.
+void fill_output(size_t ch, const config::ChannelConfig& cc, const logic::Drawn& d, bool joins,
+                 uint8_t* buf) {
+    stage::fill_output(buf, kMaxBytesPerChan, cc, led::bytes_per_pixel(cc.protocol), ch, d.effect,
+                       d.mode, d.across, place_time(g_out_clock[ch], d.motion, joins, d.effect),
+                       stage::crosses(d.across, d.effect) ? stage_now() : nullptr, g_lines);
+}
+
 // Output `ch` playing `look` into `buf`, in the desk's pick `desk` with its
 // other overrides over the live controls'; false when that is nothing.
 bool draw_look(size_t ch, const config::ChannelConfig& cc, const logic::Look& look, int32_t desk,
@@ -1372,9 +1412,7 @@ bool draw_look(size_t ch, const config::ChannelConfig& cc, const logic::Look& lo
     if (!logic::resolve(look.scene, look.part, ch, -1,
                         layered(with_look(g_ovr[ch], desk), look.ride), d))
         return false;
-    logic::fill_effect_on_channel(buf, kMaxBytesPerChan, cc, led::bytes_per_pixel(cc.protocol),
-                                  d.effect, d.mode,
-                                  place_time(g_out_clock[ch], d.motion, joins, d.effect));
+    fill_output(ch, cc, d, joins, buf);
     return true;
 }
 
@@ -1413,8 +1451,7 @@ void render_source(size_t ch, const config::ChannelConfig& cc, const logic::Look
         logic::Drawn d;
         if (g.failsafe_mode == config::kFailsafeScene &&
             logic::resolve(g.failsafe_scene, logic::kSteadyPart, ch, -1, EffectOverride{}, d)) {
-            logic::fill_effect_on_channel(buf, kMaxBytesPerChan, cc, bpp, d.effect, d.mode,
-                                          place_time(g_out_clock[ch], d.motion, joins, d.effect));
+            fill_output(ch, cc, d, joins, buf);
             return;
         }
         const uint8_t mode = g.failsafe_mode == config::kFailsafeScene ? config::kFailsafeBlackout
@@ -1437,9 +1474,14 @@ bool draw_play(size_t p, const EffectOverride& ride, int32_t desk, bool joins, u
     if (!logic::resolve(pl.scene, pl.part, 0, pl.group,
                         layered(with_look(g_govr[pl.group], desk), ride), d))
         return false;
-    return logic::render_group_strip(strip, kMaxStripPx * 3, g_play_lens[p], g_group_r[p].count,
-                                     d.effect, d.mode,
-                                     place_time(g_play_clock[p], d.motion, joins, d.effect)) > 0;
+    const config::FixtureGroup& g = g_group_r[p];
+    const auto span               = [&](size_t m) {
+        return g_spans_r[g.members[m].output][g.members[m].fixture];
+    };
+    return stage::fill_group(strip, kMaxStripPx * 3, g, g_play_lens[p], span, d.effect, d.mode,
+                             d.across, place_time(g_play_clock[p], d.motion, joins, d.effect),
+                             stage::crosses(d.across, d.effect) ? stage_now() : nullptr,
+                             g_lines) > 0;
 }
 
 // The same with the desk's last pick fading out of it.

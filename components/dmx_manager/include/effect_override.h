@@ -31,6 +31,13 @@ struct EffectOverride {
     int16_t wings     = -1;
     int16_t reverse   = -1;  // 0 forward, 1 from the far end
     int16_t fix_mode  = -1;  // config::kFixtureMode*
+    // Over the stage (config::Across): a mode asked without a shape brings a
+    // pattern that crosses it back on its fixtures.
+    int16_t across      = -1;  // config::kAcross*
+    int16_t turn        = -1;  // degrees
+    int16_t cx          = -1;  // 0..255, 128 = the middle
+    int16_t cy          = -1;
+    int16_t phaser_only = -1;  // 1 = the pattern stays on its fixtures
     int16_t color[config::kSceneColorsMax][3];
     int16_t num_colors = -1;  // `color` is a palette of this many; -1 = each replaces one
     EffectOverride() {
@@ -46,7 +53,7 @@ constexpr uint8_t kRideStays = 4;  // a taste, not a look: a scene started there
 struct OverrideField {
     const char* id;
     int16_t EffectOverride::* at;
-    uint8_t max;
+    uint16_t max;
     uint8_t flags;                 // kRide*
     const char* (*name)(uint8_t);  // its values by name; nullptr = plain numbers
 };
@@ -71,8 +78,14 @@ inline constexpr OverrideField kOverrideFields[] = {
     { "reverse", &EffectOverride::reverse, 1, 0, nullptr },
     { "mode", &EffectOverride::fix_mode, config::kFixtureModeCount - 1, 0,
       config::fixture_mode_id },
+    { "across", &EffectOverride::across, config::kAcrossCount - 1, 0, config::across_id },
+    { "turn", &EffectOverride::turn, config::kAcrossTurns - 1, 0, nullptr },
+    { "x", &EffectOverride::cx, 255, 0, nullptr },
+    { "y", &EffectOverride::cy, 255, 0, nullptr },
+    { "phaser_only", &EffectOverride::phaser_only, 1, 0, nullptr },
 };
 constexpr size_t kNumOverrideFields = sizeof(kOverrideFields) / sizeof(kOverrideFields[0]);
+static_assert(kNumOverrideFields <= 32, "a bit each in OverrideEdit::fields");
 
 inline bool color_set(const int16_t (&c)[3]) {
     return c[0] >= 0 || c[1] >= 0 || c[2] >= 0;
@@ -105,12 +118,19 @@ inline bool same_override(const EffectOverride& a, const EffectOverride& b) {
     return same_colors(a, b);
 }
 
+// Whether the mode `later` asks undoes the shape `earlier` asked for: not when
+// only the phaser crosses the stage, as the pattern has its mode besides.
+inline bool mode_drops_across(const EffectOverride& later, const EffectOverride& earlier) {
+    return later.fix_mode >= 0 && later.across < 0 && earlier.phaser_only != 1;
+}
+
 // `over`, and `under` where it asks for nothing. An effect of `over` is the
 // whole of it, and so is a palette: what `under` tuned of its own stays out.
 inline EffectOverride layered(const EffectOverride& over, const EffectOverride& under) {
     EffectOverride r = over;
     for (const auto& f : kOverrideFields)
         if (r.*f.at < 0 && !(over.bank >= 0 && (f.flags & kRideShape))) r.*f.at = under.*f.at;
+    if (mode_drops_across(over, under)) r.across = -1;
     if (over.palette >= 0) return r;
     if (over.num_colors >= 0) {
         r.palette = -1;
@@ -156,6 +176,7 @@ inline void apply_edit(EffectOverride& o, const OverrideEdit& e) {
         return false;
     };
     if (named(&EffectOverride::bank)) clear(kRideShape);
+    if (mode_drops_across(e.to, o)) o.across = -1;
     if (named(&EffectOverride::palette) || e.colors) {  // one set of colours: the last named
         o.palette = -1;
         drop_colors(o);
