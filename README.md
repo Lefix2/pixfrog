@@ -85,7 +85,7 @@ RST=27 on the shield's J13 header, backlight on GPIO 36, SPI2 at 20 MHz. See
 
 ## Host unit tests
 
-Seven pure-C++ test suites that run anywhere a C++17 compiler is installed (no IDF required):
+Eight pure-C++ test suites that run anywhere a C++17 compiler is installed (no IDF required):
 
 ```bash
 # LED encoders + timings + encode throughput
@@ -108,6 +108,9 @@ cd components/fseq_player/test  && cmake -B build && cmake --build build && ./bu
 
 # FPP MultiSync parser
 cd components/fpp_sync/test     && cmake -B build && cmake --build build && ./build/test_fpp_sync_parser
+
+# Web UI drawing engine (rig, groups, stage plan, bounds), what engine.wasm is made of
+cd components/web_config/test   && cmake -B build && cmake --build build && ./build/test_engine
 ```
 
 There is also an SDL2 **UI emulator** (`tools/emulator`) that compiles the real
