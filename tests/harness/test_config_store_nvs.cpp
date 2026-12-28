@@ -153,6 +153,21 @@ TEST(out_of_range_refresh_falls_back_to_default) {
     EXPECT_EQ(load_raw<GlobalConfig>("global").refresh_rate_hz, kDefaultRefreshHz);
 }
 
+// Names an earlier firmware cut within an accent are whole again.
+TEST(names_cut_within_a_character_are_repaired_on_load) {
+    fresh_boot();
+    auto g = load_raw<GlobalConfig>("global");
+    std::strcpy(g.short_name, "Grand th\xC3\xA9\xC3\xA2tre \xC3");
+    shim::nvs_put_raw(kNs, "global", &g, sizeof(g));
+    auto fx = load_raw<EffectBank>("effects");
+    std::strcpy(fx.effects[0].name, "For\xC3\xAAt enchant\xC3");
+    shim::nvs_put_raw(kNs, "effects", &fx, shim::nvs_raw(kNs, "effects").size());
+    init();
+    EXPECT_STREQ(get_global().short_name, "Grand théâtre ");
+    EXPECT_STREQ(get_effect(0).name, "Forêt enchant");
+    EXPECT_STREQ(get_effect(1).name, fx.effects[1].name);
+}
+
 TEST(scene_blob_v1_migrates_through_the_real_load_path) {
     shim::nvs_wipe();
     uint8_t v1[kLegacyNumScenes * kSceneV1Size] = {};

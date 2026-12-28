@@ -532,6 +532,8 @@ void init() {
         g_global.refresh_rate_hz = kDefaultRefreshHz;
         nvs_save_blob(h, kKeyGlobal, &g_global, sizeof(g_global));
     }
+    close_name(g_global.short_name);
+    close_name(g_global.long_name);
 
     char key[8];
     for (size_t i = 0; i < kNumChannels; ++i) {
@@ -670,6 +672,8 @@ const ChannelConfig& get_channel(size_t i) {
 bool set_global(const GlobalConfig& cfg) {
     ScopedLock lock;
     g_global = cfg;
+    close_name(g_global.short_name);
+    close_name(g_global.long_name);
     return save_one(kKeyGlobal, &g_global, sizeof(g_global));
 }
 

@@ -197,6 +197,29 @@ def test_add_rename_and_delete_a_scene(page, device):
     assert len(device.get("/api/config")["scenes"]) == 8
 
 
+def test_a_name_with_accents_is_kept_as_typed(page, device):
+    """The box counts a name in bytes, and an accent takes two."""
+    nav(page, "scenes")
+    page.locator('[data-scene-row="0"]').click()
+    name = page.locator("[data-sc-name]")
+    name.fill("Forêt enchantée")  # 15 characters, 17 bytes
+    expect(name).to_have_value("Forêt enchant")
+    name.press("End")
+    name.press_sequentially("és")  # the accent does not fit any more, the s does
+    expect(name).to_have_value("Forêt enchants")
+    expect(page.locator('[data-scene-row="0"]')).to_contain_text("Forêt enchants")
+    save(page)
+    assert device.get("/api/config")["scenes"][0]["name"] == "Forêt enchants"
+
+    # The name of the box is in every live message: a browser closes the link on
+    # one that is not UTF-8.
+    device.post("/api/global", {"short_name": "Grand théâtre été"})  # 17 characters, 21 bytes
+    assert device.get("/api/status")["name"] == "Grand théâtre "
+    live = page.evaluate("""() => new Promise(done => { let n = 0; const w = new WebSocket(location.origin.replace('http', 'ws') + '/api/ws');
+        w.onclose = e => done(e.code); w.onmessage = m => { if (typeof m.data === 'string' && ++n === 2) done(JSON.parse(m.data).name); }; })""")
+    assert live == "Grand théâtre "
+
+
 def test_drag_a_scene_to_reorder_the_list(page, device):
     nav(page, "scenes")
     first = device.get("/api/config")["scenes"][0]["name"]

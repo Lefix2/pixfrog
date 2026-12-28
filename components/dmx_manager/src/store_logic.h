@@ -127,6 +127,7 @@ inline bool part_of_look(int scene, const config::ScenePart& own, size_t output,
 inline const char* store_board(const Board& b, const char* name, Stored& st) {
     config::Scene& sc = st.scene;
     std::strncpy(sc.name, name, sizeof(sc.name) - 1);
+    config::close_name(sc.name);
     const auto add = [&](const config::ScenePart& p) {
         for (size_t k = 0; k < sc.num_parts; ++k) {
             config::ScenePart& at  = sc.parts[k];
@@ -185,10 +186,14 @@ inline const char* store_board(const Board& b, const char* name, Stored& st) {
     if (sc.num_parts == 0) return "nothing plays";
 
     const auto label = [&](char* to, size_t cap, size_t j) {
-        if (j == 0)
+        if (j == 0) {
             std::snprintf(to, cap, "%s", sc.name);
-        else
-            std::snprintf(to, cap, "%.12s %c", sc.name, static_cast<char>('1' + j));
+            return;
+        }
+        char base[13];
+        std::snprintf(base, sizeof(base), "%.12s", sc.name);
+        config::close_name(base);
+        std::snprintf(to, cap, "%s %c", base, static_cast<char>('1' + j));
     };
     for (size_t j = 0; j < st.num_effects; ++j)
         label(st.effects[j].name, sizeof(st.effects[j].name), j);

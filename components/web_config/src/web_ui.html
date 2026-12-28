@@ -857,9 +857,9 @@
           <div class="stack-16">
             <div class="card">
               <span class="eyebrow" data-i18n="IDENTITY">IDENTITY</span>
-              <div><label class="f-label" data-i18n="Name (ArtNet / mDNS)">Name (ArtNet / mDNS)</label><div style="display:flex;align-items:center;background:var(--well);border:1px solid var(--line-3);border-radius:0;padding:0 12px"><input id="n-host" value="" style="flex:1;background:transparent;border:none;color:var(--fg);padding:10px 0;font:500 13px 'DM Mono';outline:none"/><span data-live="mdns-host" style="font:500 13px 'DM Mono';color:var(--fg-4)">pixfrog.local</span></div></div>
+              <div><label class="f-label" data-i18n="Name (ArtNet / mDNS)">Name (ArtNet / mDNS)</label><div style="display:flex;align-items:center;background:var(--well);border:1px solid var(--line-3);border-radius:0;padding:0 12px"><input id="n-host" value="" maxlength="17" style="flex:1;background:transparent;border:none;color:var(--fg);padding:10px 0;font:500 13px 'DM Mono';outline:none"/><span data-live="mdns-host" style="font:500 13px 'DM Mono';color:var(--fg-4)">pixfrog.local</span></div></div>
               <div class="grid-2">
-                <div><label class="f-label" data-i18n="Long name">Long name</label><input id="n-long" value="" style="width:100%;background:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 12px;font:500 12px 'DM Mono'"/></div>
+                <div><label class="f-label" data-i18n="Long name">Long name</label><input id="n-long" value="" maxlength="63" style="width:100%;background:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 12px;font:500 12px 'DM Mono'"/></div>
                 <div><label class="f-label" data-i18n="Frame rate">Frame rate</label><input value="" data-live="refresh" style="width:100%;background:var(--well);border:1px solid var(--line-2);color:var(--fg-3);border-radius:0;padding:10px 12px;font:500 12px 'DM Mono'" disabled/></div>
               </div>
               <label class="toggle-row"><div><div class="h-sm" data-i18n="Preferred hub">Preferred hub</div><div class="hint" data-i18n="With several boxes, this one answers pixfrog.local">With several boxes, this one answers pixfrog.local</div><div class="hint" data-live="alias-state"></div></div><span class="sw"><input id="n-hub" type="checkbox"/><span></span></span></label>
@@ -5923,6 +5923,15 @@ function onClick(e){
   var tile=e.target.closest('[data-nav-chan]'); if(tile){ var tc=+tile.getAttribute('data-nav-chan'); leaveGuard(function(){ go('channels'); selectChan(tc); }); return; }
   var row=e.target.closest('[data-chan]'); if(row){ selectChan(+row.getAttribute('data-chan')); return; }
 }
+/* The box counts a name in bytes, and an accent takes two: what it would not
+   keep is not typed. */
+function fitName(e){
+  var f=e.target, n=f.maxLength, v=f.value, at; if(!(n>0)||e.isComposing) return;
+  while(new TextEncoder().encode(v).length>n) v=v.slice(0,-1).replace(/[\uD800-\uDBFF]$/,'');
+  if(v===f.value) return;
+  at=f.selectionStart; f.value=v; f.setSelectionRange(at,at);
+  if(e.type!=='input') f.dispatchEvent(new Event('input',{bubbles:true}));
+}
 function onInput(e){
   var t=e.target;
   if(t.hasAttribute&&t.hasAttribute('data-val')){ if(e.type==='change') slTyped(t); return; }
@@ -5997,6 +6006,7 @@ function init(){
     app.addEventListener('pointerover',scHover);
     app.addEventListener('keydown',slKey);
   });
+  document.addEventListener('input',fitName,true); document.addEventListener('compositionend',fitName,true);
   el('ota-file').addEventListener('change',otaUpload);
   el('restore-file').addEventListener('change',restoreUpload);
   el('fx-file').addEventListener('change',effectImport);

@@ -860,6 +860,23 @@ TEST(a_tuned_look_brings_its_effect_and_its_colours_along) {
     EXPECT_EQ(config::num_palettes(), 3u);
 }
 
+// Two looks tuned apart are two effects, and two palettes: the second has its
+// number, after a name cut between two characters.
+TEST(looks_stored_together_are_told_apart_by_a_number) {
+    dmx::scene_start(kSceneChase);
+    dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "param", 9 } }));
+    dmx::live_ride(Targets{ 0x02, 0 }, edit({ { "param", 5 } }));
+    dmx::live_ride(Targets{ 0x01, 0 }, colours({ kBlue }));
+    dmx::live_ride(Targets{ 0x02, 0 }, colours({ kGreen, kRed }));
+    expect_same_when_played("Nuits d'été");  // 13 bytes, 12 before a number
+    EXPECT_EQ(config::num_effects(), kFxCount + 2u);
+    EXPECT_STREQ(config::get_effect(kFxCount).name, "Nuits d'été");
+    EXPECT_STREQ(config::get_effect(kFxCount + 1).name, "Nuits d'ét 2");
+    EXPECT_EQ(config::num_palettes(), 4u);
+    EXPECT_STREQ(config::get_palette(2).name, "Nuits d'été");
+    EXPECT_STREQ(config::get_palette(3).name, "Nuits d'ét 2");
+}
+
 TEST(a_look_that_crosses_the_stage_is_stored_with_its_way) {
     dmx::scene_start(kSceneChase);
     dmx::live_ride(kAll, edit({ { "across", config::kAcrossSweep }, { "turn", 300 } }));

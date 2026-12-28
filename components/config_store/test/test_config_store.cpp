@@ -1056,7 +1056,53 @@ static void test_stage_plan() {
     EXPECT_EQ(s.bytes, 0);
 }
 
+// A name is cut between two characters, never within one. What is no character
+// reads '?'; what is one stays as it is.
+static void test_text_is_made_utf8() {
+    const struct {
+        const char *from, *to;
+    } kCases[] = {
+        { "", "" },
+        { "Ramp 2", "Ramp 2" },
+        { "For\xC3\xAAt", "For\xC3\xAAt" },
+        { "\xE2\x82\xAC \xEF\xBF\xBD", "\xE2\x82\xAC \xEF\xBF\xBD" },
+        { "\xF0\x9F\x90\xB8\xF4\x8F\xBF\xBF", "\xF0\x9F\x90\xB8\xF4\x8F\xBF\xBF" },
+        // Cut: two, three and four bytes long.
+        { "For\xC3\xAAt enchant\xC3", "For\xC3\xAAt enchant" },
+        { "5 \xE2", "5 " },
+        { "5 \xE2\x82", "5 " },
+        { "\xF0\x9F\x90", "" },
+        // Another code page.
+        { "\x90t\x82.fseq", "?t?.fseq" },
+        { "Sc\xE8ne", "Sc?ne" },
+        // Bytes no text has: too long a form, a surrogate, past the last one.
+        { "\xC0\xAF.", "??." },
+        { "\xE0\x80\xAF.", "???." },
+        { "\xF0\x80\x80\xAF.", "????." },
+        { "\xED\xA0\x80.", "???." },
+        { "\xF4\x90\x80\x80.", "????." },
+        { "\xF5\x80.", "??." },
+        { "\xE2\x82 5", "?? 5" },
+    };
+    for (const auto& c : kCases) {
+        char s[24] = {};
+        std::strcpy(s, c.from);
+        make_utf8(s);
+        char want[24] = {};
+        std::strcpy(want, c.to);
+        EXPECT_TRUE(std::memcmp(s, want, sizeof(s)) == 0);  // and zeroes after it
+    }
+    char name[6];
+    std::memcpy(name, "caf\xC3\xA9s", sizeof(name));  // not ended
+    close_name(name);
+    EXPECT_TRUE(std::memcmp(name, "caf\xC3\xA9", sizeof(name)) == 0);
+    std::memcpy(name, "cafe\xC3\xA9", sizeof(name));  // the end falls within the accent
+    close_name(name);
+    EXPECT_TRUE(std::memcmp(name, "cafe\0", sizeof(name)) == 0);
+}
+
 int main() {
+    test_text_is_made_utf8();
     test_migrate_from_pre_web_fields_preserved();
     test_migrate_from_pre_web_new_field_is_false();
     test_migrate_backlight_defaults_to_full_brightness();

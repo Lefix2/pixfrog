@@ -41,6 +41,38 @@ constexpr size_t kMaxGroups   = 16;  // fixture groups (GroupsConfig below)
 constexpr size_t kArtnetNameShortMax = 18;
 constexpr size_t kArtnetNameLongMax  = 64;
 
+// Makes UTF-8 of the text `s`, in place: a browser closes the WebSocket that
+// brings it anything else. A name cut to the size of its field may end within a
+// character: that one goes. A byte that is part of none reads '?'.
+[[gnu::noinline]] inline void make_utf8(char* s) {
+    auto* p = reinterpret_cast<uint8_t*>(s);
+    while (const uint8_t c = *p) {
+        const int more = c < 0x80 ? 0 : c < 0xC2 || c > 0xF4 ? -1 : c < 0xE0 ? 1 : c < 0xF0 ? 2 : 3;
+        // The second byte rules out the overlong forms, the surrogates and what
+        // is past the last character.
+        const uint8_t lo = c == 0xE0 ? 0xA0 : c == 0xF0 ? 0x90 : 0x80;
+        const uint8_t hi = c == 0xED ? 0x9F : c == 0xF4 ? 0x8F : 0xBF;
+        int n            = 0;
+        if (more > 0 && p[1] >= lo && p[1] <= hi)
+            for (n = 1; n < more && (p[n + 1] & 0xC0) == 0x80;)
+                ++n;
+        if (n == more) {
+            p += more + 1;
+        } else if (more > 0 && p[n + 1] == 0) {
+            std::memset(p, 0, static_cast<size_t>(n) + 1);
+            return;
+        } else {
+            *p++ = '?';
+        }
+    }
+}
+
+// The name of a record: it ends within its field, and is UTF-8.
+template <size_t N> inline void close_name(char (&name)[N]) {
+    name[N - 1] = '\0';
+    make_utf8(name);
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // Network + ArtNet identity
 // ────────────────────────────────────────────────────────────────────────────
@@ -418,7 +450,7 @@ inline uint8_t effect_num_colors(const Effect& e) {
 }
 
 inline void sanitize_effect(Effect& e) {
-    e.name[kEffectNameMax - 1] = '\0';
+    close_name(e.name);
     if (e.generator >= kSceneFxCount) e.generator = kSceneFxSolid;
     e.num_colors = effect_num_colors(e);
     if (e.ph_wave >= kPhaserWaveCount) e.ph_wave = kPhaserNone;
@@ -546,8 +578,8 @@ inline uint8_t palette_num_colors(const Palette& p) {
 }
 
 inline void sanitize_palette(Palette& p) {
-    p.name[kEffectNameMax - 1] = '\0';
-    p.num_colors               = palette_num_colors(p);
+    close_name(p.name);
+    p.num_colors = palette_num_colors(p);
     std::memset(p.reserved, 0, sizeof(p.reserved));
 }
 
@@ -822,8 +854,8 @@ inline int scene_set_part(Scene& s, size_t k, const ScenePart& p) {
 // the first part. A scene left with none keeps its first part, aimed nowhere:
 // it is still the look the scene plays when it is called on a group.
 inline void sanitize_scene(Scene& s) {
-    s.name[kSceneNameMax - 1] = '\0';
-    size_t n                  = s.num_parts > kMaxSceneParts ? kMaxSceneParts : s.num_parts;
+    close_name(s.name);
+    size_t n = s.num_parts > kMaxSceneParts ? kMaxSceneParts : s.num_parts;
     if (n && s.legacy_group && s.legacy_group <= kMaxGroups && part_group(s.parts[0]) < 0) {
         s.parts[0].fixture_mode = pack_scene_mode(scene_mode_of(s.parts[0].fixture_mode),
                                                   scene_reverse_of(s.parts[0].fixture_mode),
@@ -1693,7 +1725,7 @@ inline void sanitize_profiles(ProfileBank& b) {
             p = Profile{};
             continue;
         }
-        p.name[kProfileNameMax - 1] = '\0';
+        close_name(p.name);
         std::memset(p.reserved, 0, sizeof(p.reserved));
         if (p.count > kMaxProfileSlots) p.count = static_cast<uint8_t>(kMaxProfileSlots);
         if (p.count == 0) {
@@ -1759,7 +1791,7 @@ inline void sanitize_groups(GroupsConfig& g) {
             fg = FixtureGroup{};
             continue;
         }
-        fg.name[kGroupNameMax - 1] = '\0';
+        close_name(fg.name);
         std::memset(fg.reserved, 0, sizeof(fg.reserved));
         if (fg.count > kMaxGroupMembers) fg.count = kMaxGroupMembers;
         size_t keep = 0;

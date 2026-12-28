@@ -1421,6 +1421,43 @@ TEST(status_is_pushed_to_websocket_clients) {
     shim::ws_close(fd);
 }
 
+// A browser closes the WebSocket on a text that is not UTF-8: the name of the
+// file that plays is as the card has it, here in code page 850.
+TEST(a_live_status_is_utf8_whatever_file_plays) {
+    const int fd                   = shim::ws_open("/api/ws");
+    ::fake::modules().fseq_started = "\x90t\x82.fseq";
+    push_ticks(26);
+    std::string status;
+    for (const auto& f : shim::ws_frames(fd))
+        if (f[0] == '{') status = f;
+    Json j(status);
+    EXPECT_STREQ(cJSON_GetObjectItem(j["fseq"], "active")->valuestring, "?t?.fseq");
+    ::fake::modules().fseq_started.clear();
+    shim::ws_close(fd);
+}
+
+// A name longer than its field loses whole characters, wherever it is kept.
+TEST(a_name_is_never_cut_within_an_accent) {
+    const std::string initial = get("/api/backup").body;
+    const auto named          = [](const char* path, const char* body) {
+        EXPECT_EQ(post(path, body).status, 200);
+    };
+    // 15 characters, 17 bytes: the 15th byte is the first half of the last accent.
+    named("/api/scene/0", "{\"name\":\"Forêt enchantée\"}");
+    named("/api/effect/0", "{\"name\":\"Forêt enchantée\"}");
+    named("/api/palette/0", "{\"name\":\"Forêt enchantée\"}");
+    named("/api/groups", "{\"groups\":[{\"name\":\"Forêt enchantée\",\"members\":[[0,0]]}]}");
+    named("/api/global", "{\"short_name\":\"Grand théâtre été\"}");
+    Json cfg(get("/api/config").body);
+    const auto first = [&](const char* list) {
+        return cJSON_GetObjectItem(cJSON_GetArrayItem(cfg[list], 0), "name")->valuestring;
+    };
+    for (const char* list : { "scenes", "effects", "palettes", "groups" })
+        EXPECT_STREQ(first(list), "Forêt enchant");
+    EXPECT_STREQ(cJSON_GetObjectItem(cfg["global"], "short_name")->valuestring, "Grand théâtre ");
+    post("/api/restore", initial);
+}
+
 // The stage view asks for every LED on its connection and gets them 25 times a
 // second instead of the small preview; the other pages see no difference.
 TEST(a_page_gets_every_led_when_it_asks) {

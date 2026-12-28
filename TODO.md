@@ -14,6 +14,12 @@ belongs to that fork.
       up + static IP but no ping/HTTP for about a minute; a UART reset fixed it.
       If it comes back, capture EMAC/PHY state and ARP from the PC before
       resetting.
+- [ ] **Accents in the file names of the SD card** — FATFS hands names over in
+      code page 850: a sequence copied by a computer as `Été.fseq` is listed as
+      `�t�.fseq`, and the web page cannot start it (the device menu can).
+      `CONFIG_FATFS_API_ENCODING_UTF_8=y` should do, to check on a board. A file
+      the page sent under such a name before that has to be sent again: it is
+      on the card under a garbled one.
 
 ## Show control & scenes
 

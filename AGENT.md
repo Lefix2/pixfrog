@@ -81,7 +81,8 @@ opened while the flag is off — opt-in only. Toggle from the Network submenu, v
 `global web_enabled 0|1` in the UART console, or via POST `/api/global`.
 
 REST endpoints (all JSON; every POST/DELETE, plus `GET /api/logs` and `GET /api/coredump`,
-behind the optional password):
+behind the optional password). Names are UTF-8: one longer than its field (15 bytes, 17 and 63
+for the two of the box) is cut between two characters, by `config::close_name()`:
 - config: `GET /api/config`, `POST /api/global`, `POST /api/channel/{0..7}[/identify]`
   (3 blinks), `POST /api/identify` (`{outputs:mask}`, default every configured
   output, blinked one after the other; `{fixtures:[[output, fixture],…]}` blinks those

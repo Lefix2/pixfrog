@@ -169,10 +169,13 @@ static void push_status() {
     const bool ok         = text && cJSON_PrintPreallocated(root, reinterpret_cast<char*>(text),
                                                             static_cast<int>(kMax), false);
     cJSON_Delete(root);
-    if (ok)
+    if (ok) {
+        // The name of the file that plays comes from the card, in a code page.
+        config::make_utf8(reinterpret_cast<char*>(text));
         ws_queue(text, std::strlen(reinterpret_cast<char*>(text)), HTTPD_WS_TYPE_TEXT, WsTo::All);
-    else
+    } else {
         free(text);
+    }
 }
 
 // 25 Hz LEDs (asked for), 5 Hz preview, 1 Hz status — at once when the show
