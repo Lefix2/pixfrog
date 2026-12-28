@@ -43,6 +43,7 @@
 #include "mdns.h"
 #include "net.h"
 #include "sacn.h"
+#include "sdkconfig.h"
 #include "ui.h"
 #include "web_config.h"
 #include <atomic>
@@ -63,6 +64,10 @@ constexpr const char* TAG = "WEB";
 // CONFIG_LWIP_MAX_SOCKETS less httpd's own three and the Art-Net, sACN and FPP
 // receivers.
 constexpr size_t kMaxClients = 10;
+// httpd refuses to start beyond that limit, and an sdkconfig made before it was
+// in sdkconfig.defaults still has IDF's 10: the box would come up without its page.
+static_assert(kMaxClients + 3 + 3 <= CONFIG_LWIP_MAX_SOCKETS,
+              "CONFIG_LWIP_MAX_SOCKETS is too low: delete sdkconfig, then build again");
 
 extern httpd_handle_t g_server;
 extern SemaphoreHandle_t g_server_mux;    // g_server vs the push task's use of it
