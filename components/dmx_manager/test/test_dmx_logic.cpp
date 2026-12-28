@@ -1486,15 +1486,16 @@ static void test_phaser_dimmer_rate_spread_and_floor() {
     EXPECT_EQ(phaser_dimmer(e, 0, 10, 123456), 0);
 
     // Spread 16 = one whole cycle along the run; the wave travels up the run,
-    // so a pixel further on is earlier in the cycle.
+    // so a pixel further on is earlier in the cycle. Each shows the wave at its
+    // centre: pixel 0 of 8 is a sixteenth of a cycle in.
     e.ph_spread = 16;
     e.ph_rate   = 20;
-    EXPECT_EQ(phaser_dimmer(e, 0, 8, 500), 128);
-    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 64);   // a quarter cycle behind
-    EXPECT_EQ(phaser_dimmer(e, 4, 8, 500), 0);    // half a cycle behind
-    EXPECT_EQ(phaser_dimmer(e, 2, 8, 750), 128);  // what pixel 0 showed 250 ms ago
+    EXPECT_EQ(phaser_dimmer(e, 0, 8, 500), 112);
+    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 48);   // a quarter cycle behind
+    EXPECT_EQ(phaser_dimmer(e, 4, 8, 500), 240);  // half a cycle behind: the wave before
+    EXPECT_EQ(phaser_dimmer(e, 2, 8, 750), 112);  // what pixel 0 showed 250 ms ago
     e.flags = kEffectPhaserReverse;
-    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 192);  // ahead instead
+    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 208);  // ahead instead
     e.flags = 0;
     EXPECT_EQ(phaser_dimmer(e, 0, 0, 500), 128);  // an empty run is not a division by zero
 
@@ -1509,6 +1510,54 @@ static void test_phaser_dimmer_rate_spread_and_floor() {
     e.ph_low               = 0;
     const uint64_t far_off = 5'000'000'000'000ull;
     EXPECT_EQ(phaser_dimmer(e, 0, 8, far_off + 250), phaser_dimmer(e, 0, 8, far_off + 1250));
+}
+
+// A still wave starts on the first pixel, whichever way it runs: a ramp is one
+// slope from end to end, with no lone pixel of the next cycle before it.
+static void test_a_still_phaser_starts_on_the_first_pixel() {
+    using namespace pixfrog::config;
+    for (const uint32_t n : { 2u, 10u, 144u, 1024u, 4096u }) {
+        for (const uint8_t wave : { kPhaserRampUp, kPhaserRampDown }) {
+            Effect e{};
+            e.ph_wave      = wave;
+            e.ph_spread    = 16;
+            Effect r       = e;
+            r.flags        = kEffectPhaserReverse;
+            const bool up  = wave == kPhaserRampDown;  // the slope along the run, forward
+            bool one_slope = true, mirrored = true;
+            for (uint32_t i = 0; i < n; ++i) {
+                const int here = phaser_dimmer(e, i, n, 0), back = phaser_dimmer(r, i, n, 0);
+                mirrored = mirrored && here == phaser_dimmer(r, n - 1 - i, n, 0);
+                if (i == 0) continue;
+                const int d  = here - phaser_dimmer(e, i - 1, n, 0);
+                const int dr = back - phaser_dimmer(r, i - 1, n, 0);
+                one_slope    = one_slope && (up ? d >= 0 && dr <= 0 : d <= 0 && dr >= 0);
+            }
+            EXPECT_TRUE(one_slope);
+            EXPECT_TRUE(mirrored);
+            EXPECT_TRUE(std::abs(phaser_dimmer(e, 0, n, 0) - (up ? 0 : 255)) <=
+                        static_cast<int>(128 / n) + 1);
+        }
+    }
+
+    // A square cuts the run in two halves, not in "one pixel, then the rest".
+    Effect p{};
+    p.ph_wave   = kPhaserPwm;
+    p.ph_spread = 16;
+    for (uint32_t i = 0; i < 10; ++i)
+        EXPECT_EQ(phaser_dimmer(p, i, 10, 0), i < 5 ? 0 : 255);
+
+    // The smallest spread on the longest strip leaves the start of the cycle
+    // too; with none, every pixel stays on it.
+    Effect s{};
+    s.ph_wave   = kPhaserRampUp;
+    s.ph_spread = 1;
+    EXPECT_EQ(phaser_dimmer(s, 0, 4096, 0), 255);
+    s.ph_spread = 255;  // the most of both still counts in 32 bits: 15.94 cycles back
+    EXPECT_EQ(phaser_dimmer(s, 4095, 4096, 0), 16);
+    s.ph_spread = 0;
+    EXPECT_EQ(phaser_dimmer(s, 0, 4096, 0), 0);
+    EXPECT_EQ(phaser_dimmer(s, 4095, 4096, 0), 0);
 }
 
 static config::Effect solid_effect(uint8_t r, uint8_t g, uint8_t b) {
@@ -1532,19 +1581,21 @@ static void test_effect_dimmer_layers() {
     EXPECT_EQ(std::memcmp(a, b, 24), 0);
 
     // A still ramp spread over the run dims each pixel by its own level and
-    // keeps the hue. Pixel 0 is at the top of the ramp.
+    // keeps the hue. The wave runs up the strip, so a ramp down in time climbs
+    // along it: from the first pixel to the last.
     e.ph_wave   = kPhaserRampDown;
     e.ph_spread = 16;
     fill_effect_run(b, sizeof(b), 8, 3, e, 0);
-    EXPECT_EQ(b[0], 200);                       // level 255
-    EXPECT_EQ(b[4 * 3], 200 * (128 + 1) >> 8);  // half a cycle behind: level 128
-    EXPECT_EQ(b[4 * 3 + 1], 100 * (128 + 1) >> 8);
-    EXPECT_TRUE(b[1 * 3] < 40);  // an eighth behind wraps to the ramp's end
+    for (int i = 0; i < 8; ++i) {
+        const int level = 32 * i + 15;
+        EXPECT_EQ(b[i * 3], 200 * (level + 1) >> 8);
+        EXPECT_EQ(b[i * 3 + 1], 100 * (level + 1) >> 8);
+    }
     // RGBW: the white byte the generators leave at 0 stays there.
     std::memset(b, 0xEE, sizeof(b));
     fill_effect_run(b, sizeof(b), 8, 4, e, 0);
-    EXPECT_EQ(b[0], 200);
-    EXPECT_EQ(b[3], 0);
+    EXPECT_EQ(b[7 * 4], 200 * 240 >> 8);
+    EXPECT_EQ(b[7 * 4 + 3], 0);
 
     // An out-of-range wave is no phaser at all.
     e.ph_wave = 77;
@@ -1567,10 +1618,10 @@ static void test_effect_dimmer_invert() {
     e.ph_wave   = kPhaserRampDown;
     e.ph_spread = 16;
     fill_effect_run(b, sizeof(b), 8, 3, e, 0);
-    EXPECT_EQ(b[0], 0);                              // phaser full → dark
-    EXPECT_EQ(b[4 * 3], 128 - (128 * 129 >> 8));     // phaser half → the other half
-    EXPECT_TRUE(b[1 * 3] > 100 && b[1 * 3] <= 128);  // phaser near 0 → nearly full
-    EXPECT_EQ(b[1 * 3 + 1], 0);                      // the hue is kept
+    EXPECT_TRUE(b[0] > 100 && b[0] <= 128);       // phaser near 0 → nearly full
+    EXPECT_EQ(b[1], 0);                           // the hue is kept
+    EXPECT_EQ(b[4 * 3], 128 - (128 * 144 >> 8));  // phaser half → the other half
+    EXPECT_TRUE(b[7 * 3] < 16);                   // phaser near full → nearly dark
 
     // A chase inverted: a lit strip with a dark gap running through it.
     Effect c{};
@@ -1603,9 +1654,10 @@ static void test_effect_dimmer_invert() {
     rp.ph_wave = kPhaserNone;
     fill_effect_run(plain, sizeof(plain), 16, 3, rp, 0);
     fill_effect_run(b, sizeof(b), 16, 3, r, 0);
-    EXPECT_EQ(b[0] + b[1] + b[2], 0);  // lit by the phaser → dark
+    for (int i = 8; i < 16; ++i)  // lit by the phaser → dark
+        EXPECT_EQ(b[i * 3] + b[i * 3 + 1] + b[i * 3 + 2], 0);
     bool kept = false, dark_side_lit = true;
-    for (int i = 1; i < 8; ++i) {  // the phaser's dark half
+    for (int i = 0; i < 8; ++i) {  // the phaser's dark half
         const uint8_t* p = b + i * 3;
         dark_side_lit    = dark_side_lit && p[0] + p[1] + p[2] > 0;
         kept             = kept || std::memcmp(p, plain + i * 3, 3) == 0;
@@ -2086,16 +2138,17 @@ static void test_control_render_fixture() {
     EXPECT_EQ(b[7 * 3], 255);
     EXPECT_EQ(b[3 * 3], 0);
 
-    // The phaser channels work on a plain colour too: a still PWM, reversed
-    // by the spread, leaves pixel 0 lit and the far half dark.
+    // The phaser channels work on a plain colour too: a still ramp down climbs
+    // along the fixture.
     FixtureFrame k;
     std::memset(k.color[0], 0, sizeof(k.color[0]));
     k.color[0][0]  = 240;
     k.fx.ph_wave   = kPhaserRampDown;
     k.fx.ph_spread = 16;
     render_fixture(b, sizeof(b), 8, 3, k, false, 0, bank);
-    EXPECT_EQ(b[0], 240);
-    EXPECT_TRUE(b[4 * 3] > 110 && b[4 * 3] < 130);
+    EXPECT_EQ(b[0], 240 * 16 >> 8);
+    EXPECT_EQ(b[4 * 3], 240 * 144 >> 8);
+    EXPECT_EQ(b[7 * 3], 240 * 240 >> 8);
 
     // A buffer too small for the fixture is left alone.
     b[0] = 0x5A;
@@ -3177,6 +3230,7 @@ int main() {
     test_effect_speed_counts_double();
     test_phaser_waveforms();
     test_phaser_dimmer_rate_spread_and_floor();
+    test_a_still_phaser_starts_on_the_first_pixel();
     test_fx_clock_bends_on_a_speed_change();
     test_effect_dimmer_layers();
     test_effect_dimmer_invert();

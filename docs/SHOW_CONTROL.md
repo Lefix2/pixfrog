@@ -103,7 +103,7 @@ alone goes dark.
 In grandMA2 terms this is an effect line on the dimmer: Wave is the **Form**,
 Spread the **Phase** range over the selection (16 = "0 thru 360"), Width the
 **Width**, Attack and Decay the same, Reverse the **Dir**. A light wave
-running along a strip — `900012345678900012345678` — is a ramp down, three
+running along a strip — `000123456789000123456789` — is a ramp down, two
 cycles of spread, 75 % of width, and a rate.
 
 UART: `fx phaser <n> <wave> [<rate> <spread> [<width> <low> [reverse|forward]]]`,

@@ -994,10 +994,19 @@ inline uint8_t phaser_level(uint8_t wave, uint32_t phase, uint8_t width, uint8_t
 
 // The phaser's dimmer (0..255) for pixel `i` of a run of `n` at `t`.
 // ph_rate counts 1/20 Hz (3 BPM a step), ph_spread 1/16 cycle along the run.
+// A pixel shows the wave at its centre. Taken at its edge, pixel 0 sat on the
+// start of a cycle and pixel 1 at the end of the one before: a still ramp up
+// began with a lone dark pixel. Rounded away from pixel 0 both ways, so whole
+// cycles played in reverse are the exact mirror, and the smallest spread on
+// the longest strip still leaves the start of the cycle.
 inline uint8_t phaser_dimmer(const config::Effect& e, uint32_t i, uint32_t n, const FxTime& t) {
     const uint32_t time  = static_cast<uint32_t>(t.ph * 4096 / 1250);
-    const uint32_t along = n ? i * e.ph_spread * 4096u / n : 0;
-    const uint32_t phase = (e.flags & config::kEffectPhaserReverse) ? time + along : time - along;
+    const uint32_t along = (2 * i + 1) * e.ph_spread * 2048u;  // × n: 32 bits up to 4096 pixels
+    uint32_t phase       = time;
+    if (n && (e.flags & config::kEffectPhaserReverse))
+        phase += along / n;
+    else if (n)
+        phase -= (along + n - 1) / n;
     const uint32_t level = phaser_level(e.ph_wave, phase, e.ph_width, e.ph_attack, e.ph_decay);
     return static_cast<uint8_t>(e.ph_low + (255u - e.ph_low) * level / 255);
 }
