@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Output timing and layout: refresh rate bounds (20..120 Hz) and the rate the
-render loop actually holds, dead-pixel gaps (console round-trip, persistence,
+render loop actually holds, also under the looks that cost the most, across the
+stage on eight full outputs; dead-pixel gaps (console round-trip, persistence,
 logical pixels unaffected). The dark LEDs on the wire are checked with a
 capture: nrz_decode.py --gaps (see README)."""
+import re
 import sys
 import time
 
@@ -14,6 +16,34 @@ def fps_after(board, hz, settle=3.0):
     time.sleep(settle)
     v = board.get("stats", "current_fps")
     return int(v) if v and v.isdigit() else -1
+
+
+def crossed_stage(board, c):
+    """Eight outputs of 512 pixels under the effects worked out LED by LED."""
+    before = [(board.get(f"ch {n}", "protocol") or "Off", board.get(f"ch {n}", "pixels") or "60")
+              for n in range(8)]
+    for n, (_, pixels) in enumerate(before):
+        board.cmd(f"ch {n} protocol WS2815")
+        board.cmd(f"ch {n} pixels {max(int(pixels), 512)}")
+    board.cmd("scene clear 0")
+    for look in ("fire ff3000 128 60", "blobs ff0000,0000ff 128 4", "twinkle ffffff 128 128"):
+        board.cmd(f"fx set 0 {look}")
+        board.cmd("scene part 0 ff 0 across=sweep turn=30")
+        board.cmd("scene play 0")
+        fps = fps_after(board, 60)
+        stats = board.cmd("stats")
+        took, most = (int(board.kv(stats, k) or 0)
+                      for k in ("render_decode_us", "render_decode_max_us"))
+        c.check(f"{look.split()[0]} across eight outputs holds 60 Hz ({fps} fps, "
+                f"{took} us a frame, {most} at worst)", abs(fps - 60) <= 3)
+    free = re.search(r"task=compose .*stack_free=(\d+)", board.cmd("tasks"))
+    c.check(f"compose keeps 512 bytes of its stack ({free and free[1]})",
+            free is not None and int(free[1]) >= 512)
+    board.cmd("scene stop")
+    board.cmd("scene part 0 ff 0")
+    for n, (protocol, pixels) in enumerate(before):
+        board.cmd(f"ch {n} pixels {pixels}")
+        board.cmd(f"ch {n} protocol {protocol}")
 
 
 def run(board: Board):
@@ -36,6 +66,8 @@ def run(board: Board):
     board.cmd("ch 0 pixels 1024")
     c.check("1024 px kept at 120 Hz", board.get("ch 0", "pixels") == "1024")
     board.cmd("ch 0 pixels 60")
+
+    crossed_stage(board, c)
 
     # ── dead-pixel gaps ─────────────────────────────────────────────────────
     c.check("gaps set", "OK" in board.cmd("ch 0 gaps 2:1,10:3"))

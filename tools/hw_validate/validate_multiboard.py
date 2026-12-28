@@ -76,6 +76,11 @@ def run(board: Board):
         c.check("then it goes along", wait(lambda: (there("grand"), there("bpm")) == (40, 90), 5) is not None)
         along({"master": grand, "bpm": bpm})
         c.check("and back", wait(lambda: (there("grand"), there("bpm")) == (grand, bpm), 5) is not None)
+        stage = [-60, 0, 120, 0, 120, 60, -60, 60]
+        along({"within": stage})
+        c.check("it is told of the stage the two share", wait(lambda: there("within") == stage, 5) is not None)
+        along({"within": None})
+        c.check("and is on its own rig again", wait(lambda: there("within") is None, 5) is not None)
     finally:
         post(other, "/api/global", {"follow_live": bool(settings.get("follow_live"))})
 
