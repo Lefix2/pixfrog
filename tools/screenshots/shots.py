@@ -7,7 +7,7 @@
 
 Web UI: the real API (`pixfrog_api_host --demo`, a show-sized setup kept
 alive) in headless Chromium (Playwright), one PNG per screen and language, and
-the Live screen with a second box that goes along.
+the Live screen with a second box that goes along, then on one stage with it.
 Device: the SDL emulator (NV3007 and ST7789 builds) walked to each screen.
 
 Needs: build/tests/harness/pixfrog_api_host, tools/emulator/build*/pixfrog_emu
@@ -34,7 +34,7 @@ EMULATORS = {
 # What the site and the docs show, per UI language (index-{en,fr}.html,
 # docs/SHOW_CONTROL.md); --all takes every screen below.
 SITE_WEB    = {"en": {"dashboard", "scenes", "effects", "profiles", "channel-control", "control",
-                      "stage", "live", "live-boxes"},
+                      "stage", "live", "live-boxes", "one-stage"},
                "fr": {"dashboard", "scenes", "live"}}
 SITE_DEVICE = {("nv3007", "home")}
 
@@ -42,7 +42,7 @@ SITE_DEVICE = {("nv3007", "home")}
 # The last two are taken with LOOK playing.
 WEB = [
     ("dashboard", "dashboard", None),
-    ("scenes", "scenes", '[data-scene-row="0"]'),
+    ("scenes", "scenes", '[data-scene-row="8"]'),  # the one that crosses the stage
     ("effects", "effects", '[data-fx-row="8"]'),
     ("palettes", "palettes", None),
     ("fseq", "fseq", None),
@@ -61,10 +61,10 @@ WEB = [
     ("stage", "stage", None),
     ("live", "live", None),
 ]
-# POST /api/show of the demo's rig: its Blobs in the palette Sunset, its bars in
-# Fire, in the palette Ice.
-LOOK = [{"scene": 3, "set": {"palette": 13}},
-        {"groups": [0], "set": {"effect": "Fire", "palette": 11}}]
+# POST /api/show of the demo's rig: its Fire from the floor up to the truss, in
+# the palette Sunset, and in Ice on its bars.
+LOOK = [{"scene": 4, "set": {"palette": 13, "across": "sweep", "turn": 270}},
+        {"groups": [0], "set": {"palette": 11}}]
 
 # Device screens: (file stem, menu path from HOME — one cursor per level).
 DEVICE = [
@@ -163,13 +163,18 @@ def shoot_web(out, langs, every):
             page.locator(".lv-plan-h button", has_text="Rack B").click()  # its stage, along
             time.sleep(3)
             snap(page, "live-boxes", lang)
+            page.locator('[data-lv-act="stop"]').click()
+            page.locator('[data-lv-rig^="one:"]').click()  # …then on this one
+            page.locator('[data-lv-act="scene:8"]').click()
+            time.sleep(3)
+            snap(page, "one-stage", lang)
             page.close()
 
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-proxy-server"])
         for lang in langs:
             shoot_screens(browser, lang)
-            if every or "live-boxes" in SITE_WEB[lang]:
+            if every or {"live-boxes", "one-stage"} & SITE_WEB[lang]:
                 shoot_boxes(browser, lang)
         browser.close()
 

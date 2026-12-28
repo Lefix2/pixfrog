@@ -65,8 +65,8 @@ using pixfrog::led::Protocol;
 // A stage on seven lines: five bars standing on each side, a ring around a
 // matrix, a truss across the top, a festoon, and on the floor four bars on
 // their DMX profiles — hung on the plan, the bars in a group. The factory
-// effects plus one with a phaser and wings, a two-part scene, the full control
-// preset on universe 100, a three-item playlist.
+// effects plus one with a phaser and wings, a two-part scene and one that crosses
+// the stage, the full control preset on universe 100, a three-item playlist.
 void seed_stage() {
     namespace cfg = pixfrog::config;
     cfg::StageConfig plan{};
@@ -158,6 +158,9 @@ void seed_demo() {
         0x70, static_cast<uint8_t>(fx), cfg::kFixtureModeEach, 0, {}
     };  // …breathing 5-7
     cfg::set_scene(0, wash);
+    cfg::Scene diagonal      = cfg::make_scene("Diagonal", 0x7F, 2);  // Rainbow
+    diagonal.parts[0].across = cfg::make_across(cfg::kAcrossSweep, 30);
+    cfg::add_scene(diagonal);
     auto ctl     = cfg::default_control();
     ctl.enabled  = 1;
     ctl.universe = 100;

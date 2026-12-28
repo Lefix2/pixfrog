@@ -101,7 +101,9 @@ When `compose_task` wakes (t = 0), it runs, in order:
         parametric generator (11 generators, 1–4 colour palette,
         `dmx_logic.h` `fill_effect_run`), with what the live controls changed
         in it and the desk's overrides over that; overrides network until
-        stopped
+        stopped. One that crosses the stage is drawn once, on a line laid over
+        the plan, and each LED takes the cell it hangs on (`across_logic.h`;
+        fire, twinkle and the blobs of a sweep are worked out LED by LED)
       - **Live path** — FSEQ, else **failsafe** (channel silent past the
         timeout: blackout / solid colour / scene; hold = decode the stale
         data), else **network decode** (DMX offset, multi-universe spanning)
@@ -180,6 +182,7 @@ default 20 × 512 B).
 | `frame_buf[3]` (PSRAM)            | 3 × 2.6 MB | triple-buffered (PARLIO) so encode overlaps the two FBs in the DMA loop; allocated once at the cap (1024 px × 32 bits × 40 samples) and never resized, so nothing on the render path allocates. Legacy LCD_CAM sizes 2 FBs to the longest configured channel instead. |
 | `universe_pool[2][N]`             | 2 × 48 kB  | 48 universes × 512 bytes × 2 buffers                |
 | `pixel_buf[8]`                    | 8 × 2 × 4 kB | per channel, double-buffered: 1024 px × 4 bytes RGBW worst case |
+| The stage                         | 130 kB + 50 kB | where each LED hangs, and the last four lines drawn across it (`across_logic.h`) |
 | Circular logs                     | 64 kB      | Post-mortem debug                                   |
 | Application headroom              | ~27 MB     | Future sequencer / FX engine / ...                  |
 
@@ -196,7 +199,8 @@ LCD_CAM has no such split — the frame length lives in the panel's timing regis
 
 ### NVS
 
-One blob per key, each with a one-byte layout version next to it:
+One blob per key, with a one-byte layout version next to it from its second
+layout on:
 
 | Key                                           | Size (max) |
 |-----------------------------------------------|-----------:|
@@ -205,18 +209,23 @@ One blob per key, each with a one-byte layout version next to it:
 | `effects` (31 effects)                        | 1.5 kB     |
 | `palettes` (31 palettes)                      | 1.0 kB     |
 | `scenes4` (30 scenes of 8 parts)              | 1.6 kB     |
+| `across` (how their parts cross the stage)    | 1.1 kB     |
 | `groups` (16 groups of 64 fixtures)           | 2.4 kB     |
 | `stage` (the stage plan, about 150 bars)      | 2.0 kB     |
 | `playlist` (FSEQ)                             | 1.1 kB     |
 | `control`, `profiles`, `midi`, `rollback`     | 1.3 kB     |
 | `scenes` (pre-bank list, kept for a rollback) | 1.0 kB     |
-| Total                                         | ~13.5 kB   |
+| Total                                         | ~14.5 kB   |
 
 The lists are stored to their last item in use, so a box has far less than that.
-Full to the last item they take 531 of the 630 entries of 32 bytes that the
+Full to the last item they take 510 of the 630 entries of 32 bytes that the
 24 kB NVS partition can fill (one of its six pages is kept for garbage
 collection), headers and layout versions included: room enough to rewrite the
 largest blob, not for another list of that size.
+
+How the parts cross the stage is beside `scenes4`, not in it: a firmware rolled
+back to one that knows nothing of it still reads the scenes, and the settings
+come back with the next update, on the scenes that did not change meanwhile.
 
 ---
 
@@ -296,7 +305,8 @@ palette and scene banks: a
 list edit (memmove) bumps a counter around the RAM change and the reader
 retries if it overlapped, falling back to the lock only if a writer keeps
 getting in the way. NVS blobs carry a layout version (`v_<key>`) next to
-them; one written by a newer firmware is ignored rather than misread.
+them, none for the first layout; one written by a newer firmware is ignored
+rather than misread.
 
 ### 6.6 The board: what plays, and the live controls
 
@@ -311,6 +321,12 @@ at all, and a flash leaves nothing behind.
 
 The levels, the tempo and the freeze are atomics beside it. Lock order: the config
 lock, then `g_play_mux`.
+
+**The stage** (`across_logic.h`) is where each LED hangs, in LED pitches. It belongs
+to `compose_task`, which lays it out again after a change of the plan or of an
+output, for the first look that crosses it. Boxes on one stage (`within`) exchange
+nothing while they draw: each works out the whole of it from the same look, the
+same clocks and the same outline, and lights its own part.
 
 ---
 

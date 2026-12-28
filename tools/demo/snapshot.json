@@ -1151,6 +1151,25 @@
       "reverse": false
      }
     ]
+   },
+   {
+    "mask": 127,
+    "name": "Diagonal",
+    "parts": [
+     {
+      "across": "sweep",
+      "effect": 2,
+      "fixture_mode": "each",
+      "group": -1,
+      "mask": 127,
+      "palette": -1,
+      "phaser_only": false,
+      "reverse": false,
+      "turn": 30,
+      "x": 128,
+      "y": 128
+     }
+    ]
    }
   ],
   "stage": [
@@ -1706,6 +1725,14 @@
      {
       "dmxRange": [
        72,
+       79
+      ],
+      "effectName": "Diagonal",
+      "type": "Effect"
+     },
+     {
+      "dmxRange": [
+       80,
        255
       ],
       "type": "NoFunction"

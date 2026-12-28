@@ -1605,15 +1605,15 @@ def test_live_colours_by_hand_become_a_palette(page, device):
     page.locator("#lv-name").fill("Mint chase")
     page.locator('[data-lv-act="store-ok"]').click()
     n = page.locator('[data-lv-act^="scene:"]').count
-    until(lambda: n() == 9, "the scene has its pad")
-    sc = device.get("/api/config")["scenes"][8]
+    until(lambda: n() == 10, "the scene has its pad")
+    sc = device.get("/api/config")["scenes"][9]
     assert sc["name"] == "Mint chase" and [p["palette"] for p in sc["parts"]] == [before]
     # A steady part: the colours alone.
     nav(page, "scenes")
-    page.locator('[data-scene-row="8"]').click()
+    page.locator('[data-scene-row="9"]').click()
     page.locator('[data-pt-fx="0"]').select_option("-1")
     save(page)
-    assert device.get("/api/config")["scenes"][8]["parts"][0]["effect"] == -1
+    assert device.get("/api/config")["scenes"][9]["parts"][0]["effect"] == -1
 
 
 # ── Live on a controller, and on the keyboard ────────────────────────────────

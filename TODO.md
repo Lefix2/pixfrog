@@ -102,10 +102,15 @@ on the one before.
 
 - [ ] *(owner)* **Live, on real hardware** — written and tested on simulated
       boxes only. To see on the bench: `hw_validate` `show` and `multiboard`,
-      then two rigs side by side for the step between them; an APC mini mk1 and
-      mk2 (pads, lights, faders); the link page saved as a file, for the prompt
-      the browser gives it; the free stack of `artnet_rx` (console `tasks`)
-      after a session.
+      then two rigs on one stage, for the step between them under a wave that
+      goes from one to the other; an APC mini mk1 and mk2 (pads, lights, faders);
+      the link page saved as a file, for the prompt the browser gives it; the
+      free stack of `artnet_rx` (console `tasks`) after a session.
+- [ ] *(owner)* **Effects across the stage, on real hardware** — `hw_validate`
+      `scenes` and `output`: the second gives the frame time of fire, blobs and
+      twinkle over eight outputs of 512 pixels, worked out LED by LED, and the
+      stack they leave to `compose`. Then by eye, on a rig hung as its plan: the
+      width of a head, the size of the flames and of the blobs.
 
 ## Tests & tooling
 

@@ -45,11 +45,11 @@ An effect has no target. A **scene** is a memory of up to eight **parts**, each
 sending one effect of the bank to a set of outputs ("effect 5 on outputs 1–4,
 effect 1 on outputs 5–8") or to a **fixture group** (PROTOCOLS §5.5b: bars
 picked on any outputs, in the group's order), with a fixture mode (PROTOCOLS
-§5.5). An output or a group belongs to one part at most; a scene leaves the
-outputs and groups of no part alone. Parts on groups play over the parts on
-outputs, in the order of the parts, so a scene can wash the outputs and draw
-something else on the bars of a group. Editing an effect changes every scene
-that plays it.
+§5.5) or [across the stage](#effects-across-the-stage). An output or a group
+belongs to one part at most; a scene leaves the outputs and groups of no part
+alone. Parts on groups play over the parts on outputs, in the order of the
+parts, so a scene can wash the outputs and draw something else on the bars of a
+group. Editing an effect changes every scene that plays it.
 
 ### Colours
 
@@ -171,10 +171,10 @@ Groups / Wings — as the same space-time strips:
 
 | Edit | Effects | Palettes | Scenes |
 |---|---|---|---|
-| Web UI | **Effects** screen | **Palettes** screen, or from a scene part's **Colors** | **Scenes** screen: the parts — outputs or group, effect, colours, fixture mode and direction |
-| UART | `fx`, `fx add [name]`, `fx set <n> <generator> <rrggbb[,…]> <speed> <param>`, `fx name`, `fx move`, `fx del` (refused while a scene plays it) | `palette`, `palette add [name]`, `palette set <n> <rrggbb[,…]>`, `palette name`, `palette move`, `palette del` (refused while a scene uses it) | `scene`, `scene add [name]`, `scene part <n> <outputs-hex\|g<group>> <effect> [each\|strip\|chain\|mirror] [rev] [pal=<palette>]`, `scene clear <n>`, `scene name`, `scene move`, `scene del`, `scene store <name>` (what plays now, as a new scene) |
+| Web UI | **Effects** screen | **Palettes** screen, or from a scene part's **Colors** | **Scenes** screen: the parts — outputs or group, effect, colours, how it spreads (a fixture mode, or across the stage) and direction |
+| UART | `fx`, `fx add [name]`, `fx set <n> <generator> <rrggbb[,…]> <speed> <param>`, `fx name`, `fx move`, `fx del` (refused while a scene plays it) | `palette`, `palette add [name]`, `palette set <n> <rrggbb[,…]>`, `palette name`, `palette move`, `palette del` (refused while a scene uses it) | `scene`, `scene add [name]`, `scene part <n> <outputs-hex\|g<group>> <effect> [each\|strip\|chain\|mirror] [rev] [pal=<palette>] [across=<sweep\|circles\|radar> [turn=<deg>] [x=<0-255>] [y=<0-255>] [phaser_only]]`, `scene clear <n>`, `scene name`, `scene move`, `scene del`, `scene store <name>` (what plays now, as a new scene) |
 | REST | `POST /api/effect/<n>`, `/api/effects/add\|move` | `POST /api/palette/<n>`, `/api/palettes/add\|move` | `POST /api/scene/<n>`, `/api/scenes/add\|move`, `/api/scenes/add {"name":"…","from":"live"}` (what plays now) |
-| TFT / OLED | — (the bank is edited from the web or the console) | — | LOOKS → **Scenes**: name, its parts — outputs (one toggle each; an output taken by a part leaves the other) or a group, effect of the bank, palette, fixture mode, direction — `[Add part]`, `[New]`, `[Delete]`, and `[Play]` / `[Stop]` to see the result |
+| TFT / OLED | — (the bank is edited from the web or the console) | — | LOOKS → **Scenes**: name, its parts — outputs (one toggle each; an output taken by a part leaves the other) or a group, effect of the bank, palette, fixture mode, direction, and across the stage (the shape, its way, the phaser alone) — `[Add part]`, `[New]`, `[Delete]`, and `[Play]` / `[Stop]` to see the result |
 
 Scenes stored by an older firmware are converted at the first boot, and look
 the same: one from before the effect bank becomes one effect and one
@@ -238,12 +238,57 @@ rig: it is saved with the outputs, goes with the backup, and stays out of show
 files. The box keeps 2 KB of it, about 150 bars; past that, the last ones go back
 to automatic rows.
 
-*Full window* opens the outputs alone (`/?view=stage`), for a second screen.
+*Full window* opens the outputs alone (`/?view=stage`), for a second screen — with
+the other boxes that go along, where the [Live screen](#several-boxes) of the same
+browser has them.
 
 On the Scenes screen the plan answers two questions: **Preview** draws the scene
 as it is being edited, unsaved changes included, without touching the LEDs;
 **Outputs** shows what they really play. Pointing at a part outlines where it
 plays.
+
+### Effects across the stage
+
+A part of a scene spreads its effect over each of its fixtures, the whole strip,
+the fixtures in a row or mirrored (PROTOCOLS §5.5) — or **across the stage**: the
+effect runs over the plan, and every LED takes the colour of the place where it
+hangs, whatever the strip, the output or the way it is wired.
+
+![A scene of the web UI that crosses the stage: a rainbow over bars, a ring, a matrix and a truss, the way of its arrow](img/web-scenes.png)
+
+| | The effect runs | Set on the plan |
+|---|---|---|
+| **Sweep** | straight, from one side to the other | the arrow: pull it round. It keeps to the eighths of a turn |
+| **Circles** | out from a point, in rings | the point: pull it. It keeps to the middle |
+| **Radar** | around a point, as a beam turns | both: the arrow is where it starts |
+
+**Alt** lets go of the eighths and of the middle; the same settings are under the
+part as numbers. *Reverse* runs it the other way: from the tip of the arrow, in to
+the point, anticlockwise.
+
+- **How far.** On outputs it crosses the whole stage, so one output takes over
+  where another ends, whichever the part plays on; on a group it stays within the
+  group. A part that plays on something the plan does not place yet says so, with
+  the way to *Stage plan*.
+- **How large, how fast.** As on a strip, relative to what it crosses: a chase
+  crosses the stage in the time it takes along a bar, and its head is the same
+  share of it. One so thin and fast that it would jump over a bar between two
+  frames is as wide as what it ran.
+- **Fire, blobs, twinkle** are no line on a stage. Flames differ from side to side
+  too, and burn from where the sweep starts, or all around the point; the blobs of
+  a sweep are spots that drift both ways and bounce off the sides; every LED
+  twinkles by itself.
+- **Phaser only.** The pattern stays on the fixtures, spread by the fixture mode,
+  and the [dimmer phaser](#dimmer-phaser-and-invert) alone crosses the stage: a
+  wave over bars that each play their own chase. The effect needs a phaser, of its
+  own or put on by hand.
+- **Block, Groups, Wings** go along the way: wings 2 is a sweep that comes in from
+  both sides.
+
+Another venue, another plan: hang the rig as it is there and the scenes are right
+again, for they say a way and a share of the stage, not places. The way and the
+point can also be ridden: from the [Live screen](#the-live-screen), a MIDI
+controller, or a [desk](#dmx-control-universe).
 
 ## Scene zones and crossfades
 
@@ -282,7 +327,8 @@ On a phone the same comes in tabs.
 | **Scenes** | a pad starts the scene, on the places picked when there are any; a lit one stops it. The last pad, **Store**, makes a scene of what plays now |
 | **Colors** | a palette over the scene's own colours. Under the pads are the colours in use, to change one by one: **Save as a palette** keeps them |
 | **Effects** | an effect of the bank in place of the scene's. **Steady** is the colours alone |
-| **Shape** | speed, size, dimmer phaser, Block / Groups / Wings, fixture mode, direction. A slider that nobody moved follows the scene; ↺ gives it back |
+| **Shape** | speed, size, dimmer phaser, Block / Groups / Wings. A slider that nobody moved follows the scene; ↺ gives it back |
+| **Spread over** | each fixture, the strip, in a row, mirrored — or [across the stage](#effects-across-the-stage), a sweep, circles or a radar, with its way and its point. They are on the stage too, to pull while it plays: the arrow or the point of the look the pads act on |
 | **Levels** | a fader and a blackout per output and per group. The mark beside a fader is what comes out, with the grand master and the desk |
 | **Time** | the tempo, the strobe, the fade from one look to the next; White, Strobe and Black, of the whole box while they are held |
 
@@ -299,6 +345,9 @@ held — a phone that falls asleep — lets go of it within 10 s.
 hand stay: a rig turned red stays red. The other changes end with the scene they
 were made on, or with the effect. **Release** gives everything back to the
 scenes; **Stop** stops them too.
+
+**A phaser** picked on a look that has none runs at once: one wave along, one
+cycle a second. *Rate* and *Spread* take it from there.
 
 **Tempo.** At 120 BPM every effect runs at its own speed, at 240 twice as fast,
 at 0 it stands still. Each tap on the beat lines the effects up, and the tempo
@@ -347,7 +396,8 @@ space bar the beat; Shift flashes.
 **Another controller, or another layout:** open **MIDI**, touch a pad, a fader or
 a key, then click on the screen what it should do — or the other way round.
 *Only while held* makes a flash of it. Pads and buttons (notes), knobs and faders
-(control changes) and pitch bends all go. The box keeps the map, up to 128 links,
+(control changes) and pitch bends all go. A knob on *Direction* turns the arrow
+of a sweep. The box keeps the map, up to 128 links,
 and puts it in its backup; a pad given to a scene follows that scene when the
 list is reordered.
 
@@ -391,6 +441,29 @@ page does not stop it.
 - **What stays on its own box:** what its menu, its console, its desk and its SD
   card do. A desk reaches every box by itself, and FPP MultiSync
   (PROTOCOLS §8) starts an FSEQ on several.
+- **One that goes off** keeps its place, nothing lit on its stage and a word in
+  amber beside its name: the others play on as they were.
+
+**One stage.** Beside the name of a box that goes along, **One stage** hangs its
+rig on the plan of this one. A look that crosses the stage then crosses them all:
+a wave leaves the bars of one box and enters those of the next, circles spread
+from a point between the two.
+
+![Two boxes on one stage: the wave of the first goes on over the second](img/web-one-stage.png)
+
+- **Its place.** It comes to the right of the others the first time. Pull it by
+  the name under it to where it hangs: it comes in line with the edges and the
+  middles of the others, unless Alt is held. Draw both plans at the same scale, as
+  they are: a pitch is a pitch on both. This browser remembers the place; the
+  same button gives the box its own stage back.
+- **What crosses.** The looks on outputs. One on a group stays within that group,
+  on its box, and the sparks of a twinkle are each rig's own.
+- **How long.** A box knows how far the stage goes from the command that started
+  the look ([`within`](#the-command)). A scene started from its menu, its desk, an
+  automation or another page is on its own rig, until the next pad.
+- **What to expect.** The two show the same instant to a few milliseconds, as the
+  network brings it; a speed ridden for long can leave a small step between them,
+  that a tap on the beat takes away.
 
 The page only ever talks to the box it came from, which passes the commands on
 over Art-Net ([PROTOCOLS §8](PROTOCOLS.md)).
@@ -406,7 +479,8 @@ whole, or not at all: a refusal (400) says why.
 | `outputs`, `groups` | where: bit masks, or for the groups a list (`["Top", 2]`). Neither = everywhere |
 | `scene` | plays that scene there; `null` stops what plays there |
 | `stop` | stops that scene alone, where it plays there |
-| `set` | changes the look there: `effect` (−1 = steady), `palette` or `colors` (1 to 4 `"#rrggbb"`), `speed` (128 = as stored, 1 = ÷ 10, 255 = × 10), `param`, `generator`, `wave` (`none sin cos ramp_up ramp_down triangle pwm bump`), `rate`, `spread`, `width`, `attack`, `decay`, `block`, `groups`, `wings`, `reverse`, `mode` (`each strip chain mirror`). A field at `null` goes back to the scene's |
+| `set` | changes the look there: `effect` (−1 = steady), `palette` or `colors` (1 to 4 `"#rrggbb"`), `speed` (128 = as stored, 1 = ÷ 10, 255 = × 10), `param`, `generator`, `wave` (`none sin cos ramp_up ramp_down triangle pwm bump`), `rate`, `spread`, `width`, `attack`, `decay`, `block`, `groups`, `wings`, `reverse`, `mode` (`each strip chain mirror`), `across` (`off sweep circles radar`), `turn` (0–359°, clockwise from the right), `x`, `y` (0–255 across what it crosses, 128 = the middle), `phaser_only`. A `mode` alone brings a look back on its fixtures. A field at `null` goes back to the scene's |
+| `within` | how far a larger stage goes that this rig is a part of: `[x, y, x, y, …]`, 1 to 16 points around it on this box's plan, in LED pitches. The looks on the outputs cross all of it. `null`, or a scene started on outputs without it = this rig alone |
 | `clear` | `true` = nothing changed by hand there any more |
 | `now` | `true` = at once, without the fade |
 | `master`, `blackout`, `strobe_hz` | the levels there: 0–100, `true` / `false` / `"toggle"`, 0–25. `master` everywhere is the grand master |
@@ -422,6 +496,7 @@ their name; a palette by its place.
 {"outputs":3,"set":{"palette":5}}
 {"groups":["Top"],"set":{"effect":"Chase","speed":160,"colors":["#ff2000"]}}
 {"set":{"palette":null,"colors":null}}
+{"set":{"across":"sweep","turn":90}}
 ```
 
 `show` in `GET /api/status` says what plays, what is changed by hand and every
@@ -458,6 +533,9 @@ function but strobe, fade time and show file can aim at a group — "Top",
 | FSEQ | bands of 8: 0–7 = stop, 8–15 = file 1 … (the order of the file list) |
 | Direction | 0 = the scene's own, 1–127 forward, 128–255 from the far end (in mirror: centre out) |
 | Fixture mode | 0 = the scene's own, 1–63 each fixture, 64–127 in a row, 128–191 mirrored, 192–255 whole strip |
+| Across the stage (`across`) | 0 = the scene's own, 1–31 along its fixtures, 32–63 a [sweep](#effects-across-the-stage), 64–95 circles, 96–127 a radar; 128–159, 160–191, 192–255 the same three for the phaser alone |
+| Way across (`turn`) | 0 = the scene's own, 1–255 all the way round, clockwise: 1 to the right, 65 down, 129 to the left, 193 up |
+| Centre X, Centre Y (`centre_x`, `centre_y`) | the point of circles and of a radar: 0 = the scene's own, 1–255 from left to right, from top to bottom (128 = the middle) |
 | Spare | nothing; it keeps a channel free |
 
 A change of the Effect, Generator or Palette channel crossfades the outputs or
@@ -479,7 +557,8 @@ mode has one, else the box's scene fade (Automations); 0 cuts. See
   scenes at once; one on a single bar takes only that bar. A group's selector
   at 0 stops that group (its bars show their outputs again).
 - **On a group**, a Master / Blackout dims only its bars, and the overrides
-  (speed, colours, direction, fixture mode…) apply to the scenes playing on it.
+  (speed, colours, direction, fixture mode, way across the stage…) apply to the
+  scenes playing on it.
 - **When the desk goes silent (3 s):**
   - master, blackout and strobe return to neutral, so the rig is never left
     dark;

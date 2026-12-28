@@ -95,7 +95,8 @@ behind the optional password):
 - palettes: `POST /api/palette/{n}[/delete]` (`{name, colors}`, 1–4 colours; delete answers
   409 while a scene uses it), `POST /api/palettes/add|move`
 - scenes: `POST /api/scene/{n}[/play|/stop|/delete]` (`{name, parts:[{mask | group, effect,
-  palette, fixture_mode, reverse}]}`; `group` and `palette` are indices, -1 = none; play takes
+  palette, fixture_mode, reverse, across, turn, x, y, phaser_only}]}`; `group` and `palette`
+  are indices, -1 = none; `across` = `"off"|"sweep"|"circles"|"radar"` over the stage plan; play takes
   `{}` = everywhere its parts are, `{"outputs":mask}` or `{"group":g}`),
   `POST /api/scenes/add|move|stop`
 - groups: `POST /api/groups`; stage plan: `POST /api/stage` (`{stage:[[output, fixture,
@@ -123,9 +124,9 @@ behind the optional password):
   `GET /` (SPA), `GET /engine.wasm` (what the SPA draws its previews with)
 
 **The page draws with the firmware's code**: `components/web_config/engine/engine.cpp`
-compiles `dmx_logic.h` and `stage_logic.h` to `engine.wasm`, committed like the other
-generated sources. The effect preview, a scene tried on the stage plan and the online
-demo all come out of it, never out of a JavaScript copy. After a change in either header,
+compiles `dmx_logic.h`, `stage_logic.h` and `across_logic.h` to `engine.wasm`, committed like
+the other generated sources. The effect preview, a scene tried on the stage plan and the online
+demo all come out of it, never out of a JavaScript copy. After a change in one of these headers,
 rebuild it (`docker run --rm -v "$PWD":/src -w /src -u "$(id -u):$(id -g)" emscripten/emsdk
 components/web_config/engine/build.sh`); `tests/web` compares it with the host firmware.
 

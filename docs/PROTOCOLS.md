@@ -313,7 +313,9 @@ fixtures, the dead LEDs and any overlap.
   effect spreads: `each` (every fixture plays it on its own — the default, so
   defining fixtures is enough), `strip` (the whole strip, fixtures ignored), `chain` (the fixtures end to end as one strip, without the
   LEDs between them), `mirror` (chained over the first half, mirrored on the
-  second). Live pixels in no fixture stay dark outside `strip`. The part's
+  second). Live pixels in no fixture stay dark outside `strip`. Or the effect
+  leaves the strips and runs over the stage plan (`"across"`:
+  [SHOW_CONTROL](SHOW_CONTROL.md#effects-across-the-stage)). The part's
   direction (`"reverse"` in the API, the desk's Direction channel) runs the
   effect from the far end: of each fixture in `each`, of the chained run in
   `chain` and `mirror` (centre out), of the strip in `strip`.
@@ -357,7 +359,8 @@ Scenes on groups (`dmx::group_play / group_stop`, the render task draws them):
   virtual strip (members end to end, in order — `logic::render_group_strip`):
   `each` member on its own, `strip`/`chain` one effect across, `mirror` over the
   first half mirrored on the rest; the part's **reverse** bit runs it from the
-  far end (in mirror: from the centre out). Each member's slice then goes into
+  far end (in mirror: from the centre out). A part that crosses the stage is
+  drawn over the plan instead, within the group. Each member's slice then goes into
   its fixture (`put_member`: flipped for a reversed bar or an inverted output;
   RGB, W off on RGBW).
 - Ownership is per fixture: a play takes its group's fixtures over from any
@@ -380,6 +383,10 @@ Scenes on groups (`dmx::group_play / group_stop`, the render task draws them):
   in the status; console `scene play <n> group <g>`, `scene part <n> g<g> …
   [rev]`. A `"group"` on the scene itself, from an older client or backup, is
   read as its first part's.
+- Across the stage, a part — on outputs or on a group — also has `"across"`
+  (`"sweep"`, `"circles"`, `"radar"`), `"turn"` (0–359°, clockwise from the
+  right), `"x"` and `"y"` (0–255 across what it crosses, 128 = the middle) and
+  `"phaser_only"`. A part without `"across"` stays on its fixtures.
 
 ### 5.6 Fixture patch, pixel patch and auto-patch
 
@@ -631,6 +638,8 @@ web request:
   effects move on and the one that the strobes flash on. Every command carries
   those of the box that leads, and while a Live screen is open one goes out
   every ten seconds at least: the same look has the same phase on every box.
+- **`"within"` is in the plan of the box that receives it:** where the stage it
+  shares with others ends, seen from its own 0, 0.
 - **`&` ends a command:** inside the JSON it is spelled `\u0026`.
 
 A box that was not told to follow counts the command and does nothing, like any
