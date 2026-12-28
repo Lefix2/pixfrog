@@ -799,6 +799,34 @@ TEST(a_tuned_look_brings_its_effect_and_its_colours_along) {
     EXPECT_EQ(config::num_palettes(), 3u);
 }
 
+TEST(a_look_that_crosses_the_stage_is_stored_with_its_way) {
+    dmx::scene_start(kSceneChase);
+    dmx::live_ride(kAll, edit({ { "across", config::kAcrossSweep }, { "turn", 300 } }));
+    dmx::live_ride(Targets{ 0x04, 0 }, edit({ { "across", config::kAcrossRadar },
+                                              { "x", 40 },
+                                              { "phaser_only", 1 },
+                                              { "wave", config::kPhaserPwm },
+                                              { "spread", 16 } }));
+    expect_same_when_played("Across");
+    const auto& sc = config::get_scene(kSceneCount);
+    EXPECT_EQ(sc.num_parts, 2);
+    EXPECT_EQ(config::across_shape(sc.parts[0].across), config::kAcrossSweep);
+    EXPECT_EQ(config::across_turn(sc.parts[0].across), 300);
+    EXPECT_EQ(config::across_shape(sc.parts[1].across), config::kAcrossRadar);
+    EXPECT_EQ(config::across_x(sc.parts[1].across), 40);
+    EXPECT_TRUE(config::across_phaser_only(sc.parts[1].across));
+}
+
+TEST(a_phaser_let_go_of_leaves_nothing_to_store) {
+    dmx::scene_start(kSceneChase);
+    dmx::live_ride(kAll,
+                   edit({ { "wave", config::kPhaserSin }, { "rate", 20 }, { "spread", 16 } }));
+    dmx::live_ride(kAll, edit({ { "wave", -1 } }));
+    expect_same_when_played("As it was");
+    EXPECT_EQ(config::num_effects(), static_cast<size_t>(kFxCount));
+    EXPECT_EQ(config::get_scene(kSceneCount).parts[0].effect, kFxChase);
+}
+
 TEST(colours_alone_are_stored_without_an_effect) {
     dmx::live_ride(kAll, edit({ { "palette", kPalGreen } }));
     expect_same_when_played("Wash");

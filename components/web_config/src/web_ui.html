@@ -196,6 +196,7 @@
   .lv-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:13px}
   .lv-side{width:252px;flex:none;position:sticky;top:0;display:flex;flex-direction:column;gap:13px}
   .lv-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}
+  .lv-col{display:flex;flex-direction:column;gap:13px;min-width:0}
   .lv-sec{gap:10px}
   .lv-top{position:relative;display:flex;flex-direction:column;gap:13px}
   .lv-stage{height:clamp(168px,23vh,320px);cursor:pointer}
@@ -282,7 +283,12 @@
   .seg.words{flex:1 0 auto}
   .seg.words button{flex:auto;padding:7px 6px;white-space:nowrap}
   .seg button.near{color:var(--fg);background:rgba(237,238,234,.06)}
-  .seg svg.wv{width:24px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+  .seg svg.wv{flex:none;width:24px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+  .lv-segs{display:flex;flex-wrap:wrap;gap:8px}
+  /* A part that crosses the stage: its shape, its numbers, what to do there. */
+  .pt-across{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:9px 16px}
+  .pt-across .sl{flex:1 1 130px;max-width:230px}
+  .pt-across .hint{flex:1 0 100%}
   /* Where the fader of a controller is, on the slider that waits for it. */
   .rng.wait{background:linear-gradient(90deg,transparent calc(5px + (100% - 12px)*var(--w)),var(--warn) 0,var(--warn) calc(7px + (100% - 12px)*var(--w)),transparent 0)}
   #lv-say{display:none;position:absolute;left:10px;top:10px;z-index:4;max-width:calc(100% - 60px);padding:7px 11px;background:var(--raised);border:1px solid var(--warn);color:var(--warn);font:500 12px 'DM Mono';pointer-events:none}
@@ -314,7 +320,7 @@
   .lv.map [data-lv-act],.lv.map .sl{cursor:crosshair}
   .lv.map .sl *{pointer-events:none!important}
   .lv.map .sl [data-lv-act]:not(.sl-reset){pointer-events:auto!important}
-  .lv.map .sl,.lv.map #lv-shape{opacity:1!important;pointer-events:auto!important}
+  .lv.map .sl,.lv.map #lv-shape,.lv.map #lv-spread{opacity:1!important;pointer-events:auto!important}
   .lv.map [data-lv-act]:not(.sl-reset):hover,.lv.map .sl:hover,.lv.map .arm{outline:2px solid var(--warn);outline-offset:2px}
   .lv.map [data-lv-act^="store"],.lv.map [data-lv-act="keep"]{opacity:.3;pointer-events:none}
   .lv.map [data-tag]{position:relative}
@@ -322,14 +328,14 @@
   #hdr-show{align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--danger-line);background:rgba(217,83,79,.12);color:var(--danger);font:700 12px 'DM Mono';letter-spacing:.04em;white-space:nowrap;cursor:pointer}
   #hdr-show.warn{border-color:rgba(232,178,58,.4);background:rgba(232,178,58,.1);color:var(--warn)}
   #hdr-show.live{border-color:rgba(63,212,99,.35);background:rgba(63,212,99,.12);color:var(--accent)}
-  @media (max-width:1240px){ .lv-two{grid-template-columns:minmax(0,1fr)} }
+  @media (max-width:1240px){ .lv-two{grid-template-columns:minmax(0,1fr)} .lv-col{display:contents} .lv-col [data-sec=levels]{order:1} }
   @media (min-width:701px) and (min-height:760px){
     .lv-top{position:sticky;top:-24px;z-index:3;margin:-24px 0 -13px;padding:24px 0 13px;background:var(--bg)}
     .lv-corner,#lv-say{top:32px}
   }
   @media (max-width:700px){
     .lv{flex-direction:column;align-items:stretch;gap:10px;min-height:calc(100vh - 110px);min-height:calc(100dvh - 110px)}
-    .lv-main,.lv-side,.lv-two,.lv-top{display:contents}
+    .lv-main,.lv-side,.lv-two,.lv-col,.lv-top{display:contents}
     .lv-stages{order:1;position:sticky;top:-12px;z-index:3}
     .lv-stage{height:128px}
     .lv-corner,.lv-plan-h [data-lv-rig^=with]{display:none}
@@ -346,7 +352,7 @@
     .lv-tabs button{flex:1 0 auto;justify-content:center;padding:11px 6px}
     .lv-sec{order:4;display:none}
     .lv[data-tab=scenes] [data-sec=scenes],.lv[data-tab=colors] [data-sec=colors],.lv[data-tab=effects] [data-sec=effects],
-    .lv[data-tab=shape] [data-sec=shape],.lv[data-tab=levels] [data-sec=levels],.lv[data-tab=time] [data-sec=time]{display:flex}
+    .lv[data-tab=shape] [data-sec=shape],.lv[data-tab=shape] [data-sec=spread],.lv[data-tab=levels] [data-sec=levels],.lv[data-tab=time] [data-sec=time]{display:flex}
     .lv .pad-sw{height:34px}
     .lv-bar{order:9;position:sticky;bottom:-12px;z-index:4;margin:auto -12px -12px;border-width:1px 0 0;display:flex;flex-direction:row;align-items:center;gap:12px}
     .lv-bar .eyebrow{display:none}
@@ -564,7 +570,10 @@
             </div>
             <div class="lv-two">
               <section class="card-xs lv-sec" data-sec="shape"><div class="row-between-c"><span class="eyebrow" data-i18n="SHAPE">SHAPE</span><span class="mono-11" id="lv-shape-of"></span></div><div id="lv-shape"></div></section>
-              <section class="card-xs lv-sec" data-sec="levels"><span class="eyebrow" data-i18n="LEVELS">LEVELS</span><div class="fads" id="lv-levels"></div></section>
+              <div class="lv-col">
+                <section class="card-xs lv-sec" data-sec="levels"><span class="eyebrow" data-i18n="LEVELS">LEVELS</span><div class="fads" id="lv-levels"></div></section>
+                <section class="card-xs lv-sec" data-sec="spread"><span class="eyebrow" data-i18n="SPREAD OVER">SPREAD OVER</span><div id="lv-spread"></div></section>
+              </div>
             </div>
           </div>
           <div class="lv-side">
@@ -1579,6 +1588,12 @@ var FR={
   'Admin password:':'Mot de passe administrateur :','authentication cancelled':'authentification annulée',
   'SCENE':'SCÈNE','disabled':'désactivé','day':'j',
   'Stage plan':'Plan de scène','Where the strips and the fixtures hang, seen from the front':'Où sont accrochés les rubans et les fixtures, vus de face','ON THE STAGE':'SUR SCÈNE','Preview':'Aperçu',
+  'SPREAD OVER':'RÉPARTITION','Across the stage':'À travers la scène','ACROSS THE STAGE':'À TRAVERS LA SCÈNE','With the pattern':'Avec le motif','Sweep':'Balayage','Circles':'Cercles','Phaser only':'Phaser seul','Direction across the stage':'Direction à travers la scène',
+  'Drag the arrow on the stage to turn it.':'Tirez la flèche sur la scène pour la tourner.','Out from a point: drag it on the stage.':'Depuis un point : déplacez-le sur la scène.',
+  'Around a point: drag it on the stage. Its needle is where it starts.':'Autour d’un point : déplacez-le sur la scène. L’aiguille montre où l’effet commence.',
+  'The dimmer wave alone crosses the stage: the pattern stays on its fixtures.':'Seule la vague de dimmer traverse la scène : le motif reste sur ses fixtures.','The phaser alone across the stage':'Le phaser seul à travers la scène',
+  'The effect runs over the whole stage as the plan has it: each LED takes the color of its place. On a group, it stays within the group.':'L’effet passe sur toute la scène telle que le plan la montre : chaque LED prend la couleur de sa place. Sur un groupe, il reste dans le groupe.',
+  'Not everything has its place on the stage plan yet':'Tout n’a pas encore sa place sur le plan de scène',
   'As it is being edited, without touching the LEDs':'Telle qu’en cours d’édition, sans toucher aux LED','What the outputs show now':'Ce que montrent les sorties en ce moment',
   'What the outputs show now, live':'Ce que montrent les sorties, en direct','Fit':'Ajuster','Zoom in':'Zoom avant','Zoom out':'Zoom arrière','Undo (Ctrl+Z)':'Annuler (Ctrl+Z)','Full window':'Plein écran',
   'Click a fixture to put it in the group or take it out':'Cliquez une fixture pour la mettre dans le groupe ou l’en retirer','THE PLAN':'LE PLAN','SELECTED':'SÉLECTION','Nothing selected':'Rien de sélectionné',
@@ -1590,7 +1605,7 @@ var FR={
   'Flashing on the stage':'Elle clignote sur scène','ARRANGE THEM':'LES DISPOSER','ARRANGE THE WHOLE RIG':'DISPOSER TOUTE L’INSTALLATION','Upright':'Debout','Side by side, standing':'Côte à côte, debout','Stacked':'Étagées',
   'Lying, one above the other':'Couchées, l’une au-dessus de l’autre','In line':'En ligne','End to end':'Bout à bout','Rays':'Rayons','From the centre out':'Du centre vers l’extérieur','Around':'En rond',
   'End to end around a circle':'Bout à bout autour d’un cercle','New group from these':'Nouveau groupe avec elles','Start the plan over':'Repartir de zéro',
-  'Seen from the front. The square handle is the first LED, on the data side. Lengths are in LEDs: the plan changes how the rig is shown here, never what the outputs send.':'Vu de face. La poignée carrée est la première LED, côté données. Les longueurs sont en LED : le plan change l’affichage ici, jamais ce que les sorties envoient.',
+  'Seen from the front, lengths in LEDs. The square handle is the first LED, on the data side. The looks that cross the stage run over this plan; the others never look at it.':'Vu de face, longueurs en LED. La poignée carrée est la première LED, côté données. Les looks à travers la scène suivent ce plan ; les autres n’en tiennent pas compte.',
   'No output is on: there is nothing to place yet. Set the strips up in Outputs.':'Aucune sortie n’est active : rien à placer pour l’instant. Réglez les rubans dans Sorties.',
   'Pick fixtures first: a group holds fixtures':'Choisissez d’abord des fixtures : un groupe contient des fixtures','16 groups at most':'16 groupes au plus',
   'A group holds fixtures: describe these LEDs as one in Outputs':'Un groupe contient des fixtures : décrivez ces LED comme telle dans Sorties',
@@ -1746,10 +1761,11 @@ function Engine(){
       });
       for(var g=0;g<16;g++){ X.pf_group(g); if(groups&&groups[g]) groups[g].members.forEach(function(m){ X.pf_member(g,m[0],m[1]); }); }
     },
-    // The rig on its plan (/api/config's stage): {units, box}. A unit is a
-    // fixture `f` of output `o`, or what the output has outside them (f -1);
+    // The rig on its plan (/api/config's stage): {units, box, across}. A unit is
+    // a fixture `f` of output `o`, or what the output has outside them (f -1);
     // `item` its place as the plan writes it, `led` its LEDs' positions on the
-    // strip and `xy` where they hang.
+    // strip and `xy` where they hang. `across`: the box an effect that crosses
+    // the stage runs over, then the one it does on each group.
     stage:function(plan){
       X.pf_plan();
       (plan||[]).forEach(function(it){
@@ -1773,7 +1789,8 @@ function Engine(){
         }
       });
       units.forEach(function(u){ u.pitch=u.led.length>1?Math.hypot(u.xy[2]-u.xy[0],u.xy[3]-u.xy[1]):1; });
-      return {units:units,box:box||[0,0,1,1]};
+      for(var across=[],g=0;g<17;g++){ X.pf_box(g?7+g:0); across.push([].slice.call(new Float32Array(X.memory.buffer,X.pf_out(),4))); }
+      return {units:units,box:box||[0,0,1,1],across:across};
     },
     // An effect (its API body), in `colors` when given: what play() or run()
     // draws next.
@@ -1787,8 +1804,12 @@ function Engine(){
     },
     stop:function(){ X.pf_stop(); },
     // Puts it on an output (0..7) or on a group (8 + its index), over what
-    // plays there. `key` names the look: see pf_play.
-    play:function(place,mode,reverse,key){ id(mode||'each'); X.pf_play(place,Math.max(0,X.pf_fixture_mode_from_id()),reverse?1:0,key); },
+    // plays there; `part` says how it crosses the stage, if it does. `key` names
+    // the look: see pf_play.
+    play:function(place,mode,reverse,key,part){
+      var a=acrossOf(part); X.pf_across(ACROSS_IDS.indexOf(a.across),a.turn,a.x,a.y,a.phaser_only?1:0);
+      id(mode||'each'); X.pf_play(place,Math.max(0,X.pf_fixture_mode_from_id()),reverse?1:0,key);
+    },
     // What the outputs show at `ms`, as the box streams it (ledFrame).
     frame:function(ms,max){ var n=X.pf_frame(ms,max||512); return new Uint8Array(X.memory.buffer,X.pf_out(),n); },
     // The effect alone on `n` LEDs: RGB triplets.
@@ -1811,6 +1832,28 @@ function ledFrame(b){
   }
   return {b:b,outs:outs};
 }
+/* Across the stage: a look runs over the plan, not along its fixtures. By the
+   API's names, on a part as on what the hand asks for (acrossOf): the shape, the
+   way it goes in degrees, clockwise from the right, and its point, from side to
+   side of what it runs over (1 to 255, 128 the middle). */
+var ACROSS=[['sweep','Sweep','M2 7h18M15 2l5 5-5 5'],['circles','Circles','M14.5 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M18.2 7a6.2 6.2 0 1 1-12.4 0 6.2 6.2 0 0 1 12.4 0'],['radar','Radar','M18.2 7a6.2 6.2 0 1 1-12.4 0 6.2 6.2 0 0 1 12.4 0M12 7l4.4-4.4']],
+  ACROSS_IDS=['off'].concat(ACROSS.map(function(s){ return s[0]; }));
+var ACROSS_HINTS={sweep:'Drag the arrow on the stage to turn it.',circles:'Out from a point: drag it on the stage.',radar:'Around a point: drag it on the stage. Its needle is where it starts.'};
+function acrossOf(p){
+  var on=!!p&&ACROSS_IDS.indexOf(p.across)>0;
+  return {across:on?p.across:'off',turn:on&&p.turn||0,x:on&&p.x!=null?p.x:128,y:on&&p.y!=null?p.y:128,phaser_only:on&&!!p.phaser_only};
+}
+// Whether it does cross: its phaser alone does not when it has none.
+function crosses(a,wave){ return a.across!=='off'&&(!a.phaser_only||wave!=='none'); }
+// The way an effect goes until it is turned: a fire burns upwards.
+function wayOf(e){ return e&&e.gen===7?270:0; }
+function shareText(v){ return Math.round((v-1)/2.54)+' %'; }
+var WAYS={
+  turn:{name:'DIRECTION',max:359,txt:function(v){ return v+'° '+'→↘↓↙←↖↑↗'[Math.round(v/45)%8]+'\uFE0E'; },steps:function(n){ return n%360; }},
+  x:{name:'CENTRE X',min:1,max:255,mid:128,txt:shareText,steps:function(n){ return 1+n*2.54; }},
+  y:{name:'CENTRE Y',min:1,max:255,mid:128,txt:shareText,steps:function(n){ return 1+n*2.54; }}
+};
+function acrossBtn(attr,s,on){ return '<button '+attr+(on?' class="on"':'')+' title="'+esc(t(ACROSS_HINTS[s[0]]))+'"><svg class="wv" viewBox="0 0 24 14"><path d="'+s[2]+'"/></svg>'+esc(t(s[1]))+'</button>'; }
 /* An effect's sliders: where each value sits in the effect (o: its sub-object,
    k: its name), its text, and how many steps a typed number is worth (see
    slTyped). rate counts 1/20 Hz (3 BPM a step), spread 1/16 cycle along the
@@ -1862,7 +1905,7 @@ function slSet(id,v){
    and "%" is a share of the range. It may pass the end of the track, up to
    data-hard. Anything else puts the value back. */
 function slTyped(f){
-  var r=f.closest('.sl').querySelector('input[type=range]'), d=r.hasAttribute('data-lv')?lvDef(r.getAttribute('data-lv')):SLS[r.id], e=null, was=f.getAttribute('data-was');
+  var r=f.closest('.sl').querySelector('input[type=range]'), d=r.hasAttribute('data-lv')?lvDef(r.getAttribute('data-lv')):r.hasAttribute('data-pt-at')?WAYS[r.getAttribute('data-k')]:SLS[r.id], e=null, was=f.getAttribute('data-was');
   if(!d) for(var k in FXS) if(r.hasAttribute('data-fx-'+k)){ d=FXS[k]; e=EFFECTS[+r.getAttribute('data-fx-'+k)-1]; }
   if(f.value===was) return;
   var m=/^\s*(\d*[.,]?\d+)\s*([^\d\s·]*)/.exec(f.value), v;
@@ -2123,8 +2166,8 @@ function partRowHTML(sc,k){
   var fxOpts='<option value="-1">'+esc(t('Steady: the colors alone'))+'</option>'
     +EFFECTS.map(function(e,i){ return '<option value="'+i+'"'+(i===p.effect?' selected':'')+'>'+(i+1)+' · '+esc(e.name||'—')+'</option>'; }).join('');
   if(p.effect>=EFFECTS.length) fxOpts+='<option value="'+p.effect+'" selected>'+(p.effect+1)+' · '+esc(t('missing effect'))+'</option>';
-  var modeOpts=FIX_MODES.map(function(m){ return '<option value="'+m[0]+'"'+((p.mode||'each')===m[0]?' selected':'')+'>'+esc(t(m[1]))+'</option>'; }).join('');
-  var pal=PALETTES[p.pal], own=!e||fxOf(e).nocol;
+  function sel(attr,list,on,title){ return '<select '+attr+'="'+k+'"'+(title?' title="'+esc(t(title))+'"':'')+' style="'+SEL_STYLE+'">'+list.map(function(m){ return '<option value="'+m[0]+'"'+(on===m[0]?' selected':'')+'>'+esc(t(m[1]))+'</option>'; }).join('')+'</select>'; }
+  var pal=PALETTES[p.pal], own=!e||fxOf(e).nocol, a=acrossOf(p), wave=e?e.ph.wave:'none', whole=a.across!=='off'&&!a.phaser_only, over=[['stage','Across the stage']], mode=whole?'stage':p.mode||'each';
   return '<div data-pt-row="'+k+'" style="background:var(--well);border:1px solid var(--line);padding:10px 11px;display:flex;flex-direction:column;gap:9px">'
     +'<div style="display:flex;align-items:flex-start;gap:9px">'
     +'<div style="display:flex;gap:5px;flex:1;flex-wrap:wrap">'+chips+'</div>'
@@ -2135,9 +2178,33 @@ function partRowHTML(sc,k){
       +'<span style="width:40px;height:21px;background:'+lookSwatch(e,p.pal)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
       +'<span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap'+(own||!pal?';color:var(--fg-3)':'')+'">'+esc(own?t('Makes its own'):(pal?(pal.name||'—'):t(e.steady?'White':'Its own')))+'</span>'
       +(own?'':'<i data-lucide="chevron-down" class="ic14 fg-4"></i>')+'</button></div>'
-    +'<div><div class="eyebrow-sm">'+t('FIXTURES')+'</div><select data-pt-mode="'+k+'" title="'+esc(t(FIX_HINTS[p.mode||'each']))+'" style="'+SEL_STYLE+'">'+modeOpts+'</select></div>'
+    +'<div><div class="eyebrow-sm">'+t('SPREAD OVER')+'</div>'+sel('data-pt-mode',FIX_MODES.concat(over),mode,FIX_HINTS[mode])+'</div>'
+    +(wave!=='none'&&!whole?'<div><div class="eyebrow-sm">'+t('DIMMER PHASER')+'</div>'+sel('data-pt-wave',[['with','With the pattern']].concat(over),a.phaser_only?'stage':'with')+'</div>':'')
+    +(crosses(a,wave)?partAcrossHTML(p,k,a):'')
     +'<label style="grid-column:1/-1;display:flex;align-items:center;gap:8px;font:500 12px \'DM Mono\';color:var(--fg-2);cursor:pointer"><input type="checkbox" data-pt-rev="'+k+'"'+(p.rev?' checked':'')+'/>'+esc(t('From the far end (in mirror: from the centre out)'))+'</label>'
     +'</div></div>';
+}
+// How a part crosses the stage: its shape, and by numbers what is dragged there.
+function partAcrossHTML(p,k,a){
+  function at(n){ var d=WAYS[n], v=a[n]; return '<div class="sl"><div class="sl-top"><span class="eyebrow-sm" style="margin:0">'+t(d.name)+'</span>'+valField('',d.txt(v),t(d.name))+'</div>'
+    +'<input type="range" class="sl-track" min="'+(d.min||0)+'" max="'+d.max+'" value="'+v+'" aria-label="'+esc(t(d.name))+'" data-pt-at="'+k+'" data-k="'+n+'"/></div>'; }
+  var hung=!RIG||RIG.units.every(function(u){ return u.placed||!partHas(p,u); });
+  return '<div class="pt-across"><div class="seg">'+ACROSS.map(function(s){ return acrossBtn('data-pt-across="'+k+'" data-v="'+s[0]+'"',s,s[0]===a.across); }).join('')+'</div>'
+    +(a.across!=='circles'?at('turn'):'')+(a.across!=='sweep'?at('x')+at('y'):'')
+    +'<div class="hint">'+esc((a.phaser_only?t('The dimmer wave alone crosses the stage: the pattern stays on its fixtures.')+' ':'')+t(ACROSS_HINTS[a.across]))
+    +(hung?'':' <button class="lv-more" data-nav="stage">'+esc(t('Not everything has its place on the stage plan yet'))+'</button>')+'</div></div>';
+}
+// A part turned, or its point moved: on the stage, or by its sliders.
+function partCross(k,v){
+  Object.assign(SCENES[curScene].parts[k],v); markDirty('scene'+curScene);
+  for(var n in v){ var r=document.querySelector('[data-pt-at="'+k+'"][data-k="'+n+'"]'); if(r){ r.value=v[n]; slText(r,WAYS[n].txt(v[n])); } }
+}
+// What a part spreads over: its fixtures one way or another, or the stage —
+// its phaser alone (`wave`), or all of it.
+function partSpread(k,to,wave){
+  var p=SCENES[curScene].parts[k], a=acrossOf(p);
+  if(to==='stage'){ if(a.across==='off'){ p.across='sweep'; p.turn=p.turn||(wave?0:wayOf(partFx(p))); } p.phaser_only=!!wave; }
+  else { if(!wave) p.mode=to; if(wave||!a.phaser_only) p.across='off'; }
 }
 function sceneMask(sc){ var m=0; sc.parts.forEach(function(p){ m|=p.mask; }); return m; }
 // Where a new part can go: the outputs left, or a group no part is on. null = nowhere.
@@ -3282,7 +3349,7 @@ function boxLink(d){
   function read(){
     b.read=performance.now();
     peerGet(base,'/api/config').then(function(c){
-      b.cfg=c; var sig=JSON.stringify([c.channels,c.stage]); if(sig===b.sig||!ENGINE2.on()) return;
+      b.cfg=c; var sig=JSON.stringify([c.channels,c.groups,c.stage]); if(sig===b.sig||!ENGINE2.on()) return;
       b.sig=sig; b.rig=rigOf(c);
     }).catch(function(){});
   }
@@ -3297,7 +3364,7 @@ function boxLink(d){
   return b;
 }
 function rigOf(cfg){
-  ENGINE2.rig(cfg.channels); var r=ENGINE2.stage(cfg.stage);
+  ENGINE2.rig(cfg.channels,cfg.groups); var r=ENGINE2.stage(cfg.stage);
   r.gamma=cfg.channels.map(function(c){ return c.gamma_x10; }); return r;
 }
 // The canvas of a box: kept, whatever is rebuilt around it.
@@ -3414,7 +3481,7 @@ function reloadConfig(){
     if(!apBaseTouched) setUniFields(patchFirst(),'ap-');
     EFFECTS=(d.effects||[]).map(function(e,i){ return {n:i+1,name:e.name||'',gen:e.generator||0,colors:(e.colors&&e.colors.length)?e.colors.slice(0,MAX_COLORS):['#000000'],speed:e.speed||0,param:e.param||0,ph:phaserOf(e.phaser),invert:!!e.invert,mx:matricksOf(e.matricks)}; });
     PALETTES=(d.palettes||[]).map(function(p){ return {name:p.name||'',colors:(p.colors&&p.colors.length)?p.colors.slice(0,MAX_COLORS):['#000000']}; });
-    SCENES=(d.scenes||[]).map(function(sc,i){ return {n:i+1,name:sc.name||'',parts:(sc.parts||[]).map(function(p){ return {mask:p.mask||0,group:p.group!=null?p.group:-1,effect:p.effect||0,pal:p.palette!=null?p.palette:-1,mode:p.fixture_mode||'each',rev:!!p.reverse}; })}; });
+    SCENES=(d.scenes||[]).map(function(sc,i){ return {n:i+1,name:sc.name||'',parts:(sc.parts||[]).map(function(p){ return Object.assign({mask:p.mask||0,group:p.group!=null?p.group:-1,effect:p.effect||0,pal:p.palette!=null?p.palette:-1,mode:p.fixture_mode||'each',rev:!!p.reverse},acrossOf(p)); })}; });
     if(curEffect>=EFFECTS.length) curEffect=Math.max(0,EFFECTS.length-1);
     if(curPal>=PALETTES.length) curPal=Math.max(0,PALETTES.length-1);
     if(curScene>=SCENES.length) curScene=Math.max(0,SCENES.length-1);
@@ -3475,14 +3542,17 @@ function buildGlobalBody(){
   return b;
 }
 function chanBody(c){ return {protocol:c.protoRaw,color_order:c.order,white:c.white||'substitute',universe_start:c.universe,dmx_start:c.dmx,pixel_count:layToWire(c).pixels,brightness:c.bri,grouping:c.grp,invert:c.inv,clock_hz:c.clk,gamma_x10:c.gam,wb:c.wb,gaps:layToWire(c).gaps,fixtures:layToWire(c).fixtures,packing:c.pack||'continuous',pixel_map:!!c.pm,fixture_ctl:!!c.fc,fix_universe:c.fixUni||0,fix_dmx_start:c.fixDmx||1}; }
+// A wave is picked to be seen: where nothing says how it runs, one a second,
+// and one along the run.
+function waveSeen(rate,spread){ return rate||spread?{}:{rate:20,spread:16}; }
 function phaserOf(p){ p=p||{}; return {wave:p.wave||'none',rate:p.rate||0,spread:p.spread||0,width:p.width||0,low:p.low||0,attack:p.attack||0,decay:p.decay||0,reverse:!!p.reverse}; }
 function matricksOf(m){ m=m||{}; return {block:m.block||0,groups:m.groups||0,wings:m.wings||0}; }
 function effectBody(e){ return {name:e.name,generator:e.gen,colors:e.colors,speed:e.speed,param:e.param,phaser:e.ph,invert:e.invert,matricks:e.mx}; }
 function paletteBody(p){ return {name:p.name,colors:p.colors}; }
-function sceneBody(s){ return {name:s.name,parts:s.parts.map(function(p){ return {mask:p.mask,group:p.group,effect:p.effect,palette:p.pal,fixture_mode:p.mode||'each',reverse:!!p.rev}; })}; }
+function sceneBody(s){ return {name:s.name,parts:s.parts.map(function(p){ var a=acrossOf(p); return Object.assign({mask:p.mask,group:p.group,effect:p.effect,palette:p.pal,fixture_mode:p.mode||'each',reverse:!!p.rev},a.across==='off'?{}:a); })}; }
 // How the effect spreads over a channel's fixtures (a channel without any is one strip).
 var FIX_MODES=[['each','Each fixture'],['strip','Whole strip'],['chain','Fixtures in a row'],['mirror','Mirrored']];
-var FIX_HINTS={strip:'The effect runs over the whole strip, fixtures ignored.',each:'Every fixture plays the effect on its own.',chain:'The fixtures end to end, as one strip without what lies between.',mirror:'In a row over the first half, mirrored on the second.'};
+var FIX_HINTS={strip:'The effect runs over the whole strip, fixtures ignored.',each:'Every fixture plays the effect on its own.',chain:'The fixtures end to end, as one strip without what lies between.',mirror:'In a row over the first half, mirrored on the second.',stage:'The effect runs over the whole stage as the plan has it: each LED takes the color of its place. On a group, it stays within the group.'};
 /* ─────────── fixture DMX profiles ─────────── */
 // PROFILES[i] = {name, slots:[{fn, index, fine}]}. Mirrors config::FixFn (ids as the API names them).
 var PROFILES=[], curProfile=0, MAX_PROFILES=8, MAX_PF_SLOTS=24;
@@ -3632,12 +3702,14 @@ var STAGE_ONLY=/[?&]view=stage\b/.test(location.search);
      live         it shows the box's own outputs: asks the box for them
      mark(unit)   how a unit stands out: {on: outlined, n: its number} or null
      labels       names beside the units
-     over(ctx,v)  drawn on top (the editor's handles) */
+     over(ctx,v)  drawn on top (the editor's handles)
+     hands(v)     the looks that cross the stage, to turn and move (handsOn) */
 var VIEWS=[], viewRaf=0;
 function StageView(cv,opt){
   this.cv=cv; this.opt=opt||{}; this.base=document.createElement('canvas'); this.glow=document.createElement('canvas');
   this.k=1; this.x=0; this.y=0; this.d=1; this.stale=true; this.rig=null; this.shown=undefined;
   VIEWS.push(this); viewsRun();
+  if(this.opt.hands) handsOn(this);
 }
 // One loop draws every view on screen, and stops when none is left.
 function viewsRun(){ if(!viewRaf) viewRaf=requestAnimationFrame(viewsTick); }
@@ -3653,8 +3725,10 @@ function touchViews(){ VIEWS.forEach(function(v){ v.stale=true; }); viewsRun(); 
 StageView.prototype={
   live:function(){ var l=this.opt.live; return typeof l==='function'?l():!!l; },
   touch:function(){ this.stale=true; viewsRun(); },
+  again:function(){ this.shown=undefined; viewsRun(); },  // what is on top changed
   px:function(x,y){ return [x*this.k+this.x,y*this.k+this.y]; },  // plan → canvas pixels
-  at:function(e){ var r=this.cv.getBoundingClientRect(); return [((e.clientX-r.left)*this.d-this.x)/this.k,((e.clientY-r.top)*this.d-this.y)/this.k]; },
+  pos:function(e){ var r=this.cv.getBoundingClientRect(); return [(e.clientX-r.left)*this.d,(e.clientY-r.top)*this.d]; },  // the pointer, there
+  at:function(e){ var p=this.pos(e); return [(p[0]-this.x)/this.k,(p[1]-this.y)/this.k]; },  // … on the plan
   size:function(){
     var d=Math.min(2,window.devicePixelRatio||1), w=Math.round(this.cv.clientWidth*d), h=Math.round(this.cv.clientHeight*d);
     if(w===this.cv.width&&h===this.cv.height&&d===this.d) return false;
@@ -3729,6 +3803,7 @@ StageView.prototype={
     var c=this.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.drawImage(this.base,0,0);
     if(f) this.paintLit(c,f);
     if(this.opt.over) this.opt.over(c,this);
+    if(this.opt.hands){ var v=this; this.opt.hands(this).sort(function(a,b){ return !!b.dim-!!a.dim; }).forEach(function(h){ handDraw(c,v,h); }); }
   },
   // The lit LEDs, and the light they spread: added up in cells of a few
   // pixels, blurred, laid over.
@@ -3772,6 +3847,86 @@ function seenAt(gamma){
   return s;
 }
 
+/* ── across the stage ──
+   How a look crosses it is set where it shows: an arrow to turn, a point to
+   move. A look to do that with, in a view's `hands`:
+     key   tells it from the others
+     a     how it crosses the stage (acrossOf)
+     back  it runs the other way
+     on    the box around what it plays on: the arrow of a sweep is there
+     box   the box its point is a share of (the rig's `across`)
+     dim   another one is being looked at
+     set   takes what the pointer makes of it, {turn} or {x, y} */
+function handAt(v,h){  // on the canvas: its middle, the way it points, how far
+  var d=v.d, sweep=h.a.across==='sweep', b=sweep?h.on:h.box, w=(h.a.turn+(sweep&&h.back?180:0))*Math.PI/180;
+  return {w:w,L:Math.max(34*d,Math.min((sweep?.42:.3)*v.k*Math.min(b[2]-b[0],b[3]-b[1]),110*d)),
+    c:sweep?v.px((b[0]+b[2])/2,(b[1]+b[3])/2):v.px(b[0]+(b[2]-b[0])*(h.a.x-1)/254,b[1]+(b[3]-b[1])*(h.a.y-1)/254)};
+}
+function handDraw(c,v,h){
+  var d=v.d, p=handAt(v,h), C=p.c, L=p.L, w=p.w, shape=h.a.across, g=v.grab&&v.grab.h.key===h.key?v.grab.what:'', green='#3fd463', dark='rgba(5,6,5,.7)';
+  function at(a,r){ return [C[0]+Math.cos(a)*r,C[1]+Math.sin(a)*r]; }
+  function pen(dash,draw){ c.beginPath(); draw(); c.strokeStyle=dark; c.lineWidth=5*d; c.stroke(); c.setLineDash(dash?[4*d,5*d]:[]); c.strokeStyle=green; c.lineWidth=(dash?1.4:2)*d; c.stroke(); c.setLineDash([]); }
+  function line(a,b){ pen(false,function(){ c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); }); }
+  function ring(r){ pen(true,function(){ c.arc(C[0],C[1],r,0,6.2832); }); }
+  function disc(q,r,fill){ c.beginPath(); c.arc(q[0],q[1],r*d,0,6.2832); c.fillStyle=fill; c.strokeStyle=green; c.lineWidth=2*d; c.fill(); c.stroke(); }
+  function head(q,a){ c.beginPath(); [0,2.5,-2.5].forEach(function(s){ c.lineTo(q[0]+Math.cos(a+s)*9*d,q[1]+Math.sin(a+s)*9*d); }); c.closePath(); c.strokeStyle=dark; c.lineWidth=3*d; c.stroke(); c.fillStyle=green; c.fill(); }
+  c.save(); c.globalAlpha=h.dim?.4:1; c.lineJoin='round';
+  if(shape==='sweep'){ line(at(w,-L),at(w,L)); disc(at(w,-L),2.5,green); head(at(w,L),w); }
+  else {
+    ring(L); if(shape==='circles') ring(L/2);
+    // The way it runs: outwards or inwards, clockwise or not.
+    [.785,2.356,3.927,5.498].forEach(function(a){ head(at(shape==='radar'?w+a:a,L),shape==='radar'?w+a+(h.back?-1.571:1.571):a+(h.back?3.1416:0)); });
+    if(shape==='radar'){ line(C,at(w,L)); disc(at(w,L),4,g==='turn'?green:'#050605'); }
+    disc(C,6,g==='move'?green:'#050605');
+  }
+  if(g==='turn'){
+    var s=h.a.turn+'°', q=at(w,L+24*d); c.font='500 '+12*d+"px 'DM Mono',monospace"; c.textAlign='center'; c.textBaseline='middle'; c.lineWidth=4*d; c.strokeStyle=dark; c.fillStyle='#edeeea';
+    q=[Math.max(18*d,Math.min(v.cv.width-18*d,q[0])),Math.max(10*d,Math.min(v.cv.height-10*d,q[1]))]; c.strokeText(s,q[0],q[1]); c.fillText(s,q[0],q[1]);
+  }
+  c.restore();
+}
+/* The pointer on them. The arrow is taken anywhere along it and keeps to the
+   hand, its angle to the eighths of a turn and the point to the middle, unless
+   Alt is held. A press that goes nowhere is the click it would have been. */
+function handsOn(v){
+  var cv=v.cv, D=null, moved=false;
+  function under(e){  // the look there, and what of it
+    var q=v.pos(e), near=(e.pointerType==='touch'?22:11)*v.d, best=null;
+    if(v.rig) v.opt.hands(v).forEach(function(h){
+      var p=handAt(v,h), x=q[0]-p.c[0], y=q[1]-p.c[1], s=Math.cos(p.w), n=Math.sin(p.w), along=x*s+y*n, sweep=h.a.across==='sweep';
+      var what=!sweep&&Math.hypot(x,y)<=Math.max(near,h.a.across==='circles'?p.L/2:0)?'move':h.a.across!=='circles'&&Math.abs(y*s-x*n)<=near&&along<=p.L+near&&along>=(sweep?-p.L-near:0)?'turn':'';
+      if(what&&(!best||best.h.dim&&!h.dim)) best={h:h,what:what,q:q,c:p.c,off:what==='move'?[-x,-y]:Math.hypot(x,y)<14*v.d?0:Math.atan2(y,x)-p.w};
+    });
+    return best;
+  }
+  function done(){ if(!D) return; D=v.grab=null; v.held=false; cv.style.cursor=''; v.again(); }
+  cv.addEventListener('pointerdown',function(e){
+    moved=false; if(e.button||!(D=under(e))) return;
+    v.held=true; cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove',function(e){
+    if(!D){ cv.style.cursor=under(e)?'grab':''; return; }
+    var q=v.pos(e), h=D.h, a=h.a, to;
+    if(!moved&&Math.hypot(q[0]-D.q[0],q[1]-D.q[1])<3*v.d) return;
+    moved=true; v.grab=D; cv.style.cursor='grabbing';
+    if(D.what==='turn'){
+      var x=q[0]-D.c[0], y=q[1]-D.c[1]; if(Math.hypot(x,y)<8*v.d) return;
+      var g=(Math.atan2(y,x)-D.off)*180/Math.PI-(a.across==='sweep'&&h.back?180:0), near=Math.round(g/45)*45;
+      to={turn:((Math.round(!e.altKey&&Math.abs(g-near)<4?near:g)%360)+360)%360};
+    } else {
+      to={x:a.x,y:a.y};
+      ['x','y'].forEach(function(n,i){
+        var lo=h.box[i], span=(h.box[i+2]-lo)*v.k, p=q[i]+D.off[i]-(lo*v.k+v[n]);
+        if(span>v.d) to[n]=!e.altKey&&Math.abs(p-span/2)<7*v.d?128:Math.max(1,Math.min(255,Math.round(1+254*p/span)));
+      });
+    }
+    for(var k in to) if(to[k]!==a[k]){ Object.assign(a,to); h.set(to); break; }
+    v.again();
+  });
+  ['pointerup','pointercancel','lostpointercapture'].forEach(function(n){ cv.addEventListener(n,done); });
+  cv.addEventListener('click',function(e){ if(moved){ moved=false; e.stopImmediatePropagation(); } },true);
+}
+
 /* The outputs live: the box streams every LED to a page that asks (web_push.cpp),
    for as long as a view shows them. */
 var LEDS=null, ledsOn=false;
@@ -3790,10 +3945,18 @@ function sceneFrame(sc,now){
   [false,true].forEach(function(onGroup){ sc.parts.forEach(function(p,k){
     var e=partFx(p); if(!e||(p.group>=0)!==onGroup) return;
     ENGINE.effect(effectBody(e),fxOf(e).nocol?e.colors:lookColors(e,p.pal));
-    if(onGroup) ENGINE.play(8+p.group,p.mode,p.rev,k+1);
-    else for(var o=0;o<8;o++) if((p.mask>>o)&1) ENGINE.play(o,p.mode,p.rev,k+1);
+    if(onGroup) ENGINE.play(8+p.group,p.mode,p.rev,k+1,p);
+    else for(var o=0;o<8;o++) if((p.mask>>o)&1) ENGINE.play(o,p.mode,p.rev,k+1,p);
   }); });
   return ledFrame(ENGINE.frame(now));
+}
+// Its parts that cross the stage, to turn and move there.
+function sceneHands(v){
+  var sc=SCENES[curScene]; if(scView==='out'||!sc) return [];
+  return sc.parts.map(function(p,k){
+    var e=partFx(p), a=acrossOf(p), on=v.rig.units.filter(function(u){ return partHas(p,u); });
+    return e&&on.length&&crosses(a,e.ph.wave)&&{key:k,a:a,back:!!p.rev!==(a.phaser_only&&e.ph.reverse),on:boxOf(on),box:v.rig.across[p.group+1],dim:scPart>=0&&scPart!==k,set:function(to){ partCross(k,to); }};
+  }).filter(Boolean);
 }
 /* ─────────── the stage plan's editor ───────────
    A unit is picked by a click, several with Shift or a frame drawn around
@@ -3953,7 +4116,7 @@ function snapTo(points,skip,v){
 }
 function seDown(e){
   if(!RIG||e.button===2) return;
-  var v=SE.v, w=v.at(e), r=v.cv.getBoundingClientRect(), p=[(e.clientX-r.left)*v.d,(e.clientY-r.top)*v.d], sel=selUnits(), reach=(e.pointerType==='touch'?18:9)*v.d;
+  var v=SE.v, w=v.at(e), p=v.pos(e), sel=selUnits(), reach=(e.pointerType==='touch'?18:9)*v.d;
   function near(q){ return Math.hypot(q[0]-p[0],q[1]-p[1])<=reach; }
   v.cv.setPointerCapture(e.pointerId); v.cv.focus(); v.held=true;
   var D=SE.drag={w:w,p:p,moved:false};
@@ -3971,7 +4134,7 @@ function seDown(e){
 }
 function seMove(e){
   var D=SE.drag, v=SE.v; if(!D){ v.cv.style.cursor=v.rig&&v.unitAt(e)?'pointer':''; return; }
-  var w=v.at(e), r=v.cv.getBoundingClientRect(), p=[(e.clientX-r.left)*v.d,(e.clientY-r.top)*v.d];
+  var w=v.at(e), p=v.pos(e);
   if(!D.moved){ if(Math.hypot(p[0]-D.p[0],p[1]-D.p[1])<4*v.d) return; D.moved=true; if(D.kind==='move'||D.kind==='turn'||D.kind==='point') stageMark(); }
   if(D.kind==='pan'){ v.x=D.x+p[0]-D.p[0]; v.y=D.y+p[1]-D.p[1]; v.zoomed=true; v.touch(); return; }
   if(D.kind==='frame'){ SE.frame=[Math.min(D.p[0],p[0]),Math.min(D.p[1],p[1]),Math.max(D.p[0],p[0]),Math.max(D.p[1],p[1])]; seFrame(D); return; }
@@ -4018,7 +4181,7 @@ function seUp(){
 }
 function seDouble(e){  // on a bend: takes it out
   var u=selUnits(), v=SE.v; if(u.length!==1||u[0].item[2]!=='path') return;
-  var r=v.cv.getBoundingClientRect(), p=[(e.clientX-r.left)*v.d,(e.clientY-r.top)*v.d], pts=itemPts(u[0].item);
+  var p=v.pos(e), pts=itemPts(u[0].item);
   for(var k=1;k<pts.length-1;k++){ var q=v.px(pts[k][0],pts[k][1]); if(Math.hypot(q[0]-p[0],q[1]-p[1])<=9*v.d){ pts.splice(k,1); stageEdit(function(it){ return itemWith(it,pts); }); return; } }
 }
 function seKey(e){
@@ -4056,7 +4219,7 @@ function renderStagePanel(){
     +toolBtn('arr-cols','tally-4','Upright','Side by side, standing')+toolBtn('arr-rows','align-justify','Stacked','Lying, one above the other')+toolBtn('arr-line','ellipsis','In line','End to end')
     +toolBtn('arr-rays','asterisk','Rays','From the centre out')+toolBtn('arr-ring','hexagon','Around','End to end around a circle')+'</div></div>';
   if(n) h+='<button class="btn-sec btn-wide-sec" data-st="group"><i data-lucide="layers" class="ic16"></i>'+esc(t('New group from these'))+'</button>';
-  h+='<div class="hint" style="border-top:1px solid var(--line);padding-top:13px">'+esc(t('Seen from the front. The square handle is the first LED, on the data side. Lengths are in LEDs: the plan changes how the rig is shown here, never what the outputs send.'))+'</div>';
+  h+='<div class="hint" style="border-top:1px solid var(--line);padding-top:13px">'+esc(t('Seen from the front, lengths in LEDs. The square handle is the first LED, on the data side. The looks that cross the stage run over this plan; the others never look at it.'))+'</div>';
   if(!n&&STAGE.length) h+='<button class="btn-dng" data-st="reset" style="align-self:flex-start;background:transparent;border:1px solid var(--danger-line);color:var(--danger);padding:8px 13px;font:500 12.5px \'DM Mono\';cursor:pointer">'+esc(t('Start the plan over'))+'</button>';
   m.innerHTML=h; createIcons(m);
   var un=document.querySelector('[data-st="undo"]'); if(un){ un.disabled=!stageUndo.length; un.style.opacity=un.disabled?'.4':'1'; }
@@ -4090,9 +4253,9 @@ function initStages(){
   SE.v=new StageView(cv,{live:true,frame:liveFrame,labels:true,grid:true,over:seOver,mark:function(u){ return SE.sel.indexOf(unitKey(u))>=0?{on:true}:null; }});
   cv.addEventListener('pointerdown',seDown); cv.addEventListener('pointermove',seMove); cv.addEventListener('pointerup',seUp); cv.addEventListener('pointercancel',seUp);
   cv.addEventListener('dblclick',seDouble); cv.addEventListener('keydown',seKey);
-  cv.addEventListener('wheel',function(e){ e.preventDefault(); var r=cv.getBoundingClientRect(); SE.v.zoom(Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)),[(e.clientX-r.left)*SE.v.d,(e.clientY-r.top)*SE.v.d]); },{passive:false});
+  cv.addEventListener('wheel',function(e){ e.preventDefault(); SE.v.zoom(Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)),SE.v.pos(e)); },{passive:false});
   // Scenes: the one being edited, tried without the LEDs, or what they show.
-  new StageView(el('sc-stage'),{labels:true,live:function(){ return scView==='out'; },frame:function(now){ return scView==='out'?LEDS:sceneFrame(SCENES[curScene],now); },
+  new StageView(el('sc-stage'),{labels:true,hands:sceneHands,live:function(){ return scView==='out'; },frame:function(now){ return scView==='out'?LEDS:sceneFrame(SCENES[curScene],now); },
     mark:function(u){ var sc=SCENES[curScene], p=sc&&sc.parts[scPart]; return p&&partHas(p,u)?{on:true}:null; }});
   // Groups: a click puts a fixture in, or takes it out.
   var gv=new StageView(el('grp-stage'),{labels:true,live:true,frame:liveFrame,mark:function(u){ var g=GROUPS[curGroup], k=g?memberAt(g,u):-1; return k>=0?{on:true,n:k+1}:null; }});
@@ -4110,9 +4273,9 @@ function groupPick(u){
 }
 /* ─────────── DMX control universe ─────────── */
 var CTL={enabled:false,universe:100,address:1,slots:[]}, CTL_STATE='off';
-var CTL_FNS=['none','master','blackout','strobe','scene','speed','param','palette','red','green','blue','effect','fade','fseq','direction','fixmode','bank','ph_wave','ph_rate','ph_spread','ph_width','block','groups','wings','ph_attack','ph_decay'];
+var CTL_FNS=['none','master','blackout','strobe','scene','speed','param','palette','red','green','blue','effect','fade','fseq','direction','fixmode','bank','ph_wave','ph_rate','ph_spread','ph_width','block','groups','wings','ph_attack','ph_decay','across','turn','centre_x','centre_y'];
 var CTL_GROUP_FNS=CTL_FNS.filter(function(f){ return ['none','strobe','fade','fseq'].indexOf(f)<0; });  // can target a group
-var CTL_LABELS={none:'Spare',master:'Master',blackout:'Blackout',strobe:'Strobe',scene:'Scene',speed:'Speed (tempo)',param:'Adjust (the generator\'s own)',red:'Colour red',green:'Colour green',blue:'Colour blue',effect:'Generator',fade:'Fade time',fseq:'Show file',direction:'Direction',fixmode:'Fixture mode',bank:'Effect of the bank',palette:'Palette',ph_wave:'Phaser wave',ph_rate:'Phaser rate',ph_spread:'Phaser spread',ph_width:'Phaser width',block:'Block',groups:'Groups',wings:'Wings',ph_attack:'Phaser attack',ph_decay:'Phaser decay'};
+var CTL_LABELS={none:'Spare',master:'Master',blackout:'Blackout',strobe:'Strobe',scene:'Scene',speed:'Speed (tempo)',param:'Adjust (the generator\'s own)',red:'Colour red',green:'Colour green',blue:'Colour blue',effect:'Generator',fade:'Fade time',fseq:'Show file',direction:'Direction',fixmode:'Fixture mode',bank:'Effect of the bank',palette:'Palette',ph_wave:'Phaser wave',ph_rate:'Phaser rate',ph_spread:'Phaser spread',ph_width:'Phaser width',block:'Block',groups:'Groups',wings:'Wings',ph_attack:'Phaser attack',ph_decay:'Phaser decay',across:'Across the stage',turn:'Direction across the stage',centre_x:'Centre X',centre_y:'Centre Y'};
 function ctlWidth(sl){ return (sl.fn==='master'&&sl.fine)?2:1; }
 function ctlFootprint(){ return CTL.slots.reduce(function(n,sl){ return n+ctlWidth(sl); },0); }
 function ctlPreset(which){
@@ -4283,10 +4446,19 @@ function lvLook(p){
   if(SCENES[sc]) part=SCENES[sc].parts.filter(function(q){ return p.g==null?q.group<0&&(q.mask>>p.o)&1:q.group===g; })[0]||(p.g==null?null:SCENES[sc].parts[0]);
   part=part||{effect:STEADY,pal:-1,mode:'each',rev:false};
   var pal=set.colors||(PALETTES[set.palette!=null?set.palette:part.pal]||{}).colors||null, fx=EFFECTS[set.effect!=null?set.effect:part.effect];
-  return {scene:sc,part:part,set:set,pal:pal,fx:fx||steadyIn(pal||['#ffffff'])};
+  return {at:p,scene:sc,part:part,set:set,pal:pal,fx:fx||steadyIn(pal||['#ffffff'])};
 }
 // A value of the look as nobody rides it.
-function lvOwn(l,k){ return k==='speed'?128:k==='param'?l.fx.param:k==='reverse'?l.part.rev:k==='mode'?l.part.mode:l.fx.mx[k]!=null?l.fx.mx[k]:l.fx.ph[k]; }
+function lvOwn(l,k){ var a=acrossOf(l.part); return k==='speed'?128:k==='param'?l.fx.param:k==='reverse'?l.part.rev:k==='mode'?l.part.mode:a[k]!=null?a[k]:l.fx.mx[k]!=null?l.fx.mx[k]:l.fx.ph[k]; }
+// How it crosses the stage, with what the hand asks: a mode asked for alone
+// brings the pattern back on its fixtures (dmx::logic::apply_across_override).
+function lvAcross(l){
+  var a={}; Object.keys(acrossOf()).forEach(function(k){ a[k]=l.set[k]!=null?l.set[k]:lvOwn(l,k); });
+  if(l.set.across==null&&l.set.mode!=null&&!a.phaser_only) a.across='off';
+  return a;
+}
+function lvWave(l){ return l.set.wave||l.fx.ph.wave; }
+function lvOver(l){ var a=lvAcross(l); return a.across!=='off'&&!a.phaser_only; }  // the pattern itself
 // A place of a box more, or less (none: the box whole); the last one again, or
 // "all", is everywhere.
 function lvPick(p,k){
@@ -4333,8 +4505,9 @@ function lvState(act){
   if(k==='palette'||k==='effect') return !lvThere(k,x)?0:LV.lit[act]?3:LV.own[act]?2:1;
   if(k==='pick') return on(m[0],m[1],lvAll());
   if(k==='dark') return on(sh.blackout,sh.group_blackout,sh.blackout);
-  if(k==='wave'||k==='mode') return !l?0:l.set[k]===x?3:l.set[k]==null&&lvOwn(l,k)===x?2:1;
-  if(k==='reverse') return !l?0:(l.set.reverse!=null?l.set.reverse:l.part.rev)?3:1;
+  if(k==='across') return !l?0:lvAcross(l).across!==x?1:l.set.across===x?3:2;
+  if(k==='wave'||k==='mode') return !l?0:k==='mode'&&lvOver(l)?1:l.set[k]===x?3:l.set[k]==null&&lvOwn(l,k)===x?2:1;
+  if(k==='reverse'||k==='phaser_only') return !l?0:(l.set[k]!=null?l.set[k]:lvOwn(l,k))?3:1;
   if(k==='freeze') return sh.freeze?3:1;
   if(k==='toggle'||k==='flash') return (LV.flash!==LV.shift)===(k==='flash')?3:1;
   if(k==='clear') return LV.boxes.some(function(w){ return (w.sh.live||[]).some(function(r){ return r.outputs&w.at[0]||r.groups&w.at[1]; }); })?1:0;
@@ -4357,6 +4530,7 @@ var LVS={
 };
 [['param','param','SIZE',64],['rate','phrate','RATE',255],['spread','phspread','SPREAD',64],['width','phwidth','WAVE WIDTH',255],['attack','phattack','ATTACK',255],['decay','phdecay','DECAY',255],['block','mxblock','BLOCK',32],['groups','mxgroups','GROUPS',32],['wings','mxwings','WINGS',32]]
   .forEach(function(k){ var d=FXS[k[1]]; LVS[k[0]]={name:k[2],max:k[3],hard:255,txt:d.txt,steps:d.steps,cmd:lvRide(k[0])}; });
+for(var way in WAYS) LVS[way]=Object.assign({cmd:lvRide(way)},WAYS[way]);
 function lvDef(k){  // "level:o3", or one of the above
   return k.indexOf('level:')?LVS[k]:{max:100,txt:function(v){ return v+' %'; },cmd:function(v){ return atPlace(k.slice(6),{master:v}); }};
 }
@@ -4393,11 +4567,25 @@ function lvSet(r,k,v,own){
 }
 // Moved by hand, here or on a controller.
 function lvMove(k,v){
-  var r=document.querySelector('[data-lv="'+k+'"]'), now=performance.now(), again=LV.sent[k]===v&&now-LV.at[k]<600;  // `change` says what `input` said
-  LV.at[k]=now; LV.sent[k]=v;
-  if(r){ r.value=v; lvShown(r,lvDef(k).txt(v)); r.closest('.sl').classList.remove('own'); }
-  if(!again) show(lvDef(k).cmd(v),k);
+  var again=LV.sent[k]===v&&performance.now()-LV.at[k]<600;  // `change` says what `input` said
+  lvUnder(k,v); if(!again) show(lvDef(k).cmd(v),k);
 }
+function lvUnder(k,v){
+  var r=document.querySelector('[data-lv="'+k+'"]'); LV.at[k]=performance.now(); LV.sent[k]=v;
+  if(r){ r.value=v; lvShown(r,lvDef(k).txt(v)); r.closest('.sl').classList.remove('own'); }
+}
+// A value as it is about to be: what the hand on it says, or else the box.
+function lvHeldAt(k){ var at=lvAt(k); return at&&(performance.now()-(LV.at[k]||-1e9)<600&&LV.sent[k]!=null?LV.sent[k]:at[0]); }
+// The look the hand acts on, on the stage of box `k`: to turn and move there
+// when it crosses it.
+function lvHands(k){ return function(v){
+  var l=LV.lead, a=l&&lvAcross(l), w=l&&l.at.w, g=l&&l.at.g; if(!l||w.k!==k||!crosses(a,lvWave(l))) return [];
+  for(var n in WAYS) a[n]=lvHeldAt(n);
+  var on=v.rig.units.filter(function(u){ return g==null?(w.at[0]>>u.o)&1:lvHas(w.groups[g],u); });
+  return on.length?[{key:0,a:a,back:!!(l.set.reverse!=null?l.set.reverse:l.part.rev)!==(a.phaser_only&&l.fx.ph.reverse),on:boxOf(on),box:v.rig.across[g==null?0:g+1],set:function(to){
+    if(to.turn!=null) lvMove('turn',to.turn); else { for(var n in to) lvUnder(n,to[n]); show(lvOn({set:to}),'xy'); }
+  }}]:[];
+}; }
 function lvReset(k){ LV.at[k]=0; show(k==='bpm'?{bpm:120}:k==='fade'?{fade_ms:null}:k==='strobe'?{strobe_hz:0}:LVS[k]?lvRide(k)(null):lvDef(k).cmd(100)); }
 
 /* ── the buttons ──
@@ -4419,7 +4607,7 @@ var BUMPS={
   dark:function(){ return {blackout:true}; }
 };
 var ACTS={
-  pick:function(p){ lvPick(p); }, wave:lvSwitch, mode:lvSwitch, reverse:lvSwitch, beat:lvBeat,
+  pick:function(p){ lvPick(p); }, wave:lvSwitch, mode:lvSwitch, across:lvSwitch, phaser_only:lvSwitch, reverse:lvSwitch, beat:lvBeat,
   dark:function(p){ show(atPlace(p,{blackout:'toggle'})); },
   half:function(){ lvTempo(.5); }, double:function(){ lvTempo(2); },
   freeze:function(){ show({freeze:'toggle'}); },
@@ -4469,10 +4657,13 @@ function lvClick(e){
 }
 // One of a few: the one lit again lets go of it.
 function lvSwitch(v,k){
-  var l=LV.lead;
-  if(k==='reverse') v=l&&l.set.reverse!=null?null:!(l&&l.part.rev);
-  else if(l&&l.set[k]===v) v=null;
-  show(lvRide(k)(v));
+  var l=LV.lead, c;
+  if(v==null) v=l&&l.set[k]!=null?null:!(l&&lvOwn(l,k));
+  else if(l&&l.set[k]===v&&!(k==='mode'&&lvOver(l))) v=null;
+  c=lvRide(k)(v);
+  if(v==='sweep'&&l&&l.set.turn==null&&lvOwn(l,k)==='off'&&wayOf(l.fx)) c.set.turn=wayOf(l.fx);
+  if(k==='wave'&&v&&v!=='none'&&l) Object.assign(c.set,waveSeen(l.set.rate||lvOwn(l,'rate'),l.set.spread||lvOwn(l,'spread')));
+  show(c);
 }
 function lvTempo(by){ show({bpm:Math.min(480,Math.round(LV.sh.bpm*by*10)/10)}); }
 // The beat: the effects line up on every tap, the tempo follows from the third.
@@ -4584,7 +4775,7 @@ function lvRig(a){
 // Whether it is new.
 function lvPut(m,html){ if(!m||m.pfHtml===html) return false; m.pfHtml=html; m.innerHTML=html; createIcons(m); return true; }
 function lvStage(cv,k,opt){
-  var v=new StageView(cv,Object.assign({get labels(){ return cv.clientWidth>500; },mark:lvMark(k),top:function(){ return !STAGE_ONLY&&cv.nextElementSibling.offsetHeight?40:0; }},opt));
+  var v=new StageView(cv,Object.assign({get labels(){ return cv.clientWidth>500; },mark:lvMark(k),top:function(){ return !STAGE_ONLY&&cv.nextElementSibling.offsetHeight?40:0; }},STAGE_ONLY?{}:{hands:lvHands(k)},opt));
   if(!STAGE_ONLY) cv.addEventListener('click',function(e){ var u=v.unitAt(e); if(u) lvPickUnit(u,k); else lvPick('all'); });
   return v;
 }
@@ -4655,9 +4846,12 @@ function renderLive(){
   });
   fill('lv-shape','<div class="lv-shape">'+lvSlider('speed')+lvSlider('param')+'</div>'
     +'<div class="eyebrow-sm" style="margin:12px 0 6px">'+esc(t('DIMMER PHASER'))+'</div><div class="seg fill" style="margin-bottom:10px">'+PH_WAVES.map(function(w){ return '<button data-lv-act="wave:'+w[0]+'" title="'+esc(t(w[1]))+'"><svg class="wv" viewBox="0 0 24 14"><path d="'+WAVES[w[0]]+'"/></svg></button>'; }).join('')+'</div>'
-    +'<div class="lv-shape">'+['rate','spread','width','attack','decay','block','groups','wings'].map(lvSlider).join('')+'</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><div class="seg fill words">'+FIX_MODES.map(function(m){ return '<button data-lv-act="mode:'+m[0]+'" title="'+esc(t(m[1])+'. '+t(FIX_HINTS[m[0]]))+'">'+esc(t(MODE_SHORT[m[0]]))+'</button>'; }).join('')+'</div>'
-    +'<button class="lv-key" data-lv-act="reverse" title="'+esc(t('From the far end (in mirror: from the centre out)'))+'"><i data-lucide="arrow-left-right" class="ic14"></i>'+esc(t('Reverse'))+'</button></div>');
+    +'<div class="lv-shape">'+['rate','spread','width','attack','decay','block','groups','wings'].map(lvSlider).join('')+'</div>');
+  fill('lv-spread','<div class="lv-segs"><div class="seg fill words">'+FIX_MODES.map(function(m){ return '<button data-lv-act="mode:'+m[0]+'" title="'+esc(t(m[1])+'. '+t(FIX_HINTS[m[0]]))+'">'+esc(t(MODE_SHORT[m[0]]))+'</button>'; }).join('')+'</div>'
+    +'<button class="lv-key" data-lv-act="reverse" title="'+esc(t('From the far end (in mirror: from the centre out)'))+'"><i data-lucide="arrow-left-right" class="ic14"></i>'+esc(t('Reverse'))+'</button></div>'
+    +'<div class="eyebrow-sm" style="margin:12px 0 6px" title="'+esc(t(FIX_HINTS.stage))+'">'+esc(t('ACROSS THE STAGE'))+'</div><div class="lv-segs"><div class="seg fill words">'+ACROSS.map(function(s){ return acrossBtn('data-lv-act="across:'+s[0]+'"',s); }).join('')+'</div>'
+    +'<button class="lv-key" data-lv-act="phaser_only" title="'+esc(t('The dimmer wave alone crosses the stage: the pattern stays on its fixtures.'))+'">'+esc(t('Phaser only'))+'</button></div>'
+    +'<div class="lv-shape" style="margin-top:10px">'+Object.keys(WAYS).map(lvSlider).join('')+'</div>');
   fill('lv-levels',bitsOf(outsOn()).map(function(o){ return lvFader('o'+o,t('Output')+' '+(o+1),true,o+1); }).join('')+GROUPS.map(function(g,i){ return lvFader('g'+i,groupName(i),true); }).join(''));
   fill('lv-grand',lvFader('all',t('Master')));
   fill('lv-time','<div><div class="eyebrow-sm">'+esc(t('WHILE HELD'))+'</div><div style="display:grid;grid-template-columns:repeat(3,auto);gap:8px">'
@@ -4687,7 +4881,7 @@ function lvDraw(){
   document.querySelectorAll('#lv-stages [data-lv-rig^="box:"]').forEach(function(b){ b.closest('.lv-plan').classList.toggle('on',LV.on[b.getAttribute('data-lv-rig').slice(4)]===true); });
   document.querySelectorAll('[data-lv-tab]').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-lv-tab')===el('lv').getAttribute('data-tab')); });
   document.querySelectorAll('#lv [data-lv]').forEach(function(r){ var k=r.getAttribute('data-lv'), at=lvAt(k); if(at) lvSet(r,k,at[0],at[1]); });
-  lvDrawShape(l);
+  lvDrawShape(l); VIEWS.forEach(function(v){ if(v.opt.hands) v.again(); });
   // Beside the level of an output, what the desk and the master make of it.
   bitsOf(outsOn()).forEach(function(o){
     var r=document.querySelector('[data-lv="level:o'+o+'"]'), i=r.parentNode.querySelector('i'), v=(sh.master||[])[o], h=r.parentNode.clientHeight;
@@ -4702,12 +4896,13 @@ function lvDraw(){
 }
 function lvDrawShape(l){
   el('lv-shape-of').textContent=l?l.fx.name||t(fxOf(l.fx).n):t('Nothing plays there');
-  var box=el('lv-shape'), wave=l?l.set.wave||l.fx.ph.wave:'none', fx=l?fxOf(l.fx):FX[0];
-  box.style.opacity=l?'':'.4'; box.style.pointerEvents=l?'':'none';
+  var wave=l?lvWave(l):'none', fx=l?fxOf(l.fx):FX[0], a=l&&lvAcross(l), over=l&&crosses(a,wave);
+  ['lv-shape','lv-spread'].forEach(function(id){ var b=el(id).style; b.opacity=l?'':'.4'; b.pointerEvents=l?'':'none'; });
   if(!l) return;
   function shown(ks,on){ ks.forEach(function(k){ var b=document.querySelector('[data-lv="'+k+'"]').closest('.sl'); b.style.opacity=on?'':'.35'; b.style.pointerEvents=on?'':'none'; }); }
   shown(['param'],!!fx.pr); shown(['rate','spread','width'],wave!=='none'); shown(['attack','decay'],wave==='pwm');
-  box.querySelector('[data-lv-name="param"]').textContent=t(fx.pr||'SIZE');
+  shown(['turn'],over&&a.across!=='circles'); shown(['x','y'],over&&a.across!=='sweep');
+  document.querySelector('[data-lv-name="param"]').textContent=t(fx.pr||'SIZE');
 }
 // The effects on the pads, at the tempo they are played at; in the colours of
 // the look they would go on. A flashing one is shown still.
@@ -4792,7 +4987,7 @@ function midiName(src){
   if(k==='apc') return n<64?'ABCDEFGH'[7-(n>>3)]+((n&7)+1):n<100?'↕'+(n-69):n<112?'○'+(n-99):'○'+'ABCDEFGH'[n-112];
   return k==='note'?'N'+n+ch:k==='cc'?'CC'+n+ch:t('Pitch')+ch;
 }
-var ACT_NAMES={reverse:'Reverse',beat:'Tap the beat',half:'Half the tempo',double:'Twice the tempo',freeze:'Freeze',clear:'Release',stop:'Stop',flash:'Toggle or flash',none:'Nothing'};
+var ACT_NAMES={reverse:'Reverse',phaser_only:'The phaser alone across the stage',beat:'Tap the beat',half:'Half the tempo',double:'Twice the tempo',freeze:'Freeze',clear:'Release',stop:'Stop',flash:'Toggle or flash',none:'Nothing'};
 function actName(act){
   var a=act.split(':'), k=a[0], x=a[1], o=({scene:SCENES,palette:PALETTES,effect:EFFECTS})[k];
   function of(list){ return t(list.filter(function(w){ return w[0]===x; })[0][1]); }
@@ -4803,6 +4998,7 @@ function actName(act){
   if(k==='bump') return t('While held')+' · '+t(({white:'White',strobe:'Strobe',dark:'Black'})[x]);
   if(k==='wave') return of(PH_WAVES);
   if(k==='mode') return of(FIX_MODES);
+  if(k==='across') return t('Across the stage')+' · '+of([['off','Off']].concat(ACROSS));
   o=t(ACT_NAMES[k]||LVS[k].name); return LVS[k]?o.charAt(0)+o.slice(1).toLowerCase():o;
 }
 
@@ -4820,8 +5016,8 @@ function midiDo(src,v,button){
 // A fader rides a value once it has met it: something else may have moved it
 // since, and a light must not jump. Until then the slider shows where it is.
 function midiCur(k){  // the value it has to meet, from 0 to 1
-  var d=lvDef(k), at=lvAt(k), v=performance.now()-(LV.at[k]||-1e9)<600&&LV.sent[k]!=null?LV.sent[k]:at&&at[0];
-  return at&&Math.max(0,Math.min(1,(v-(d.min||0))/(d.max-(d.min||0))));
+  var d=lvDef(k), v=lvHeldAt(k);
+  return v==null?null:Math.max(0,Math.min(1,(v-(d.min||0))/(d.max-(d.min||0))));
 }
 function midiFade(src,k,v){
   var was=MIDI.at[src], cur=midiCur(k), d=lvDef(k), min=d.min||0, step=d.step||1, x=min+(d.max-min)*v;
@@ -5460,6 +5656,7 @@ function onClick(e){
   var ptd=e.target.closest('[data-pt-del]'); if(ptd){ SCENES[curScene].parts.splice(+ptd.getAttribute('data-pt-del'),1); markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(e.target.closest('[data-pt-add]')){ var pa=SCENES[curScene], at=freePlace(pa);
     if(pa.parts.length<MAX_PARTS && at){ pa.parts.push({mask:at.mask,group:at.group,effect:EFFECTS.length?0:STEADY,pal:-1,mode:'each',rev:false}); markDirty('scene'+curScene); renderScene(curScene+1); } return; }
+  var pta=e.target.closest('[data-pt-across]'); if(pta){ SCENES[curScene].parts[+pta.getAttribute('data-pt-across')].across=pta.getAttribute('data-v'); markDirty('scene'+curScene); renderScene(curScene+1); return; }
   var ptc=e.target.closest('[data-pt-colors]'); if(ptc){ openPartColors(+ptc.getAttribute('data-pt-colors'),ptc); return; }
   var ppp=e.target.closest('[data-pp-pick]'); if(ppp){ partSetPalette(+ppp.getAttribute('data-pp-pick')); return; }
   if(e.target.closest('[data-pp-new]')){ partNewColors(); return; }
@@ -5524,11 +5721,12 @@ function onInput(e){
   if(t.hasAttribute&&t.hasAttribute('data-pt-fx')){ SCENES[curScene].parts[+t.getAttribute('data-pt-fx')].effect=parseInt(t.value,10)||0; markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pal-name')){ var pi=+t.getAttribute('data-pal-name'); PALETTES[pi].name=t.value; markDirty('pal'+pi); renderPaletteList(); if(e.type==='change') renderScenes(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-rev')){ SCENES[curScene].parts[+t.getAttribute('data-pt-rev')].rev=t.checked; markDirty('scene'+curScene); return; }
-  if(t.hasAttribute&&t.hasAttribute('data-pt-mode')){ SCENES[curScene].parts[+t.getAttribute('data-pt-mode')].mode=t.value; markDirty('scene'+curScene); renderScene(curScene+1); return; }
+  if(t.hasAttribute&&(t.hasAttribute('data-pt-mode')||t.hasAttribute('data-pt-wave'))){ var pw=t.hasAttribute('data-pt-wave'); partSpread(+t.getAttribute(pw?'data-pt-wave':'data-pt-mode'),t.value,pw); markDirty('scene'+curScene); renderScene(curScene+1); return; }
+  if(t.hasAttribute&&t.hasAttribute('data-pt-at')){ var pv={}; pv[t.getAttribute('data-k')]=+t.value; partCross(+t.getAttribute('data-pt-at'),pv); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-pvsize')){ FXP.px=parseInt(t.value,10)||60; return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-pvpal')){ FXP.pal=parseInt(t.value,10); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-name')){ var en=+t.getAttribute('data-fx-name'); EFFECTS[en-1].name=t.value; markDirty('fx'+(en-1)); renderEffectList(); return; }
-  if(t.hasAttribute&&t.hasAttribute('data-fx-wave')){ var wn=+t.getAttribute('data-fx-wave'); EFFECTS[wn-1].ph.wave=t.value; markDirty('fx'+(wn-1)); renderEffect(wn); return; }
+  if(t.hasAttribute&&t.hasAttribute('data-fx-wave')){ var wn=+t.getAttribute('data-fx-wave'); var wp=EFFECTS[wn-1].ph; wp.wave=t.value; if(t.value!=='none') Object.assign(wp,waveSeen(wp.rate,wp.spread)); markDirty('fx'+(wn-1)); renderEffect(wn); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-phrev')){ var rn=+t.getAttribute('data-fx-phrev'); EFFECTS[rn-1].ph.reverse=t.checked; markDirty('fx'+(rn-1)); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-invert')){ var vn=+t.getAttribute('data-fx-invert'); EFFECTS[vn-1].invert=t.checked; markDirty('fx'+(vn-1)); return; }
   for(var sk in FXS){ if(t.hasAttribute&&t.hasAttribute('data-fx-'+sk)){ fxSlide(sk,t); return; } }

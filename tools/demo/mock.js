@@ -123,6 +123,11 @@
              name: 'pixfrog ' + (pf.name || 'fixture'), categories: ['Pixel Bar'], meta: { authors: ['pixfrog (demo)'] },
              availableChannels: avail, modes: [{ name: mode.length + '-channel', channels: mode }] };
   }
+  // How a part, or a look, crosses the stage: nothing when it does not.
+  function crossing(p) {
+    return !p.across || p.across === 'off' ? {}
+         : { across: p.across, turn: p.turn || 0, x: p.x != null ? p.x : 128, y: p.y != null ? p.y : 128, phaser_only: !!p.phaser_only };
+  }
   // A scene's parts as the firmware keeps them: an output or a group in one
   // part only, a part that plays nowhere dropped — a scene left with none
   // keeps its first, the look it plays on a group it is called on; `mask` is
@@ -133,8 +138,8 @@
       var g = p.group >= 0 && !groups[p.group] ? p.group : -1, m = p.group >= 0 ? 0 : p.mask & ~seen;
       if (g >= 0) groups[g] = true;
       seen |= m;
-      return { mask: m, group: g, effect: p.effect | 0, palette: p.palette >= 0 ? p.palette : -1,
-               fixture_mode: p.fixture_mode || 'each', reverse: !!p.reverse };
+      return Object.assign({ mask: m, group: g, effect: p.effect | 0, palette: p.palette >= 0 ? p.palette : -1,
+                             fixture_mode: p.fixture_mode || 'each', reverse: !!p.reverse }, crossing(p));
     });
     sc.parts = all.filter(function (p) { return p.mask || p.group >= 0; });
     if (!sc.parts.length && all.length) sc.parts = [all[0]];
@@ -274,6 +279,7 @@
       }
       if ('effect' in set) SHAPE.forEach(function (k) { delete r[k]; });
       if ('palette' in set || 'colors' in set) { delete r.palette; delete r.colors; }
+      if (set.mode != null && set.across == null && !r.phaser_only) delete r.across;
       Object.keys(set).forEach(function (k) { if (set[k] == null) delete r[k]; else r[k] = set[k]; });
     });
   }
@@ -298,7 +304,10 @@
     var bank = S.config.effects[r.effect != null ? r.effect : part.effect], cols = pal || ['#ffffff'];
     var fx = rideOver(bank || { generator: r.generator == null && cols.length > 1 ? 4 : FX_SOLID, colors: cols, speed: 0, param: 0 }, r);
     if (bank && pal) fx.colors = pal.slice(0, bank.colors.length);
-    return { fx: fx, mode: r.mode || part.fixture_mode, reverse: r.reverse != null ? !!r.reverse : !!part.reverse };
+    var way = {};
+    ['across', 'turn', 'x', 'y', 'phaser_only'].forEach(function (k) { way[k] = r[k] != null ? r[k] : part[k]; });
+    if (r.across == null && r.mode != null && !way.phaser_only) way.across = 'off';
+    return Object.assign({ fx: fx, mode: r.mode || part.fixture_mode, reverse: r.reverse != null ? !!r.reverse : !!part.reverse }, crossing(way));
   }
   // POST /api/show (web_config/src/api_live.cpp).
   function showCommand(c) {
@@ -344,15 +353,17 @@
     eachPlace({}, function (at, o, g) {
       var part = partAt(b, o, g), r = b.rides[at] || {};
       if (!part || (g >= 0 && !b.plays.some(function (pl) { return pl[1] === g; }))) return;
-      var p = { mask: o >= 0 ? 1 << o : 0, group: g, effect: r.effect != null ? r.effect : part.effect, palette: r.palette != null ? r.palette : part.palette };
-      p.fixture_mode = r.mode || part.fixture_mode; p.reverse = r.reverse != null ? !!r.reverse : !!part.reverse;
+      var l = lookOf(part, r), p = { mask: o >= 0 ? 1 << o : 0, group: g, effect: r.effect != null ? r.effect : part.effect, palette: r.palette != null ? r.palette : part.palette };
+      Object.assign(p, { fixture_mode: l.mode, reverse: l.reverse }, crossing(l));
+      if ((l.fx.phaser.wave || 'none') === 'none') ['rate', 'spread', 'width', 'attack', 'decay'].forEach(function (k) { delete r[k]; });
       if (r.colors) p.palette = place(C.palettes, { name: name, colors: r.colors }, function (x) { return x.colors.join() === r.colors.join(); });
       if (asks(r, SHAPE.concat('speed'))) {
-        var fx = rideOver(C.effects[p.effect] || lookOf(part, r).fx, r);
+        var fx = rideOver(C.effects[p.effect] || l.fx, r);
         fx.name = name;
         p.effect = place(C.effects, fx, function (x) { return JSON.stringify(Object.assign({}, x, { name: name })) === JSON.stringify(fx); });
       }
-      var alike = parts.filter(function (q) { return g < 0 && q.group < 0 && q.effect === p.effect && q.palette === p.palette && q.fixture_mode === p.fixture_mode && q.reverse === p.reverse; })[0];
+      function look(q) { return JSON.stringify(Object.assign({}, q, { mask: 0 })); }
+      var alike = parts.filter(function (q) { return g < 0 && look(q) === look(p); })[0];
       if (alike) alike.mask |= p.mask; else parts.push(p);
     });
     if (!parts.length) return bad(409, 'nothing plays');
@@ -568,7 +579,7 @@
       E.load().catch(function () { E = null; });
     }
     if (!E || !E.on()) return null;
-    if (rigAt !== writes) { E.rig(S.config.channels, S.config.groups); rigAt = writes; }
+    if (rigAt !== writes) { E.rig(S.config.channels, S.config.groups); E.stage(S.config.stage); rigAt = writes; }
     return E;
   }
   // As if a desk were sending, on an output no scene plays on.
@@ -592,7 +603,7 @@
     function play(place, part, r, key) {
       var l = lookOf(part, r || {});
       e.effect(l.fx);
-      e.play(place, l.mode, l.reverse, key);
+      e.play(place, l.mode, l.reverse, key, l);
     }
     e.stop();
     for (o = 0; o < 8; ++o) {

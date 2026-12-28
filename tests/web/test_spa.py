@@ -409,6 +409,52 @@ def test_the_page_draws_as_the_firmware_does(page, device):
             assert bytes(ours) == device.post_raw("/test/effect", {"effect": look, "pixels": 59, "t": t}), (look, t)
 
 
+@pytest.mark.device_args("--demo")
+def test_the_page_crosses_the_stage_as_the_firmware_does(page, device):
+    """The same, for looks that run over the stage plan: what the page previews
+    is what the box sends. Still looks, for the box has a clock of its own."""
+    small_stage(device)
+    device.post("/api/fseq/stop", {})
+    device.post("/api/global", {"scene_fade_ms": 0})
+    cfg = device.get("/api/config")
+    page.evaluate("""async cfg => {
+        window.e = window.pfEngine(); await e.load();
+        e.rig(cfg.channels, cfg.groups); e.stage(cfg.stage);
+        window.leds = new WebSocket(location.origin.replace('http', 'ws') + '/api/ws'); leds.binaryType = 'arraybuffer';
+        leds.onmessage = m => { if (m.data instanceof ArrayBuffer && new Uint8Array(m.data)[0] === 76) window.sent = [...new Uint8Array(m.data)]; };
+        await new Promise(ok => leds.onopen = ok); leds.send('leds 1'); }""", cfg)
+
+    def still(generator, param=0, wave="none", block=0, wings=0):
+        return {"generator": generator, "colors": ["#ff2200", "#00ff66", "#2244ff"], "speed": 0, "param": param,
+                "phaser": {"wave": wave, "rate": 0, "spread": 40, "width": 0, "low": 10, "attack": 0, "decay": 0,
+                           "reverse": False}, "matricks": {"block": block, "groups": 0, "wings": wings}}
+    everywhere, right = {"mask": 7, "group": -1}, {"mask": 0, "group": 0}
+    looks = [
+        (still(2), dict(everywhere, across="sweep", turn=37)),
+        (still(2, param=3), dict(everywhere, across="circles", x=30, y=200, reverse=True)),
+        (still(1), dict(everywhere, across="radar", turn=200, x=128, y=1)),
+        (still(0, wave="ramp_up"), dict(everywhere, across="sweep", turn=300, phaser_only=True, fixture_mode="mirror")),
+        (still(1, block=3, wings=2), dict(right, across="circles", x=128, y=128)),
+    ]
+    seen = set()
+    for fx, part in looks:
+        part = dict({"effect": 0, "palette": -1, "fixture_mode": "each", "reverse": False}, **part)
+        device.post("/api/effect/0", dict(fx, name="Look"))
+        device.post("/api/scene/0", {"name": "Across", "parts": [part]})
+        device.post("/api/show", {"scene": None, "clear": True})
+        device.post("/api/show", dict({"scene": 0}, **({"groups": 1} if part["group"] == 0 else {})))
+        ours = page.evaluate("""([fx, p]) => { e.effect(fx); e.stop();
+            if (p.group >= 0) e.play(8 + p.group, p.fixture_mode, p.reverse, 1, p);
+            else for (let o = 0; o < 8; o++) if ((p.mask >> o) & 1) e.play(o, p.fixture_mode, p.reverse, 1, p);
+            return [...e.frame(0, 512)]; }""", [fx, part])
+        # On a group: its bars alone, for a console plays on the others.
+        there = slice(6 + 180, 6 + 360) if part["group"] == 0 else slice(None)
+        assert max(ours[there][10:]) > 200, part  # it shows something
+        until(lambda: (page.evaluate("window.sent") or [])[there] == ours[there], f"the box sends what the page draws of {part}")
+        seen.add(bytes(ours))
+    assert len(seen) == len(looks)
+
+
 # ── the stage plan ───────────────────────────────────────────────────────────
 
 def light(page, canvas):
@@ -433,6 +479,46 @@ def bars(device, output, count, leds):
     body = {k: ch[k] for k in ("color_order", "universe_start", "dmx_start", "brightness")}
     device.post(f"/api/channel/{output}", dict(body, protocol="WS2815", color_order="GRB", grouping=1, gaps=[],
                 pixel_count=count * leds, fixtures=[[1 + leds * k, leds] for k in range(count)]))
+
+
+def small_stage(device):
+    """Four bars of 30 LEDs upright on output 1, a strip of 60 under them on
+    output 2, a ring on output 3 down to the middle, nothing else; a group of the
+    bars on the right."""
+    for o in range(3, 8):
+        device.post(f"/api/channel/{o}", {"protocol": "Off", "color_order": "GRB", "universe_start": 1, "dmx_start": 1,
+                                          "pixel_count": 10, "brightness": 255, "grouping": 1, "fixtures": []})
+    for o, (count, leds) in enumerate(((4, 30), (1, 60), (1, 48))):
+        bars(device, o, count, leds)
+        device.post(f"/api/channel/{o}", {"brightness": 255, "gamma_x10": 10})
+    device.post("/api/groups", {"groups": [{"name": "Right", "members": [[0, 2], [0, 3]]}]})
+    device.post("/api/stage", {"stage": [[0, k, "path", 0, 20 * k, 30, 20 * k, 0] for k in range(4)]
+                               + [[1, 0, "path", 0, 0, 40, 60, 40], [2, 0, "ring", 0, 30, 10, 30, 20]]})
+
+
+def arrow(page, canvas):
+    """The middle of what is drawn over a stage to turn or move a look that
+    crosses it, in pixels of the page."""
+    at = page.locator(canvas).evaluate("""c => { if (!c.width) return null;
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, x = [], y = [];
+        for (let i = 0; i < d.length; i += 4) if (d[i] === 63 && d[i + 1] === 212 && d[i + 2] === 99) {
+          x.push(i / 4 % c.width); y.push(Math.floor(i / 4 / c.width)); }
+        const r = c.getBoundingClientRect(), mid = v => v.length && (v.reduce((a, b) => Math.min(a, b)) + v.reduce((a, b) => Math.max(a, b))) / 2;
+        return x.length ? [r.left + mid(x) * r.width / c.width, r.top + mid(y) * r.height / c.height] : null; }""")
+    return at
+
+
+def pull(page, canvas, dx, dy):
+    """Takes the arrow, or the point, by its middle, and leaves it that far."""
+    page.locator(canvas).scroll_into_view_if_needed()
+    page.locator(canvas).hover(position={"x": 3, "y": 3})  # off a row, that lights what it plays on
+    page.wait_for_timeout(100)
+    until(lambda: arrow(page, canvas), f"a look crosses {canvas}")
+    x, y = arrow(page, canvas)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx, y + dy, steps=6)
+    page.mouse.up()
 
 
 def test_place_a_strip_on_the_stage_plan(page, device):
@@ -545,6 +631,92 @@ def test_a_scene_is_tried_on_the_stage_without_the_leds(page, device):
     until(lambda: sum(light(page, "#sc-stage")) == 0, "the outputs are dark")
     device.post("/api/scene/2/play", {})
     until(lambda: sum(light(page, "#sc-stage")) > 0, "the outputs play")
+
+
+def test_a_scene_part_is_turned_on_the_stage(page, device):
+    small_stage(device)
+    device.post("/api/scene/1", {"name": "Chase", "parts": [{"mask": 7, "effect": 1}]})
+    page.reload()
+    nav(page, "scenes")
+    page.locator('[data-scene-row="1"]').click()
+    spread, row = page.locator('[data-pt-mode="0"]'), page.locator('[data-pt-row="0"]')
+    way = lambda k: row.locator(f'[data-pt-at="0"][data-k="{k}"]')
+    said = lambda k: row.locator(f'.sl:has([data-k="{k}"]) .val-in')
+    shape = lambda s: row.locator(f'[data-pt-across="0"][data-v="{s}"]')
+    part = lambda: device.get("/api/config")["scenes"][1]["parts"][0]
+    until(lambda: sum(light(page, "#sc-stage")) > 0, "the preview is lit")
+    assert arrow(page, "#sc-stage") is None
+    spread.select_option("stage")
+    expect(shape("sweep")).to_have_class(LIT)
+    expect(said("turn")).to_have_value(re.compile("^0°"))
+
+    # The arrow keeps to the hand, and to an eighth of a turn when it is near one.
+    pull(page, "#sc-stage", 2, 60)
+    expect(way("turn")).to_have_value("90")
+    pull(page, "#sc-stage", -50, -25)  # by its middle again: to there
+    turned = int(way("turn").input_value())
+    assert 198 < turned < 216
+    expect(said("turn")).to_have_value(re.compile(f"^{turned}°"))
+    save(page)
+    assert part() == {"mask": 7, "group": -1, "effect": 1, "palette": -1, "fixture_mode": "each", "reverse": False,
+                      "across": "sweep", "turn": turned, "x": 128, "y": 128, "phaser_only": False}
+    type_in(said("turn"), "400")
+    expect(way("turn")).to_have_value("40")
+    row.locator("[data-pt-rev]").check()  # the other way round, and the arrow with it: it still follows the hand
+    pull(page, "#sc-stage", 60, 0)
+    expect(way("turn")).to_have_value("180")
+
+    # The point of the others: to a corner of the stage, back to its middle.
+    shape("circles").click()
+    expect(way("turn")).to_have_count(0)
+    pull(page, "#sc-stage", -600, -300)
+    expect(way("x")).to_have_value("1")
+    expect(way("y")).to_have_value("1")
+    type_in(said("x"), "50 %")
+    expect(way("x")).to_have_value("128")
+    shape("radar").click()
+    expect(way("turn")).to_have_value("180")
+    save(page)
+    assert {k: part()[k] for k in ("across", "turn", "x", "y", "reverse")} == \
+        {"across": "radar", "turn": 180, "x": 128, "y": 1, "reverse": True}
+
+    # Back on its fixtures, nothing of it is left.
+    spread.select_option("chain")
+    save(page)
+    assert part() == {"mask": 7, "group": -1, "effect": 1, "palette": -1, "fixture_mode": "chain", "reverse": True}
+    expect(row.locator(".pt-across")).to_have_count(0)
+
+
+def test_the_phaser_alone_crosses_the_stage(page, device):
+    small_stage(device)
+    fx = device.get("/api/config")["effects"][1]
+    device.post("/api/effect/1", dict(fx, phaser=dict(fx["phaser"], wave="sin", rate=20, spread=16)))
+    device.post("/api/scene/1", {"name": "Chase", "parts": [{"mask": 7, "effect": 1, "fixture_mode": "mirror"}]})
+    page.reload()
+    nav(page, "scenes")
+    page.locator('[data-scene-row="1"]').click()
+    mode, wave = page.locator('[data-pt-mode="0"]'), page.locator('[data-pt-wave="0"]')
+    part = lambda: device.get("/api/config")["scenes"][1]["parts"][0]
+    wave.select_option("stage")
+    expect(mode).to_have_value("mirror")
+    pull(page, "#sc-stage", 0, -60)
+    mode.select_option("each")  # the pattern has its own way to spread
+    expect(wave).to_have_value("stage")
+    save(page)
+    assert (part()["fixture_mode"], part()["across"], part()["turn"], part()["phaser_only"]) == ("each", "sweep", 270, True)
+    mode.select_option("stage")  # both: one thing to set
+    expect(wave).to_have_count(0)
+    save(page)
+    assert (part()["across"], part()["phaser_only"]) == ("sweep", False)
+    # An effect without a phaser has none to send across; a fire burns upwards.
+    page.locator('[data-pt-fx="0"]').select_option("4")
+    mode.select_option("strip")
+    expect(wave).to_have_count(0)
+    page.locator('[data-pt-row="0"] [data-pt-del]').click()
+    page.locator("[data-pt-add]").click()
+    page.locator('[data-pt-fx="0"]').select_option("4")
+    mode.select_option("stage")
+    expect(page.locator('[data-pt-at="0"][data-k="turn"]')).to_have_value("270")
 
 
 @pytest.mark.device_args("--demo")
@@ -1200,11 +1372,11 @@ def test_live_pads_play_and_colour_what_is_picked(page, device):
     act(page, "pick:g0").click()
     act(page, "effect:4").click()
     showing(device, live=[{"outputs": 0, "groups": 1, "set": {"effect": 4}}], plays=[[-2, 0]])
-    act(page, "wave:sin").click()
+    act(page, "wave:sin").click()  # it had no phaser: one that runs, one wave along
     act(page, "mode:mirror").click()
     act(page, "reverse").click()
     showing(device, live=[{"outputs": 0, "groups": 1,
-                           "set": {"effect": 4, "wave": "sin", "mode": "mirror", "reverse": True}}])
+                           "set": {"effect": 4, "wave": "sin", "rate": 20, "spread": 16, "mode": "mirror", "reverse": True}}])
     act(page, "effect:-1").click()  # steady: what tuned the last one goes with it
     showing(device, live=[{"outputs": 0, "groups": 1, "set": {"effect": -1, "mode": "mirror", "reverse": True}}])
     act(page, "clear").click()
@@ -1238,6 +1410,71 @@ def test_live_picks_on_the_stage(page, device):
     expect(act(page, "pick:g0")).to_have_class(LIT)
     page.locator("#lv-stage").click(position={"x": 5, "y": 5})  # beside everything: everywhere
     expect(act(page, "pick:all")).to_have_class(LIT)
+
+
+def test_live_turns_a_look_on_the_stage(page, device):
+    small_stage(device)
+    device.post("/api/scene/1", {"name": "Chase", "parts": [{"mask": 7, "effect": 1}]})
+    page.reload()
+    nav(page, "live")
+    ridden = lambda **want: showing(device, live=lambda v: v and v[0]["set"] == want)
+    dimmed = lambda k: float(lv(page, k)[0].evaluate("r => getComputedStyle(r).opacity")) < .5
+    act(page, "scene:1").click()
+    showing(device, scenes=[1, 1, 1, -1, -1, -1, -1, -1])
+    expect(act(page, "mode:each")).to_have_class(re.compile("near"))
+    act(page, "across:sweep").click()
+    ridden(across="sweep")
+    expect(act(page, "across:sweep")).to_have_class(LIT)
+    expect(act(page, "mode:each")).not_to_have_class(re.compile("near"))
+    assert [dimmed(k) for k in ("turn", "x", "y")] == [False, True, True]
+
+    # On the stage itself. What was picked stays: that was no click.
+    act(page, "pick:o1").click()
+    act(page, "pick:all").click()
+    pull(page, "#lv-stage", 0, 50)
+    ridden(across="sweep", turn=90)
+    expect(lv(page, "turn")[1]).to_have_value(re.compile("^90°"))
+    expect(act(page, "pick:all")).to_have_class(LIT)
+    # A click on the arrow is one on what it hangs over: the ring.
+    page.mouse.click(*arrow(page, "#lv-stage"))
+    expect(act(page, "pick:o2")).to_have_class(LIT)
+    act(page, "pick:all").click()
+
+    act(page, "across:circles").click()
+    pull(page, "#lv-stage", 400, 0)
+    showing(device, live=lambda v: v and (v[0]["set"]["across"], v[0]["set"]["x"]) == ("circles", 255))
+    assert [dimmed(k) for k in ("turn", "x", "y")] == [True, False, False]
+    type_in(lv(page, "x")[1], "0")
+    showing(device, live=lambda v: v and v[0]["set"]["x"] == 1)
+    # One of the ways along the fixtures: the pattern is back on them.
+    act(page, "mode:strip").click()
+    showing(device, live=lambda v: v and v[0]["set"].get("mode") == "strip" and "across" not in v[0]["set"])
+    until(lambda: arrow(page, "#lv-stage") is None, "nothing crosses the stage")
+    act(page, "clear").click()
+    showing(device, live=[])
+
+    # The phaser alone: only with one. The pattern keeps its own way.
+    act(page, "phaser_only").click()
+    act(page, "across:radar").click()
+    ridden(across="radar", phaser_only=True)
+    time.sleep(.2)
+    assert arrow(page, "#lv-stage") is None
+    act(page, "wave:ramp_up").click()
+    until(lambda: arrow(page, "#lv-stage"), "the wave turns around its point")
+    act(page, "mode:mirror").click()
+    ridden(across="radar", phaser_only=True, wave="ramp_up", rate=20, spread=16, mode="mirror")
+    act(page, "clear").click()
+    # A fire starts upwards; and what plays, with its way, is a scene more.
+    act(page, "effect:4").click()
+    act(page, "across:sweep").click()
+    ridden(effect=4, across="sweep", turn=270)
+    act(page, "store").click()
+    page.locator("#lv-name").fill("Up")
+    page.locator('[data-lv-act="store-ok"]').click()
+    n = len(device.get("/api/config")["scenes"])
+    until(lambda: device.get("/api/config")["scenes"][-1]["name"] == "Up", "it is stored")
+    assert {k: device.get("/api/config")["scenes"][-1]["parts"][0].get(k) for k in ("effect", "across", "turn")} == \
+        {"effect": 4, "across": "sweep", "turn": 270}, n
 
 
 @pytest.mark.device_args("--demo")
@@ -1297,12 +1534,12 @@ def test_live_sliders_say_what_the_box_does(page, device):
     expect(field).to_have_value("× 1")
     act(page, "wave:sin").click()
     type_in(lv(page, "rate")[1], "90 bpm")
-    showing(device, live=lambda v: v and v[0]["set"] == {"wave": "sin", "rate": 30})
+    showing(device, live=lambda v: v and v[0]["set"] == {"wave": "sin", "rate": 30, "spread": 16})
     expect(lv(page, "rate")[1]).to_have_value("1.50 Hz · 90 BPM")
 
     # The levels: an output's, a group's, the box's; the one set elsewhere is shown.
     fader = page.locator('[data-lv="level:o1"]')
-    fader.scroll_into_view_if_needed()
+    fader.evaluate("f => f.scrollIntoView({block: 'center'})")  # clear of the stage, which stays on top
     b = fader.bounding_box()
     page.mouse.move(b["x"] + b["width"] / 2, b["y"] + 8)
     page.mouse.down()
@@ -1780,7 +2017,7 @@ def test_the_page_on_a_phone(browser, device):
         open_screen("live")
         for tab in ("colors", "effects", "shape", "levels", "time", "scenes"):
             pg.locator(f'[data-lv-tab="{tab}"]').tap()
-            expect(pg.locator(".lv-sec:visible")).to_have_count(1)
+            expect(pg.locator(".lv-sec:visible")).to_have_count(2 if tab == "shape" else 1)  # with how it spreads
             expect(pg.locator(f'[data-sec="{tab}"]')).to_be_visible()
             box = pg.locator("#sh-bo").bounding_box()
             assert box["y"] + box["height"] < 844
@@ -2284,6 +2521,27 @@ def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     showing(a, scenes=[2] * 8)
     time.sleep(0.3)
     showing(b, scenes=[1] * 8)
+
+
+def test_a_look_is_turned_on_the_stage_of_another_box(boxes):
+    pg, a, b = boxes
+    act(pg, "scene:1").click()
+    along(pg, b)
+    showing(b, scenes=[1] * 8)
+    act(pg, "across:sweep").click()
+    showing(b, live=lambda v: v and v[0]["set"] == {"across": "sweep"})
+    # The arrow is on one stage, the one of what is picked: here, everything.
+    there = "#lv-stages .lv-plan:nth-child(2) canvas"
+    assert pg.locator(there).count() == 1 and arrow(pg, there) is None
+    pull(pg, "#lv-stage", 0, 50)
+    for box in (a, b):
+        showing(box, live=lambda v: v and v[0]["set"] == {"across": "sweep", "turn": 90})
+    # A place of that box alone: its stage has it.
+    plan(pg, "Rack B").locator("[data-lv-rig^=box]").click()
+    until(lambda: arrow(pg, there), "the arrow is there")
+    pull(pg, there, -50, 0)
+    showing(b, live=lambda v: v and v[0]["set"] == {"across": "sweep", "turn": 180})
+    showing(a, live=lambda v: v and v[0]["set"] == {"across": "sweep", "turn": 90})
 
 
 def test_a_box_that_joins_takes_what_the_groups_show(boxes):

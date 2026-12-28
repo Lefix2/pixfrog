@@ -60,9 +60,12 @@ inline int bank_place(const T& item, size_t count, Get get, T* added, uint8_t& n
 // The part that shows what `ride` makes of a scene, or of the live look `own`,
 // on `output` or along `group`. False when nothing is there to show.
 inline bool part_of_look(int scene, const config::ScenePart& own, size_t output, int group,
-                         const EffectOverride& ride, Stored& st, config::ScenePart& out) {
+                         EffectOverride ride, Stored& st, config::ScenePart& out) {
     Drawn shown, bare;
     if (!resolve(scene, own, output, group, ride, shown)) return false;
+    // The numbers of a phaser that has no wave are nothing to remember.
+    if (shown.effect.ph_wave == config::kPhaserNone)
+        ride.ph_rate = ride.ph_spread = ride.ph_width = ride.ph_attack = ride.ph_decay = -1;
     out = own;
     config::Scene sc;
     if (scene >= 0 && config::copy_scene(static_cast<size_t>(scene), sc))
