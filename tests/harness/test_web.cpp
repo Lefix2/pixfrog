@@ -1751,13 +1751,23 @@ TEST(a_box_does_what_another_tells_it_as_far_as_it_can) {
     EXPECT_EQ(v.holds, 0);
     told("{\"groups\":[\"Right\",\"left\"],\"master\":40}");
     EXPECT_EQ(dmx::group_master_local(0), 26214);
-    // Not JSON, or nested as no command is.
+    // Not JSON, or nested as no command is — with brackets in strings, that a
+    // hasty count would take for the end of it.
+    const auto stop = [&](int deep) {
+        std::string from;
+        for (int i = 0; i < deep; ++i)
+            from += "[\"\\\"]\",";
+        told("{\"scene\":null,\"from\":" + from + "0" + std::string(deep, ']') + "}");
+    };
     const uint32_t rev = dmx::show_revision();
     told("scene 3");
     told("[1,2]");
     told(std::string(400, '['));
-    told("{\"scene\":null,\"set\":" + std::string(12, '[') + std::string(12, ']') + "}");
+    stop(12);
     EXPECT_EQ(dmx::show_revision(), rev);
+    EXPECT_EQ(dmx::active_scene(), 1);
+    stop(3);
+    EXPECT_EQ(dmx::active_scene(), -1);
     post("/api/show", "{\"scene\":null,\"clear\":true,\"bpm\":120,\"fade_ms\":null}");
     post("/api/groups", "{\"groups\":[]}");
     dmx::group_master_set(1, dmx::kMasterFull);

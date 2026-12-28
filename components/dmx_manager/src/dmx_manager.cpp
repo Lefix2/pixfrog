@@ -957,15 +957,14 @@ void live_clear(Targets on) {
     note_show_change();
 }
 
+// Field by field: a blank LiveView to copy from is 1.4 kB of the caller's stack.
 void live_view(LiveView& out) {
-    out = LiveView{};
     OnBoard b;
-    if (!b) return;
     for (size_t o = 0; o < config::kNumChannels; ++o)
-        out.outputs[o] = b->outputs[o].now.ride;
+        out.outputs[o] = b ? b->outputs[o].now.ride : EffectOverride{};
     for (size_t g = 0; g < config::kMaxGroups; ++g)
-        out.groups[g] = b->groups[g].now;
-    out.holds = b->num_holds;
+        out.groups[g] = b ? b->groups[g].now : EffectOverride{};
+    out.holds = b ? b->num_holds : 0;
 }
 
 int live_store(const char* name, const char** why, bool* wider) {

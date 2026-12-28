@@ -485,13 +485,28 @@ esp_err_t handle_post_show(httpd_req_t* req) {
 
 namespace pixfrog::web {
 
+// How deep the brackets of a JSON text go, those in its strings aside. cJSON
+// calls itself at each: a datagram of nothing else would take more stack than
+// the task that receives it has.
+static int json_depth(const char* json, size_t len) {
+    int deep = 0, deepest = 0;
+    bool in_string = false;
+    for (size_t i = 0; i < len; ++i) {
+        const char c = json[i];
+        if (c == '"')
+            in_string = !in_string;
+        else if (in_string)
+            i += c == '\\';
+        else if (c == '[' || c == '{')
+            deepest = ++deep > deepest ? deep : deepest;
+        else if (c == ']' || c == '}')
+            --deep;
+    }
+    return deepest;
+}
+
 void follow_show(const char* json, size_t len, uint32_t from_ip) {
-    // cJSON calls itself at every bracket, and the task that is here has a small
-    // stack: a command is three deep.
-    int deep = 0;
-    for (size_t i = 0; i < len && deep <= 8; ++i)
-        deep += json[i] == '[' || json[i] == '{' ? 1 : json[i] == ']' || json[i] == '}' ? -1 : 0;
-    if (deep > 8) return;
+    if (json_depth(json, len) > 8) return;  // a command is three deep
     cJSON* j = cJSON_ParseWithLength(json, len);
     if (!j) return;
     impl::apply_show_json(j, true);

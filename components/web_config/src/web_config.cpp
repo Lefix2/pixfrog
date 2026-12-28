@@ -63,8 +63,8 @@ void init_log_capture() {
 
 // One route, every other httpd_uri_t field zero (the WebSocket build adds
 // some), so the table below stays clean under -Wmissing-field-initializers.
-static httpd_uri_t route(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*),
-                         bool websocket = false) {
+static constexpr httpd_uri_t route(const char* uri, httpd_method_t method,
+                                   esp_err_t (*handler)(httpd_req_t*), bool websocket = false) {
     httpd_uri_t r{};
     r.uri          = uri;
     r.method       = method;
@@ -117,7 +117,8 @@ void start() {
         return;
     }
 
-    const httpd_uri_t routes[] = {
+    // In flash: the device's menu starts the server too, on a small stack.
+    static constexpr httpd_uri_t routes[] = {
         route("/", HTTP_GET, handle_root),
         route("/engine.wasm", HTTP_GET, handle_engine),
         route("/api/config", HTTP_GET, handle_get_config),
