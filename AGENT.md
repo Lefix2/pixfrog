@@ -25,7 +25,7 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
   wraps `get → change → set` in `config::ScopedLock`. Never hold it around a service
   start/stop (`web::stop` waits for httpd handlers that may want the lock). The frame pipeline
   (`compose_task`, `render_task`) never takes it: what an output plays is read with `config::copy_scene_part()` (seqlock
-  over the effect and scene banks). See ARCHITECTURE §6.
+  over the effect, palette and scene banks). See ARCHITECTURE §6.
 
 ## Module map
 
@@ -89,13 +89,16 @@ behind the optional password):
   carries `patch_clashes`, the saved ranges that share DMX channels (PROTOCOLS
   §Auto-patch, overlap check)
 - effect bank: `POST /api/effect/{n}[/delete]` (`{name, generator, colors, speed, param}`;
-  delete answers 409 while a scene plays the effect), `POST /api/effects/add|move`,
+  delete answers 409 while a scene plays the effect; `colors` are its own, played when
+  neither the scene nor the desk gives a palette), `POST /api/effects/add|move`,
   `POST /api/effect/preview` (`{effect, index, pixels, frames, fps, t}` → frames × pixels × 3
   bytes of RGB drawn by `fill_effect_run`; read-only, no password)
-- scenes also take `"group"` (default fixture group, -1 = none) and `"reverse"` on a part;
-  play takes `{"group":g}` as well
-- scenes: `POST /api/scene/{n}[/play|/stop|/delete]` (`{name, parts:[{mask, effect,
-  fixture_mode}]}`; play takes `{"outputs":mask}`), `POST /api/scenes/add|move|stop`
+- palettes: `POST /api/palette/{n}[/delete]` (`{name, colors}`, 1–4 colours; delete answers
+  409 while a scene uses it), `POST /api/palettes/add|move`
+- scenes: `POST /api/scene/{n}[/play|/stop|/delete]` (`{name, parts:[{mask | group, effect,
+  palette, fixture_mode, reverse}]}`; `group` and `palette` are indices, -1 = none; play takes
+  `{}` = everywhere its parts are, `{"outputs":mask}` or `{"group":g}`),
+  `POST /api/scenes/add|move|stop`
 - groups: `POST /api/groups`
 - fixture DMX profiles: `POST /api/profiles`, `GET /api/profile/{n}/fixture` (OFL profile)
 - show control: `POST /api/show`, `POST /api/control`, `GET /api/control/fixture` (OFL profile)

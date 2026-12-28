@@ -868,12 +868,6 @@ void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
     if (scene_index >= config::num_scenes()) return;
     config::Scene scene;
     config::copy_scene(scene_index, scene);
-    // A scene with a default group, started everywhere: it plays on its group.
-    const int group = config::scene_group(scene);
-    if (outputs == kAllOutputs && group >= 0 && group < config::get_groups().count) {
-        group_play(scene_index, static_cast<uint8_t>(group), fade_ms);
-        return;
-    }
     const uint8_t mask = outputs & config::scene_mask(scene);
     {
         PlayLock lock;  // the outputs it takes show it whole: their fixtures too
@@ -881,6 +875,12 @@ void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
     }
     for (size_t o = 0; o < config::kNumChannels; ++o)
         if ((mask >> o) & 1) assign_output(o, static_cast<int8_t>(scene_index), fade_ms);
+    // Started everywhere, its parts on groups play too, over the outputs — and
+    // a later part over an earlier one where their groups share a fixture.
+    if (outputs != kAllOutputs) return;
+    for (size_t k = 0; k < scene.num_parts; ++k)
+        if (const int g = config::part_group(scene.parts[k]); g >= 0)
+            group_play(scene_index, static_cast<uint8_t>(g), fade_ms);
 }
 
 void scene_stop() {
@@ -1131,14 +1131,16 @@ void decode_live(size_t ch, const config::ChannelConfig& cc, uint8_t* buf, uint6
             g_fix_fx[ch], g_fx_scratch);
 }
 
-// The desk's pick of a look on an output or a group — its Effect (bank) and
-// Generator channels — as a LookFade id, and back.
+// The desk's pick of a look on an output or a group — its Effect (bank),
+// Generator and Palette channels — as a LookFade id, and back.
 int32_t desk_look(const logic::EffectOverride& o) {
-    return static_cast<uint8_t>(o.bank + 1) | (static_cast<uint8_t>(o.generator + 1) << 8);
+    return static_cast<uint8_t>(o.bank + 1) | (static_cast<uint8_t>(o.generator + 1) << 8) |
+           (static_cast<uint8_t>(o.palette + 1) << 16);
 }
 logic::EffectOverride with_look(logic::EffectOverride o, int32_t look) {
     o.bank      = static_cast<int16_t>((look & 0xFF) - 1);
     o.generator = static_cast<int16_t>(((look >> 8) & 0xFF) - 1);
+    o.palette   = static_cast<int16_t>(((look >> 16) & 0xFF) - 1);
     return o;
 }
 uint16_t look_fade_ms() {
@@ -1146,7 +1148,8 @@ uint16_t look_fade_ms() {
     return static_cast<uint16_t>(ms < 0xFFFF ? ms : 0xFFFF);
 }
 
-// Clock keys: a scene with the desk's look, and the failsafe scene.
+// Clock keys: a scene with the desk's look, and the failsafe scene. The
+// palette is not in it: colours fade over a motion that carries on.
 uint32_t scene_key(int src, int32_t look) {
     return (static_cast<uint32_t>(src + 1) << 16) | static_cast<uint16_t>(look);
 }
@@ -1160,12 +1163,9 @@ bool draw_scene(size_t ch, const config::ChannelConfig& cc, int src, int32_t loo
     // the effect being drawn.
     config::Effect effect;
     uint8_t mode;
-    if (!config::copy_scene_part(static_cast<size_t>(src), ch, effect, mode)) return false;
     const logic::EffectOverride o = with_look(g_ovr[ch], look);
-    // The desk's Bank channel: another effect of the bank on this output (a
-    // band past the bank keeps the scene's own).
-    config::Effect picked;
-    if (o.bank >= 0 && config::copy_effect(static_cast<size_t>(o.bank), picked)) effect = picked;
+    if (!config::copy_scene_part(static_cast<size_t>(src), ch, effect, mode, o.bank, o.palette))
+        return false;
     logic::apply_effect_override(effect, o);
     mode                   = logic::apply_mode_override(mode, o);
     const uint32_t key     = scene_key(src, look);
@@ -1236,15 +1236,15 @@ void render_source(size_t ch, const config::ChannelConfig& cc, int src, uint8_t*
 namespace {
 
 // Play `p` along its group's strip into `strip`, in the desk's `look` with its
-// other overrides on the group: the scene's look, its first part's effect
-// and mode. False when the scene has no part.
+// other overrides on the group: the scene's part on that group. False when the
+// scene has no part.
 bool draw_play(size_t p, const Play& pl, size_t members, int32_t look, uint8_t* strip, uint64_t t) {
     config::Effect effect;
     uint8_t mode;
-    if (!config::copy_scene_look(static_cast<size_t>(pl.scene), effect, mode)) return false;
     const logic::EffectOverride o = with_look(g_govr[pl.group], look);  // the desk, on this group
-    config::Effect picked;
-    if (o.bank >= 0 && config::copy_effect(static_cast<size_t>(o.bank), picked)) effect = picked;
+    if (!config::copy_scene_look(static_cast<size_t>(pl.scene), pl.group, effect, mode, o.bank,
+                                 o.palette))
+        return false;
     logic::apply_effect_override(effect, o);
     mode           = logic::apply_mode_override(mode, o);
     const auto key = (static_cast<uint32_t>(pl.group) << 24) | scene_key(pl.scene, look);

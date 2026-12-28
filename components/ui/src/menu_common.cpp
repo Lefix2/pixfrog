@@ -258,12 +258,22 @@ void group_label(int32_t v, char* out, size_t cap) {
         std::snprintf(out, cap, "Group %ld", static_cast<long>(v));
 }
 
+void palette_label(int32_t v, char* out, size_t cap) {
+    if (v <= 0 || v > static_cast<int32_t>(config::num_palettes()))
+        std::snprintf(out, cap, "Effect's");
+    else if (const auto& p = config::get_palette(static_cast<size_t>(v - 1)); p.name[0])
+        truncate(out, cap, p.name);
+    else
+        std::snprintf(out, cap, "Palet. %ld", static_cast<long>(v));
+}
+
 // Pick-from-a-list kinds (wheel) vs numeric ones (gauge).
 bool is_enum_kind(ValueKind k) {
     return k == ValueKind::Protocol || k == ValueKind::ColorOrder || k == ValueKind::Failsafe ||
            k == ValueKind::CtlFn || k == ValueKind::Preset || k == ValueKind::IpFallback ||
            k == ValueKind::Packing || k == ValueKind::FixMode || k == ValueKind::Effect ||
-           k == ValueKind::Group || k == ValueKind::Profile || k == ValueKind::WhiteMode;
+           k == ValueKind::Group || k == ValueKind::Palette || k == ValueKind::Profile ||
+           k == ValueKind::WhiteMode;
 }
 
 bool is_gauge_kind(ValueKind k) {
@@ -274,10 +284,10 @@ bool is_gauge_kind(ValueKind k) {
 // TFT labels of the control functions, indexed by config::CtlFn.
 const char* ctl_fn_label(uint8_t fn) {
     static const char* const kLabels[] = {
-        "Spare",    "Master", "Blackout", "Strobe",  "Scene",   "Speed",    "Param",
-        "Red",      "Green",  "Blue",     "Generat", "Fade",    "FSEQ",     "Direction",
-        "Fix mode", "Effect", "Ph wave",  "Ph rate", "Ph sprd", "Ph width", "Block",
-        "Groups",   "Wings",  "Ph attck", "Ph decay"
+        "Spare",    "Master", "Blackout", "Strobe",   "Scene",   "Speed",    "Param",
+        "Red",      "Green",  "Blue",     "Generat",  "Fade",    "FSEQ",     "Direction",
+        "Fix mode", "Effect", "Ph wave",  "Ph rate",  "Ph sprd", "Ph width", "Block",
+        "Groups",   "Wings",  "Ph attck", "Ph decay", "Palette"
     };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == static_cast<size_t>(config::CtlFn::Count),
                   "one label per control function");
@@ -421,6 +431,7 @@ void format_value(const EditCtx& e, int32_t v, char* out, size_t cap) {
         return;
     case ValueKind::Effect: effect_label(static_cast<size_t>(v), out, cap); return;
     case ValueKind::Group: group_label(v, out, cap); return;
+    case ValueKind::Palette: palette_label(v, out, cap); return;
     case ValueKind::Profile: {
         const auto& bank = config::get_profiles();
         if (v >= 0 && v < bank.count && bank.profiles[v].name[0])

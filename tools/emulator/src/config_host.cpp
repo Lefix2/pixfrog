@@ -172,6 +172,23 @@ const Effect& get_effect(size_t i) {
     return i < kEmuEffects ? bank[i] : kBlank;
 }
 
+// Three palettes for the "Colours" picker, the last one unnamed.
+constexpr size_t kEmuPalettes = 3;
+
+size_t num_palettes() {
+    return kEmuPalettes;
+}
+
+const Palette& get_palette(size_t i) {
+    static const Palette kBank[kEmuPalettes] = {
+        { "Red", 1, { { 255, 0, 0 } }, {} },
+        { "Ocean", 2, { { 0, 0, 255 }, { 0, 255, 190 } }, {} },
+        { "", 1, { { 255, 255, 255 } }, {} }
+    };
+    static const Palette kBlank{};
+    return i < kEmuPalettes ? kBank[i] : kBlank;
+}
+
 // Three fixture groups for the "Plays on" picker, the last one unnamed.
 const GroupsConfig& get_groups() {
     static GroupsConfig groups{};

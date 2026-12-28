@@ -78,7 +78,7 @@
    {
     "brightness": 255,
     "clock_hz": 4000000,
-    "color_order": "GRB",
+    "color_order": "GRBW",
     "dmx_start": 1,
     "fix_dmx_start": 1,
     "fix_universe": 0,
@@ -630,6 +630,118 @@
   "identify_channel": -1,
   "link": true,
   "ota_partition": "ota_0",
+  "palettes": [
+   {
+    "colors": [
+     "#ff0000"
+    ],
+    "name": "Red"
+   },
+   {
+    "colors": [
+     "#ff5000"
+    ],
+    "name": "Orange"
+   },
+   {
+    "colors": [
+     "#ffbe00"
+    ],
+    "name": "Yellow"
+   },
+   {
+    "colors": [
+     "#00ff00"
+    ],
+    "name": "Green"
+   },
+   {
+    "colors": [
+     "#00dcff"
+    ],
+    "name": "Cyan"
+   },
+   {
+    "colors": [
+     "#001eff"
+    ],
+    "name": "Blue"
+   },
+   {
+    "colors": [
+     "#8200ff"
+    ],
+    "name": "Violet"
+   },
+   {
+    "colors": [
+     "#ff0078"
+    ],
+    "name": "Pink"
+   },
+   {
+    "colors": [
+     "#ffb46e"
+    ],
+    "name": "Warm white"
+   },
+   {
+    "colors": [
+     "#ffffff"
+    ],
+    "name": "White"
+   },
+   {
+    "colors": [
+     "#b41000",
+     "#ff5000",
+     "#ffaa14",
+     "#fff096"
+    ],
+    "name": "Fire"
+   },
+   {
+    "colors": [
+     "#003cff",
+     "#00c8ff",
+     "#ffffff"
+    ],
+    "name": "Ice"
+   },
+   {
+    "colors": [
+     "#0014a0",
+     "#006eff",
+     "#00ffbe"
+    ],
+    "name": "Ocean"
+   },
+   {
+    "colors": [
+     "#ff3c00",
+     "#ff005a",
+     "#6e00ff"
+    ],
+    "name": "Sunset"
+   },
+   {
+    "colors": [
+     "#005a0a",
+     "#28ff00",
+     "#beff00"
+    ],
+    "name": "Forest"
+   },
+   {
+    "colors": [
+     "#ff0000",
+     "#00ff00",
+     "#0000ff",
+     "#ffbe00"
+    ],
+    "name": "Party"
+   }
+  ],
   "patch_clashes": [
    {
     "a": {
@@ -831,111 +943,121 @@
   ],
   "scenes": [
    {
-    "group": -1,
     "mask": 127,
     "name": "Wash",
     "parts": [
      {
       "effect": 0,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 15,
+      "palette": -1,
       "reverse": false
      },
      {
       "effect": 8,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 112,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Chase",
     "parts": [
      {
       "effect": 1,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Rainbow",
     "parts": [
      {
       "effect": 2,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Blobs",
     "parts": [
      {
       "effect": 3,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Fire",
     "parts": [
      {
       "effect": 4,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Twinkle",
     "parts": [
      {
       "effect": 5,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Scanner",
     "parts": [
      {
       "effect": 6,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Strobe",
     "parts": [
      {
       "effect": 7,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
@@ -1450,7 +1572,7 @@
  "status": {
   "active_scene": 2,
   "alias": true,
-  "artnet_rx": 375,
+  "artnet_rx": 400,
   "audio": true,
   "bad_rx": 0,
   "channels": [

@@ -84,7 +84,7 @@ TEST(every_route_fits_the_handler_table) {
     // esp_http_server refuses handlers past max_uri_handlers and start()
     // ignores the result: an overflow would silently lose the last routes.
     EXPECT_TRUE(shim::http_running());
-    EXPECT_EQ(shim::http_routes(), 40);
+    EXPECT_EQ(shim::http_routes(), 43);
     EXPECT_TRUE(post("/api/loglevel", "{\"level\":\"info\"}").handled);  // the last one
 }
 
@@ -364,24 +364,42 @@ TEST(scene_play_on_a_group_and_the_status_lists_it) {
     const cJSON* plays = cJSON_GetObjectItem(st["show"], "plays");
     EXPECT_EQ(cJSON_GetArraySize(plays), 1);
     EXPECT_EQ(post("/api/scene/0/play", "{\"group\":5}").status, 400);  // no such group
-    // The default group is the scene's, the direction its part's.
-    EXPECT_EQ(post("/api/scene/0", "{\"group\":0,\"parts\":[{\"mask\":255,\"effect\":0,"
+    // A part of its own for the group, next to one on outputs: started, the
+    // scene plays both.
+    EXPECT_EQ(post("/api/scene/0/stop").status, 200);
+    EXPECT_EQ(post("/api/scene/0", "{\"parts\":[{\"mask\":240,\"effect\":0},"
+                                   "{\"group\":0,\"effect\":1,\"palette\":2,"
                                    "\"fixture_mode\":\"chain\",\"reverse\":true}]}")
                   .status,
               200);
-    EXPECT_EQ(config::scene_group(config::get_scene(0)), 0);
-    EXPECT_TRUE(config::scene_reverse_of(config::get_scene(0).parts[0].fixture_mode));
-    EXPECT_EQ(config::scene_mode_of(config::get_scene(0).parts[0].fixture_mode),
-              config::kFixtureModeChain);
+    const config::ScenePart& on_group = config::get_scene(0).parts[1];
+    EXPECT_EQ(config::part_group(on_group), 0);
+    EXPECT_EQ(config::part_palette(on_group), 2);
+    EXPECT_TRUE(config::scene_reverse_of(on_group.fixture_mode));
+    EXPECT_EQ(config::scene_mode_of(on_group.fixture_mode), config::kFixtureModeChain);
     Json cfg(get("/api/config").body);
     const cJSON* js = cJSON_GetArrayItem(cfg["scenes"], 0);
-    EXPECT_EQ(cJSON_GetObjectItem(js, "group")->valueint, 0);
-    const cJSON* jp = cJSON_GetArrayItem(cJSON_GetObjectItem(js, "parts"), 0);
+    EXPECT_EQ(cJSON_GetObjectItem(js, "mask")->valueint, 240);
+    const cJSON* jp = cJSON_GetArrayItem(cJSON_GetObjectItem(js, "parts"), 1);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "group")->valueint, 0);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "palette")->valueint, 2);
     EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(jp, "reverse")));
     EXPECT_STREQ(cJSON_GetObjectItem(jp, "fixture_mode")->valuestring, "chain");
-    post("/api/scene/0", "{\"group\":-1,\"parts\":[{\"mask\":255,\"effect\":0}]}");
-    EXPECT_EQ(config::scene_group(config::get_scene(0)), -1);
-    EXPECT_TRUE(!config::scene_reverse_of(config::get_scene(0).parts[0].fixture_mode));
+    jp = cJSON_GetArrayItem(cJSON_GetObjectItem(js, "parts"), 0);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "group")->valueint, -1);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "palette")->valueint, -1);
+    EXPECT_EQ(post("/api/scene/0/play").status, 200);
+    EXPECT_EQ(dmx::scene_outputs(0), 0xF0);
+    dmx::PlayInfo playing[4];
+    EXPECT_EQ(dmx::active_plays(playing, 4), 1);
+    EXPECT_EQ(playing[0].group, 0);
+    // The scene-wide group of older clients and backups: its first part's.
+    EXPECT_EQ(post("/api/scene/0", "{\"group\":0,\"parts\":[{\"mask\":255,\"effect\":3}]}").status,
+              200);
+    EXPECT_EQ(config::part_group(config::get_scene(0).parts[0]), 0);
+    EXPECT_EQ(post("/api/scene/0", "{\"group\":77,\"parts\":[{\"mask\":255,\"effect\":0}]}").status,
+              200);
+    EXPECT_EQ(config::part_group(config::get_scene(0).parts[0]), -1);
     EXPECT_EQ(post("/api/scene/0/stop").status, 200);
     post("/api/groups", "{\"groups\":[]}");
 }
@@ -582,6 +600,57 @@ TEST(effect_endpoints_manage_the_bank) {
     config::replace_effects(saved.data(), saved.size());
 }
 
+TEST(palette_endpoints_manage_the_bank) {
+    const size_t n = config::num_palettes();
+    Json added(
+        post("/api/palettes/add", "{\"name\":\"Web\",\"colors\":[\"#102030\",\"#ffffff\"]}").body);
+    EXPECT_EQ(added["index"]->valueint, static_cast<int>(n));
+    EXPECT_EQ(config::get_palette(n).num_colors, 2);
+    const std::string url = "/api/palette/" + std::to_string(n);
+    EXPECT_EQ(post(url, "{\"colors\":[\"#ff8800\"]}").status, 200);
+    EXPECT_EQ(config::get_palette(n).num_colors, 1);
+    EXPECT_EQ(config::get_palette(n).colors[0][1], 0x88);
+    EXPECT_STREQ(config::get_palette(n).name, "Web");  // left out: kept
+    EXPECT_EQ(post(url, "{\"colors\":[\"nope\"]}").status, 200);
+    EXPECT_EQ(config::get_palette(n).colors[0][1], 0x88);  // a bad list is ignored
+    Json cfg(get("/api/config").body);
+    const cJSON* jp = cJSON_GetArrayItem(cfg["palettes"], static_cast<int>(n));
+    EXPECT_STREQ(cJSON_GetObjectItem(jp, "name")->valuestring, "Web");
+    EXPECT_STREQ(cJSON_GetArrayItem(cJSON_GetObjectItem(jp, "colors"), 0)->valuestring, "#ff8800");
+
+    EXPECT_EQ(post("/api/palettes/move", "{\"from\":" + std::to_string(n) + ",\"to\":0}").status,
+              200);
+    EXPECT_STREQ(config::get_palette(0).name, "Web");
+    const config::Scene kept = config::get_scene(0);
+    post("/api/scene/0", "{\"parts\":[{\"mask\":255,\"effect\":0,\"palette\":0}]}");
+    EXPECT_EQ(post("/api/palette/0/delete").status, 409);  // scene 0 is in it
+
+    // A backup carries them, and the parts that point at them.
+    const std::string backup = get("/api/backup").body;
+    config::reset_to_defaults();
+    EXPECT_EQ(config::num_palettes(), 16);
+    EXPECT_EQ(post("/api/restore", backup).status, 200);
+    EXPECT_EQ(config::num_palettes(), n + 1);
+    EXPECT_STREQ(config::get_palette(0).name, "Web");
+    EXPECT_EQ(config::part_palette(config::get_scene(0).parts[0]), 0);
+
+    config::set_scene(0, kept);
+    EXPECT_EQ(post("/api/palette/0/delete").status, 200);
+    EXPECT_EQ(config::num_palettes(), n);
+    EXPECT_EQ(post("/api/palette/99/delete").status, 404);
+    EXPECT_EQ(post("/api/palette/99", "{}").status, 404);
+    EXPECT_EQ(post("/api/palette/0", "{nope").status, 400);
+    EXPECT_EQ(post("/api/palettes/add", "{nope").status, 400);
+    EXPECT_EQ(post("/api/palettes/move", "{\"from\":0,\"to\":99}").status, 400);
+    std::vector<config::Palette> saved;
+    for (size_t i = 0; i < n; ++i)
+        saved.push_back(config::get_palette(i));
+    while (config::num_palettes() < config::kMaxPalettes)
+        EXPECT_EQ(post("/api/palettes/add").status, 200);
+    EXPECT_EQ(post("/api/palettes/add").status, 409);  // full
+    config::replace_palettes(saved.data(), saved.size());
+}
+
 TEST(scene_endpoints_manage_the_list) {
     const size_t n = config::num_scenes();
     Json added(post("/api/scenes/add", "{\"name\":\"Web\"}").body);
@@ -613,6 +682,9 @@ TEST(scene_endpoints_manage_the_list) {
            "{\"parts\":[{\"mask\":1}]}", "{\"parts\":[{\"mask\":1,\"effect\":31}]}",
            "{\"parts\":[{\"mask\":1,\"effect\":0,\"fixture_mode\":\"spiral\"}]}",
            "{\"parts\":[{\"mask\":1,\"effect\":0,\"fixture_mode\":3}]}",
+           "{\"parts\":[{\"effect\":0}]}", "{\"parts\":[{\"group\":16,\"effect\":0}]}",
+           "{\"parts\":[{\"group\":\"Top\",\"effect\":0}]}",
+           "{\"parts\":[{\"mask\":1,\"effect\":0,\"palette\":31}]}",
            "{\"name\":\"x\",\"parts\":[{\"mask\":1,\"effect\":0},{\"mask\":2,\"effect\":0},"
            "{\"mask\":4,\"effect\":0},{\"mask\":8,\"effect\":0},{\"mask\":16,\"effect\":0},"
            "{\"mask\":32,\"effect\":0},{\"mask\":64,\"effect\":0},{\"mask\":128,\"effect\":0},"
@@ -1361,14 +1433,14 @@ TEST(fixture_profile_covers_every_control_function) {
 
     // The channels on the effect a scene plays: bank, phaser, Block / Groups /
     // Wings — every one a gapless 0..255 list.
-    EXPECT_EQ(
-        post("/api/control",
-             "{\"slots\":[{\"fn\":\"bank\",\"mask\":15},{\"fn\":\"ph_wave\"},"
-             "{\"fn\":\"ph_rate\"},{\"fn\":\"ph_spread\"},{\"fn\":\"ph_width\"},"
-             "{\"fn\":\"ph_attack\"},{\"fn\":\"ph_decay\"},"
-             "{\"fn\":\"block\"},{\"fn\":\"groups\"},{\"fn\":\"wings\"},{\"fn\":\"effect\"}]}")
-            .status,
-        200);
+    EXPECT_EQ(post("/api/control",
+                   "{\"slots\":[{\"fn\":\"bank\",\"mask\":15},{\"fn\":\"ph_wave\"},"
+                   "{\"fn\":\"ph_rate\"},{\"fn\":\"ph_spread\"},{\"fn\":\"ph_width\"},"
+                   "{\"fn\":\"ph_attack\"},{\"fn\":\"ph_decay\"},"
+                   "{\"fn\":\"block\"},{\"fn\":\"groups\"},{\"fn\":\"wings\"},{\"fn\":\"effect\"},"
+                   "{\"fn\":\"palette\"}]}")
+                  .status,
+              200);
     Json fx(get("/api/control/fixture").body);
     int listed = 0;
     for (const cJSON* ch = fx["availableChannels"]->child; ch; ch = ch->next) {
@@ -1382,9 +1454,17 @@ TEST(fixture_profile_covers_every_control_function) {
         EXPECT_EQ(next, 256);
         ++listed;
     }
-    EXPECT_EQ(listed, 11);
+    EXPECT_EQ(listed, 12);
     EXPECT_TRUE(cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Phaser decay") !=
                 nullptr);
+    // The palette channel gives the desk the names and the colours.
+    const cJSON* pal = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Palette"), "capabilities");
+    EXPECT_EQ(cJSON_GetArraySize(pal), static_cast<int>(config::num_palettes()) + 2);
+    const cJSON* red = cJSON_GetArrayItem(pal, 1);
+    EXPECT_STREQ(cJSON_GetObjectItem(red, "type")->valuestring, "ColorPreset");
+    EXPECT_STREQ(cJSON_GetObjectItem(red, "comment")->valuestring, config::get_palette(0).name);
+    EXPECT_STREQ(cJSON_GetArrayItem(cJSON_GetObjectItem(red, "colors"), 0)->valuestring, "#ff0000");
     // The bank channel names the effects, band by band; the generator channel
     // is no longer called "Effect".
     const cJSON* bank = cJSON_GetObjectItemCaseSensitive(fx["availableChannels"],

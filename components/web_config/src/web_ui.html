@@ -53,9 +53,9 @@
   .pf-row{transition:border-color .15s}
   /* Live output preview strip (pushed over /api/ws, drawn by drawPreview). */
   .pf-preview{display:block;width:100%;height:6px;background:#050605;image-rendering:pixelated}
-  [data-fx-delcol]:hover{color:var(--danger)!important}
-  [data-fx-grip]:hover{color:var(--fg)!important}
-  [data-fx-grip]:active{cursor:grabbing!important}
+  [data-col-del]:hover{color:var(--danger)!important}
+  [data-col-grip]:hover{color:var(--fg)!important}
+  [data-col-grip]:active{cursor:grabbing!important}
   .pf-row:hover{border-color:var(--line-hover)!important}
   /* Hub (pixfrog.local with several boxes): one card per box. */
   body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
@@ -93,6 +93,7 @@
   .row-between>:last-child{text-align:right;white-space:nowrap}
   .row-between-c{display:flex;align-items:center;justify-content:space-between}
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
   .stack-16{display:flex;flex-direction:column;gap:16px}
   .card{background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
   /* Repeated looks folded into classes (one rule, many elements). */
@@ -125,6 +126,22 @@
   .val-in{background:transparent;border:0;border-bottom:1px dotted var(--line-hover);border-radius:0;color:var(--fg-2);font:500 12px 'DM Mono';text-align:right;padding:1px 2px;min-width:0;cursor:text}
   .val-in:hover{color:var(--fg);border-bottom-color:var(--fg-3)}
   .val-in:focus{color:var(--fg);background:var(--well);border-bottom-style:solid}
+  /* Pads: a pool to pick from at a glance — eight to a row, as on a pad
+     controller. */
+  .pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}
+  .pop .pads{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .pop .pad-sw{height:28px}
+  .pad{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;background:var(--well);border:1px solid var(--line-2);color:var(--fg-2);text-align:left;cursor:pointer}
+  .pad:hover{border-color:var(--line-hover)}
+  .pad.on{border-color:var(--accent);background:rgba(63,212,99,.07);color:var(--fg)}
+  .pad-sw{display:block;height:38px;border:1px solid rgba(255,255,255,.1)}
+  .pad-n{font:500 11px 'DM Mono';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pad-grip{position:absolute;top:6px;right:6px;display:flex;padding:3px 1px;background:rgba(5,6,5,.55);color:var(--fg-3);cursor:grab;touch-action:none;opacity:0;transition:opacity .15s}
+  .pad:hover .pad-grip,.pad.on .pad-grip{opacity:1}
+  .edit-card{background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:17px 18px;display:flex;flex-direction:column;gap:14px}
+  /* A panel opened from a control, over the page. */
+  .pop-bd{position:fixed;inset:0;z-index:65;display:none;font-family:'Figtree',system-ui,sans-serif;color:var(--fg)}
+  .pop{position:absolute;width:500px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:var(--raised);border:1px solid var(--line-3);padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px -16px rgba(0,0,0,.78)}
   .check-label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
   .btn-sm-pri{display:inline-flex;align-items:center;gap:6px;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:0;padding:7px 11px;font:500 12px 'DM Mono';cursor:pointer}
   .btn-sm-sec{display:inline-flex;align-items:center;gap:6px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:7px 11px;font:500 12px 'DM Mono';cursor:pointer}
@@ -171,7 +188,8 @@
 
     <div class="nav-group" data-i18n="LOOKS">LOOKS</div>
     <div class="nav-item" data-nav="effects"><i data-lucide="wand-2"></i><span data-i18n="Effects">Effects</span></div>
-    <div class="nav-item" data-nav="scenes"><i data-lucide="palette"></i><span data-i18n="Scenes">Scenes</span></div>
+    <div class="nav-item" data-nav="palettes"><i data-lucide="palette"></i><span data-i18n="Palettes">Palettes</span></div>
+    <div class="nav-item" data-nav="scenes"><i data-lucide="clapperboard"></i><span data-i18n="Scenes">Scenes</span></div>
 
     <div class="nav-group" data-i18n="DMX">DMX</div>
     <div class="nav-item" data-nav="control"><i data-lucide="sliders-horizontal"></i><span data-i18n="Control universe">Control universe</span></div>
@@ -332,6 +350,21 @@
             <div class="stack-6" id="fx-list-mount"></div>
           </div>
           <div id="fx-mount"></div>
+        </div>
+      </div>
+
+      <!-- ===== PALETTES ===== -->
+      <div data-screen="palettes" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 372px;gap:16px;align-items:start">
+          <div class="card-xs" style="padding:12px 14px 14px;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <span class="eyebrow"><span data-i18n="PALETTES">PALETTES</span> <span class="fg-2" id="pal-count">0 / 31</span></span>
+              <button class="btn-pri btn-sm-pri" data-action="pal-add"><i data-lucide="plus" class="ic14"></i><span data-i18n="New palette">New palette</span></button>
+            </div>
+            <div class="pads" id="pal-list-mount"></div>
+            <div class="hint" data-i18n="An effect says how many colors it takes. A scene part, or the desk, picks the palette it plays them from.">An effect says how many colors it takes. A scene part, or the desk, picks the palette it plays them from.</div>
+          </div>
+          <div id="pal-mount"></div>
         </div>
       </div>
 
@@ -821,7 +854,7 @@
 <div data-cp-backdrop style="position:fixed;inset:0;z-index:70;display:none;font-family:'Figtree',system-ui,sans-serif;color:var(--fg)">
   <div data-cp-panel style="position:absolute;width:244px;background:var(--raised);border:1px solid var(--line-3);border-radius:0;padding:14px;box-shadow:0 24px 60px -16px rgba(0,0,0,.78)">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:11px">
-      <span style="font:500 10px 'DM Mono';letter-spacing:.14em;color:var(--fg-4)"><span data-i18n="EFFECT">EFFECT</span> <span data-cp-n>1</span> · <span data-i18n="COLOR">COLOR</span> <span data-cp-k>1</span></span>
+      <span data-cp-title style="font:500 10px 'DM Mono';letter-spacing:.14em;color:var(--fg-4)"></span>
       <button data-cp-close style="width:24px;height:24px;border-radius:0;background:var(--well);border:1px solid var(--line-3);color:var(--fg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><i data-lucide="x" class="ic14"></i></button>
     </div>
     <div data-cp-sv style="position:relative;width:100%;height:132px;border-radius:0;cursor:crosshair;border:1px solid var(--line-3);touch-action:none;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),#f00">
@@ -837,6 +870,9 @@
     <div data-cp-presets style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:12px"></div>
   </div>
 </div>
+
+<!-- ───────────── PANEL OPENED FROM A CONTROL ───────────── -->
+<div class="pop-bd" data-pop-bd><div class="pop" data-pop></div></div>
 
 <!-- ───────────── CONFIRM MODAL ───────────── -->
 <div data-modal-backdrop style="position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(5,6,5,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:20px;font-family:'Figtree',system-ui,sans-serif;color:var(--fg)">
@@ -901,6 +937,7 @@ var PF_ICONS = {
   'x':'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   'plus':'<path d="M5 12h14"/><path d="M12 5v14"/>',
   'arrow-up':'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  'arrow-left':'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
   'arrow-down':'<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   'list-plus':'<path d="M11 12H3"/><path d="M16 6H3"/><path d="M16 18H3"/><path d="M18 9v6"/><path d="M21 12h-6"/>',
   'list-video':'<path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/><path d="m16 12 5 3-5 3v-6Z"/>',
@@ -909,6 +946,9 @@ var PF_ICONS = {
   'arrow-up-down':'<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
   'grip-vertical':'<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
   'check':'<path d="M20 6 9 17l-5-5"/>',
+  'clapperboard':'<path d="m12.296 3.464 3.02 3.956"/><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m6.18 5.276 3.1 3.899"/>',
+  'chevron-down':'<path d="m6 9 6 6 6-6"/>',
+  'pencil':'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   'droplet':'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   'triangle-alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   'loader':'<path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/>'
@@ -1023,7 +1063,7 @@ var FR={
   'Channels':'Canaux','Network':'Réseau','Auto-patch':'Auto-patch','System':'Système',
   'CONTROL':'PILOTAGE','CONFIGURATION':'CONFIGURATION','Network link':'Lien réseau',
   'Live update · every 1 s':'Mise à jour live · toutes les 1 s',
-  'Up to 30 scenes · each part plays an effect on its outputs':'Jusqu’à 30 scènes · chaque partie joue un effet sur ses sorties',
+  'Up to 30 scenes · each part plays an effect, in its colors, on outputs or a group':'Jusqu’à 30 scènes · chaque partie joue un effet, dans ses couleurs, sur des sorties ou un groupe',
   'Up to 31 effects · 11 generators · up to 4 colors':'Jusqu’à 31 effets · 11 générateurs · jusqu’à 4 couleurs',
   'Play .fseq sequences from the microSD card':'Lecture de séquences .fseq depuis la carte microSD',
   'Loop the file played':'Lire le fichier en boucle','PLAYLIST':'PLAYLIST',
@@ -1069,7 +1109,7 @@ var FR={
   'Only {n} driven at {hz} Hz — lower the frame rate to drive them all':'Seulement {n} pilotés à {hz} Hz — baissez la fréquence pour tous les piloter',
   'Firmware update rolled back':'Mise à jour du firmware annulée','Acknowledge':'Acquitter','last rollback':'dernier rollback','none':'aucun',
   '{v} on {slot} was rejected ({why}) — running {run}':'{v} sur {slot} a été rejeté ({why}) — version active {run}',
-  'Dead pixels':'Pixels morts','Fixtures &amp; dead LEDs':'Fixtures et LEDs mortes','LEDs without fixture':'LEDs sans fixture','One colour per fixture (3 or 4 channels a bar)':'Une couleur par fixture (3 ou 4 canaux par barre)','colour/fixture':'couleur/fixture','Outputs':'Sorties','Direction':'Direction','Fixture mode':'Mode fixtures','PLAYS ON':'JOUE SUR','The outputs of its parts':'Les sorties de ses parties','On a group the scene plays its first part: that effect, along the group.':'Sur un groupe, la scène joue sa première partie : cet effet, le long du groupe.','From the far end (in mirror: from the centre out)':'Depuis l’autre bout (en miroir : du centre vers les bords)','group':'groupe','Groups':'Groupes','New group':'Nouveau groupe','A group is an ordered set of fixtures, on any outputs: where a scene plays. Its order is the strip the effect runs along.':'Un groupe est un ensemble ordonné de fixtures, sur n’importe quelles sorties : là où une scène joue. Son ordre est le ruban que l’effet parcourt.','Unnamed':'Sans nom','No group yet':'Aucun groupe','Create a group to start':'Crée un groupe pour commencer','Out':'Sortie','no such fixture now':'cette fixture n’existe plus','Remove from the group':'Retirer du groupe','Add to the group':'Ajouter au groupe','all':'toutes','No fixture yet: describe them in the channel editor (Fixtures & dead LEDs)':'Aucune fixture : décris-les dans l’éditeur de canal (Fixtures et LEDs mortes)','NAME':'NOM','FIXTURES, IN ORDER':'FIXTURES, DANS L’ORDRE','Reverse the order':'Inverser l’ordre','Delete the group':'Supprimer le groupe','Empty: add fixtures below':'Vide : ajoute des fixtures ci-dessous','ADD FIXTURES':'AJOUTER DES FIXTURES','Group':'Groupe','Mounted the other way round: the effects run through it backwards':'Montée à l’envers : les effets la parcourent dans l’autre sens','in strip order, sizes in LEDs':'dans l’ordre du strip, tailles en LEDs','More than 1024 live LEDs':'Plus de 1024 LEDs vivantes','{n} fixtures, {p} live LEDs':'{n} fixtures, {p} LEDs vivantes','Set by the list below':'Donné par la liste ci-dessous','Fixtures & dead LEDs':'Fixtures et LEDs mortes','Fixture':'Fixture','Dead LEDs':'LEDs mortes','Fill:':'Remplir :','fixtures':'fixtures','LEDs per fixture':'LEDs par fixture','dead LEDs between':'LEDs mortes entre deux','dead':'mortes','Replace the list with this pattern':'Remplacer la liste par ce motif',
+  'Dead pixels':'Pixels morts','Fixtures &amp; dead LEDs':'Fixtures et LEDs mortes','LEDs without fixture':'LEDs sans fixture','One colour per fixture (3 or 4 channels a bar)':'Une couleur par fixture (3 ou 4 canaux par barre)','colour/fixture':'couleur/fixture','Outputs':'Sorties','Direction':'Direction','Fixture mode':'Mode fixtures','From the far end (in mirror: from the centre out)':'Depuis l’autre bout (en miroir : du centre vers les bords)','group':'groupe','Groups':'Groupes','New group':'Nouveau groupe','A group is an ordered set of fixtures, on any outputs: where a scene plays. Its order is the strip the effect runs along.':'Un groupe est un ensemble ordonné de fixtures, sur n’importe quelles sorties : là où une scène joue. Son ordre est le ruban que l’effet parcourt.','Unnamed':'Sans nom','No group yet':'Aucun groupe','Create a group to start':'Crée un groupe pour commencer','Out':'Sortie','no such fixture now':'cette fixture n’existe plus','Remove from the group':'Retirer du groupe','Add to the group':'Ajouter au groupe','all':'toutes','No fixture yet: describe them in the channel editor (Fixtures & dead LEDs)':'Aucune fixture : décris-les dans l’éditeur de canal (Fixtures et LEDs mortes)','NAME':'NOM','FIXTURES, IN ORDER':'FIXTURES, DANS L’ORDRE','Reverse the order':'Inverser l’ordre','Delete the group':'Supprimer le groupe','Empty: add fixtures below':'Vide : ajoute des fixtures ci-dessous','ADD FIXTURES':'AJOUTER DES FIXTURES','Group':'Groupe','Mounted the other way round: the effects run through it backwards':'Montée à l’envers : les effets la parcourent dans l’autre sens','in strip order, sizes in LEDs':'dans l’ordre du strip, tailles en LEDs','More than 1024 live LEDs':'Plus de 1024 LEDs vivantes','{n} fixtures, {p} live LEDs':'{n} fixtures, {p} LEDs vivantes','Set by the list below':'Donné par la liste ci-dessous','Fixtures & dead LEDs':'Fixtures et LEDs mortes','Fixture':'Fixture','Dead LEDs':'LEDs mortes','Fill:':'Remplir :','fixtures':'fixtures','LEDs per fixture':'LEDs par fixture','dead LEDs between':'LEDs mortes entre deux','dead':'mortes','Replace the list with this pattern':'Remplacer la liste par ce motif',
   'Fixtures overlap: LED {a}–{b}':'Des fixtures se chevauchent : LED {a}–{b}','A fixture ends past the strip (LED {n})':'Une fixture dépasse la fin du strip (LED {n})','Dead LEDs inside a fixture at LED {a}: the fixture is shorter':'LEDs mortes dans une fixture à la LED {a} : la fixture est plus courte',
   'At most {n} dead runs: fewer fixtures, or no dead LEDs between':'{n} zones de LEDs mortes au plus : moins de fixtures, ou pas de LEDs mortes entre elles','At most 32 fixtures':'32 fixtures au plus','At most 8 dead runs':'8 zones de LEDs mortes au plus',
   'Channel {n}: the layout list is not valid — fix it before saving':'Canal {n} : la liste n’est pas valide — corrige-la avant d’enregistrer',
@@ -1113,7 +1153,17 @@ var FR={
   'Error: ':'Erreur : ','pending change':'modif. en attente','pending changes':'modif. en attente',
   'Solid':'Fixe','Chase':'Chase','Rainbow':'Arc-en-ciel','SLOT':'EMPLACEMENT',
   'Blobs':'Blobs','Gradient':'Dégradé','Fade':'Fondu','Twinkle':'Scintillement','Fire':'Feu','Scanner':'Scanner','Wave':'Vague','Stripes':'Rayures',
-  'EFFECT':'EFFET','COLORS':'COULEURS','STROBE':'STROBOSCOPE','FLICKER':'VACILLEMENT','WIDTH':'LARGEUR','REPEATS':'RÉPÉTITIONS',
+  'EFFECT':'EFFET','COLORS':'COULEURS','COLORS IT TAKES':'COULEURS PRISES','Its own, played when neither the scene nor the desk gives a palette.':'Les siennes, jouées quand ni la scène ni la console ne donne de palette.',
+  'In its own colors':'Dans ses couleurs','The palette it is tried in':'La palette où l’essayer','Palettes':'Palettes','PALETTES':'PALETTES','PALETTE':'PALETTE','Palette':'Palette','New palette':'Nouvelle palette','No palette yet':'Aucune palette pour l’instant','Unnamed palette — click to name':'Palette sans nom — cliquer pour nommer',
+  'An effect says how many colors it takes. A scene part, or the desk, picks the palette it plays them from.':'Un effet dit combien de couleurs il prend. Une partie de scène, ou la console, choisit la palette où il les prend.',
+  'Up to 31 palettes · the colors the scenes and the desk play the effects in':'Jusqu’à 31 palettes · les couleurs dans lesquelles les scènes et la console jouent les effets',
+  'Used by scene ':'Utilisée par la scène ','a change here changes them':'un changement ici les change','No scene uses this palette yet':'Aucune scène n’utilise encore cette palette',
+  'Palette pool full (31)':'Réserve de palettes pleine (31)','Palette added':'Palette ajoutée','Palette deleted':'Palette supprimée','Palette moved':'Palette déplacée','Palette duplicated':'Palette dupliquée',
+  'Still used by scene ':'Encore utilisée par la scène ',' — give them other colors first':' — donnez-leur d’abord d’autres couleurs',
+  'Delete palette':'Supprimer la palette','Palettes after it move up one slot; the scenes follow theirs.':'Les palettes suivantes remontent d’un rang ; les scènes suivent la leur.',
+  'PART':'PARTIE','Its own':'Les siennes','Makes its own':'Fait les siennes','New colors':'Nouvelles couleurs','Edit':'Modifier','Back':'Retour','Close':'Fermer',
+  'The effect takes the first {n} colors of the palette.':'L’effet prend les {n} premières couleurs de la palette.','The effect takes the first color of the palette.':'L’effet prend la première couleur de la palette.',
+  'Along the group, across the outputs':'Le long du groupe, d’une sortie à l’autre','STROBE':'STROBOSCOPE','FLICKER':'VACILLEMENT','WIDTH':'LARGEUR','REPEATS':'RÉPÉTITIONS',
   'COUNT':'NOMBRE','DENSITY':'DENSITÉ','WAVES':'VAGUES','off':'arrêt','auto':'auto',
   'SCENES':'SCÈNES','New scene':'Nouvelle scène','Duplicate':'Dupliquer','Delete':'Supprimer','copy':'copie',
   'Delete scene':'Supprimer la scène','Scenes after it move up one slot.':'Les scènes suivantes remontent d’un rang.',
@@ -1140,7 +1190,7 @@ var FR={
   '{n} fixtures':'{n} fixtures','No fixture listed: the whole strip is one fixture, on profile 1':'Aucune fixture listée : tout le ruban est une fixture, sur le profil 1',
   'LOOKS':'LOOKS','RIG':'INSTALLATION','DMX':'DMX','PLAYBACK':'LECTURE','SETTINGS':'RÉGLAGES','Sequences':'Séquences','Automations':'Automatismes','Fixture patch':'Patch des fixtures','Pixel patch':'Patch des pixels','Maintenance':'Maintenance','Control universe':'Univers de contrôle','What the box does on its own: at startup, between scenes, when the signal is lost':'Ce que le boîtier fait seul : au démarrage, entre les scènes, à la perte du signal','8 outputs · the LED hardware and the fixtures of each strip':'8 sorties · le matériel LED et les fixtures de chaque ruban','Ordered sets of fixtures, on any outputs':'Ensembles ordonnés de fixtures, sur n’importe quelles sorties','ArtNet 4 + sACN E1.31 reception · merge':'Réception ArtNet 4 + sACN E1.31 · fusion','The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address':'Le patch de la régie : chaque fixture sur les canaux de son profil DMX, depuis l’adresse fixtures de la sortie','The media server\'s patch: every LED its DMX channels — layout, universe, address':'Le patch du media server : chaque LED a ses canaux DMX — layout, univers, adresse','Last: the patch sheet, and the re-addressing of everything in blocks':'En dernier : la feuille de patch, et le réadressage de tout en blocs','Language · screen · speaker · security':'Langue · écran · haut-parleur · sécurité','Firmware · configuration backup · telemetry & device logs · restart':'Firmware · sauvegarde de la configuration · télémétrie et logs · redémarrage','AT STARTUP':'AU DÉMARRAGE','BETWEEN SCENES':'ENTRE LES SCÈNES','One frame rate for the eight outputs: it bounds how many LEDs each can drive.':'Une fréquence d’images pour les huit sorties : elle borne le nombre de LEDs que chacune peut piloter.','This output is off: nothing to patch.':'Cette sortie est désactivée : rien à patcher.','This output is off: switch it on to set it up.':'Cette sortie est désactivée : activez-la pour la configurer.','Pixel mapping':'Pixel mapping','Every LED has its own DMX channels, on its own address range.':'Chaque LED a ses propres canaux DMX, sur sa plage d’adresses.','Fixtures (DMX profiles)':'Fixtures (profils DMX)','Each fixture answers to the channels of its DMX profile — dimmer, shutter, effect… — on another address range.':'Chaque fixture répond aux canaux de son profil DMX — dimmer, shutter, effet… — sur une autre plage d’adresses.','Fixtures\' Art-Net address':'Adresse Art-Net des fixtures','Fixtures\' DMX start address':'Adresse DMX de départ des fixtures','Both: a fixture whose Effect channel is at 0 shows its pixels, under its dimmer and shutter; above 0 it plays the effect of the bank.':'Les deux : une fixture dont le canal Effet est à 0 montre ses pixels, sous son dimmer et son shutter ; au-dessus de 0 elle joue l’effet de la banque.','Neither: this output listens to no universe. It only plays scenes.':'Aucun des deux : cette sortie n’écoute aucun univers. Elle ne joue que des scènes.','scenes only':'scènes seulement','pixels':'pixels','1 fixture':'1 fixture','FIXTURES\' BLOCK':'BLOC DES FIXTURES','In order, after the control universe':'Dans l’ordre, après l’univers de contrôle','CONTROL UNIVERSE':'UNIVERS DE CONTRÔLE','PIXELS':'PIXELS','SCENES ONLY':'SCÈNES SEULEMENT','From universe':'Depuis l’univers','Fixture profiles':'Profils des fixtures','one after the other from the start address':'les unes après les autres depuis l’adresse de départ','universe':'univers','PREVIEW':'APERÇU','LEDs in the preview':'LEDs de l’aperçu','Drawn by the box, as on a strip of that many LEDs — unsaved changes included.':'Dessiné par le boîtier, comme sur un ruban de ce nombre de LEDs — modifications non enregistrées comprises.','PARTS':'PARTIES','Add a part':'Ajouter une partie','Remove this part':'Retirer cette partie','missing effect':'effet manquant',
   'No part: this scene plays nowhere':'Aucune partie : cette scène ne joue nulle part',
-  'Each part plays one effect on its outputs; an output belongs to one part.':'Chaque partie joue un effet sur ses sorties ; une sortie n’appartient qu’à une partie.',
+  'A part plays one effect, in the colors you give it, on its outputs or along a group. An output or a group belongs to one part.':'Une partie joue un effet, dans les couleurs que vous lui donnez, sur ses sorties ou le long d’un groupe. Une sortie ou un groupe n’appartient qu’à une partie.',
   'Scene added':'Scène ajoutée','Scene deleted':'Scène supprimée','Scene moved':'Scène déplacée','Scene duplicated':'Scène dupliquée',
   'Add a color':'Ajouter une couleur','Remove this color':'Retirer cette couleur','Drag to reorder':'Glisser pour réordonner','Type a value':'Saisir une valeur',
   'Color 2 flashes at the strobe rate':'La couleur 2 flashe au rythme du stroboscope',
@@ -1266,12 +1316,20 @@ var FX=[
   {n:'Wave',sp:'SPEED',pr:'WAVES',pm:16},
   {n:'Stripes',sp:'SPEED',pr:'WIDTH',pm:64}
 ];
-var MAX_COLORS=4, MAX_SCENES=30, MAX_EFFECTS=31, MAX_PARTS=8;
-var RAINBOW_BG='linear-gradient(135deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)';
+var MAX_COLORS=4, MAX_SCENES=30, MAX_EFFECTS=31, MAX_PALETTES=31, MAX_PARTS=8;
+var RAINBOW_COLS=['#f00','#ff0','#0f0','#0ff','#00f','#f0f'];
 function fxOf(e){ return FX[e.gen]||FX[0]; }
 function swatchBg(cols){ return cols.length>1?'linear-gradient(135deg,'+cols.join(',')+')':cols[0]; }
-// The look of effect `e` as a swatch background; a missing effect is black.
-function fxSwatch(e){ return !e?'#000':(fxOf(e).nocol?RAINBOW_BG:swatchBg(e.colors)); }
+// The colours effect `e` plays in, given palette `pal` (-1 = its own): as
+// many of the palette's as the effect takes, like config::apply_palette. A
+// missing effect is black.
+function lookColors(e,pal){
+  if(!e) return ['#000'];
+  if(fxOf(e).nocol) return RAINBOW_COLS;
+  var p=PALETTES[pal]; return p?p.colors.slice(0,e.colors.length):e.colors;
+}
+function lookSwatch(e,pal){ return swatchBg(lookColors(e,pal)); }
+function fxSwatch(e){ return lookSwatch(e,-1); }
 // The dimmer phaser: waveform ids as the API names them.
 var PH_WAVES=[['none','No phaser'],['sin','Sine'],['cos','Cosine'],['ramp_up','Ramp up'],['ramp_down','Ramp down'],['triangle','Triangle'],['pwm','PWM'],['bump','Bump']];
 /* An effect's sliders: where each value sits in the effect (o: its sub-object,
@@ -1382,21 +1440,44 @@ function phaserHTML(e){
     +toggleRow('data-fx-invert="'+e.n+'"',e.invert,'Dimmer invert','Lit becomes dark, dark takes color 1')
     +'</div>';
 }
-function fxColorChip(e,k){
-  var c=e.colors[k], many=e.colors.length>1;
-  return '<div data-fx-color="'+e.n+'" data-k="'+k+'" class="sc-color" style="display:flex;align-items:center;gap:6px;background:var(--well);border:1px solid var(--line);border-radius:0;padding:6px 7px;cursor:pointer;transition:border-color .12s,background .12s">'
-    +(many?'<span data-fx-grip title="'+esc(t('Drag to reorder'))+'" style="display:flex;color:var(--fg-6);cursor:grab;touch-action:none;margin:-6px 0 -6px -3px;padding:6px 0 6px 3px"><i data-lucide="grip-vertical" class="ic14"></i></span>':'')
+/* The one to four colours of an effect or of a palette. `key` says whose —
+   "fx3", "pal3" — and is the mark their changes are saved under. */
+function colorOwner(key){ return key.indexOf('pal')===0?PALETTES[+key.slice(3)]:EFFECTS[+key.slice(2)]; }
+function colorChip(key,k,c,many){
+  return '<div data-col="'+k+'" class="sc-color" style="display:flex;align-items:center;gap:6px;background:var(--well);border:1px solid var(--line);border-radius:0;padding:6px 7px;cursor:pointer;transition:border-color .12s,background .12s">'
+    +(many?'<span data-col-grip title="'+esc(t('Drag to reorder'))+'" style="display:flex;color:var(--fg-6);cursor:grab;touch-action:none;margin:-6px 0 -6px -3px;padding:6px 0 6px 3px"><i data-lucide="grip-vertical" class="ic14"></i></span>':'')
     +'<span data-role="sw" style="width:16px;height:16px;border-radius:0;background:'+c+';flex:none;border:1px solid rgba(255,255,255,.1)"></span><span data-role="hex" style="font:500 12px \'DM Mono\';color:var(--fg-2)">'+c+'</span>'
-    +(many?'<span data-fx-delcol="'+e.n+'" data-k="'+k+'" title="'+esc(t('Remove this color'))+'" style="display:flex;color:var(--fg-5);cursor:pointer;margin:-6px -4px -6px 0;padding:6px 4px"><i data-lucide="x" class="ic14"></i></span>':'')
+    +(many?'<span data-col-del title="'+esc(t('Remove this color'))+'" style="display:flex;color:var(--fg-5);cursor:pointer;margin:-6px -4px -6px 0;padding:6px 4px"><i data-lucide="x" class="ic14"></i></span>':'')
     +'</div>';
+}
+function colorChips(key){
+  var cols=colorOwner(key).colors;
+  return '<div data-cols="'+key+'" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
+    +cols.map(function(c,k){ return colorChip(key,k,c,cols.length>1); }).join('')
+    +(cols.length<MAX_COLORS?sqBtn('data-col-add','plus','Add a color'):'')+'</div>';
+}
+function colorsEdited(key){
+  markDirty(key);
+  if(key.indexOf('pal')===0) palettesChanged(); else renderEffect(+key.slice(2)+1);
+}
+// A click among the chips: remove one, add one, or open the picker on one.
+function colorsClick(e){
+  var box=e.target.closest('[data-cols]'); if(!box) return false;
+  if(e.target.closest('[data-col-grip]')) return true;
+  var key=box.getAttribute('data-cols'), cols=colorOwner(key).colors, chipEl=e.target.closest('[data-col]');
+  if(e.target.closest('[data-col-add]')){ if(cols.length<MAX_COLORS){ cols.push(cols[cols.length-1]); colorsEdited(key); } }
+  else if(!chipEl) return true;
+  else if(e.target.closest('[data-col-del]')){ if(cols.length>1){ cols.splice(+chipEl.getAttribute('data-col'),1); colorsEdited(key); } }
+  else openPicker(key,+chipEl.getAttribute('data-col'),chipEl);
+  return true;
 }
 // Pointer-driven so it also works on touch screens (HTML5 drag-and-drop does not).
 var scDrag=null;
 function scDragStart(e){
-  var g=e.target.closest('[data-fx-grip]'); if(!g) return;
+  var g=e.target.closest('[data-col-grip]'); if(!g) return;
   e.preventDefault();
-  var chipEl=g.closest('[data-fx-color]');
-  scDrag={n:+chipEl.getAttribute('data-fx-color'),from:+chipEl.getAttribute('data-k'),to:-1,moved:false};
+  var chipEl=g.closest('[data-col]');
+  scDrag={box:g.closest('[data-cols]'),from:+chipEl.getAttribute('data-col'),to:-1};
   chipEl.style.opacity='.45';
   document.addEventListener('pointermove',scDragMove);
   document.addEventListener('pointerup',scDragEnd);
@@ -1404,15 +1485,14 @@ function scDragStart(e){
 }
 function scDragMove(e){
   if(!scDrag) return;
-  var card=document.querySelector('[data-fx-card="'+scDrag.n+'"]'); if(!card) return;
-  var best=-1, bestD=Infinity;
-  card.querySelectorAll('[data-fx-color]').forEach(function(ch){
-    var r=ch.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2), d=dx*dx+dy*dy;
-    if(d<bestD){ bestD=d; best=+ch.getAttribute('data-k'); }
+  var best=-1, bestD=Infinity, chips=scDrag.box.querySelectorAll('[data-col]');
+  chips.forEach(function(ch){
+    var r=ch.getBoundingClientRect(), d=Math.hypot(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2));
+    if(d<bestD){ bestD=d; best=+ch.getAttribute('data-col'); }
   });
-  scDrag.to=best; scDrag.moved=true;
-  card.querySelectorAll('[data-fx-color]').forEach(function(ch){
-    var k=+ch.getAttribute('data-k');
+  scDrag.to=best;
+  chips.forEach(function(ch){
+    var k=+ch.getAttribute('data-col');
     ch.style.borderColor=(k===best&&k!==scDrag.from)?'var(--accent)':'';
   });
 }
@@ -1421,12 +1501,12 @@ function scDragEnd(){
   document.removeEventListener('pointerup',scDragEnd);
   document.removeEventListener('pointercancel',scDragEnd);
   var d=scDrag; scDrag=null; if(!d) return;
-  var e=EFFECTS[d.n-1];
-  if(e && d.to>=0 && d.to!==d.from){ e.colors.splice(d.to,0,e.colors.splice(d.from,1)[0]); markDirty('fx'+(d.n-1)); }
-  renderEffect(d.n);
+  var key=d.box.getAttribute('data-cols'), o=colorOwner(key); if(!o) return;
+  if(d.to>=0 && d.to!==d.from){ o.colors.splice(d.to,0,o.colors.splice(d.from,1)[0]); colorsEdited(key); }
+  else d.box.querySelector('[data-col="'+d.from+'"]').style.opacity='';
 }
 function sqBtn(attr,icon,title){ return '<button class="btn-sec" '+attr+' title="'+esc(t(title))+'" style="width:30px;height:30px;border-radius:0;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0"><i data-lucide="'+icon+'" class="ic14"></i></button>'; }
-var SEL_STYLE='width:100%;background:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:9px 12px;font:500 13px \'Figtree\'';
+var SEL_STYLE='width:100%;background-color:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:9px 30px 9px 12px;font:500 13px \'Figtree\'';
 var NAME_STYLE='width:100%;background:transparent;border:none;color:var(--fg);font:700 16px \'Figtree\';padding:2px 0;outline:none';
 function cardFooter(dup,del,exp){
   return '<div style="display:flex;gap:9px;padding-top:14px;border-top:1px solid var(--line)">'
@@ -1441,17 +1521,21 @@ function fxUsers(i){ var a=[]; SCENES.forEach(function(sc,k){ if(sc.parts.some(f
    the renderer of the outputs), a second of frames per request; the page
    plays them and asks for the next second before they run out. The request
    carries the effect as edited, so the strip follows the sliders unsaved. */
-var FXP={px:60,fps:30,q:[],f:0,next:0,busy:false,key:'',err:0,timer:null,last:null};
+var FXP={px:60,pal:-1,fps:30,q:[],f:0,next:0,busy:false,key:'',err:0,timer:null,last:null};
 var FXP_SIZES=[30,60,144];
 function fxPreviewHTML(){
   var opts=FXP_SIZES.map(function(n){ return '<option value="'+n+'"'+(n===FXP.px?' selected':'')+'>'+n+' LED</option>'; }).join('');
+  var pals='<option value="-1">'+esc(t('In its own colors'))+'</option>'+PALETTES.map(function(p,i){ return '<option value="'+i+'"'+(i===FXP.pal?' selected':'')+'>'+esc(p.name||'—')+'</option>'; }).join('');
+  var sel='background-color:var(--well);border:1px solid var(--line-3);color:var(--fg-2);border-radius:0;padding:3px 26px 3px 7px;font:500 11px \'DM Mono\'';
   return '<div><div class="row-8"><div class="eyebrow-sm" style="flex:1;margin:0">'+t('PREVIEW')+'</div>'
-    +'<select data-fx-pvsize title="'+esc(t('LEDs in the preview'))+'" style="background:var(--well);border:1px solid var(--line-3);color:var(--fg-2);border-radius:0;padding:3px 6px;font:500 11px \'DM Mono\'">'+opts+'</select></div>'
+    +'<select data-fx-pvpal title="'+esc(t('The palette it is tried in'))+'" style="'+sel+'">'+pals+'</select>'
+    +'<select data-fx-pvsize title="'+esc(t('LEDs in the preview'))+'" style="'+sel+'">'+opts+'</select></div>'
     +'<canvas data-fx-preview width="'+FXP.px+'" height="1" style="display:block;width:100%;height:30px;margin-top:6px;background:#050605;border:1px solid var(--line);image-rendering:pixelated"></canvas>'
     +'<div class="hint" style="margin-top:5px">'+esc(t('Drawn by the box, as on a strip of that many LEDs — unsaved changes included.'))+'</div></div>';
 }
-// What the preview shows: the look, not its name.
-function fxpKey(){ var e=EFFECTS[curEffect]; if(!e) return ''; var b=effectBody(e); delete b.name; return FXP.px+JSON.stringify(b); }
+// What the preview shows: the look, in the palette it is tried in.
+function fxpLook(e){ var b=effectBody(e); delete b.name; if(!fxOf(e).nocol) b.colors=lookColors(e,FXP.pal); return b; }
+function fxpKey(){ var e=EFFECTS[curEffect]; return e?FXP.px+JSON.stringify(fxpLook(e)):''; }
 function fxpDraw(rgb){
   var cv=document.querySelector('canvas[data-fx-preview]'); if(!cv||!rgb) return;
   var n=rgb.length/3; if(cv.width!==n) cv.width=n;
@@ -1461,7 +1545,7 @@ function fxpDraw(rgb){
 }
 function fxpFetch(){
   var e=EFFECTS[curEffect]; if(!e||FXP.busy) return;
-  var key=FXP.key, px=FXP.px, t0=FXP.next, body=effectBody(e);
+  var key=FXP.key, px=FXP.px, t0=FXP.next, body=fxpLook(e);
   FXP.busy=true;
   fetch('/api/effect/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({effect:body,pixels:px,frames:FXP.fps,fps:FXP.fps,t:t0})})
     .then(function(r){ if(!r.ok) throw new Error('http'); return r.arrayBuffer(); })
@@ -1484,16 +1568,13 @@ function fxpRun(on){
 function effectCardHTML(e){
   var fx=fxOf(e);
   var opts=FX.map(function(f,i){ return '<option value="'+i+'"'+(i===e.gen?' selected':'')+'>'+esc(t(f.n))+'</option>'; }).join('');
-  var colsHtml='';
-  if(!fx.nocol){
-    var chips=''; for(var k=0;k<e.colors.length;k++) chips+=fxColorChip(e,k);
-    if(e.colors.length<MAX_COLORS) chips+=sqBtn('data-fx-addcol="'+e.n+'"','plus','Add a color');
-    colsHtml='<div><div class="eyebrow-sm">'+t('COLORS')+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+chips+'</div>'
-      +(e.gen===0?'<div style="font:500 11px \'DM Mono\';color:var(--fg-5);margin-top:6px">'+t('Color 2 flashes at the strobe rate')+'</div>':'')+'</div>';
-  }
+  // The colours come from the scene or the desk; these are the ones it plays
+  // in when neither gives any, and their number is what counts.
+  var colsHtml=fx.nocol?'':'<div><div class="eyebrow-sm">'+t('COLORS IT TAKES')+' · '+e.colors.length+'</div>'+colorChips('fx'+(e.n-1))
+    +'<div class="hint" style="margin-top:6px">'+(e.gen===0?esc(t('Color 2 flashes at the strobe rate'))+'<br/>':'')+esc(t('Its own, played when neither the scene nor the desk gives a palette.'))+'</div></div>';
   var sliders=slider('speed',e,fx.sp,255)+(fx.pr?slider('param',e,fx.pr,fx.pm):'<div></div>');
   var users=fxUsers(e.n-1);
-  return '<div data-fx-card="'+e.n+'" style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:17px 18px;display:flex;flex-direction:column;gap:14px">'
+  return '<div data-fx-card="'+e.n+'" class="edit-card">'
     +'<div class="row-12">'
     +'<span data-role="bigsw" style="width:38px;height:38px;border-radius:0;background:'+fxSwatch(e)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
     +'<div class="grow"><div class="eyebrow">'+t('EFFECT')+' '+e.n+'</div>'
@@ -1536,66 +1617,150 @@ function renderEffect(n){
 }
 function selectEffect(i){ curEffect=i; renderEffects(); }
 
-// ── scenes: which effect plays where ──
-// The outputs a part may take: its own, plus those no other part holds.
+// ── palettes: the colours the looks are played in ──
+var PALETTES=[], curPal=0;
+function palUsers(i){ var a=[]; SCENES.forEach(function(sc,k){ if(sc.parts.some(function(p){ return p.pal===i; })) a.push(k+1); }); return a; }
+function padHTML(attr,on,bg,name,grip){
+  return '<button class="pad'+(on?' on':'')+'" '+attr+' title="'+esc(name)+'"><span class="pad-sw" style="background:'+bg+'"></span>'
+    +(grip?'<span class="pad-grip" '+grip+' title="'+esc(t('Drag to reorder'))+'"><i data-lucide="grip-vertical" class="ic14"></i></span>':'')
+    +'<span class="pad-n">'+esc(name||'—')+'</span></button>';
+}
+function paletteCardHTML(i){
+  var p=PALETTES[i], users=palUsers(i);
+  return '<div data-pal-card="'+i+'" class="edit-card">'
+    +'<div class="row-12"><span data-role="bigsw" style="width:38px;height:38px;background:'+swatchBg(p.colors)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
+    +'<div class="grow"><div class="eyebrow">'+t('PALETTE')+' '+(i+1)+'</div>'
+    +'<input data-pal-name="'+i+'" value="'+esc(p.name)+'" placeholder="'+esc(t('Unnamed palette — click to name'))+'" maxlength="15" style="'+NAME_STYLE+'"/></div></div>'
+    +'<div><div class="eyebrow-sm">'+t('COLORS')+'</div>'+colorChips('pal'+i)+'</div>'
+    +'<div class="hint" data-pal-users>'+esc(users.length?(t('Used by scene ')+users.join(', ')+' — '+t('a change here changes them')):t('No scene uses this palette yet'))+'</div>'
+    +cardFooter('pal-dup','pal-del')
+    +'</div>';
+}
+function renderPaletteList(){
+  var m=el('pal-list-mount'); if(!m) return;
+  m.innerHTML=PALETTES.map(function(p,i){ return padHTML('data-pal-row="'+i+'"',i===curPal,swatchBg(p.colors),p.name,'data-prow-grip'); }).join('');
+  createIcons(m);
+  var c=el('pal-count'); if(c) c.textContent=PALETTES.length+' / '+MAX_PALETTES;
+  var add=document.querySelector('[data-action="pal-add"]'); if(add){ add.disabled=PALETTES.length>=MAX_PALETTES; add.style.opacity=add.disabled?'.4':'1'; }
+}
+function renderPalettes(){
+  renderPaletteList();
+  var m=el('pal-mount'); if(!m) return;
+  m.innerHTML=PALETTES[curPal]?paletteCardHTML(curPal):'<div class="hint" style="padding:8px">'+esc(t('No palette yet'))+'</div>';
+  createIcons(m);
+}
+// Its colours are drawn wherever a scene plays in them.
+function palettesChanged(){ renderPalettes(); renderScenes(); popDraw(); }
+
+// ── scenes: which effect plays where, in which colours ──
+function groupName(g){ return (GROUPS[g]&&GROUPS[g].name)||(t('group')+' '+(g+1)); }
+// What a part plays on: outputs, or one group.
+function partPlace(p){ return p.group>=0?groupName(p.group):(p.mask?outsText(p.mask):'—'); }
 function partRowHTML(sc,k){
-  var p=sc.parts[k], chips='';
-  for(var c=0;c<8;c++) chips+='<span data-pt-out="'+k+'" data-o="'+c+'" style="'+chip(!!(p.mask&(1<<c)))+'">'+(c+1)+'</span>';
+  var p=sc.parts[k], e=EFFECTS[p.effect], chips='';
+  for(var c=0;c<8;c++) chips+='<span data-pt-out="'+k+'" data-o="'+c+'" style="'+chip(p.group<0&&!!(p.mask&(1<<c)))+'">'+(c+1)+'</span>';
+  if(GROUPS.length||p.group>=0) chips+='<span style="width:1px;background:var(--line-3);margin:3px 4px"></span>';
+  for(var g=0;g<Math.max(GROUPS.length,p.group+1);g++) chips+='<span data-pt-grp="'+k+'" data-g="'+g+'" title="'+esc(t('Along the group, across the outputs'))+'" style="'+chip(p.group===g)+'width:auto;padding:0 9px">'+esc(groupName(g))+'</span>';
   var fxOpts=EFFECTS.map(function(e,i){ return '<option value="'+i+'"'+(i===p.effect?' selected':'')+'>'+(i+1)+' · '+esc(e.name||'—')+'</option>'; }).join('');
   if(p.effect>=EFFECTS.length) fxOpts+='<option value="'+p.effect+'" selected>'+(p.effect+1)+' · '+esc(t('missing effect'))+'</option>';
   var modeOpts=FIX_MODES.map(function(m){ return '<option value="'+m[0]+'"'+((p.mode||'each')===m[0]?' selected':'')+'>'+esc(t(m[1]))+'</option>'; }).join('');
+  var pal=PALETTES[p.pal], own=!e||fxOf(e).nocol;
   return '<div data-pt-row="'+k+'" style="background:var(--well);border:1px solid var(--line);padding:10px 11px;display:flex;flex-direction:column;gap:9px">'
-    +'<div class="row-9">'
-    +'<span style="width:22px;height:22px;background:'+fxSwatch(EFFECTS[p.effect])+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
+    +'<div style="display:flex;align-items:flex-start;gap:9px">'
     +'<div style="display:flex;gap:5px;flex:1;flex-wrap:wrap">'+chips+'</div>'
     +sqBtn('data-pt-del="'+k+'"','x','Remove this part')+'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">'
+    +'<div class="grid-3">'
     +'<div><div class="eyebrow-sm">'+t('EFFECT')+'</div><select data-pt-fx="'+k+'" style="'+SEL_STYLE+'">'+fxOpts+'</select></div>'
+    +'<div><div class="eyebrow-sm">'+t('COLORS')+'</div><button data-pt-colors="'+k+'"'+(own?' disabled':'')+' style="'+SEL_STYLE+';display:flex;align-items:center;gap:9px;padding:6px 11px 6px 7px;text-align:left;cursor:'+(own?'default':'pointer')+'">'
+      +'<span style="width:40px;height:21px;background:'+lookSwatch(e,p.pal)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
+      +'<span class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap'+(own||!pal?';color:var(--fg-3)':'')+'">'+esc(own?t('Makes its own'):(pal?(pal.name||'—'):t('Its own')))+'</span>'
+      +(own?'':'<i data-lucide="chevron-down" class="ic14 fg-4"></i>')+'</button></div>'
     +'<div><div class="eyebrow-sm">'+t('FIXTURES')+'</div><select data-pt-mode="'+k+'" title="'+esc(t(FIX_HINTS[p.mode||'each']))+'" style="'+SEL_STYLE+'">'+modeOpts+'</select></div>'
     +'<label style="grid-column:1/-1;display:flex;align-items:center;gap:8px;font:500 12px \'DM Mono\';color:var(--fg-2);cursor:pointer"><input type="checkbox" data-pt-rev="'+k+'"'+(p.rev?' checked':'')+'/>'+esc(t('From the far end (in mirror: from the centre out)'))+'</label>'
     +'</div></div>';
 }
 function sceneMask(sc){ var m=0; sc.parts.forEach(function(p){ m|=p.mask; }); return m; }
+// Where a new part can go: the outputs left, or a group no part is on. null = nowhere.
+function freePlace(sc){
+  var m=255&~sceneMask(sc); if(m) return {mask:m,group:-1};
+  for(var g=0;g<GROUPS.length;g++) if(!sc.parts.some(function(p){ return p.group===g; })) return {mask:0,group:g};
+  return null;
+}
+// Aims part `k` at output bit `bit`, or at group `g`: an output or a group
+// belongs to one part, so the part that had it gives it up.
+function partTakeOutput(sc,k,bit){
+  var p=sc.parts[k], on=p.group<0&&(p.mask&bit);
+  if(on){ p.mask&=~bit; return; }
+  sc.parts.forEach(function(q){ q.mask&=~bit; });
+  p.group=-1; p.mask|=bit;
+}
+function partTakeGroup(sc,k,g){
+  sc.parts.forEach(function(q){ if(q.group===g) q.group=-1; });
+  sc.parts[k].group=g; sc.parts[k].mask=0;
+}
 function sceneCardHTML(sc){
   var rows=''; for(var k=0;k<sc.parts.length;k++) rows+=partRowHTML(sc,k);
-  var canAdd=sc.parts.length<MAX_PARTS && sceneMask(sc)!==255 && EFFECTS.length>0;
-  return '<div data-scene-card="'+sc.n+'" style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:17px 18px;display:flex;flex-direction:column;gap:14px">'
+  var canAdd=sc.parts.length<MAX_PARTS && EFFECTS.length>0 && !!freePlace(sc);
+  var btn='display:inline-flex;align-items:center;gap:6px;border-radius:0;padding:8px 13px;font:500 12px \'DM Mono\';cursor:pointer;';
+  return '<div data-scene-card="'+sc.n+'" class="edit-card">'
     +'<div class="row-12">'
     +'<span data-role="bigsw" style="width:38px;height:38px;border-radius:0;background:'+sceneSwatch(sc)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
-    +'<div class="grow"><div class="eyebrow">'+t('SCENE')+' '+sc.n+'</div>'
+    +'<div class="grow"><div class="eyebrow">'+t('SCENE')+' '+sc.n+'<span data-sc-playing="'+sc.n+'" class="fg-accent" style="letter-spacing:0;margin-left:10px">'+esc(playingText(sc.n-1))+'</span></div>'
     +'<input data-sc-name="'+sc.n+'" value="'+esc(sc.name)+'" placeholder="'+esc(t('Empty scene — click to name'))+'" maxlength="15" style="'+NAME_STYLE+'"/></div>'
-    +'<button class="btn-sec" data-sc-play="'+sc.n+'" style="width:32px;height:32px;border-radius:0;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none"><i data-lucide="play" class="ic16"></i></button></div>'
+    +'<button class="btn-pri" data-sc-playon="'+sc.n+'" style="'+btn+'background:var(--accent);border:1px solid var(--accent);color:var(--on-accent)"><i data-lucide="play" class="ic14"></i>'+t('Play')+'</button>'
+    +'<button class="btn-sec" data-sc-stop="'+sc.n+'" style="'+btn+'background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg)"><i data-lucide="square" class="ic14"></i>'+t('Stop')+'</button></div>'
     +'<div><div class="eyebrow-sm">'+t('PARTS')+'</div>'
     +'<div style="display:flex;flex-direction:column;gap:7px">'+(rows||'<div class="hint">'+esc(t('No part: this scene plays nowhere'))+'</div>')+'</div>'
     +(canAdd?'<button class="btn-sec" data-pt-add style="margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:7px 11px;font:500 12px \'DM Mono\';cursor:pointer"><i data-lucide="plus" class="ic14"></i>'+t('Add a part')+'</button>':'')
-    +'<div class="hint" style="margin-top:7px">'+esc(t('Each part plays one effect on its outputs; an output belongs to one part.'))+'</div></div>'
-    +'<div><div class="eyebrow-sm">'+t('PLAYS ON')+'</div><select data-sc-group="'+sc.n+'" style="'+SEL_STYLE+'">'
-      +'<option value="-1"'+(sc.group<0?' selected':'')+'>'+esc(t('The outputs of its parts'))+'</option>'
-      +GROUPS.map(function(g,gi){ return '<option value="'+gi+'"'+(sc.group===gi?' selected':'')+'>'+esc(t('Group')+' · '+(g.name||'?'))+'</option>'; }).join('')+'</select>'
-      +(sc.group>=0?'<div class="hint" style="margin-top:5px">'+esc(t('On a group the scene plays its first part: that effect, along the group.'))+'</div>':'')+'</div>'
-    +playOnHTML(sc)
+    +'<div class="hint" style="margin-top:7px">'+esc(t('A part plays one effect, in the colors you give it, on its outputs or along a group. An output or a group belongs to one part.'))+'</div></div>'
     +cardFooter('scene-dup','scene-del')
     +'</div>';
 }
-function sceneSwatch(sc){ return sc.parts.length?fxSwatch(EFFECTS[sc.parts[0].effect]):'var(--well)'; }
+// A scene's swatch: the colours of its parts, side by side.
+function sceneSwatch(sc){
+  var n=sc.parts.length; if(!n) return 'var(--well)';
+  if(n===1) return lookSwatch(EFFECTS[sc.parts[0].effect],sc.parts[0].pal);
+  return sc.parts.map(function(p,k){
+    var cols=lookColors(EFFECTS[p.effect],p.pal); if(cols.length===1) cols=[cols[0],cols[0]];
+    return 'linear-gradient(135deg,'+cols.join(',')+') '+(k*100/(n-1))+'% 0/'+(100/n)+'% 100% no-repeat';
+  }).join(',');
+}
 // "Chase" for one part, "Chase + 2" for more, "—" for none.
 function sceneSummary(sc){
   if(!sc.parts.length) return '—';
   var e=EFFECTS[sc.parts[0].effect];
   return (e?(e.name||t(fxOf(e).n)):t('missing effect'))+(sc.parts.length>1?' + '+(sc.parts.length-1):'');
 }
-// ▶ plays the scene on the outputs of its parts: they are the zone it claims,
-// and a later scene on some of them takes those over (scene 1 on 1-3, then
-// scene 2 on 2: output 2 plays scene 2, 1 and 3 keep scene 1).
-function playOnHTML(sc){
-  var i=sc.n-1;
-  var btn='display:inline-flex;align-items:center;gap:6px;border-radius:0;padding:6px 11px;font:500 12px \'DM Mono\';cursor:pointer;';
-  return '<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
-    +'<button class="btn-pri" data-sc-playon="'+sc.n+'" style="'+btn+'background:var(--accent);border:1px solid var(--accent);color:var(--on-accent)"><i data-lucide="play" class="ic14"></i>'+t('Play')+'</button>'
-    +'<button class="btn-sec" data-sc-stop="'+sc.n+'" style="'+btn+'background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg)"><i data-lucide="square" class="ic14"></i>'+t('Stop')+'</button></div>'
-    +'<div data-sc-playing="'+sc.n+'" style="font:500 11px \'DM Mono\';color:var(--accent);margin-top:6px;min-height:14px">'+esc(playingText(i))+'</div></div>';
+/* The colours of a part, picked in the pool: the effect's own, a palette, or
+   new ones — a palette of the pool like the others, made from what the part
+   shows. Edit opens the palette itself, in place. */
+var ptPop={k:0,edit:-1};
+function openPartColors(k,anchor){ ptPop={k:k,edit:-1}; openPop(anchor,partColorsHTML); }
+function partColorsHTML(){
+  var sc=SCENES[curScene], p=sc&&sc.parts[ptPop.k]; if(!p) return '';
+  function head(back,title){ return '<div class="row-8">'+(back?sqBtn('data-pp-back','arrow-left','Back'):'')+'<span class="eyebrow" style="flex:1">'+esc(title)+'</span>'+sqBtn('data-pop-close','x','Close')+'</div>'; }
+  if(ptPop.edit>=0&&PALETTES[ptPop.edit]) return head(true,t('PALETTE')+' '+(ptPop.edit+1))
+    +'<input data-pal-name="'+ptPop.edit+'" value="'+esc(PALETTES[ptPop.edit].name)+'" placeholder="'+esc(t('Unnamed palette — click to name'))+'" maxlength="15" class="field-text"/>'
+    +colorChips('pal'+ptPop.edit)
+    +(function(u){ return u.length?'<div class="hint">'+esc(t('Used by scene ')+u.join(', ')+' — '+t('a change here changes them'))+'</div>':''; })(palUsers(ptPop.edit).filter(function(n){ return n!==curScene+1; }));
+  var e=EFFECTS[p.effect], pal=PALETTES[p.pal];
+  return head(false,t('PART')+' '+(ptPop.k+1)+' · '+t('COLORS'))
+    +'<div class="pads">'+padHTML('data-pp-pick="-1"',!pal,fxSwatch(e),t('Its own'))
+    +PALETTES.map(function(q,i){ return padHTML('data-pp-pick="'+i+'"',i===p.pal,swatchBg(q.colors),q.name); }).join('')+'</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +'<button class="btn-sec btn-sm-sec" data-pp-new><i data-lucide="plus" class="ic14"></i>'+t('New colors')+'</button>'
+    +(pal?'<button class="btn-sec btn-sm-sec" data-pp-edit><i data-lucide="pencil" class="ic14"></i>'+t('Edit')+' « '+esc(pal.name||'—')+' »</button>':'')+'</div>'
+    +(e&&e.colors.length>0?'<div class="hint">'+esc((e.colors.length>1?t('The effect takes the first {n} colors of the palette.'):t('The effect takes the first color of the palette.')).replace('{n}',e.colors.length))+'</div>':'');
 }
-function playsText(i){ var a=[]; if(PLAYING[i]) a.push(outsText(PLAYING[i])); (PLAYING_G[i]||[]).forEach(function(g){ a.push((GROUPS[g]&&GROUPS[g].name)||(t('group')+' '+(g+1))); }); return a.join(' + '); }
+function partSetPalette(i){ SCENES[curScene].parts[ptPop.k].pal=i; markDirty('scene'+curScene); renderScene(curScene+1); popDraw(); }
+function partNewColors(){
+  if(PALETTES.length>=MAX_PALETTES){ toast(t('Palette pool full (31)'),true); return; }
+  var s=curScene, k=ptPop.k, sc=SCENES[s], p=sc.parts[k], e=EFFECTS[p.effect];
+  listEdit(function(){ return api('POST','/api/palettes/add',{name:sc.name,colors:lookColors(e,p.pal)}); },'Palette added',function(r){
+    if(!r||r.index==null) return;
+    SCENES[s].parts[k].pal=r.index; markDirty('scene'+s); ptPop.edit=r.index; popDraw(); });
+}
+function playsText(i){ var a=[]; if(PLAYING[i]) a.push(outsText(PLAYING[i])); (PLAYING_G[i]||[]).forEach(function(g){ a.push(groupName(g)); }); return a.join(' + '); }
 function playingText(i){ var p=playsText(i); return p?(t('Playing')+' · '+p):''; }
 function sceneRowHTML(sc,i,active){
   var on=i===curScene;
@@ -1634,14 +1799,42 @@ function setFsSceneVis(){ var m=el('a-fsmode'), r=el('a-fsscene-row'); if(m&&r) 
 // pending field edits — effects first, the scenes point at them — are saved
 // before, then both lists are reloaded.
 function flushLists(){
-  var ops=[];
-  EFFECTS.forEach(function(e,i){ if(dirty.has('fx'+i)){ ops.push(api('POST','/api/effect/'+i,effectBody(e))); dirty.delete('fx'+i); } });
-  SCENES.forEach(function(s,i){ if(dirty.has('scene'+i)){ ops.push(api('POST','/api/scene/'+i,sceneBody(s))); dirty.delete('scene'+i); } });
-  return Promise.all(ops).then(updateSaveBar);
+  function put(key,path,body){ return dirty.has(key)?api('POST',path,body).then(function(){ dirty.delete(key); }):Promise.resolve(); }
+  function all(list,key,path,body){ return Promise.all(list.map(function(x,i){ return dirty.has(key+i)?put(key+i,path+i,body(x)):null; })); }
+  // The groups first: a scene part on a new one is refused before it exists.
+  return put('groups','/api/groups',{groups:GROUPS}).then(function(){
+    return Promise.all([all(EFFECTS,'fx','/api/effect/',effectBody),all(PALETTES,'pal','/api/palette/',paletteBody),all(SCENES,'scene','/api/scene/',sceneBody)]);
+  }).then(updateSaveBar);
 }
 function listEdit(op,msg,after){
-  return flushLists().then(op).then(function(r){ toast(t(msg)); return reloadConfig().then(function(){ if(after) after(r); renderScenes(); renderEffects(); pollStatus(); }); })
+  return flushLists().then(op).then(function(r){ toast(t(msg)); return reloadConfig().then(function(){ if(after) after(r); renderScenes(); renderEffects(); renderPalettes(); pollStatus(); }); })
     .catch(function(e){ toast(t('Error: ')+e.message,true); reloadConfig(); });
+}
+function paletteAdd(){
+  if(PALETTES.length>=MAX_PALETTES){ toast(t('Palette pool full (31)'),true); return; }
+  listEdit(function(){ return api('POST','/api/palettes/add',{name:t('New palette'),colors:['#ffffff']}); },'Palette added',function(r){ if(r&&r.index!=null) curPal=r.index; });
+}
+function paletteDuplicate(){
+  var src=PALETTES[curPal]; if(!src) return;
+  if(PALETTES.length>=MAX_PALETTES){ toast(t('Palette pool full (31)'),true); return; }
+  var from=curPal, body=paletteBody(src);
+  body.name=(src.name+' '+t('copy')).slice(0,15);
+  listEdit(function(){ return api('POST','/api/palettes/add',body).then(function(r){ return api('POST','/api/palettes/move',{from:r.index,to:from+1}); }); },'Palette duplicated',function(){ curPal=from+1; });
+}
+function paletteDelete(){
+  var idx=curPal, p=PALETTES[idx]; if(!p) return;
+  var users=palUsers(idx);
+  if(users.length){ toast(t('Still used by scene ')+users.join(', ')+t(' — give them other colors first'),true); return; }
+  openModal('delpal',{name:p.name,onConfirm:function(){
+    listEdit(function(){ return api('POST','/api/palette/'+idx+'/delete',{}); },'Palette deleted',function(){ curPal=Math.min(idx,Math.max(0,PALETTES.length-1)); });
+  }});
+}
+function paletteMove(from,to){
+  if(from===to){ renderPaletteList(); return; }
+  var sel=movedSel(curPal,from,to);
+  var moved=PALETTES.splice(from,1)[0]; PALETTES.splice(to,0,moved);  // optimistic
+  curPal=sel; renderPaletteList();
+  listEdit(function(){ return api('POST','/api/palettes/move',{from:from,to:to}); },'Palette moved');
 }
 function sceneAdd(){
   if(SCENES.length>=MAX_SCENES){ toast(t('Scene list full (30)'),true); return; }
@@ -1822,18 +2015,18 @@ function effectImport(){
 }
 function showExport(){
   api('GET','/api/backup').then(function(b){
-    var show={pixfrog:'show',version:1,backup_version:b.backup_version,firmware:b.firmware,effects:b.effects,scenes:b.scenes,groups:b.groups||[],profiles:b.profiles||[],control:b.control};
+    var show={pixfrog:'show',version:1,backup_version:b.backup_version,firmware:b.firmware,effects:b.effects,palettes:b.palettes||[],scenes:b.scenes,groups:b.groups||[],profiles:b.profiles||[],control:b.control};
     downloadText(fileStem(statusName()||'pixfrog')+'.show.json',JSON.stringify(show,null,1));
   }).catch(function(e){ toast(t('Error: ')+e.message,true); });
 }
 // A show file — or a backup, of which only the looks are taken — replaces
-// the effects, scenes, groups, profiles and control universe.
+// the effects, palettes, scenes, groups, profiles and control universe.
 function showImport(){
   var f=el('show-file').files[0]; if(!f) return; el('show-file').value='';
   f.text().then(function(txt){
     var d; try{ d=JSON.parse(txt); }catch(e){ toast(t('Invalid JSON'),true); return; }
     var body={backup_version:d.backup_version||2};
-    ['effects','scenes','groups','profiles','control'].forEach(function(k){ if(d[k]!==undefined) body[k]=d[k]; });
+    ['effects','palettes','scenes','groups','profiles','control'].forEach(function(k){ if(d[k]!==undefined) body[k]=d[k]; });
     if(!body.effects&&!body.scenes){ toast(t('No show in this file'),true); return; }
     if(!confirm(t('Replace the looks of this box with the show ')+f.name+' ?')) return;
     api('POST','/api/restore',body).then(function(){ toast(t('✓ show imported')); return reloadConfig(); }).then(function(){ renderScenes(); renderEffects(); }).catch(function(e){ toast(t('Error: ')+e.message,true); });
@@ -1854,11 +2047,12 @@ function effectMove(from,to){
   curEffect=sel; renderEffectList();
   listEdit(function(){ return api('POST','/api/effects/move',{from:from,to:to}); },'Effect moved');
 }
-// Row drag in a list (scenes or effects): `attr` holds the row index, `grip`
-// starts the drag, `done(from,to)` applies it.
+// Row drag in a list (scenes, effects) or a pool of pads (palettes): `attr`
+// holds the row index, `grip` starts the drag, `done(from,to)` applies it.
 var rowDrag=null;
 var ROW_LISTS=[{attr:'data-scene-row',grip:'[data-srow-grip]',done:function(a,b){ sceneMove(a,b); },redraw:function(){ renderSceneList(); }},
-               {attr:'data-fx-row',grip:'[data-frow-grip]',done:function(a,b){ effectMove(a,b); },redraw:function(){ renderEffectList(); }}];
+               {attr:'data-fx-row',grip:'[data-frow-grip]',done:function(a,b){ effectMove(a,b); },redraw:function(){ renderEffectList(); }},
+               {attr:'data-pal-row',grip:'[data-prow-grip]',side:true,done:function(a,b){ paletteMove(a,b); },redraw:function(){ renderPaletteList(); }}];
 function srDragStart(e){
   for(var i=0;i<ROW_LISTS.length;i++){
     var L=ROW_LISTS[i], g=e.target.closest(L.grip); if(!g) continue;
@@ -1875,9 +2069,10 @@ function srDragStart(e){
 function srDragMove(e){
   if(!rowDrag) return;
   var a=rowDrag.list.attr, best=-1, bestD=Infinity;
-  document.querySelectorAll('['+a+']').forEach(function(r){ var b=r.getBoundingClientRect(), d=Math.abs(e.clientY-(b.top+b.height/2)); if(d<bestD){ bestD=d; best=+r.getAttribute(a); } });
+  document.querySelectorAll('['+a+']').forEach(function(r){ var b=r.getBoundingClientRect(), d=Math.hypot(rowDrag.list.side?e.clientX-(b.left+b.width/2):0,e.clientY-(b.top+b.height/2)); if(d<bestD){ bestD=d; best=+r.getAttribute(a); } });
   rowDrag.to=best;
-  document.querySelectorAll('['+a+']').forEach(function(r){ var k=+r.getAttribute(a); r.style.boxShadow=(k===best&&k!==rowDrag.from)?(k<rowDrag.from?'inset 0 2px 0 var(--accent)':'inset 0 -2px 0 var(--accent)'):''; });
+  var at=function(px){ return 'inset '+(rowDrag.list.side?px+'px 0':'0 '+px+'px')+' 0 var(--accent)'; };
+  document.querySelectorAll('['+a+']').forEach(function(r){ var k=+r.getAttribute(a); r.style.boxShadow=(k===best&&k!==rowDrag.from)?at(k<rowDrag.from?2:-2):''; });
 }
 function srDragEnd(){
   document.removeEventListener('pointermove',srDragMove);
@@ -1992,8 +2187,8 @@ function buildPatch(){
 }
 
 /* ─────────── navigation ─────────── */
-var TITLES={dashboard:'Dashboard',fseq:'Sequences',auto:'Automations',effects:'Effects',scenes:'Scenes',channels:'Outputs',groups:'Groups',profiles:'DMX profiles',fixpatch:'Fixture patch',pixpatch:'Pixel patch',control:'Control universe',patch:'Auto-patch',network:'Network',system:'System',maint:'Maintenance'};
-var SUBS={dashboard:'Live update · every 1 s',fseq:'Play .fseq sequences from the microSD card',auto:'What the box does on its own: at startup, between scenes, when the signal is lost',effects:'Up to 31 effects · 11 generators · up to 4 colors',scenes:'Up to 30 scenes · each part plays an effect on its outputs',channels:'8 outputs · the LED hardware and the fixtures of each strip',groups:'Ordered sets of fixtures, on any outputs',profiles:'Up to 8 profiles · the DMX channels a fixture answers to',fixpatch:'The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address',pixpatch:'The media server\'s patch: every LED its DMX channels — layout, universe, address',control:'Drive the box from any desk: compose its DMX channels',patch:'Last: the patch sheet, and the re-addressing of everything in blocks',network:'IP addressing and DMX reception — applied at once, the page reconnects',system:'Language · screen · speaker · security',maint:'Firmware · configuration backup · telemetry & device logs · restart'};
+var TITLES={dashboard:'Dashboard',fseq:'Sequences',auto:'Automations',effects:'Effects',palettes:'Palettes',scenes:'Scenes',channels:'Outputs',groups:'Groups',profiles:'DMX profiles',fixpatch:'Fixture patch',pixpatch:'Pixel patch',control:'Control universe',patch:'Auto-patch',network:'Network',system:'System',maint:'Maintenance'};
+var SUBS={dashboard:'Live update · every 1 s',fseq:'Play .fseq sequences from the microSD card',auto:'What the box does on its own: at startup, between scenes, when the signal is lost',effects:'Up to 31 effects · 11 generators · up to 4 colors',palettes:'Up to 31 palettes · the colors the scenes and the desk play the effects in',scenes:'Up to 30 scenes · each part plays an effect, in its colors, on outputs or a group',channels:'8 outputs · the LED hardware and the fixtures of each strip',groups:'Ordered sets of fixtures, on any outputs',profiles:'Up to 8 profiles · the DMX channels a fixture answers to',fixpatch:'The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address',pixpatch:'The media server\'s patch: every LED its DMX channels — layout, universe, address',control:'Drive the box from any desk: compose its DMX channels',patch:'Last: the patch sheet, and the re-addressing of everything in blocks',network:'IP addressing and DMX reception — applied at once, the page reconnects',system:'Language · screen · speaker · security',maint:'Firmware · configuration backup · telemetry & device logs · restart'};
 var curScreen='dashboard';
 function go(name){
   curScreen=name;
@@ -2680,10 +2875,12 @@ function reloadConfig(){
     CHANS=(d.channels||[]).map(buildChan);
     if(!apBaseTouched) setUniFields(patchFirst(),'ap-');
     EFFECTS=(d.effects||[]).map(function(e,i){ return {n:i+1,name:e.name||'',gen:e.generator||0,colors:(e.colors&&e.colors.length)?e.colors.slice(0,MAX_COLORS):['#000000'],speed:e.speed||0,param:e.param||0,ph:phaserOf(e.phaser),invert:!!e.invert,mx:matricksOf(e.matricks)}; });
-    SCENES=(d.scenes||[]).map(function(sc,i){ return {n:i+1,name:sc.name||'',group:sc.group!=null?sc.group:-1,parts:(sc.parts||[]).map(function(p){ return {mask:p.mask||0,effect:p.effect||0,mode:p.fixture_mode||'each',rev:!!p.reverse}; })}; });
+    PALETTES=(d.palettes||[]).map(function(p){ return {name:p.name||'',colors:(p.colors&&p.colors.length)?p.colors.slice(0,MAX_COLORS):['#000000']}; });
+    SCENES=(d.scenes||[]).map(function(sc,i){ return {n:i+1,name:sc.name||'',parts:(sc.parts||[]).map(function(p){ return {mask:p.mask||0,group:p.group!=null?p.group:-1,effect:p.effect||0,pal:p.palette!=null?p.palette:-1,mode:p.fixture_mode||'each',rev:!!p.reverse}; })}; });
     if(curEffect>=EFFECTS.length) curEffect=Math.max(0,EFFECTS.length-1);
+    if(curPal>=PALETTES.length) curPal=Math.max(0,PALETTES.length-1);
     if(curScene>=SCENES.length) curScene=Math.max(0,SCENES.length-1);
-    renderEffects(); renderScenes(); renderSceneSelects(g);
+    renderEffects(); renderPalettes(); renderScenes(); renderSceneSelects(g);
     var pm=el('patch-mount'); if(pm){ pm.innerHTML=buildPatch(); createIcons(pm); }
     applyChanStates(); renderLists(); renderGroups(); renderProfiles();
     if(curChan>=CHANS.length) curChan=0;
@@ -2741,7 +2938,8 @@ function chanBody(c){ return {protocol:c.protoRaw,color_order:c.order,white:c.wh
 function phaserOf(p){ p=p||{}; return {wave:p.wave||'none',rate:p.rate||0,spread:p.spread||0,width:p.width||0,low:p.low||0,attack:p.attack||0,decay:p.decay||0,reverse:!!p.reverse}; }
 function matricksOf(m){ m=m||{}; return {block:m.block||0,groups:m.groups||0,wings:m.wings||0}; }
 function effectBody(e){ return {name:e.name,generator:e.gen,colors:e.colors,speed:e.speed,param:e.param,phaser:e.ph,invert:e.invert,matricks:e.mx}; }
-function sceneBody(s){ return {name:s.name,group:s.group!=null?s.group:-1,parts:s.parts.map(function(p){ return {mask:p.mask,effect:p.effect,fixture_mode:p.mode||'each',reverse:!!p.rev}; })}; }
+function paletteBody(p){ return {name:p.name,colors:p.colors}; }
+function sceneBody(s){ return {name:s.name,parts:s.parts.map(function(p){ return {mask:p.mask,group:p.group,effect:p.effect,palette:p.pal,fixture_mode:p.mode||'each',reverse:!!p.rev}; })}; }
 // How the effect spreads over a channel's fixtures (a channel without any is one strip).
 var FIX_MODES=[['each','Each fixture'],['strip','Whole strip'],['chain','Fixtures in a row'],['mirror','Mirrored']];
 var FIX_HINTS={strip:'The effect runs over the whole strip, fixtures ignored.',each:'Every fixture plays the effect on its own.',chain:'The fixtures end to end, as one strip without what lies between.',mirror:'In a row over the first half, mirrored on the second.'};
@@ -2871,9 +3069,9 @@ function gmDragEnd(){
 }
 /* ─────────── DMX control universe ─────────── */
 var CTL={enabled:false,universe:100,address:1,slots:[]}, CTL_STATE='off';
-var CTL_FNS=['none','master','blackout','strobe','scene','speed','param','red','green','blue','effect','fade','fseq','direction','fixmode','bank','ph_wave','ph_rate','ph_spread','ph_width','block','groups','wings','ph_attack','ph_decay'];
+var CTL_FNS=['none','master','blackout','strobe','scene','speed','param','palette','red','green','blue','effect','fade','fseq','direction','fixmode','bank','ph_wave','ph_rate','ph_spread','ph_width','block','groups','wings','ph_attack','ph_decay'];
 var CTL_GROUP_FNS=CTL_FNS.filter(function(f){ return ['none','strobe','fade','fseq'].indexOf(f)<0; });  // can target a group
-var CTL_LABELS={none:'Spare',master:'Master',blackout:'Blackout',strobe:'Strobe',scene:'Scene',speed:'Speed (tempo)',param:'Adjust (the generator\'s own)',red:'Colour red',green:'Colour green',blue:'Colour blue',effect:'Generator',fade:'Fade time',fseq:'Show file',direction:'Direction',fixmode:'Fixture mode',bank:'Effect of the bank',ph_wave:'Phaser wave',ph_rate:'Phaser rate',ph_spread:'Phaser spread',ph_width:'Phaser width',block:'Block',groups:'Groups',wings:'Wings',ph_attack:'Phaser attack',ph_decay:'Phaser decay'};
+var CTL_LABELS={none:'Spare',master:'Master',blackout:'Blackout',strobe:'Strobe',scene:'Scene',speed:'Speed (tempo)',param:'Adjust (the generator\'s own)',red:'Colour red',green:'Colour green',blue:'Colour blue',effect:'Generator',fade:'Fade time',fseq:'Show file',direction:'Direction',fixmode:'Fixture mode',bank:'Effect of the bank',palette:'Palette',ph_wave:'Phaser wave',ph_rate:'Phaser rate',ph_spread:'Phaser spread',ph_width:'Phaser width',block:'Block',groups:'Groups',wings:'Wings',ph_attack:'Phaser attack',ph_decay:'Phaser decay'};
 function ctlWidth(sl){ return (sl.fn==='master'&&sl.fine)?2:1; }
 function ctlFootprint(){ return CTL.slots.reduce(function(n,sl){ return n+ctlWidth(sl); },0); }
 function ctlPreset(which){
@@ -2950,6 +3148,20 @@ function applyShow(sh){
 }
 function outsText(mask){ var a=[]; for(var o=0;o<8;o++) if((mask>>o)&1) a.push(o+1); return a.length===8?t('all outputs'):(t('out')+' '+a.join(',')); }
 
+/* ─────────── a panel opened from a control ─────────── */
+// `draw` gives what it holds, called again after a change; it closes on a
+// click beside it, on Escape, or on a [data-pop-close] of its own.
+var popHtml=null;
+function openPop(anchor,draw){
+  popHtml=draw; document.querySelector('[data-pop-bd]').style.display='block'; popDraw();
+  var p=document.querySelector('[data-pop]'), r=anchor.getBoundingClientRect(), left=r.left, top=r.bottom+6;
+  if(left+p.offsetWidth>window.innerWidth-8) left=Math.max(8,window.innerWidth-p.offsetWidth-8);
+  if(top+p.offsetHeight>window.innerHeight-8) top=r.top-6-p.offsetHeight>8?r.top-6-p.offsetHeight:Math.max(8,window.innerHeight-p.offsetHeight-8);
+  p.style.left=left+'px'; p.style.top=top+'px';
+}
+function popDraw(){ if(!popHtml) return; var p=document.querySelector('[data-pop]'), h=popHtml(); if(!h){ closePop(); return; } p.innerHTML=h; createIcons(p); }
+function closePop(){ popHtml=null; var bd=document.querySelector('[data-pop-bd]'); if(bd) bd.style.display='none'; }
+
 // Resolves true once every pending change is on the box, false when one is refused.
 function saveAll(){
   if(dirty.size===0) return Promise.resolve(true);
@@ -2959,11 +3171,9 @@ function saveAll(){
   var ops=[];
   if(['network','artnet','sysgen','sysauth','syslang'].some(function(g){ return dirty.has(g); })) ops.push(api('POST','/api/global',buildGlobalBody()).then(function(r){ if(r&&r.network&&r.network.applied) netReconnect(r.network); return r; }));
   CHANS.forEach(function(c,i){ if(dirty.has('ch'+i)) ops.push(api('POST','/api/channel/'+i,chanBody(c))); });
-  EFFECTS.forEach(function(e,i){ if(dirty.has('fx'+i)) ops.push(api('POST','/api/effect/'+i,effectBody(e))); });
-  SCENES.forEach(function(s,i){ if(dirty.has('scene'+i)) ops.push(api('POST','/api/scene/'+i,sceneBody(s))); });
   if(dirty.has('control')) ops.push(api('POST','/api/control',ctlBody()));
   if(dirty.has('profiles')) ops.push(api('POST','/api/profiles',profilesBody()));
-  if(dirty.has('groups')) ops.push(api('POST','/api/groups',{groups:GROUPS}));
+  ops.push(flushLists());
   toast(t('Saving…'));
   return Promise.all(ops).then(function(){ dirty.clear(); langDirty=false; updateSaveBar(); toast(t('✓ saved')); return reloadConfig(); }).then(function(){ return true; }).catch(function(e){ toast(t('Error: ')+e.message,true); return false; });
 }
@@ -3011,17 +3221,22 @@ function r2hsv(r,g,b){ r/=255;g/=255;b/=255; var mx=Math.max(r,g,b),mn=Math.min(
 function hsv2r(h,s,v){ var c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c,r,g,b; if(h<60){r=c;g=x;b=0;}else if(h<120){r=x;g=c;b=0;}else if(h<180){r=0;g=c;b=x;}else if(h<240){r=0;g=x;b=c;}else if(h<300){r=x;g=0;b=c;}else{r=c;g=0;b=x;} return [(r+m)*255,(g+m)*255,(b+m)*255]; }
 
 /* ─────────── colour picker ─────────── */
-var PRESETS=['#2fae5e','#70d18b','#f8c662','#f0b53b','#ffd9a0','#d9534f','#1e3a6e','#9b59b6'];
-var cp={}; var cpN=1, cpK=0, cpH=0, cpS=1, cpV=1;
+var cp={}; var cpKey='fx0', cpK=0, cpH=0, cpS=1, cpV=1;
+function cpSet(hex){ var c=h2r(hex), hsv=r2hsv(c[0],c[1],c[2]); cpH=hsv.h; cpS=hsv.s; cpV=hsv.v; }
+// Its presets: the colours of the pool, each once.
+function cpPresets(){
+  var m=document.querySelector('[data-cp-presets]'), seen={}, cols=[];
+  PALETTES.forEach(function(p){ p.colors.forEach(function(c){ if(!seen[c]&&cols.length<24){ seen[c]=1; cols.push(c); } }); });
+  m.innerHTML=cols.map(function(c){ return '<button data-cp-preset="'+c+'" title="'+c+'" style="width:100%;aspect-ratio:1/1;border-radius:0;border:1px solid rgba(255,255,255,.14);cursor:pointer;padding:0;background:'+c+'"></button>'; }).join('');
+}
 function initPicker(){
   cp.bd=document.querySelector('[data-cp-backdrop]'); cp.panel=document.querySelector('[data-cp-panel]');
   cp.sv=document.querySelector('[data-cp-sv]'); cp.svDot=document.querySelector('[data-cp-svdot]');
   cp.hue=document.querySelector('[data-cp-hue]'); cp.hueDot=document.querySelector('[data-cp-huedot]');
   cp.prev=document.querySelector('[data-cp-prev]'); cp.hex=document.querySelector('[data-cp-hex]');
-  var pr=document.querySelector('[data-cp-presets]'); pr.innerHTML='';
-  PRESETS.forEach(function(c){ var b=document.createElement('button'); b.style.cssText='width:100%;aspect-ratio:1/1;border-radius:0;border:1px solid rgba(255,255,255,.14);cursor:pointer;padding:0;background:'+c; b.addEventListener('click',function(){ var rgb=h2r(c),hsv=r2hsv(rgb[0],rgb[1],rgb[2]); cpH=hsv.h;cpS=hsv.s;cpV=hsv.v; cpRender(); }); pr.appendChild(b); });
+  document.querySelector('[data-cp-presets]').addEventListener('click',function(e){ var b=e.target.closest('[data-cp-preset]'); if(b){ cpSet(b.getAttribute('data-cp-preset')); cpApply(b.getAttribute('data-cp-preset')); } });
   drag(cp.sv,svPoint); drag(cp.hue,huePoint);
-  cp.hex.addEventListener('input',function(){ var v=cp.hex.value.replace(/[^0-9a-fA-F]/g,'').slice(0,6); if(v.length===6){ var rgb=h2r(v),hsv=r2hsv(rgb[0],rgb[1],rgb[2]); cpH=hsv.h;cpS=hsv.s;cpV=hsv.v; cpRender(); } });
+  cp.hex.addEventListener('input',function(){ var v=cp.hex.value.replace(/[^0-9a-fA-F]/g,'').slice(0,6); if(v.length===6){ cpSet(v); cpApply('#'+v.toLowerCase()); } });
   document.querySelector('[data-cp-close]').addEventListener('click',closePicker);
   cp.bd.addEventListener('mousedown',function(e){ if(e.target===cp.bd) closePicker(); });
 }
@@ -3033,37 +3248,45 @@ function drag(el,fn){
     el.addEventListener('pointermove',mv); el.addEventListener('pointerup',up);
   });
 }
-function openPicker(n,k,anchor){
-  cpN=n; cpK=k; var sc=EFFECTS[n-1], hex=(sc&&sc.colors[k])||'#2fae5e', rgb=h2r(hex), hsv=r2hsv(rgb[0],rgb[1],rgb[2]);
-  cpH=hsv.h; cpS=hsv.s; cpV=Math.max(hsv.v,0.001);
-  document.querySelector('[data-cp-n]').textContent=n; document.querySelector('[data-cp-k]').textContent=k+1;
-  cp.bd.style.display='block';
+function openPicker(key,k,anchor){
+  cpKey=key; cpK=k; cpSet(colorOwner(key).colors[k]);
+  var pal=key.indexOf('pal')===0;
+  document.querySelector('[data-cp-title]').textContent=t(pal?'PALETTE':'EFFECT')+' '+(+key.slice(pal?3:2)+1)+' · '+t('COLOR')+' '+(k+1);
+  cpPresets(); cp.bd.style.display='block';
   var r=anchor.getBoundingClientRect(), pw=cp.panel.offsetWidth, ph=cp.panel.offsetHeight;
   var left=r.left, top=r.bottom+8;
   if(left+pw>window.innerWidth-8) left=Math.max(8,window.innerWidth-pw-8);
   if(top+ph>window.innerHeight-8) top=Math.max(8,r.top-ph-8);
   cp.panel.style.left=left+'px'; cp.panel.style.top=top+'px';
-  cpRender();
+  cpDraw();
 }
-function closePicker(){ if(cp.bd) cp.bd.style.display='none'; }
-function svPoint(e){ var r=cp.sv.getBoundingClientRect(); cpS=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); cpV=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)); cpRender(); }
-function huePoint(e){ var r=cp.hue.getBoundingClientRect(); cpH=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*360; cpRender(); }
-function cpRender(){
+// The lists and swatches that show the colour are drawn again once it is chosen.
+function closePicker(){
+  if(!cp.bd||cp.bd.style.display==='none') return;
+  cp.bd.style.display='none';
+  renderEffectList(); renderPaletteList(); renderScenes(); popDraw();
+}
+function svPoint(e){ var r=cp.sv.getBoundingClientRect(); cpS=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); cpV=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)); cpApply(); }
+function huePoint(e){ var r=cp.hue.getBoundingClientRect(); cpH=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*360; cpApply(); }
+// The picker as it stands: hue, saturation and value to its dots and its hex.
+function cpDraw(){
   var hb=hsv2r(cpH,1,1);
   cp.sv.style.background='linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent),'+r2h(hb[0],hb[1],hb[2]);
   cp.svDot.style.left=(cpS*100)+'%'; cp.svDot.style.top=((1-cpV)*100)+'%'; cp.hueDot.style.left=(cpH/360*100)+'%';
   var rgb=hsv2r(cpH,cpS,cpV), hex=r2h(rgb[0],rgb[1],rgb[2]);
   cp.prev.style.background=hex; cp.svDot.style.background=hex; cp.hueDot.style.background=r2h(hb[0],hb[1],hb[2]);
   if(document.activeElement!==cp.hex) cp.hex.value=hex.replace('#','').toUpperCase();
-  applyScene(cpN,cpK,hex);
+  return hex;
 }
-function applyScene(n,k,hex){
-  var sc=EFFECTS[n-1]; if(!sc) return;
-  sc.colors[k]=hex; markDirty('fx'+(n-1));
-  var card=document.querySelector('[data-fx-card="'+n+'"]'); if(!card) return;
-  var chipEl=card.querySelector('[data-fx-color][data-k="'+k+'"]');
-  if(chipEl){ chipEl.querySelector('[data-role="sw"]').style.background=hex; chipEl.querySelector('[data-role="hex"]').textContent=hex; }
-  var big=card.querySelector('[data-role="bigsw"]'); if(big) big.style.background=swatchBg(sc.colors);
+// A colour picked: `hex` as given, or what the dots make.
+function cpApply(hex){
+  var drawn=cpDraw(), o=colorOwner(cpKey); if(!o) return;
+  o.colors[cpK]=hex=hex||drawn; markDirty(cpKey);
+  document.querySelectorAll('[data-cols="'+cpKey+'"]').forEach(function(box){
+    var c=box.querySelector('[data-col="'+cpK+'"]'); if(!c) return;
+    c.querySelector('[data-role="sw"]').style.background=hex; c.querySelector('[data-role="hex"]').textContent=hex;
+    var card=box.closest('.edit-card'), big=card&&card.querySelector('[data-role="bigsw"]'); if(big) big.style.background=swatchBg(o.colors);
+  });
 }
 
 /* ─────────── confirm modal ─────────── */
@@ -3075,6 +3298,8 @@ function initModal(){
   document.querySelector('[data-modal-ackbox]').addEventListener('change',function(e){ setConfirmEnabled(e.target.checked); });
   md.bd.addEventListener('mousedown',function(e){ if(e.target===md.bd && !modalCfg.sticky) closeModal(); });
 }
+var DEL_TEXTS={delscene:['Delete scene','Scenes after it move up one slot.'],delfx:['Delete effect','Effects after it move up one slot; the scenes follow theirs.'],
+  delpal:['Delete palette','Palettes after it move up one slot; the scenes follow theirs.']};
 function openModal(kind,opt){
   var reset=kind==='reset';
   var n=dirty.size||1;
@@ -3085,10 +3310,10 @@ function openModal(kind,opt){
             :t('1 change is not saved.')+' '+t('Save it or cancel it before you leave this screen.'),
     confirm:t('Save'),confirmIcon:'check',confBg:'var(--accent)',confText:'var(--on-accent)',ack:null,
     cancel:t('Cancel changes'),sticky:true,onConfirm:opt.onConfirm,onCancel:opt.onCancel
-  }:(kind==='delscene'||kind==='delfx')?{
+  }:DEL_TEXTS[kind]?{
     kind:kind,icon:'trash-2',accent:'var(--danger)',bg:'rgba(217,83,79,.14)',bd:'rgba(217,83,79,.4)',
-    title:t(kind==='delfx'?'Delete effect':'Delete scene')+' « '+(opt.name||'—')+' »',
-    desc:t(kind==='delfx'?'Effects after it move up one slot; the scenes follow theirs.':'Scenes after it move up one slot.'),
+    title:t(DEL_TEXTS[kind][0])+' « '+(opt.name||'—')+' »',
+    desc:t(DEL_TEXTS[kind][1]),
     confirm:t('Delete'),confirmIcon:'trash-2',confBg:'var(--danger-2)',confText:'#fff',ack:null,onConfirm:opt.onConfirm
   }:reset?{
     kind:kind,icon:'triangle-alert',accent:'var(--danger)',bg:'rgba(217,83,79,.14)',bd:'rgba(217,83,79,.4)',
@@ -3142,6 +3367,9 @@ function doAction(a){
   else if(a==='fx-add'){ effectAdd(); }
   else if(a==='fx-dup'){ effectDuplicate(); }
   else if(a==='fx-del'){ effectDelete(); }
+  else if(a==='pal-add'){ paletteAdd(); }
+  else if(a==='pal-dup'){ paletteDuplicate(); }
+  else if(a==='pal-del'){ paletteDelete(); }
   else if(a==='fx-export'){ effectExport(); }
   else if(a==='fx-export-all'){ effectExportAll(); }
   else if(a==='fx-import'){ el('fx-file').click(); }
@@ -3219,25 +3447,27 @@ function onClick(e){
   var pfd=e.target.closest('[data-pf-del]'); if(pfd){ var dp=PROFILES[curProfile]; if(dp.slots.length>1){ dp.slots.splice(+pfd.getAttribute('data-pf-del'),1); pfTouch(); } return; }
   var pfu=e.target.closest('[data-pf-up]'); if(pfu){ var ui2=+pfu.getAttribute('data-pf-up'), us=PROFILES[curProfile].slots; if(ui2>0){ us.splice(ui2-1,0,us.splice(ui2,1)[0]); pfTouch(); } return; }
   var pfn=e.target.closest('[data-pf-down]'); if(pfn){ var di2=+pfn.getAttribute('data-pf-down'), ds=PROFILES[curProfile].slots; if(di2<ds.length-1){ ds.splice(di2+1,0,ds.splice(di2,1)[0]); pfTouch(); } return; }
-  if(e.target.closest('[data-fx-grip]')) return;
-  var sdel=e.target.closest('[data-fx-delcol]'); if(sdel){ var nd=+sdel.getAttribute('data-fx-delcol'), sd=EFFECTS[nd-1]; if(sd.colors.length>1){ sd.colors.splice(+sdel.getAttribute('data-k'),1); markDirty('fx'+(nd-1)); renderEffect(nd); } return; }
-  var scol=e.target.closest('[data-fx-color]'); if(scol){ openPicker(+scol.getAttribute('data-fx-color'), +scol.getAttribute('data-k'), scol); return; }
-  var sadd=e.target.closest('[data-fx-addcol]'); if(sadd){ var na=+sadd.getAttribute('data-fx-addcol'), sa=EFFECTS[na-1]; if(sa.colors.length<MAX_COLORS){ sa.colors.push(sa.colors[sa.colors.length-1]); markDirty('fx'+(na-1)); renderEffect(na); } return; }
-  // Scene parts: an output switched on in a part leaves the part it was in.
-  var pto=e.target.closest('[data-pt-out]'); if(pto){ var ps=SCENES[curScene], pk=+pto.getAttribute('data-pt-out'), bit=1<<+pto.getAttribute('data-o');
-    if(ps.parts[pk].mask&bit) ps.parts[pk].mask&=~bit; else { ps.parts.forEach(function(p){ p.mask&=~bit; }); ps.parts[pk].mask|=bit; }
-    markDirty('scene'+curScene); renderScene(curScene+1); return; }
+  if(colorsClick(e)) return;
+  if(e.target.hasAttribute&&e.target.hasAttribute('data-pop-bd')||e.target.closest('[data-pop-close]')){ closePop(); return; }
+  var pto=e.target.closest('[data-pt-out]'); if(pto){ partTakeOutput(SCENES[curScene],+pto.getAttribute('data-pt-out'),1<<+pto.getAttribute('data-o')); markDirty('scene'+curScene); renderScene(curScene+1); return; }
+  var ptg=e.target.closest('[data-pt-grp]'); if(ptg){ partTakeGroup(SCENES[curScene],+ptg.getAttribute('data-pt-grp'),+ptg.getAttribute('data-g')); markDirty('scene'+curScene); renderScene(curScene+1); return; }
   var ptd=e.target.closest('[data-pt-del]'); if(ptd){ SCENES[curScene].parts.splice(+ptd.getAttribute('data-pt-del'),1); markDirty('scene'+curScene); renderScene(curScene+1); return; }
-  if(e.target.closest('[data-pt-add]')){ var pa=SCENES[curScene], free=255&~sceneMask(pa);
-    if(pa.parts.length<MAX_PARTS && free){ pa.parts.push({mask:free,effect:0,mode:'each'}); markDirty('scene'+curScene); renderScene(curScene+1); } return; }
+  if(e.target.closest('[data-pt-add]')){ var pa=SCENES[curScene], at=freePlace(pa);
+    if(pa.parts.length<MAX_PARTS && at){ pa.parts.push({mask:at.mask,group:at.group,effect:0,pal:-1,mode:'each',rev:false}); markDirty('scene'+curScene); renderScene(curScene+1); } return; }
+  var ptc=e.target.closest('[data-pt-colors]'); if(ptc){ openPartColors(+ptc.getAttribute('data-pt-colors'),ptc); return; }
+  var ppp=e.target.closest('[data-pp-pick]'); if(ppp){ partSetPalette(+ppp.getAttribute('data-pp-pick')); return; }
+  if(e.target.closest('[data-pp-new]')){ partNewColors(); return; }
+  if(e.target.closest('[data-pp-edit]')){ ptPop.edit=SCENES[curScene].parts[ptPop.k].pal; popDraw(); return; }
+  if(e.target.closest('[data-pp-back]')){ ptPop.edit=-1; popDraw(); return; }
+  var prow=e.target.closest('[data-pal-row]'); if(prow){ if(!e.target.closest('[data-prow-grip]')){ curPal=+prow.getAttribute('data-pal-row'); renderPalettes(); } return; }
 
   var dh=e.target.closest('[data-dhcp]'); if(dh){ netDhcp=(+dh.getAttribute('data-dhcp'))===1; setDhcpUI(); markDirty('network'); return; }
-  var spo=e.target.closest('[data-sc-playon]'); if(spo){ var on=+spo.getAttribute('data-sc-playon')-1, om=sceneMask(SCENES[on]), og=SCENES[on].group;
-    if(og<0 && !om){ toast(t('Select at least one output'),true); return; }
-    var where=og>=0?{group:og}:{outputs:om}, wtxt=og>=0?((GROUPS[og]&&GROUPS[og].name)||''):outsText(om);
-    // Unsaved parts go first: the box plays the scene as it is saved.
-    var pre=dirty.has('scene'+on)?api('POST','/api/scene/'+on,sceneBody(SCENES[on])).then(function(){ dirty.delete('scene'+on); updateSaveBar(); }):Promise.resolve();
-    pre.then(function(){ return api('POST','/api/scene/'+on+'/play',where); }).then(function(){ toast(t('Playing scene ')+(on+1)+' · '+wtxt); pollStatus(); }).catch(function(err){ toast(t('Error: ')+err.message,true); }); return; }
+  // ▶ plays the scene on what its parts are aimed at, taking those places from
+  // the scenes that had them. What is not saved goes first: the box plays the
+  // scene, its effects and its palettes as they are saved.
+  var spo=e.target.closest('[data-sc-playon]'); if(spo){ var on=+spo.getAttribute('data-sc-playon')-1, places=SCENES[on].parts.filter(function(p){ return p.mask||p.group>=0; }).map(partPlace);
+    if(!places.length){ toast(t('Select at least one output'),true); return; }
+    flushLists().then(function(){ return api('POST','/api/scene/'+on+'/play',{}); }).then(function(){ toast(t('Playing scene ')+(on+1)+' · '+places.join(' + ')); pollStatus(); }).catch(function(err){ toast(t('Error: ')+err.message,true); }); return; }
   var sst=e.target.closest('[data-sc-stop]'); if(sst){ var sn2=+sst.getAttribute('data-sc-stop')-1;
     api('POST','/api/scene/'+sn2+'/stop',{}).then(function(){ toast(t('Stopped scene ')+(sn2+1)); pollStatus(); }).catch(function(err){ toast(t('Error: ')+err.message,true); }); return; }
   var spl=e.target.closest('[data-sc-play]'); if(spl){ var n3=+spl.getAttribute('data-sc-play')-1, stop=!!playsText(n3);
@@ -3284,10 +3514,11 @@ function onInput(e){
   if(t.hasAttribute&&t.hasAttribute('data-val')){ if(e.type==='change') slTyped(t); return; }
   if(t.hasAttribute&&t.hasAttribute('data-sc-name')){ var n=+t.getAttribute('data-sc-name'); SCENES[n-1].name=t.value; markDirty('scene'+(n-1)); renderSceneList(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-fx')){ SCENES[curScene].parts[+t.getAttribute('data-pt-fx')].effect=parseInt(t.value,10)||0; markDirty('scene'+curScene); renderScene(curScene+1); return; }
-  if(t.hasAttribute&&t.hasAttribute('data-sc-group')){ var gs=+t.getAttribute('data-sc-group'); SCENES[gs-1].group=parseInt(t.value,10); markDirty('scene'+(gs-1)); renderScene(gs); return; }
+  if(t.hasAttribute&&t.hasAttribute('data-pal-name')){ var pi=+t.getAttribute('data-pal-name'); PALETTES[pi].name=t.value; markDirty('pal'+pi); renderPaletteList(); if(e.type==='change') renderScenes(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-rev')){ SCENES[curScene].parts[+t.getAttribute('data-pt-rev')].rev=t.checked; markDirty('scene'+curScene); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-mode')){ SCENES[curScene].parts[+t.getAttribute('data-pt-mode')].mode=t.value; markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-pvsize')){ FXP.px=parseInt(t.value,10)||60; return; }
+  if(t.hasAttribute&&t.hasAttribute('data-fx-pvpal')){ FXP.pal=parseInt(t.value,10); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-name')){ var en=+t.getAttribute('data-fx-name'); EFFECTS[en-1].name=t.value; markDirty('fx'+(en-1)); renderEffectList(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-wave')){ var wn=+t.getAttribute('data-fx-wave'); EFFECTS[wn-1].ph.wave=t.value; markDirty('fx'+(wn-1)); renderEffect(wn); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-phrev')){ var rn=+t.getAttribute('data-fx-phrev'); EFFECTS[rn-1].ph.reverse=t.checked; markDirty('fx'+(rn-1)); return; }
@@ -3333,16 +3564,18 @@ function init(){
   go(curScreen);
   initPicker(); initModal();
   initSparks(); raf=requestAnimationFrame(loop);
-  var app=document.getElementById('pf-app');
-  app.addEventListener('click',onClick);
-  app.addEventListener('pointerdown',scDragStart);
-  app.addEventListener('pointerdown',srDragStart);
-  app.addEventListener('pointerdown',lyDragStart);
-  app.addEventListener('pointerdown',gmDragStart);
-  app.addEventListener('input',onInput);
-  app.addEventListener('change',onInput);
-  app.addEventListener('focusin',slFocus);
-  app.addEventListener('keydown',slKey);
+  // The page, and the panel opened over it.
+  [document.getElementById('pf-app'),document.querySelector('[data-pop-bd]')].forEach(function(app){
+    app.addEventListener('click',onClick);
+    app.addEventListener('pointerdown',scDragStart);
+    app.addEventListener('pointerdown',srDragStart);
+    app.addEventListener('pointerdown',lyDragStart);
+    app.addEventListener('pointerdown',gmDragStart);
+    app.addEventListener('input',onInput);
+    app.addEventListener('change',onInput);
+    app.addEventListener('focusin',slFocus);
+    app.addEventListener('keydown',slKey);
+  });
   el('ota-file').addEventListener('change',otaUpload);
   el('restore-file').addEventListener('change',restoreUpload);
   el('fx-file').addEventListener('change',effectImport);
@@ -3354,7 +3587,7 @@ function init(){
   var ll=el('d-loglevel'); if(ll) ll.addEventListener('change',function(){
     api('POST','/api/loglevel',{level:ll.value}).then(function(){ toast(t('Log level: ')+ll.value); fetchLogs(); }).catch(function(e){ toast(t('Error: ')+e.message,true); });
   });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ closePicker(); if(!modalCfg.sticky) closeModal(); } });
+  document.addEventListener('keydown',function(e){ if(e.key!=='Escape') return; if(cp.bd.style.display==='block') closePicker(); else closePop(); if(!modalCfg.sticky) closeModal(); });
   applyI18n();
   reloadConfig().then(function(){ pollStatus(); loadPeers(); }).catch(function(e){ toast(t('Cannot connect: ')+e.message,true); });
   setInterval(function(){ if(!wsLive()) pollStatus(); },1000);

@@ -24,6 +24,7 @@ constexpr const char* kKeyGlobal = "global";
 GlobalConfig g_global{};
 ChannelConfig g_channels[kNumChannels]{};
 EffectBank g_fx{};
+PaletteBank g_palettes{};
 SceneBank g_bank{};
 ControlConfig g_control{};
 FseqPlaylist g_playlist{};
@@ -35,9 +36,9 @@ bool g_nvs_ok = false;
 // creation failed) locking is a no-op — boot is single-threaded until then.
 SemaphoreHandle_t g_mux = nullptr;
 
-// Seqlock over the effect and scene banks' RAM images, for copy_effect() /
-// copy_scene() / copy_scene_part(): odd while an edit of either is in flight. Writers already hold
-// the config lock; 32-bit for the P4.
+// Seqlock over the effect, palette and scene banks' RAM images, for the
+// copy_*() readers: odd while an edit of one is in flight. Writers already
+// hold the config lock; 32-bit for the P4.
 std::atomic<uint32_t> g_bank_seq{ 0 };
 struct BankEdit {
     BankEdit() { g_bank_seq.fetch_add(1, std::memory_order_acq_rel); }
@@ -48,6 +49,7 @@ struct BankEdit {
 
 constexpr const char* kKeyScenesV3 = "scenes";  // layouts v1..v3, read once to migrate
 constexpr const char* kKeyEffects  = "effects";
+constexpr const char* kKeyPalettes = "palettes";
 constexpr const char* kKeyScenes   = "scenes4";
 constexpr const char* kKeyRollback = "rollback";
 constexpr const char* kKeyControl  = "control";
@@ -133,6 +135,44 @@ void fill_default_scenes() {
     g_bank.count = static_cast<uint8_t>(kCount);
 }
 
+// Two rows of eight, the width of a pad controller: the colour wheel, then
+// whites and mixes.
+void fill_default_palettes() {
+    struct Def {
+        const char* name;
+        uint8_t n;
+        uint8_t rgb[kSceneColorsMax][3];
+    };
+    static const Def kDefs[] = {
+        { "Red", 1, { { 255, 0, 0 } } },
+        { "Orange", 1, { { 255, 80, 0 } } },
+        { "Yellow", 1, { { 255, 190, 0 } } },
+        { "Green", 1, { { 0, 255, 0 } } },
+        { "Cyan", 1, { { 0, 220, 255 } } },
+        { "Blue", 1, { { 0, 30, 255 } } },
+        { "Violet", 1, { { 130, 0, 255 } } },
+        { "Pink", 1, { { 255, 0, 120 } } },
+        { "Warm white", 1, { { 255, 180, 110 } } },
+        { "White", 1, { { 255, 255, 255 } } },
+        { "Fire", 4, { { 180, 16, 0 }, { 255, 80, 0 }, { 255, 170, 20 }, { 255, 240, 150 } } },
+        { "Ice", 3, { { 0, 60, 255 }, { 0, 200, 255 }, { 255, 255, 255 } } },
+        { "Ocean", 3, { { 0, 20, 160 }, { 0, 110, 255 }, { 0, 255, 190 } } },
+        { "Sunset", 3, { { 255, 60, 0 }, { 255, 0, 90 }, { 110, 0, 255 } } },
+        { "Forest", 3, { { 0, 90, 10 }, { 40, 255, 0 }, { 190, 255, 0 } } },
+        { "Party", 4, { { 255, 0, 0 }, { 0, 255, 0 }, { 0, 0, 255 }, { 255, 190, 0 } } },
+    };
+    constexpr size_t kCount = sizeof(kDefs) / sizeof(kDefs[0]);
+    BankEdit edit;
+    std::memset(&g_palettes, 0, sizeof(g_palettes));
+    for (size_t i = 0; i < kCount; ++i) {
+        Palette& p = g_palettes.palettes[i];
+        std::strncpy(p.name, kDefs[i].name, kEffectNameMax - 1);
+        p.num_colors = kDefs[i].n;
+        std::memcpy(p.colors, kDefs[i].rgb, sizeof(p.colors));
+    }
+    g_palettes.count = static_cast<uint8_t>(kCount);
+}
+
 // Loads a blob from NVS into dst (size bytes). Handles forward migration: if
 // the stored blob is smaller than size (struct grew), the tail is zero-filled
 // so new fields get their safe zero default. Returns false only on hard error
@@ -146,7 +186,7 @@ void fill_default_scenes() {
 // before, and the next save records the version.
 uint8_t layout_version(const char* key) {
     if (std::strcmp(key, kKeyScenesV3) == 0) return 3;  // v1 8×25 B, v2 8×34 B, v3 count+N×34 B
-    return 1;  // global, ch*, effects, scenes4, control, playlist, groups, rollback
+    return 1;
 }
 
 void version_key(const char* key, char out[16]) {
@@ -193,34 +233,43 @@ void save_effects(nvs_handle_t h) {
     nvs_save_blob(h, kKeyEffects, &g_fx, effect_bank_bytes(g_fx.count));
 }
 
+void save_palettes(nvs_handle_t h) {
+    nvs_save_blob(h, kKeyPalettes, &g_palettes, palette_bank_bytes(g_palettes.count));
+}
+
 void save_scenes(nvs_handle_t h) {
     nvs_save_blob(h, kKeyScenes, &g_bank, scene_bank_bytes(g_bank.count));
 }
 
-// Persists the scene list (and the global config when a structural edit moved
-// its scene references). RAM is already updated; false = not persisted.
-bool persist_scenes(bool with_global) {
+// Persists what an edit touched: a bank, and what refers to it when the edit
+// moved those references (the scenes' parts, the global config's scenes). RAM
+// is already updated; false = not persisted.
+constexpr unsigned kSaveEffects = 1, kSavePalettes = 2, kSaveScenes = 4, kSaveGlobal = 8;
+bool persist(unsigned what) {
     if (!g_nvs_ok) return false;
     nvs_handle_t h;
     if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    save_scenes(h);
-    if (with_global) nvs_save_blob(h, kKeyGlobal, &g_global, sizeof(g_global));
+    if (what & kSaveEffects) save_effects(h);
+    if (what & kSavePalettes) save_palettes(h);
+    if (what & kSaveScenes) save_scenes(h);
+    if (what & kSaveGlobal) nvs_save_blob(h, kKeyGlobal, &g_global, sizeof(g_global));
     nvs_commit(h);
     nvs_close(h);
     return true;
 }
 
-// Persists the effect bank (and the scene list when a structural edit moved
-// the parts' effect references).
-bool persist_effects(bool with_scenes) {
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    save_effects(h);
-    if (with_scenes) save_scenes(h);
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+// The list edits the banks share, in RAM: `count` records in use at `a`.
+template <typename T> void list_remove(T* a, uint8_t& count, size_t i) {
+    std::memmove(&a[i], &a[i + 1], (count - i - 1) * sizeof(T));
+    a[--count] = T{};
+}
+template <typename T> void list_move(T* a, size_t from, size_t to) {
+    const T moved = a[from];
+    if (from < to)
+        std::memmove(&a[from], &a[from + 1], (to - from) * sizeof(T));
+    else
+        std::memmove(&a[to + 1], &a[to], (from - to) * sizeof(T));
+    a[to] = moved;
 }
 
 // A stored bank image: the 4-byte header, then exactly `count` records.
@@ -232,36 +281,45 @@ bool load_bank(nvs_handle_t h, const char* key, Bank& bank, size_t max_count, si
     return size >= 4 && bank.count <= max_count && size == 4 + bank.count * record;
 }
 
-void sanitize_banks() {
-    std::memset(g_fx.reserved, 0, sizeof(g_fx.reserved));
-    for (size_t i = 0; i < kMaxEffects; ++i) {
-        if (i < g_fx.count)
-            sanitize_effect(g_fx.effects[i]);
+template <typename T> void sanitize_list(T* a, size_t count, size_t cap, void (*fix)(T&)) {
+    for (size_t i = 0; i < cap; ++i) {
+        if (i < count)
+            fix(a[i]);
         else
-            g_fx.effects[i] = Effect{};
-    }
-    std::memset(g_bank.reserved, 0, sizeof(g_bank.reserved));
-    for (size_t i = 0; i < kMaxScenes; ++i) {
-        if (i < g_bank.count)
-            sanitize_scene(g_bank.scenes[i]);
-        else
-            g_bank.scenes[i] = Scene{};
+            a[i] = T{};
     }
 }
 
-// Follows the parts' effect references through an edit of the bank. Returns
-// true when a scene changed (the scene list then needs persisting too).
-bool remap_part_effects(SceneEdit op, size_t a, size_t b) {
+void sanitize_banks() {
+    std::memset(g_fx.reserved, 0, sizeof(g_fx.reserved));
+    sanitize_list(g_fx.effects, g_fx.count, kMaxEffects, sanitize_effect);
+    std::memset(g_palettes.reserved, 0, sizeof(g_palettes.reserved));
+    sanitize_list(g_palettes.palettes, g_palettes.count, kMaxPalettes, sanitize_palette);
+    std::memset(g_bank.reserved, 0, sizeof(g_bank.reserved));
+    sanitize_list(g_bank.scenes, g_bank.count, kMaxScenes, sanitize_scene);
+}
+
+// Follows the parts' references into the effect or the palette bank (`ref`,
+// stored as index + `base`) through an edit of it. Returns true when a scene
+// changed (the scene list then needs persisting too).
+bool remap_parts(uint8_t ScenePart::* ref, int base, SceneEdit op, size_t a, size_t b) {
     bool changed = false;
     for (size_t i = 0; i < g_bank.count; ++i)
         for (size_t k = 0; k < g_bank.scenes[i].num_parts; ++k) {
-            ScenePart& p = g_bank.scenes[i].parts[k];
-            const int to = remap_scene_index(p.effect, op, a, b);
-            if (to < 0 || to == p.effect) continue;
-            p.effect = static_cast<uint8_t>(to);
-            changed  = true;
+            uint8_t& v     = g_bank.scenes[i].parts[k].*ref;
+            const int from = v - base;
+            const int to   = remap_scene_index(from, op, a, b);
+            if (to < 0 || to == from) continue;
+            v       = static_cast<uint8_t>(to + base);
+            changed = true;
         }
     return changed;
+}
+bool part_uses(uint8_t ScenePart::* ref, size_t v) {
+    for (size_t s = 0; s < g_bank.count; ++s)
+        for (size_t k = 0; k < g_bank.scenes[s].num_parts; ++k)
+            if (g_bank.scenes[s].parts[k].*ref == v) return true;
+    return false;
 }
 
 // Follows boot/failsafe references through a list edit. Returns true when
@@ -321,6 +379,7 @@ void fill_ram_defaults() {
     for (size_t i = 0; i < kNumChannels; ++i)
         g_channels[i] = make_default_channel(i);
     fill_default_scenes();
+    fill_default_palettes();
 }
 
 }  // namespace
@@ -425,6 +484,12 @@ void init() {
         std::free(w);
         save_effects(h);
         save_scenes(h);
+    }
+    // Palettes: absent before they existed — the factory set, which no scene
+    // uses yet.
+    if (!load_bank(h, kKeyPalettes, g_palettes, kMaxPalettes, sizeof(Palette))) {
+        fill_default_palettes();
+        save_palettes(h);
     }
     sanitize_banks();
 
@@ -711,7 +776,7 @@ bool set_effect(size_t i, const Effect& effect) {
         g_fx.effects[i] = effect;
         sanitize_effect(g_fx.effects[i]);
     }
-    return persist_effects(false);
+    return persist(kSaveEffects);
 }
 
 int add_effect(const Effect& effect) {
@@ -725,16 +790,13 @@ int add_effect(const Effect& effect) {
         sanitize_effect(e);
         idx = g_fx.count++;
     }
-    persist_effects(false);
+    persist(kSaveEffects);
     return idx;
 }
 
 bool effect_in_use(size_t i) {
     ScopedLock lock;
-    for (size_t s = 0; s < g_bank.count; ++s)
-        for (size_t k = 0; k < g_bank.scenes[s].num_parts; ++k)
-            if (g_bank.scenes[s].parts[k].effect == i) return true;
-    return false;
+    return part_uses(&ScenePart::effect, i);
 }
 
 bool delete_effect(size_t i) {
@@ -743,12 +805,10 @@ bool delete_effect(size_t i) {
     bool scenes_changed;
     {
         BankEdit edit;
-        std::memmove(&g_fx.effects[i], &g_fx.effects[i + 1], (g_fx.count - i - 1) * sizeof(Effect));
-        --g_fx.count;
-        g_fx.effects[g_fx.count] = Effect{};
-        scenes_changed           = remap_part_effects(SceneEdit::Delete, i, 0);
+        list_remove(g_fx.effects, g_fx.count, i);
+        scenes_changed = remap_parts(&ScenePart::effect, 0, SceneEdit::Delete, i, 0);
     }
-    persist_effects(scenes_changed);
+    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0));
     return true;
 }
 
@@ -759,16 +819,10 @@ bool move_effect(size_t from, size_t to) {
     bool scenes_changed;
     {
         BankEdit edit;
-        const Effect moved = g_fx.effects[from];
-        if (from < to)
-            std::memmove(&g_fx.effects[from], &g_fx.effects[from + 1],
-                         (to - from) * sizeof(Effect));
-        else
-            std::memmove(&g_fx.effects[to + 1], &g_fx.effects[to], (from - to) * sizeof(Effect));
-        g_fx.effects[to] = moved;
-        scenes_changed   = remap_part_effects(SceneEdit::Move, from, to);
+        list_move(g_fx.effects, from, to);
+        scenes_changed = remap_parts(&ScenePart::effect, 0, SceneEdit::Move, from, to);
     }
-    persist_effects(scenes_changed);
+    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0));
     return true;
 }
 
@@ -778,13 +832,100 @@ bool replace_effects(const Effect* effects, size_t count) {
     {
         BankEdit edit;
         std::memset(&g_fx, 0, sizeof(g_fx));
-        for (size_t i = 0; i < count; ++i) {
-            g_fx.effects[i] = effects[i];
-            sanitize_effect(g_fx.effects[i]);
-        }
+        std::memcpy(g_fx.effects, effects, count * sizeof(Effect));
         g_fx.count = static_cast<uint8_t>(count);
+        sanitize_list(g_fx.effects, count, kMaxEffects, sanitize_effect);
     }
-    return persist_effects(false);
+    return persist(kSaveEffects);
+}
+
+size_t num_palettes() {
+    return g_palettes.count;
+}
+
+const Palette& get_palette(size_t i) {
+    static const Palette kBlank{};
+    return i < g_palettes.count ? g_palettes.palettes[i] : kBlank;
+}
+
+bool copy_palette(size_t i, Palette& out) {
+    bool ok = false;
+    read_banks([&] {
+        ok  = i < g_palettes.count;
+        out = ok ? g_palettes.palettes[i] : Palette{};
+    });
+    return ok;
+}
+
+bool set_palette(size_t i, const Palette& palette) {
+    ScopedLock lock;
+    if (i >= g_palettes.count) return false;
+    {
+        BankEdit edit;
+        g_palettes.palettes[i] = palette;
+        sanitize_palette(g_palettes.palettes[i]);
+    }
+    return persist(kSavePalettes);
+}
+
+int add_palette(const Palette& palette) {
+    ScopedLock lock;
+    if (g_palettes.count >= kMaxPalettes) return -1;
+    int idx;
+    {
+        BankEdit edit;
+        Palette& p = g_palettes.palettes[g_palettes.count];
+        p          = palette;
+        sanitize_palette(p);
+        idx = g_palettes.count++;
+    }
+    persist(kSavePalettes);
+    return idx;
+}
+
+bool palette_in_use(size_t i) {
+    ScopedLock lock;
+    return part_uses(&ScenePart::palette, i + 1);
+}
+
+bool delete_palette(size_t i) {
+    ScopedLock lock;
+    if (i >= g_palettes.count || palette_in_use(i)) return false;
+    bool scenes_changed;
+    {
+        BankEdit edit;
+        list_remove(g_palettes.palettes, g_palettes.count, i);
+        scenes_changed = remap_parts(&ScenePart::palette, 1, SceneEdit::Delete, i, 0);
+    }
+    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0));
+    return true;
+}
+
+bool move_palette(size_t from, size_t to) {
+    ScopedLock lock;
+    if (from >= g_palettes.count || to >= g_palettes.count) return false;
+    if (from == to) return true;
+    bool scenes_changed;
+    {
+        BankEdit edit;
+        list_move(g_palettes.palettes, from, to);
+        scenes_changed = remap_parts(&ScenePart::palette, 1, SceneEdit::Move, from, to);
+    }
+    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0));
+    return true;
+}
+
+bool replace_palettes(const Palette* palettes, size_t count) {
+    ScopedLock lock;
+    if (count > kMaxPalettes) count = kMaxPalettes;
+    {
+        BankEdit edit;
+        std::memset(&g_palettes, 0, sizeof(g_palettes));
+        std::memcpy(g_palettes.palettes, palettes, count * sizeof(Palette));
+        g_palettes.count = static_cast<uint8_t>(count);
+        sanitize_list(g_palettes.palettes, count, kMaxPalettes, sanitize_palette);
+    }
+    return persist(kSavePalettes);
 }
 
 size_t num_scenes() {
@@ -805,24 +946,45 @@ bool copy_scene(size_t i, Scene& out) {
     return ok;
 }
 
-bool copy_scene_part(size_t i, size_t output, Effect& effect, uint8_t& fixture_mode) {
+namespace {
+
+// Within read_banks(): the look of part `p`, with another effect or palette of
+// the banks in place of its own when there is one at `bank` / `palette`.
+void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t& mode) {
+    const size_t fx  = bank >= 0 && bank < g_fx.count ? static_cast<size_t>(bank) : p.effect;
+    const int own    = part_palette(p);
+    const int colour = palette >= 0 && palette < g_palettes.count ? palette : own;
+    effect           = fx < g_fx.count ? g_fx.effects[fx] : Effect{};
+    if (colour >= 0 && colour < g_palettes.count)
+        apply_palette(effect, g_palettes.palettes[colour]);
+    mode = p.fixture_mode;
+}
+
+}  // namespace
+
+bool copy_scene_part(size_t i, size_t output, Effect& effect, uint8_t& fixture_mode, int bank,
+                     int palette) {
     bool ok = false;
     read_banks([&] {
         const ScenePart* p = i < g_bank.count ? scene_part_for(g_bank.scenes[i], output) : nullptr;
         ok                 = p != nullptr;
-        effect             = ok && p->effect < g_fx.count ? g_fx.effects[p->effect] : Effect{};
-        fixture_mode       = ok ? p->fixture_mode : kFixtureModeEach;
+        effect             = Effect{};
+        fixture_mode       = kFixtureModeEach;
+        if (ok) part_look(*p, bank, palette, effect, fixture_mode);
     });
     return ok;
 }
 
-bool copy_scene_look(size_t i, Effect& effect, uint8_t& fixture_mode) {
+bool copy_scene_look(size_t i, int group, Effect& effect, uint8_t& fixture_mode, int bank,
+                     int palette) {
     bool ok = false;
     read_banks([&] {
-        ok                 = i < g_bank.count && g_bank.scenes[i].num_parts > 0;
-        const ScenePart* p = ok ? &g_bank.scenes[i].parts[0] : nullptr;
-        effect             = ok && p->effect < g_fx.count ? g_fx.effects[p->effect] : Effect{};
-        fixture_mode       = ok ? p->fixture_mode : kFixtureModeEach;
+        const ScenePart* p = i < g_bank.count ? scene_part_for_group(g_bank.scenes[i], group)
+                                              : nullptr;
+        ok                 = p != nullptr;
+        effect             = Effect{};
+        fixture_mode       = kFixtureModeEach;
+        if (ok) part_look(*p, bank, palette, effect, fixture_mode);
     });
     return ok;
 }
@@ -835,7 +997,7 @@ bool set_scene(size_t i, const Scene& scene) {
         g_bank.scenes[i] = scene;
         sanitize_scene(g_bank.scenes[i]);
     }
-    return persist_scenes(false);
+    return persist(kSaveScenes);
 }
 
 int add_scene(const Scene& scene) {
@@ -849,7 +1011,7 @@ int add_scene(const Scene& scene) {
         sanitize_scene(sc);
         idx = g_bank.count++;
     }
-    persist_scenes(false);
+    persist(kSaveScenes);
     return idx;
 }
 
@@ -858,12 +1020,10 @@ bool delete_scene(size_t i) {
     if (i >= g_bank.count) return false;
     {
         BankEdit edit;
-        std::memmove(&g_bank.scenes[i], &g_bank.scenes[i + 1],
-                     (g_bank.count - i - 1) * sizeof(Scene));
-        --g_bank.count;
-        g_bank.scenes[g_bank.count] = Scene{};
+        list_remove(g_bank.scenes, g_bank.count, i);
     }
-    persist_scenes(remap_global_scene_refs(SceneEdit::Delete, i, 0));
+    const bool refs = remap_global_scene_refs(SceneEdit::Delete, i, 0);
+    persist(kSaveScenes | (refs ? kSaveGlobal : 0));
     return true;
 }
 
@@ -873,15 +1033,10 @@ bool move_scene(size_t from, size_t to) {
     if (from == to) return true;
     {
         BankEdit edit;
-        const Scene moved = g_bank.scenes[from];
-        if (from < to)
-            std::memmove(&g_bank.scenes[from], &g_bank.scenes[from + 1],
-                         (to - from) * sizeof(Scene));
-        else
-            std::memmove(&g_bank.scenes[to + 1], &g_bank.scenes[to], (from - to) * sizeof(Scene));
-        g_bank.scenes[to] = moved;
+        list_move(g_bank.scenes, from, to);
     }
-    persist_scenes(remap_global_scene_refs(SceneEdit::Move, from, to));
+    const bool refs = remap_global_scene_refs(SceneEdit::Move, from, to);
+    persist(kSaveScenes | (refs ? kSaveGlobal : 0));
     return true;
 }
 
@@ -891,13 +1046,11 @@ bool replace_scenes(const Scene* scenes, size_t count) {
     {
         BankEdit edit;
         std::memset(&g_bank, 0, sizeof(g_bank));
-        for (size_t i = 0; i < count; ++i) {
-            g_bank.scenes[i] = scenes[i];
-            sanitize_scene(g_bank.scenes[i]);
-        }
+        std::memcpy(g_bank.scenes, scenes, count * sizeof(Scene));
         g_bank.count = static_cast<uint8_t>(count);
+        sanitize_list(g_bank.scenes, count, kMaxScenes, sanitize_scene);
     }
-    return persist_scenes(false);
+    return persist(kSaveScenes);
 }
 
 void reset_to_defaults() {
@@ -913,6 +1066,7 @@ void reset_to_defaults() {
         nvs_save_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
     }
     save_effects(h);
+    save_palettes(h);
     save_scenes(h);
     // The pre-bank scene list goes too: a factory reset leaves no user scenes
     // behind for a rolled-back firmware to find.

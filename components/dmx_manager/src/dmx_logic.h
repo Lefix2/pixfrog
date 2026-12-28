@@ -2139,6 +2139,7 @@ inline int effect_from_dmx(uint8_t v) {
 // What a desk asks of the effect a scene plays; -1 = its own.
 struct EffectOverride {
     int16_t bank      = -1;  // another effect of the bank altogether
+    int16_t palette   = -1;  // another palette of the bank
     int16_t speed     = -1;
     int16_t param     = -1;
     int16_t generator = -1;
@@ -2181,8 +2182,8 @@ inline uint8_t tempo_scaled(uint8_t rate, uint8_t tempo, bool solid) {
     return static_cast<uint8_t>(v < 1 ? 1 : v > 255 ? 255 : v);
 }
 
-// Everything but `bank` and the fixture mode: swapping the effect itself is
-// the caller's, which holds the bank (see dmx_manager's render_source).
+// Everything but `bank`, `palette` and the fixture mode: another effect or
+// palette comes out of the banks, with the scene's part (config::copy_scene_part).
 inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
     auto take = [](uint8_t& field, int16_t v) {
         if (v >= 0) field = static_cast<uint8_t>(v);
@@ -2302,6 +2303,9 @@ inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneCol
     case config::CtlFn::Bank:
         if (dmx_band(v)) o.bank = static_cast<int16_t>(dmx_band(v) - 1);
         break;
+    case config::CtlFn::Palette:
+        if (dmx_band(v)) o.palette = static_cast<int16_t>(dmx_band(v) - 1);
+        break;
     case config::CtlFn::PhWave: o.ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v)); break;
     case config::CtlFn::PhRate:
         if (v) o.ph_rate = v;
@@ -2392,6 +2396,9 @@ inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx,
                 break;
             case config::CtlFn::Bank:
                 if (dmx_band(v)) out.ovr[o].bank = static_cast<int16_t>(dmx_band(v) - 1);
+                break;
+            case config::CtlFn::Palette:
+                if (dmx_band(v)) out.ovr[o].palette = static_cast<int16_t>(dmx_band(v) - 1);
                 break;
             case config::CtlFn::PhWave:
                 out.ovr[o].ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v));

@@ -588,38 +588,40 @@ static void test_effect_from_scene_v3_and_sanitize() {
 }
 
 // Scene parts: disjoint masks (the first part keeps a contested output),
-// empty parts dropped, stray mode bits cleared, the slots past the count
-// cleared; a scene left without an output keeps its first part as its look.
+// empty parts dropped, a palette past the bank cleared, and the slots past the
+// count; a scene left without a target keeps its first part as its look.
 static void test_scene_parts_sanitize() {
     Scene s{};
     std::memset(s.name, 'y', sizeof(s.name));
     s.num_parts = 200;  // past the capacity
-    s.parts[0]  = { 0x0F, 3, kFixtureModeChain, 9 };
+    s.parts[0]  = { 0x0F, 3, kFixtureModeChain, kMaxPalettes + 1 };
     s.parts[1]  = { 0x00, 4, 0, 0 };  // empty: dropped
-    // Overlaps part 0 on outputs 2-3; stray bits above the mode and direction.
-    s.parts[2]    = { 0x3C, 5, 0xF8 | kSceneReverseBit | kFixtureModeStrip, 0 };
-    s.parts[3]    = { 0x03, 6, 0, 0 };  // wholly inside part 0: dropped
-    s.parts[7]    = { 0x80, 30, kFixtureModeMirror, 0 };
-    s.reserved[1] = 5;
-    s.group       = 99;  // past the groups
+    // Overlaps part 0 on outputs 2-3; a group past the last one: on its outputs.
+    s.parts[2]     = { 0x3C, 5, 0xF8 | kSceneReverseBit | kFixtureModeStrip, 31 };
+    s.parts[3]     = { 0x03, 6, 0, 0 };  // wholly inside part 0: dropped
+    s.parts[7]     = { 0x80, 30, kFixtureModeMirror, 0 };
+    s.reserved[1]  = 5;
+    s.legacy_group = 99;  // past the groups
     sanitize_scene(s);
-    EXPECT_EQ(scene_group(s), -1);
+    EXPECT_EQ(s.legacy_group, 0);
     EXPECT_EQ(s.name[kSceneNameMax - 1], '\0');
     EXPECT_EQ(s.num_parts, 3);
     EXPECT_EQ(s.parts[0].mask, 0x0F);
     EXPECT_EQ(s.parts[0].fixture_mode, kFixtureModeChain);
-    EXPECT_EQ(s.parts[0].reserved, 0);
+    EXPECT_EQ(part_palette(s.parts[0]), -1);
     EXPECT_EQ(s.parts[1].mask, 0x30);
     EXPECT_EQ(s.parts[1].effect, 5);
     EXPECT_EQ(scene_mode_of(s.parts[1].fixture_mode), kFixtureModeStrip);
     EXPECT_TRUE(scene_reverse_of(s.parts[1].fixture_mode));
-    EXPECT_EQ(s.parts[1].fixture_mode & 0xF8, 0);
+    EXPECT_EQ(part_group(s.parts[1]), -1);
+    EXPECT_EQ(part_palette(s.parts[1]), 30);
     EXPECT_EQ(s.parts[2].mask, 0x80);
     EXPECT_EQ(s.parts[2].effect, 30);
     EXPECT_EQ(s.parts[3].mask + s.parts[7].mask, 0);
     EXPECT_EQ(s.reserved[1], 0);
 
     EXPECT_EQ(scene_mask(s), 0xBF);
+    EXPECT_EQ(scene_groups(s), 0);
     EXPECT_TRUE(scene_part_for(s, 0) == &s.parts[0]);
     EXPECT_TRUE(scene_part_for(s, 5) == &s.parts[1]);
     EXPECT_TRUE(scene_part_for(s, 7) == &s.parts[2]);
@@ -631,13 +633,13 @@ static void test_scene_parts_sanitize() {
     EXPECT_EQ(one.parts[0].mask, 0xF0);
     EXPECT_EQ(one.parts[0].effect, 2);
     EXPECT_EQ(one.parts[0].fixture_mode, kFixtureModeStrip);
-    // No output: the part stays, as the look the scene plays on a group.
-    const Scene look = make_scene("on a group", 0, 4, kFixtureModeChain | kSceneReverseBit, 2);
+    // No output and no group: the part stays, as the look the scene plays when
+    // it is called on a group...
+    const Scene look = make_scene("a look", 0, 4, kFixtureModeChain | kSceneReverseBit);
     EXPECT_EQ(look.num_parts, 1);
     EXPECT_EQ(look.parts[0].mask, 0);
     EXPECT_EQ(look.parts[0].effect, 4);
     EXPECT_TRUE(scene_reverse_of(look.parts[0].fixture_mode));
-    EXPECT_EQ(scene_group(look), 2);
     EXPECT_EQ(scene_mask(look), 0);
     Scene two     = look;  // ... but not next to a part that has outputs
     two.parts[1]  = { 0x01, 7, 0, 0 };
@@ -646,6 +648,106 @@ static void test_scene_parts_sanitize() {
     EXPECT_EQ(two.num_parts, 1);
     EXPECT_EQ(two.parts[0].effect, 7);
     EXPECT_EQ(scene_mask(Scene{}), 0);
+}
+
+// Parts on fixture groups: one per group, without outputs, next to the parts
+// on outputs. Called on a group no part is aimed at, a scene plays its first.
+static void test_scene_parts_on_groups() {
+    Scene s     = make_scene("Mixed", 0xFF, 4, kFixtureModeChain | kSceneReverseBit, 2);
+    s.num_parts = 4;
+    s.parts[1]  = { 0x0F, 5, kFixtureModeEach, 0 };
+    s.parts[2]  = { 0x80, 6, pack_scene_mode(kFixtureModeStrip, false, 0), 3 };
+    s.parts[3]  = { 0x00, 7, pack_scene_mode(kFixtureModeEach, false, 2), 0 };  // taken: dropped
+    sanitize_scene(s);
+    EXPECT_EQ(s.num_parts, 3);
+    EXPECT_EQ(part_group(s.parts[0]), 2);
+    EXPECT_EQ(s.parts[0].mask, 0);  // the group is its target, not outputs
+    EXPECT_TRUE(scene_reverse_of(s.parts[0].fixture_mode));
+    EXPECT_EQ(part_group(s.parts[2]), 0);
+    EXPECT_EQ(scene_mask(s), 0x0F);
+    EXPECT_EQ(scene_groups(s), 0x5);
+    EXPECT_TRUE(scene_part_for(s, 7) == nullptr);
+    EXPECT_TRUE(scene_part_for_group(s, 0) == &s.parts[2]);
+    EXPECT_TRUE(scene_part_for_group(s, 2) == &s.parts[0]);
+    EXPECT_TRUE(scene_part_for_group(s, 9) == &s.parts[0]);
+    EXPECT_TRUE(scene_part_for_group(Scene{}, 0) == nullptr);
+
+    // An older record's scene-wide group: it played its first part there and
+    // nothing else. It still does.
+    Scene old        = make_scene("Old", 0x0F, 3, kFixtureModeMirror | kSceneReverseBit);
+    old.parts[1]     = { 0xF0, 8, 0, 0 };
+    old.num_parts    = 2;
+    old.legacy_group = 6;
+    sanitize_scene(old);
+    EXPECT_EQ(old.num_parts, 1);
+    EXPECT_EQ(part_group(old.parts[0]), 5);
+    EXPECT_EQ(old.parts[0].effect, 3);
+    EXPECT_EQ(scene_mode_of(old.parts[0].fixture_mode), kFixtureModeMirror);
+    EXPECT_TRUE(scene_reverse_of(old.parts[0].fixture_mode));
+    EXPECT_EQ(old.legacy_group, 0);
+}
+
+// Editing one part: the others give up what it asks for, and go when nothing
+// is left of them.
+static void test_scene_set_part() {
+    Scene s     = make_scene("Edit", 0x0F, 0);
+    s.num_parts = 3;
+    s.parts[1]  = { 0x30, 1, 0, 0 };
+    s.parts[2]  = { 0, 2, pack_scene_mode(0, false, 4), 0 };
+    ScenePart p = s.parts[1];
+    p.mask      = 0x33;  // two more, off part 0
+    EXPECT_EQ(scene_set_part(s, 1, p), 1);
+    EXPECT_EQ(s.parts[0].mask, 0x0C);
+    EXPECT_EQ(s.parts[1].mask, 0x33);
+    p.mask = 0xFF;  // all of them: part 0 goes, the group's stays
+    EXPECT_EQ(scene_set_part(s, 1, p), 0);
+    EXPECT_EQ(s.num_parts, 2);
+    EXPECT_EQ(s.parts[0].effect, 1);
+    EXPECT_EQ(part_group(s.parts[1]), 4);
+    EXPECT_EQ(scene_set_part(s, 2, { 0, 9, pack_scene_mode(0, false, 4), 0 }), 1);  // a new one
+    EXPECT_EQ(s.num_parts, 2);  // it took the group over
+    EXPECT_EQ(s.parts[1].effect, 9);
+    EXPECT_EQ(s.parts[2].mask + s.parts[2].fixture_mode, 0);
+
+    Scene full{};
+    for (uint8_t o = 0; o < kMaxSceneParts; ++o)
+        full.parts[o] = { static_cast<uint8_t>(1u << o), o, 0, 0 };
+    full.num_parts = kMaxSceneParts;
+    EXPECT_EQ(scene_set_part(full, kMaxSceneParts, { 0, 0, pack_scene_mode(0, false, 0), 0 }), -1);
+    EXPECT_EQ(full.num_parts, kMaxSceneParts);  // untouched
+    EXPECT_EQ(full.parts[7].mask, 0x80);
+    EXPECT_EQ(scene_set_part(full, kMaxSceneParts, { 0x80, 3, 0, 0 }), 7);  // room made
+    EXPECT_EQ(full.parts[7].effect, 3);
+}
+
+// An effect takes a number of colours; a palette gives them.
+static void test_palettes() {
+    Palette bad{};
+    std::memset(&bad, 0xFF, sizeof(bad));
+    sanitize_palette(bad);
+    EXPECT_EQ(bad.name[kEffectNameMax - 1], '\0');
+    EXPECT_EQ(bad.num_colors, kSceneColorsMax);
+    EXPECT_EQ(bad.reserved[0] + bad.reserved[2], 0);
+    EXPECT_EQ(palette_num_colors(Palette{}), 1);
+
+    Effect e{};
+    e.num_colors = 3;
+    e.speed      = 77;
+    std::memset(e.colors, 9, sizeof(e.colors));
+    Effect two = e, one = e, many = e;
+    apply_palette(two, Palette{ "", 2, { { 1, 2, 3 }, { 4, 5, 6 } }, {} });
+    EXPECT_EQ(two.num_colors, 2);  // fewer than it takes: it runs on those
+    EXPECT_EQ(two.colors[0][2], 3);
+    EXPECT_EQ(two.colors[1][0], 4);
+    EXPECT_EQ(two.colors[2][0], 1);  // past them: the palette again
+    EXPECT_EQ(two.speed, 77);
+    apply_palette(one, Palette{ "", 1, { { 7, 0, 0 } }, {} });
+    EXPECT_EQ(one.num_colors, 1);
+    EXPECT_EQ(one.colors[3][0], 7);
+    apply_palette(many, Palette{ "", 4, { { 1 }, { 2 }, { 3 }, { 4 } }, {} });
+    EXPECT_EQ(many.num_colors, 3);  // it takes three: the fourth is left aside
+    EXPECT_EQ(many.colors[2][0], 3);
+    EXPECT_EQ(palette_bank_bytes(kMaxPalettes), sizeof(PaletteBank));
 }
 
 // A v3 list becomes one effect and one single-part scene per entry, same index.
@@ -692,13 +794,13 @@ static void test_scenes_v3_migration() {
     EXPECT_EQ(scenes.scenes[1].parts[0].mask, 0x0F);
     EXPECT_EQ(scenes.scenes[1].parts[0].effect, 1);
     EXPECT_EQ(scenes.scenes[1].parts[0].fixture_mode, kFixtureModeMirror);
-    EXPECT_EQ(scene_group(scenes.scenes[1]), -1);
+    EXPECT_EQ(part_group(scenes.scenes[1].parts[0]), -1);
     EXPECT_EQ(scenes.scenes[2].num_parts, 1);  // the v3 byte: mode, direction, group
     EXPECT_EQ(scenes.scenes[2].parts[0].mask, 0);
     EXPECT_EQ(scenes.scenes[2].parts[0].effect, 2);
     EXPECT_EQ(scene_mode_of(scenes.scenes[2].parts[0].fixture_mode), kFixtureModeChain);
     EXPECT_TRUE(scene_reverse_of(scenes.scenes[2].parts[0].fixture_mode));
-    EXPECT_EQ(scene_group(scenes.scenes[2]), 5);
+    EXPECT_EQ(part_group(scenes.scenes[2].parts[0]), 5);
     EXPECT_EQ(effects.effects[2].generator, kSceneFxFire);
     EXPECT_EQ(effects.effects[3].name[0], 0);  // past the count: blank
     EXPECT_EQ(scenes.scenes[3].num_parts, 0);
@@ -843,6 +945,9 @@ int main() {
     test_scene_bank_load_all_layouts();
     test_effect_from_scene_v3_and_sanitize();
     test_scene_parts_sanitize();
+    test_scene_parts_on_groups();
+    test_scene_set_part();
+    test_palettes();
     test_scenes_v3_migration();
     test_fixture_profile_bits();
     test_profile_presets_and_sanitize();

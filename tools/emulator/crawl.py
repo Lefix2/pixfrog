@@ -38,7 +38,7 @@ GOLDEN = {
     "channel1_fixture2": [0, 1, 0, 3, 1],
     "scenes_menu": [0, 0, 4],
     "scene_edit": [0, 2, 0, 1],
-    "scene_part": [0, 2, 0, 1, 2],
+    "scene_part": [0, 2, 0, 1, 1],
     "dmx_menu": [0, 3],
     "patch_list": [0, 3, 0],
     "output_patch1": [0, 3, 0, 0],
@@ -137,6 +137,11 @@ def count_rows(emu):
     return last + 1
 
 
+# Rows whose value stays as it is: the rows after them depend on it (a scene
+# part moved onto a group has no outputs to toggle).
+KEEP = {("ScenePartMenu", 0)}
+
+
 def crawl(emu, seen):
     menus = [("MainMenu", [0])]  # (name, path) queue
     explored = set()
@@ -161,7 +166,7 @@ def crawl(emu, seen):
             if scr.startswith("Edit"):
                 # One step up in the end — and a switch that is on stays on,
                 # or the rows it opens would never be walked.
-                for c in ("right", "left", "right"):
+                for c in ("right", "left") if (name, i) in KEEP else ("right", "left", "right"):
                     emu.cmd(c)
                 if scr == "EditValue":
                     emu.cmd("click")  # commit: exercises commit_edit

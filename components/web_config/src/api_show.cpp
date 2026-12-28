@@ -164,7 +164,22 @@ static cJSON* ofl_generic(const char* comment) {
     return c;
 }
 
-// Bands of 8 over the effect bank: `none` names band 0.
+// Bands of 8 over a list of `n`, from the second one up: `item(i)` is entry
+// i's capability, the values past the list do nothing.
+template <typename F> static void ofl_bands(cJSON* caps, size_t n, F item) {
+    for (size_t i = 0; i < n; ++i)
+        ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), item(i));
+    if (8 * (n + 1) <= 255)
+        ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+}
+
+static cJSON* ofl_effect(const char* name) {
+    cJSON* c = ofl_cap("Effect");
+    cJSON_AddStringToObject(c, "effectName", name);
+    return c;
+}
+
+// The effect bank: `none` names band 0.
 static void ofl_bank(cJSON* caps, const char* none, const char* colour = nullptr) {
     if (colour) {
         ofl_range(caps, 0, 0, ofl_generic(none));
@@ -172,14 +187,20 @@ static void ofl_bank(cJSON* caps, const char* none, const char* colour = nullptr
     } else {
         ofl_range(caps, 0, 7, ofl_generic(none));
     }
-    const size_t n = config::num_effects();
-    for (size_t i = 0; i < n; ++i) {
-        cJSON* c = ofl_cap("Effect");
-        cJSON_AddStringToObject(c, "effectName", config::get_effect(i).name);
-        ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), c);
-    }
-    if (8 * (n + 1) <= 255)
-        ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+    ofl_bands(caps, config::num_effects(),
+              [](size_t i) { return ofl_effect(config::get_effect(i).name); });
+}
+
+// The palette pool, with the colours a desk shows on its picker.
+static void ofl_palettes(cJSON* caps) {
+    ofl_range(caps, 0, 7, ofl_generic("The scene's own colours"));
+    ofl_bands(caps, config::num_palettes(), [](size_t i) {
+        const auto& p = config::get_palette(i);
+        cJSON* c      = ofl_cap("ColorPreset");
+        cJSON_AddStringToObject(c, "comment", p.name);
+        add_colors_json(c, p.colors, config::palette_num_colors(p));
+        return c;
+    });
 }
 
 // The Speed channel: a tempo over the look as a whole (the generator's motion
@@ -205,12 +226,7 @@ static void ofl_phaser_wave(cJSON* caps) {
     static_assert(sizeof(kNames) / sizeof(kNames[0]) == config::kPhaserWaveCount,
                   "one name per waveform");
     ofl_range(caps, 0, 7, ofl_generic("The effect's own phaser"));
-    for (int w = 0; w < config::kPhaserWaveCount; ++w) {
-        cJSON* c = ofl_cap("Effect");
-        cJSON_AddStringToObject(c, "effectName", kNames[w]);
-        ofl_range(caps, 8 * (w + 1), 8 * (w + 1) + 7, c);
-    }
-    ofl_range(caps, 8 * (config::kPhaserWaveCount + 1), 255, ofl_cap("NoFunction"));
+    ofl_bands(caps, config::kPhaserWaveCount, [](size_t w) { return ofl_effect(kNames[w]); });
 }
 
 // "0 = the effect's own, 1 = off, 2-255 = N" (Block / Groups / Wings).
@@ -250,14 +266,8 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
     }
     case config::CtlFn::Scene: {
         ofl_range(caps, 0, 7, ofl_cap("NoFunction"));
-        const size_t n = config::num_scenes();
-        for (size_t i = 0; i < n; ++i) {
-            cJSON* c = ofl_cap("Effect");
-            cJSON_AddStringToObject(c, "effectName", config::get_scene(i).name);
-            ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), c);
-        }
-        if (8 * (n + 1) <= 255)
-            ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+        ofl_bands(caps, config::num_scenes(),
+                  [](size_t i) { return ofl_effect(config::get_scene(i).name); });
         break;
     }
     case config::CtlFn::Speed: ofl_tempo(caps); break;
@@ -286,16 +296,14 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
         for (int v = 1; v <= 255; ++v) {
             const int e = dmx::effect_for_dmx_value(static_cast<uint8_t>(v));
             if (v == 255 || dmx::effect_for_dmx_value(static_cast<uint8_t>(v + 1)) != e) {
-                cJSON* c = ofl_cap("Effect");
-                cJSON_AddStringToObject(c, "effectName",
-                                        config::scene_fx_label(static_cast<uint8_t>(e)));
-                ofl_range(caps, lo, v, c);
+                ofl_range(caps, lo, v, ofl_effect(config::scene_fx_label(static_cast<uint8_t>(e))));
                 lo = v + 1;
             }
         }
         break;
     }
     case config::CtlFn::Bank: ofl_bank(caps, "The scene's own effect"); break;
+    case config::CtlFn::Palette: ofl_palettes(caps); break;
     case config::CtlFn::PhWave: ofl_phaser_wave(caps); break;
     case config::CtlFn::PhRate: {
         cJSON* c = ofl_cap("EffectSpeed");
@@ -386,6 +394,7 @@ static const char* ofl_base_name(const config::ControlSlot& sl, char* buf, size_
     case config::CtlFn::Direction: return "Direction";
     case config::CtlFn::FixMode: return "Fixture mode";
     case config::CtlFn::Bank: return "Effect";
+    case config::CtlFn::Palette: return "Palette";
     case config::CtlFn::PhWave: return "Phaser wave";
     case config::CtlFn::PhRate: return "Phaser rate";
     case config::CtlFn::PhSpread: return "Phaser spread";
@@ -886,10 +895,21 @@ static esp_err_t send_index(httpd_req_t* req, int idx) {
     return send_json(req, root);
 }
 
-// An effect or a scene body (a name and 4 colours + the phaser, or a name
-// and up to 8 parts). Static, off the httpd stack — the server runs one
+// An effect, palette or scene body (a name and 4 colours + the phaser, or a
+// name and up to 8 parts). Static, off the httpd stack — the server runs one
 // handler at a time.
-static char g_scene_body[640];
+static char g_scene_body[1024];
+
+// The posted JSON, in the shared buffer; nullptr once the error is answered.
+static cJSON* read_scene_body(httpd_req_t* req) {
+    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1)) {
+        send_err(req, 400, "body too large or empty");
+        return nullptr;
+    }
+    cJSON* j = cJSON_Parse(g_scene_body);
+    if (!j) send_err(req, 400, "invalid JSON");
+    return j;
+}
 
 // ── Effect bank ──────────────────────────────────────────────────────────────
 // POST /api/effect/{n}          partial update (apply_effect_json)
@@ -909,10 +929,8 @@ constexpr uint16_t kPreviewMaxPixels = 144;
 constexpr uint16_t kPreviewMaxFrames = 60;
 
 static esp_err_t handle_effect_preview(httpd_req_t* req) {
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-        return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(g_scene_body);
-    if (!j) return send_err(req, 400, "invalid JSON");
+    cJSON* j = read_scene_body(req);
+    if (!j) return ESP_OK;
     config::Effect e{};
     e.num_colors = 1;
     std::memset(e.colors[0], 255, 3);
@@ -946,59 +964,105 @@ static esp_err_t handle_effect_preview(httpd_req_t* req) {
     return rc;
 }
 
-esp_err_t handle_post_effect(httpd_req_t* req) {
-    const char* tail = req->uri + strlen("/api/effect/");
-    if (std::strncmp(tail, "preview", 7) == 0) return handle_effect_preview(req);
+// What the effects and the palettes — the banks scenes draw from — have in
+// common: the same calls, on their own list.
+template <typename T> struct BankApi {
+    size_t (*count)();
+    const T& (*get)(size_t);
+    bool (*set)(size_t, const T&);
+    int (*add)(const T&);
+    bool (*erase)(size_t);
+    bool (*move)(size_t, size_t);
+    void (*apply)(const cJSON*, T&);
+    const char *missing, *in_use, *full;
+};
+static constexpr BankApi<config::Effect> kEffectApi{
+    config::num_effects,        config::get_effect,  config::set_effect, config::add_effect,
+    config::delete_effect,      config::move_effect, apply_effect_json,  "no such effect",
+    "effect in use by a scene", "effect bank full"
+};
+static constexpr BankApi<config::Palette> kPaletteApi{
+    config::num_palettes,        config::get_palette,  config::set_palette, config::add_palette,
+    config::delete_palette,      config::move_palette, apply_palette_json,  "no such palette",
+    "palette in use by a scene", "palette bank full"
+};
+
+template <typename T>
+static esp_err_t bank_post(httpd_req_t* req, const char* tail, const BankApi<T>& bank) {
     if (!require_auth(req)) return ESP_OK;
+    const int n = atoi(tail);
+    if (n < 0 || static_cast<size_t>(n) >= bank.count()) return send_err(req, 404, bank.missing);
+    const auto i = static_cast<size_t>(n);
+    if (strstr(tail, "/delete"))
+        return bank.erase(i) ? send_ok(req) : send_err(req, 409, bank.in_use);
 
-    const int idx = atoi(tail);
-    if (idx < 0 || static_cast<size_t>(idx) >= config::num_effects())
-        return send_err(req, 404, "no such effect");
-
-    if (strstr(tail, "/delete")) {
-        if (!config::delete_effect(static_cast<size_t>(idx)))
-            return send_err(req, 409, "effect in use by a scene");
-        return send_ok(req);
-    }
-
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-        return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(g_scene_body);
-    if (!j) return send_err(req, 400, "invalid JSON");
-
+    cJSON* j = read_scene_body(req);
+    if (!j) return ESP_OK;
     config::ScopedLock lock;  // read-modify-write
-    auto e = config::get_effect(static_cast<size_t>(idx));
-    apply_effect_json(j, e);
+    T item = bank.get(i);
+    bank.apply(j, item);
     cJSON_Delete(j);
-    config::set_effect(static_cast<size_t>(idx), e);
+    bank.set(i, item);
     return send_ok(req);
 }
 
-esp_err_t handle_effects_add(httpd_req_t* req) {
+// Appends `item`, with the fields of the body — if there is one — over it.
+template <typename T> static esp_err_t bank_add(httpd_req_t* req, T item, const BankApi<T>& bank) {
     if (!require_auth(req)) return ESP_OK;
+    if (req->content_len > 0) {
+        cJSON* j = read_scene_body(req);
+        if (!j) return ESP_OK;
+        bank.apply(j, item);
+        cJSON_Delete(j);
+    }
+    const int idx = bank.add(item);
+    return idx < 0 ? send_err(req, 409, bank.full) : send_index(req, idx);
+}
+
+template <typename T> static esp_err_t bank_move(httpd_req_t* req, const BankApi<T>& bank) {
+    if (!require_auth(req)) return ESP_OK;
+    size_t from, to;
+    if (!read_move(req, bank.count(), from, to)) return ESP_OK;
+    bank.move(from, to);
+    return send_ok(req);
+}
+
+esp_err_t handle_post_effect(httpd_req_t* req) {
+    const char* tail = req->uri + strlen("/api/effect/");
+    if (std::strncmp(tail, "preview", 7) == 0) return handle_effect_preview(req);
+    return bank_post(req, tail, kEffectApi);
+}
+
+esp_err_t handle_effects_add(httpd_req_t* req) {
     config::Effect e{};
     std::strncpy(e.name, "New effect", sizeof(e.name) - 1);
     e.num_colors = 1;
     std::memset(e.colors[0], 255, 3);
-    if (req->content_len > 0) {
-        if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-            return send_err(req, 400, "body too large");
-        cJSON* j = cJSON_Parse(g_scene_body);
-        if (!j) return send_err(req, 400, "invalid JSON");
-        apply_effect_json(j, e);
-        cJSON_Delete(j);
-    }
-    const int idx = config::add_effect(e);
-    if (idx < 0) return send_err(req, 409, "effect bank full");
-    return send_index(req, idx);
+    return bank_add(req, e, kEffectApi);
 }
 
 esp_err_t handle_effects_move(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    size_t from, to;
-    if (!read_move(req, config::num_effects(), from, to)) return ESP_OK;
-    config::move_effect(from, to);
-    return send_ok(req);
+    return bank_move(req, kEffectApi);
+}
+
+// ── Palette bank ─────────────────────────────────────────────────────────────
+// POST /api/palette/{n}[/delete], /api/palettes/add, /api/palettes/move: as for
+// the effects, with {"name", "colors": ["#rrggbb", …]} (1 to 4 colours).
+
+esp_err_t handle_post_palette(httpd_req_t* req) {
+    return bank_post(req, req->uri + strlen("/api/palette/"), kPaletteApi);
+}
+
+esp_err_t handle_palettes_add(httpd_req_t* req) {
+    config::Palette p{};
+    std::strncpy(p.name, "New palette", sizeof(p.name) - 1);
+    p.num_colors = 1;
+    std::memset(p.colors[0], 255, 3);
+    return bank_add(req, p, kPaletteApi);
+}
+
+esp_err_t handle_palettes_move(httpd_req_t* req) {
+    return bank_move(req, kPaletteApi);
 }
 
 // ── Scenes ───────────────────────────────────────────────────────────────────
@@ -1054,10 +1118,8 @@ esp_err_t handle_post_scene(httpd_req_t* req) {
         return send_ok(req);
     }
 
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-        return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(g_scene_body);
-    if (!j) return send_err(req, 400, "invalid JSON");
+    cJSON* j = read_scene_body(req);
+    if (!j) return ESP_OK;
 
     config::ScopedLock lock;  // read-modify-write
     auto sc         = config::get_scene(static_cast<size_t>(idx));
@@ -1074,10 +1136,8 @@ esp_err_t handle_scenes_add(httpd_req_t* req) {
     // A new scene plays the first effect everywhere until its parts are set.
     config::Scene sc = config::make_scene("New scene", 0xFF, 0);
     if (req->content_len > 0) {
-        if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-            return send_err(req, 400, "body too large");
-        cJSON* j = cJSON_Parse(g_scene_body);
-        if (!j) return send_err(req, 400, "invalid JSON");
+        cJSON* j = read_scene_body(req);
+        if (!j) return ESP_OK;
         const char* why = nullptr;
         const bool ok   = apply_scene_json(j, sc, &why);
         cJSON_Delete(j);

@@ -396,9 +396,42 @@ TEST(profile_commands_edit_the_bank) {
     config::set_profiles(config::ProfileBank{});
 }
 
+TEST(palette_commands_manage_the_bank) {
+    const size_t n = config::num_palettes();
+    EXPECT_TRUE(run("palette"));
+    EXPECT_TRUE(has("palette0 name=Red color=ff0000 used=0"));
+    EXPECT_TRUE(run("palette add Mine"));
+    EXPECT_EQ(config::num_palettes(), n + 1);
+    char line[64];
+    std::snprintf(line, sizeof(line), "palette set %u 102030,00ff00", static_cast<unsigned>(n));
+    EXPECT_TRUE(run(line));
+    EXPECT_EQ(config::get_palette(n).num_colors, 2);
+    EXPECT_EQ(config::get_palette(n).colors[0][2], 0x30);
+    std::snprintf(line, sizeof(line), "palette move %u 0", static_cast<unsigned>(n));
+    EXPECT_TRUE(run(line));
+    EXPECT_TRUE(run("palette name 0 Yours"));
+    EXPECT_STREQ(config::get_palette(0).name, "Yours");
+    EXPECT_TRUE(run("scene part 1 ff 1 pal=0"));
+    EXPECT_FALSE(run("palette del 0"));  // a scene is in it
+    EXPECT_TRUE(run("scene part 1 ff 1"));
+    EXPECT_TRUE(run("palette del 0"));
+    EXPECT_EQ(config::num_palettes(), n);
+    for (const char* bad :
+         { "palette set 0", "palette set 99 ff0000", "palette set 0 red", "palette name 0",
+           "palette del", "palette del 99", "palette move 0", "palette move 0 99", "palette what" })
+        EXPECT_FALSE(run(bad));
+    std::vector<config::Palette> saved;
+    for (size_t i = 0; i < n; ++i)
+        saved.push_back(config::get_palette(i));
+    while (config::num_palettes() < config::kMaxPalettes)
+        EXPECT_TRUE(run("palette add"));
+    EXPECT_FALSE(run("palette add"));  // full
+    config::replace_palettes(saved.data(), saved.size());
+}
+
 TEST(scene_commands_manage_the_list) {
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("scene1 name=Chase mask=ff group=-1 parts=ff:1:each"));
+    EXPECT_TRUE(has("scene1 name=Chase mask=ff parts=ff:1:each"));
     EXPECT_TRUE(run("scene add Extra"));
     EXPECT_TRUE(has("index="));
     const size_t n = config::num_scenes();
@@ -416,18 +449,18 @@ TEST(scene_commands_manage_the_list) {
     EXPECT_EQ(config::get_scene(0).parts[0].effect, 3);
     EXPECT_EQ(config::get_scene(0).parts[0].fixture_mode, config::kFixtureModeEach);
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("scene0 name=Warm white mask=ff group=-1 parts=ff:3:each"));
-    // From the far end, and a default group.
-    EXPECT_TRUE(run("scene part 0 ff 3 mirror rev"));
+    EXPECT_TRUE(has("scene0 name=Warm white mask=ff parts=ff:3:each"));
+    // From the far end, in a palette, and next to it a part on a group.
+    EXPECT_TRUE(run("scene part 0 ff 3 mirror rev pal=12"));
     EXPECT_TRUE(config::scene_reverse_of(config::get_scene(0).parts[0].fixture_mode));
-    EXPECT_TRUE(run("scene group 0 4"));
-    EXPECT_EQ(config::scene_group(config::get_scene(0)), 4);
+    EXPECT_EQ(config::part_palette(config::get_scene(0).parts[0]), 12);
+    EXPECT_TRUE(run("scene part 0 g4 2 pal=0"));
+    EXPECT_TRUE(run("scene part 0 g15 2"));
+    EXPECT_TRUE(run("scene part 0 g4 1 chain"));  // the group's part, replaced
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("scene0 name=Warm white mask=ff group=4 parts=ff:3:mirror:rev"));
-    EXPECT_TRUE(run("scene group 0 none"));
-    EXPECT_EQ(config::scene_group(config::get_scene(0)), -1);
-    EXPECT_FALSE(run("scene group 0 16"));
-    EXPECT_FALSE(run("scene group 0"));
+    EXPECT_TRUE(has("scene0 name=Warm white mask=ff "
+                    "parts=ff:3:mirror:rev:pal=12,g15:2:each,g4:1:chain"));
+    EXPECT_TRUE(run("scene clear 0"));
     EXPECT_TRUE(run("scene part 0 ff 3 rev"));  // the mode left out: each
     EXPECT_EQ(config::get_scene(0).parts[0].fixture_mode, config::kSceneReverseBit);
     EXPECT_TRUE(run("scene part 0 ff 3"));
@@ -443,7 +476,9 @@ TEST(scene_commands_manage_the_list) {
     EXPECT_TRUE(run("scene part 0 ff 0"));
     for (const char* bad :
          { "scene part 0 ff", "scene part 0 00 1", "scene part 0 zz 1", "scene part 0 ff 99",
-           "scene part 99 ff 0", "scene part 0 ff 0 sideways", "scene clear", "scene clear 99" })
+           "scene part 99 ff 0", "scene part 0 ff 0 sideways", "scene part 0 g16 0",
+           "scene part 0 gx 0", "scene part 0 ff 0 pal=99", "scene part 0 ff 0 each rev pal=1 x",
+           "scene group 0 1", "scene clear", "scene clear 99" })
         EXPECT_FALSE(run(bad));
 
     EXPECT_TRUE(run("scene play 0"));

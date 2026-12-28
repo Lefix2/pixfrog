@@ -340,7 +340,8 @@ Up to 16 named groups (`config::GroupsConfig`, own NVS blob `groups`), each an
 ordered list of up to 64 fixtures taken on any outputs (`FixtureRef {output,
 fixture}`, the fixture by its index in the output's strip order). A group is
 where a scene plays, and its order is the strip the effect runs along —
-"Top" listed from the left edge to the right one, whatever the wiring.
+"Top" listed from the left edge to the right one, whatever the wiring. Each
+part of a scene is on outputs or on one group.
 
 - API: `"groups": [{"name", "members": [[output, fixture], ...]}]` in
   `/api/config` and the backup; `POST /api/groups {"groups": [...]}`
@@ -364,17 +365,21 @@ Scenes on groups (`dmx::group_play / group_stop`, the render task draws them):
   own source (live, FSEQ, an output scene). Starting a scene on outputs, or
   stopping them, takes their fixtures back. Fixtures crossfade from a snapshot
   of what they showed (`scene_fade_ms` / the desk's Fade).
-- On a group a scene plays its **first part**: that effect of the bank, with
-  the part's fixture mode and direction (`config::copy_scene_look`); the
-  part's outputs do not matter there, and a scene may keep a part without any
-  output for that purpose alone.
-- Up to 16 plays; strips up to 4096 pixels (PSRAM). A scene's default group is
-  `Scene::group`; a part's reverse bit shares `ScenePart::fixture_mode` with
-  the mode. A scene with a default group plays there when started whole (web
-  ▶, boot, menu). API: `POST /api/scene/n/play {"group": g}`, `"group"` on a
-  scene and `"reverse"` on its parts, `show.plays` = `[[scene, group], …]` in
-  the status; console `scene play <n> group <g>`, `scene group <n> <g|none>`,
-  `scene part … [rev]`.
+- Started whole (web ▶, boot, menu, `POST /api/scene/n/play {}`), a scene plays
+  each part where it is aimed: the parts on outputs first, then the parts on
+  groups in the order of the parts, over them. Two groups may share bars: the
+  later part has them.
+- Called on a group (`{"group": g}`, a desk's Scene slot on that group), it
+  plays the part aimed at that group, else its **first part**: the effect of
+  the bank, in the part's palette, fixture mode and direction
+  (`config::copy_scene_look`). Its outputs do not matter there, and a scene may
+  keep a part aimed nowhere for that purpose alone.
+- Up to 16 plays; strips up to 4096 pixels (PSRAM). A part's group and reverse
+  bit share `ScenePart::fixture_mode` with the mode. API: `"group"` (-1 = on
+  its outputs) and `"reverse"` on a part, `show.plays` = `[[scene, group], …]`
+  in the status; console `scene play <n> group <g>`, `scene part <n> g<g> …
+  [rev]`. A `"group"` on the scene itself, from an older client or backup, is
+  read as its first part's.
 
 ### 5.6 Fixture patch, pixel patch and auto-patch
 

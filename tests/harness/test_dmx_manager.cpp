@@ -1365,6 +1365,100 @@ TEST(a_group_plays_the_first_part_and_follows_its_desk_channels) {
     dmx::scene_stop_on(dmx::kAllOutputs, 0);
 }
 
+// A scene of several parts, on outputs and on groups, starts and stops as one;
+// where two groups share a fixture the later part shows. Aimed at some outputs
+// only, it leaves the groups alone.
+TEST(a_scene_plays_its_parts_on_outputs_and_groups) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    for (uint8_t i = 0; i < 3; ++i)
+        solid_scene(i, i == 0 ? 200 : 0, i == 1 ? 200 : 0, i == 2 ? 200 : 0);
+    config::Scene sc = config::make_scene("All", 0x02, 0);  // red on output 2
+    sc.num_parts     = 3;
+    sc.parts[1]      = { 0, 1, config::pack_scene_mode(0, false, 0), 0 };  // green on Top
+    sc.parts[2]      = { 0, 2, config::pack_scene_mode(0, false, 1), 0 };  // blue on Centre
+    config::set_scene(0, sc);
+    dmx::scene_start(0);
+    EXPECT_EQ(dmx::scene_outputs(0), 0x02);
+    dmx::PlayInfo plays[4];
+    EXPECT_EQ(dmx::active_plays(plays, 4), 2);
+    for (int i = 0; i < 40; ++i) {  // past the crossfade
+        shim::advance_us(50'000);
+        frame(0);
+    }
+    const uint8_t* px = frame(0);
+    EXPECT_EQ(px[4 * 3 + 1], 200);  // a bar of Top alone
+    EXPECT_EQ(px[2], 200);          // one of Centre, which Top holds too: the later part
+    dmx::scene_stop_scene(0);
+    EXPECT_EQ(dmx::active_plays(plays, 4), 0);
+    EXPECT_EQ(dmx::scene_outputs(0), 0);
+    dmx::scene_start_on(0, 0x0F, 0);
+    EXPECT_EQ(dmx::scene_outputs(0), 0x02);
+    EXPECT_EQ(dmx::active_plays(plays, 4), 0);
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
+// A scene's palette recolours its effect; the desk's Palette channel swaps it,
+// on outputs and on a group, over the scene fade and without restarting the
+// motion.
+TEST(the_desk_palette_recolours_a_scene_over_the_fade) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    solid_scene(0, 10, 10, 10);
+    config::Palette red{ "R", 1, { { 200, 0, 0 } }, {} }, blue{ "B", 1, { { 0, 0, 200 } }, {} };
+    config::set_palette(0, red);
+    config::set_palette(1, blue);
+    config::Scene sc    = config::make_scene("Coloured", 0x01, 0);
+    sc.parts[0].palette = 1;
+    config::set_scene(0, sc);
+    dmx::scene_start_on(0, 0x01, 0);
+    EXPECT_EQ(frame(0)[0], 200);
+
+    auto g          = config::get_global();
+    g.scene_fade_ms = 1000;
+    config::set_global(g);
+    auto c     = config::default_control();
+    c.enabled  = 1;
+    c.universe = kCtrlUni;
+    c.address  = 1;
+    c.count    = 2;
+    c.slots[0] = config::control_slot(config::CtlFn::Palette, 0x01);
+    c.slots[1] = config::control_slot(config::CtlFn::Palette, 1, 0, config::kCtlFlagGroup);
+    config::set_control(c);
+    dmx::mark_global_dirty();
+    dmx::handle_pending_remaps();
+    uint8_t u[2]    = { 0, 0 };
+    const auto play = [&](uint32_t ms) {  // the desk and the render task, running
+        for (uint32_t t = 0; t < ms; t += 20) {
+            shim::advance_ms(20);
+            ctrl_frame(u, sizeof(u));
+            frame(0);
+        }
+        return frame(0);
+    };
+    play(100);
+    u[0]              = 16;  // palette 2 on output 1
+    const uint8_t* px = play(540);
+    EXPECT_TRUE(px[0] > 70 && px[0] < 130 && px[2] > 70 && px[2] < 130);  // half way
+    px = play(600);
+    EXPECT_EQ(px[0], 0);
+    EXPECT_EQ(px[2], 200);
+    u[0] = 255;  // past the bank: the scene's own
+    u[1] = 16;
+    EXPECT_EQ(play(1200)[0], 200);
+    dmx::group_play(0, 1, 0);  // Centre, on its own channel: palette 2
+    px = play(1200);
+    EXPECT_EQ(px[2], 200);
+    EXPECT_EQ(px[4 * 3], 200);  // a bar outside Centre: its output's colours
+    g.scene_fade_ms = 0;
+    config::set_global(g);
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
 // The desk on a group: a Scene channel plays on "Top", a Master channel dims
 // only "Centre"'s bars; the selector at 0 stops the group.
 TEST(the_control_universe_drives_scenes_and_masters_on_groups) {

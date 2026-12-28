@@ -29,27 +29,54 @@ so a strip can still be found during a blackout.
 
 `outputs` is a bitmask: bit 0 = output 1, so `0f` = outputs 1–4.
 
-## Effects and scenes
+## Effects, palettes and scenes
 
-An **effect** is a look, kept in a bank of up to 31: a generator, one to four
-colours, a speed and a parameter. It has no target. A **scene** is a memory of
-up to eight **parts**, each sending one effect of the bank to a set of outputs
-("effect 5 on outputs 1–4, effect 1 on outputs 5–8") with a fixture mode
-(PROTOCOLS §5.5). An output belongs to one part at most; a scene leaves the
-outputs of no part alone. Editing an effect changes every scene that plays it.
+| | Says | Kept |
+|---|---|---|
+| **Effect** | how it moves: a generator, a speed, a parameter, a phaser — and **how many colours it takes** | a bank of up to 31 |
+| **Palette** | in which colours: one to four, with a name | a pool of up to 31 |
+| **Scene** | where: which effect, in which palette, on which outputs or fixture group | up to 30 |
 
-A scene can also play on a **fixture group** (PROTOCOLS §5.5b) — bars picked on
-any outputs, in the group's order — instead of whole outputs: there it plays
-its first part's effect along the group, in that part's fixture mode, from the
-far end if the part says so. Give the scene a default group ("Plays on") and
-▶, the boot scene and the menu start it there.
+An effect has no target. A **scene** is a memory of up to eight **parts**, each
+sending one effect of the bank to a set of outputs ("effect 5 on outputs 1–4,
+effect 1 on outputs 5–8") or to a **fixture group** (PROTOCOLS §5.5b: bars
+picked on any outputs, in the group's order), with a fixture mode (PROTOCOLS
+§5.5). An output or a group belongs to one part at most; a scene leaves the
+outputs and groups of no part alone. Parts on groups play over the parts on
+outputs, in the order of the parts, so a scene can wash the outputs and draw
+something else on the bars of a group. Editing an effect changes every scene
+that plays it.
+
+### Colours
+
+The colours an effect plays in come from the first of these that gives any:
+
+1. the **desk** — a Red / Green / Blue channel for that colour, over a Palette
+   channel for all of them (the control universe, or the live controls);
+2. the **palette of the scene's part**;
+3. the effect's **own colours**: what it plays when nobody says otherwise — in
+   its preview, on a part without a palette, on a fixture profile without
+   colour channels.
+
+The effect's colour count stays the effect's: a chase takes the first colour of
+a palette of four; an effect that takes four plays a palette of two in those
+two. A Rainbow makes its own colours and takes no palette.
+
+Palettes are **shared**: a part points at one, so a colour changed in the pool
+changes in every scene that uses it — retint a whole show from one place. "New
+colors" in a scene part makes a palette of its own instead, named after the
+scene. A palette a scene uses cannot be deleted.
+
+A box starts with sixteen: Red, Orange, Yellow, Green, Cyan, Blue, Violet,
+Pink, Warm white, White, then Fire, Ice, Ocean, Sunset, Forest and Party.
 
 ![The effect editor in the web UI: preview, generator, colours, dimmer phaser, Block / Groups / Wings](img/web-effects.png)
 
 The editor's **preview** strip is drawn by the box itself, with the renderer
 of the outputs, on 30, 60 or 144 LEDs: what it shows is what a strip of that
-length plays, unsaved changes included (`POST /api/effect/preview`). It needs
-no output and no scene, so a look can be built without touching the rig.
+length plays, unsaved changes included (`POST /api/effect/preview`), in the
+effect's own colours or in a palette of the pool. It needs no output and no
+scene, so a look can be built without touching the rig.
 
 The eleven generators, each over six seconds on a 144-pixel line (time going
 right, pixel 0 at the top), rendered by the firmware's own `fill_effect_run`
@@ -135,16 +162,18 @@ Groups / Wings — as the same space-time strips:
 ![Phaser waveforms, invert and Block / Groups / Wings as space-time strips](img/effects/layers-gallery.png) UART: `fx matricks <n> <block> <groups> <wings>`. REST:
 `"matricks": {"block", "groups", "wings"}` in the effect.
 
-| Edit | Effects | Scenes |
-|---|---|---|
-| Web UI | **Effects** screen | **Scenes** screen: the parts — their outputs, effect, fixture mode and direction — and the group the scene plays on |
-| UART | `fx`, `fx add [name]`, `fx set <n> <generator> <rrggbb[,…]> <speed> <param>`, `fx name`, `fx move`, `fx del` (refused while a scene plays it) | `scene`, `scene add [name]`, `scene part <n> <outputs-hex> <effect> [each\|strip\|chain\|mirror] [rev]`, `scene group <n> <group\|none>`, `scene clear <n>`, `scene name`, `scene move`, `scene del` |
-| REST | `POST /api/effect/<n>`, `/api/effects/add\|move` | `POST /api/scene/<n>`, `/api/scenes/add\|move` |
-| TFT / OLED | — (the bank is edited from the web or the console) | LOOKS → **Scenes**: name, the group it plays on, its parts — outputs (one toggle each; an output taken by a part leaves the other), effect of the bank, fixture mode, direction — `[Add part]`, `[New]`, `[Delete]`, and `[Play]` / `[Stop]` to see the result |
+| Edit | Effects | Palettes | Scenes |
+|---|---|---|---|
+| Web UI | **Effects** screen | **Palettes** screen, or from a scene part's **Colors** | **Scenes** screen: the parts — outputs or group, effect, colours, fixture mode and direction |
+| UART | `fx`, `fx add [name]`, `fx set <n> <generator> <rrggbb[,…]> <speed> <param>`, `fx name`, `fx move`, `fx del` (refused while a scene plays it) | `palette`, `palette add [name]`, `palette set <n> <rrggbb[,…]>`, `palette name`, `palette move`, `palette del` (refused while a scene uses it) | `scene`, `scene add [name]`, `scene part <n> <outputs-hex\|g<group>> <effect> [each\|strip\|chain\|mirror] [rev] [pal=<palette>]`, `scene clear <n>`, `scene name`, `scene move`, `scene del` |
+| REST | `POST /api/effect/<n>`, `/api/effects/add\|move` | `POST /api/palette/<n>`, `/api/palettes/add\|move` | `POST /api/scene/<n>`, `/api/scenes/add\|move` |
+| TFT / OLED | — (the bank is edited from the web or the console) | — | LOOKS → **Scenes**: name, its parts — outputs (one toggle each; an output taken by a part leaves the other) or a group, effect of the bank, palette, fixture mode, direction — `[Add part]`, `[New]`, `[Delete]`, and `[Play]` / `[Stop]` to see the result |
 
-Scenes stored by an older firmware are converted at the first boot: each
-becomes one effect and one single-part scene, at the same position and the
-same pace. A backup taken before the effect bank restores the same way.
+Scenes stored by an older firmware are converted at the first boot, and look
+the same: one from before the effect bank becomes one effect and one
+single-part scene, at the same position and the same pace; one that played as a
+whole on a group becomes a scene of one part on that group (its other parts
+never played there). Older backups and show files restore the same way.
 
 ### Files: an effect, a bank, a show
 
@@ -155,11 +184,11 @@ in the page, next to the whole-box backup (Maintenance):
 |---|---|---|
 | `<name>.effect.json` — `{"pixfrog":"effect","effect":{…}}` | one effect, as `POST /api/effect/<n>` takes it | Effects → the card's **Export**; **Import** (↑) adds it to the bank |
 | `<box>.effects.json` — `{"pixfrog":"effects","effects":[…]}` | the whole bank | Effects → **Export the whole bank** (↓); **Import** adds as many as fit |
-| `<box>.show.json` — `{"pixfrog":"show", effects, scenes, groups, profiles, control}` | the looks only: nothing of the outputs, the network or the credentials | Maintenance → **Export show** / **Import show** |
+| `<box>.show.json` — `{"pixfrog":"show", effects, palettes, scenes, groups, profiles, control}` | the looks only: nothing of the outputs, the network or the credentials | Maintenance → **Export show** / **Import show** |
 
 A show file is the sections a backup has minus the rig, so `POST /api/restore`
-takes it as it is: effects, scenes, groups, DMX profiles and the control
-universe are replaced, the outputs and the network untouched. Its scenes
+takes it as it is: effects, palettes, scenes, groups, DMX profiles and the
+control universe are replaced, the outputs and the network untouched. Its scenes
 name outputs 1-8 and its groups the fixtures of those outputs: it is meant
 for a box whose rig is already set up as the show expects. **Import** on the
 Effects screen also takes a show or a backup, and adds their effects.
@@ -173,18 +202,20 @@ imports on the box.
 ## Scene zones and crossfades
 
 Each output plays its own scene or the live input. Starting a scene claims the
-outputs of its parts (limited to a requested group, if one is given) and
-leaves the others alone. Two scenes on outputs 1–4 and 5–8 therefore run side by
-side, and a scene started on an overlapping group takes those outputs over.
+outputs and the groups its parts are on and leaves the others alone. Two scenes
+on outputs 1–4 and 5–8 therefore run side by side, and a scene started over
+another takes only its own places from it. It can also be started on a zone:
+some outputs only (its parts on them; its groups stay out), or any one group —
+the part on that group, or the scene's first part when none is.
 `scene stop <n>` stops one scene; `scene stop` stops them all.
 
-| From | Play scene *n* on a group |
-|---|---|
-| Web UI | scene editor → ▶ Play: the scene on the outputs of its parts; ■ Stop stops that scene only. The ▶ of the scene list does the same. |
-| UART | `scene play <n> <outputs-hex>` (e.g. `scene play 0 01`, `scene play 1 02`), `scene stop <n>` |
-| REST | `POST /api/scene/<n>/play {"outputs":1}`, `POST /api/scene/<n>/stop` |
-| Desk | two Scene slots with different output groups in the control universe |
-| TFT, ArtTrigger | play on the outputs of the scene's parts (SHOW → Scenes: one click a scene) |
+| From | Play scene *n* | On a zone |
+|---|---|---|
+| Web UI | scene editor → ▶ Play, or ▶ in the scene list; ■ Stop stops that scene only | — |
+| UART | `scene play <n>`, `scene stop <n>` | `scene play <n> <outputs-hex>` (e.g. `scene play 0 01`, `scene play 1 02`), `scene play <n> group <g>` |
+| REST | `POST /api/scene/<n>/play {}`, `POST /api/scene/<n>/stop` | `{"outputs":1}`, `{"group":0}` |
+| Desk | a Scene slot on every output | two Scene slots with different outputs or groups in the control universe |
+| TFT, ArtTrigger | SHOW → Scenes: one click a scene | — |
 
 Every change of source crossfades over the scene fade time (`scene_fade_ms`,
 0–25.5 s, eased). This covers live → scene, scene → scene and scene → live.
@@ -208,15 +239,11 @@ function but strobe, fade time and show file can aim at a group — "Top",
 | Strobe | 0–9 = off (a fader resting near 0 does not flicker), 10–255 = 1–25 Hz |
 | Scene | bands of 8: 0–7 = none, 8–15 = scene 1, 16–23 = scene 2 … |
 | Effect (`bank`) | bands of 8: 0–7 = the effect the scene's part plays, 8–15 = effect 1 of the bank, 16–23 = effect 2 … — played on the slot's outputs in place of the scene's own, for as long as the fader stays there |
-
-A change of the Effect or Generator channel crossfades the outputs or the
-group to the new look over the scene fade time — the Fade channel when the
-mode has one, else the box's scene fade (Automations); 0 cuts. See
-[Effect transitions](#effect-transitions).
 | Speed | the **tempo** of the look as a whole — the generator's motion and the dimmer phaser's rate, whatever the effect is made of: 0 = as stored, 1–127 slower (down to ÷10), 128 = ×1, 129–255 faster (up to ×10), log scale. The chart lists what it drives effect by effect (a Solid's strobe, a Chase's run, a Fire's flicker…) |
 | Adjust (`param`) | the generator's own second setting — a Chase's width, the Blobs' count, Twinkle's density, nothing on Solid / Fade / Fire: 0 = the effect's own, 1–255 = override. The chart lists it effect by effect |
 | Generator (`effect`) | 0 = the effect's own generator, 1–255 spread over the 11 generators |
-| Red / Green / Blue (colour n) | overrides colour n of the effect an output plays; all three at 0 = the effect's own |
+| Palette | bands of 8: 0–7 = the colours of the scene, 8–15 = palette 1 of the pool, 16–23 = palette 2 … — crossfaded over the scene fade time, the motion carrying on |
+| Red / Green / Blue (colour n) | overrides colour n of the effect an output plays, over the palette; all three at 0 = no override |
 | Phaser wave | bands of 8: 0–7 = the effect's own, 8–15 = no phaser, 16–23 = sine, then cosine, ramp up, ramp down, triangle, PWM, bump |
 | Phaser rate / spread / width | 0 = the effect's own, 1–255 = override |
 | Phaser attack / decay | 0 = the effect's own, 1 = none (hard edge), 2–255 = the share of the lit part |
@@ -226,6 +253,11 @@ mode has one, else the box's scene fade (Automations); 0 cuts. See
 | Direction | 0 = the scene's own, 1–127 forward, 128–255 from the far end (in mirror: centre out) |
 | Fixture mode | 0 = the scene's own, 1–63 each fixture, 64–127 in a row, 128–191 mirrored, 192–255 whole strip |
 | Spare | nothing; it keeps a channel free |
+
+A change of the Effect, Generator or Palette channel crossfades the outputs or
+the group to the new look over the scene fade time — the Fade channel when the
+mode has one, else the box's scene fade (Automations); 0 cuts. See
+[Effect transitions](#effect-transitions).
 
 **How the desk and local actions interact:**
 - **Levels follow the desk continuously:** master, blackout, strobe, overrides
@@ -268,8 +300,8 @@ address 400 of the universe that feeds output 1. Both then read the same data.
 
 `GET /api/control/fixture` (the *Fixture profile* button) downloads the current
 mode as an [Open Fixture Library](https://open-fixture-library.org) JSON
-profile, with named channels, scene names on the Scene bands, effect ranges and
-strobe speeds. Import it into QLC+, or convert it on open-fixture-library.org
+profile, with named channels, scene names on the Scene bands, palette names and
+colours on the Palette ones, effect ranges and strobe speeds. Import it into QLC+, or convert it on open-fixture-library.org
 for other desks, then patch one fixture at the configured address.
 
 ## Fixture DMX profiles

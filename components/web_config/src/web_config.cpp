@@ -79,7 +79,7 @@ void start() {
     init_log_capture();  // ensure capture is on even if app_main didn't call it
 
     httpd_config_t cfg   = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 48;  // 40 routes today
+    cfg.max_uri_handlers = 48;  // 43 routes today
     cfg.uri_match_fn     = httpd_uri_match_wildcard;
     cfg.stack_size       = 8192;  // esp_ota_* calls need headroom over the 4 kB default
 
@@ -102,6 +102,9 @@ void start() {
         route("/api/effect/*", HTTP_POST, handle_post_effect),
         route("/api/effects/add", HTTP_POST, handle_effects_add),
         route("/api/effects/move", HTTP_POST, handle_effects_move),
+        route("/api/palette/*", HTTP_POST, handle_post_palette),
+        route("/api/palettes/add", HTTP_POST, handle_palettes_add),
+        route("/api/palettes/move", HTTP_POST, handle_palettes_move),
         route("/api/scene/*", HTTP_POST, handle_post_scene),
         route("/api/scenes/add", HTTP_POST, handle_scenes_add),
         route("/api/scenes/move", HTTP_POST, handle_scenes_move),

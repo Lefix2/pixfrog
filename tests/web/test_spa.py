@@ -135,7 +135,7 @@ def test_the_menu_is_grouped_by_job(page):
     assert groups == [
         ["", "dashboard"],
         ["RIG", "channels", "groups"],
-        ["LOOKS", "effects", "scenes"],
+        ["LOOKS", "effects", "palettes", "scenes"],
         ["DMX", "control", "profiles", "fixpatch", "pixpatch", "patch"],  # the blocks' order, auto-patch last
         ["PLAYBACK", "fseq", "auto"],
         ["SETTINGS", "network", "system", "maint"]]
@@ -209,14 +209,15 @@ def test_scene_parts_send_an_effect_to_each_output_group(page, device):
     page.locator('[data-pt-out="1"][data-o="0"]').click()  # output 1 moves to the second part
     save(page)
     parts = device.get("/api/config")["scenes"][0]["parts"]
-    assert parts == [{"mask": 0x0E, "effect": 0, "fixture_mode": "each", "reverse": False},
-                     {"mask": 0xF1, "effect": 2, "fixture_mode": "chain", "reverse": False}]
+    own = {"group": -1, "palette": -1, "reverse": False}  # outputs, the effect's own colours
+    assert parts == [{"mask": 0x0E, "effect": 0, "fixture_mode": "each", **own},
+                     {"mask": 0xF1, "effect": 2, "fixture_mode": "chain", **own}]
     expect(page.locator('[data-scene-row="0"]')).to_contain_text("Warm white + 1")
 
     page.locator('[data-pt-del="0"]').click()
     save(page)
     assert device.get("/api/config")["scenes"][0]["parts"] == [
-        {"mask": 0xF1, "effect": 2, "fixture_mode": "chain", "reverse": False}]
+        {"mask": 0xF1, "effect": 2, "fixture_mode": "chain", **own}]
 
 
 def test_scene_fixture_mode(page, device):
@@ -224,6 +225,92 @@ def test_scene_fixture_mode(page, device):
     page.locator("[data-pt-mode]").first.select_option("mirror")
     save(page)
     assert device.get("/api/config")["scenes"][0]["parts"][0]["fixture_mode"] == "mirror"
+
+
+def _swatch(loc):
+    """The computed background of a swatch, as the browser paints it."""
+    return loc.evaluate("(e) => getComputedStyle(e).background")
+
+
+def test_a_scene_part_plays_in_the_colours_of_a_palette(page, device):
+    nav(page, "scenes")
+    colours = page.locator('[data-pt-colors="0"]')
+    expect(colours).to_contain_text("Its own")
+    colours.click()
+    pads = page.locator("[data-pop] .pad")
+    expect(pads).to_have_count(17)  # the effect's own, then the pool
+    page.locator('[data-pop] [data-pp-pick="0"]').click()  # Red
+    expect(colours).to_contain_text("Red")
+    assert "rgb(255, 0, 0)" in _swatch(page.locator('[data-scene-row="0"] span').nth(2))
+    page.keyboard.press("Escape")
+    expect(page.locator("[data-pop]")).not_to_be_visible()
+    save(page)
+    assert device.get("/api/config")["scenes"][0]["parts"][0]["palette"] == 0
+
+    # New colours: a palette of the pool, made from what the part shows,
+    # edited in place.
+    colours.click()
+    page.locator("[data-pp-new]").click()
+    name = page.locator("[data-pop] [data-pal-name]")
+    expect(name).to_have_value("Warm white")  # the scene's name
+    name.fill("Mine")
+    page.locator('[data-pop] [data-col="0"]').click()
+    page.locator("[data-cp-hex]").fill("112233")
+    page.locator("[data-cp-close]").click()
+    page.locator("[data-pp-back]").click()
+    expect(page.locator('[data-pp-pick="16"]')).to_have_class(re.compile(r"\bon\b"))
+    page.locator("[data-pop-close]").click()
+    expect(colours).to_contain_text("Mine")
+    save(page)
+    cfg = device.get("/api/config")
+    assert cfg["palettes"][16] == {"name": "Mine", "colors": ["#112233"]}
+    assert cfg["scenes"][0]["parts"][0]["palette"] == 16
+    # Played, it is what the outputs show; a rainbow makes its own colours.
+    page.locator('[data-pt-fx="0"]').select_option("2")
+    expect(page.locator('[data-pt-colors="0"]')).to_be_disabled()
+
+
+def test_the_palette_pool(page, device):
+    nav(page, "palettes")
+    rows = page.locator("[data-pal-row]")
+    expect(rows).to_have_count(16)
+    page.locator('[data-action="pal-add"]').click()
+    expect(rows).to_have_count(17)
+    page.locator("[data-pal-name]").first.fill("From test")
+    chips = page.locator('[data-cols="pal16"]')
+    chips.locator('[data-col="0"]').click()
+    page.locator("[data-cp-hex]").fill("ff8800")
+    page.locator("[data-cp-close]").click()
+    chips.locator("[data-col-add]").click()
+    chips.locator('[data-col="1"]').click()
+    page.locator('[data-cp-preset="#001eff"]').click()  # the pool's own colours are the presets
+    page.locator("[data-cp-close]").click()
+    save(page)
+    assert device.get("/api/config")["palettes"][16] == {"name": "From test", "colors": ["#ff8800", "#001eff"]}
+    # Looking at a colour is not a change: the picker opened and closed.
+    chips.locator('[data-col="0"]').click()
+    page.locator("[data-cp-close]").click()
+    expect(page.locator('[data-live="save-state"]')).to_contain_text("saved")
+
+    # A scene plays in it: dragged, the scene follows; deleted, refused.
+    device.post("/api/scene/0", {"parts": [{"mask": 255, "effect": 0, "palette": 16}]})
+    page.reload()
+    nav(page, "palettes")
+    drag(page, page.locator('[data-pal-row="16"] [data-prow-grip]'), page.locator('[data-pal-row="2"]'))
+    expect(page.locator('[data-pal-row="2"]')).to_contain_text("From test")
+    time.sleep(0.3)
+    assert device.get("/api/config")["scenes"][0]["parts"][0]["palette"] == 2
+    page.locator('[data-pal-row="2"]').click()
+    expect(page.locator("[data-pal-users]")).to_contain_text("Used by scene 1")
+    page.locator('[data-action="pal-del"]').click()
+    expect(page.locator("[data-modal-confirm]")).not_to_be_visible()
+    page.locator('[data-action="pal-dup"]').click()
+    expect(rows).to_have_count(18)
+    expect(page.locator("[data-pal-users]")).to_contain_text("No scene uses this palette")
+    page.locator('[data-action="pal-del"]').click()
+    page.locator("[data-modal-confirm]").click()
+    expect(rows).to_have_count(17)
+    assert [p["name"] for p in device.get("/api/config")["palettes"]][2:4] == ["From test", "Yellow"]
 
 
 # ── effects ──────────────────────────────────────────────────────────────────
@@ -277,9 +364,12 @@ def test_effect_preview_plays_what_the_box_draws(page, device):
     n, leds = wait_for(lambda n, leds: leds[0] == (255, 180, 110))
     assert n == 60 and set(leds) == {(255, 180, 110)}
     # Edited, not saved: the preview follows, the box keeps its effect.
+    page.locator("[data-fx-pvpal]").select_option("0")  # tried in Red
+    wait_for(lambda n, leds: set(leds) == {(255, 0, 0)})
     page.locator("[data-fx-gen]").select_option("2")  # rainbow
     wait_for(lambda n, leds: len(set(leds)) > 10)
     assert device.get("/api/config")["effects"][0]["generator"] == 0
+    page.locator("[data-fx-pvpal]").select_option("-1")
     page.locator('[data-fx-row="1"]').click()  # the factory chase: it moves
     _, first = wait_for(lambda n, leds: (255, 255, 255) in leds and (0, 0, 0) in leds)
     wait_for(lambda n, leds: leds != first and (255, 255, 255) in leds)
@@ -309,12 +399,13 @@ def test_drag_an_effect_and_the_scenes_follow(page, device):
 def test_effect_colours_add_reorder_remove_middle(page, device):
     nav(page, "effects")
     page.locator('[data-fx-row="3"]').click()  # Blobs: 3 colours
-    chip = lambda k: page.locator(f'[data-fx-color="4"][data-k="{k}"]')
+    chips = page.locator('[data-cols="fx3"]')
+    chip = lambda k: chips.locator(f'[data-col="{k}"]')
     before = device.get("/api/config")["effects"][3]["colors"]
     assert len(before) == 3
-    drag(page, chip(0).locator("[data-fx-grip]"), chip(2))
-    page.locator('[data-fx-delcol="4"][data-k="1"]').click()  # the middle one
-    page.locator('[data-fx-addcol="4"]').click()
+    drag(page, chip(0).locator("[data-col-grip]"), chip(2))
+    chip(1).locator("[data-col-del]").click()  # the middle one
+    chips.locator("[data-col-add]").click()
     save(page)
     after = device.get("/api/config")["effects"][3]["colors"]
     assert after[0] == before[1] and after[1] == before[0] and len(after) == 3
@@ -561,11 +652,11 @@ def test_scenes_play_on_groups_and_take_over_only_their_bars(page, device):
     page.reload()
     nav(page, "scenes")
     page.locator('[data-scene-row="0"]').click()
-    page.locator('[data-sc-group="1"]').select_option("0")  # scene 1 plays on Top
-    page.locator('[data-pt-rev="0"]').check()  # its first part, from the far end
+    page.locator('[data-pt-grp="0"][data-g="0"]').click()  # scene 1 plays on Top
+    page.locator('[data-pt-rev="0"]').check()  # from its far end
     page.locator('[data-sc-playon="1"]').click()  # saved first, then played
     page.locator('[data-scene-row="1"]').click()
-    page.locator('[data-sc-group="2"]').select_option("1")  # scene 2 on Centre
+    page.locator('[data-pt-grp="0"][data-g="1"]').click()  # scene 2 on Centre
     page.locator('[data-sc-playon="2"]').click()
     for _ in range(40):
         plays = device.get("/api/status")["show"]["plays"]
@@ -574,8 +665,8 @@ def test_scenes_play_on_groups_and_take_over_only_their_bars(page, device):
         time.sleep(0.05)
     assert sorted(device.get("/api/status")["show"]["plays"]) == [[0, 0], [1, 1]]
     sc = device.get("/api/config")["scenes"]
-    assert sc[0]["group"] == 0 and sc[1]["group"] == 1
-    assert sc[0]["parts"][0]["reverse"] is True
+    assert sc[0]["parts"][0]["group"] == 0 and sc[1]["parts"][0]["group"] == 1
+    assert sc[0]["parts"][0]["reverse"] is True and sc[0]["mask"] == 0
     expect(page.locator('[data-sc-playing="2"]')).to_contain_text("Centre")
     page.locator('[data-sc-stop="2"]').click()  # Centre back to Top's scene? no: to its outputs
     for _ in range(40):
@@ -583,6 +674,19 @@ def test_scenes_play_on_groups_and_take_over_only_their_bars(page, device):
             break
         time.sleep(0.05)
     assert device.get("/api/status")["show"]["plays"] == [[0, 0]]
+
+    # One scene, both kinds of places: its second part takes the outputs left,
+    # and a group leaves the part that had it.
+    page.locator('[data-scene-row="1"]').click()
+    page.locator("[data-pt-add]").click()
+    expect(page.locator("[data-pt-row]")).to_have_count(2)
+    page.locator('[data-pt-grp="1"][data-g="1"]').click()
+    page.locator('[data-pt-out="0"][data-o="1"]').click()
+    page.locator('[data-sc-playon="2"]').click()
+    assert _scenes_on(device, [-1, 1])
+    assert sorted(device.get("/api/status")["show"]["plays"]) == [[0, 0], [1, 1]]
+    parts = device.get("/api/config")["scenes"][1]["parts"]
+    assert [(p["mask"], p["group"]) for p in parts] == [(2, -1), (0, 1)]
 
 
 # ── DMX profiles ─────────────────────────────────────────────────────────────
@@ -1282,8 +1386,8 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         expect(pg.locator("#pf-demo-banner")).to_contain_text("simulated box")
         expect(pg.locator("[data-screen-title]")).to_have_text("Dashboard")
         expect(pg.locator('canvas[data-preview="0"]')).to_have_attribute("width", re.compile(r"[1-9]\d*"))
-        for screen in ["scenes", "effects", "fseq", "channels", "groups", "profiles", "control", "network",
-                       "system", "maint", "dashboard"]:
+        for screen in ["scenes", "effects", "palettes", "fseq", "channels", "groups", "profiles", "control",
+                       "network", "system", "maint", "dashboard"]:
             nav(pg, screen)
             expect(pg.locator("[data-screen-title]")).not_to_have_text("")
         # The effect bank and the scenes' parts are editable on the simulated box.
@@ -1294,6 +1398,11 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         nav(pg, "scenes")
         pg.locator('[data-pt-fx="0"]').select_option(str(bank))
         expect(pg.locator('[data-scene-row="0"]')).to_contain_text("New effect")
+        pg.locator('[data-pt-colors="0"]').click()
+        pg.locator("[data-pp-new]").click()  # a palette of its own
+        pg.locator("[data-pp-back]").click()
+        expect(pg.locator('[data-pp-pick="16"]')).to_have_class(re.compile(r"\bon\b"))
+        pg.keyboard.press("Escape")
         pg.locator('[data-action="save"]').first.click()
         expect(pg.locator('[data-live="save-state"]').first).to_contain_text("saved")
         # A setting sticks in the page (the simulated box keeps it).
@@ -1453,7 +1562,7 @@ def test_effects_and_shows_travel_as_files(page, device, tmp_path):
     show = json.loads(open(dl.value.path()).read())
     assert show["pixfrog"] == "show" and len(show["effects"]) == n + 1
     assert "channels" not in show and "global" not in show
-    assert set(show) >= {"effects", "scenes", "groups", "profiles", "control"}
+    assert set(show) >= {"effects", "palettes", "scenes", "groups", "profiles", "control"}
     # Imported on a box: the looks replaced, the rig untouched.
     show["effects"] = show["effects"][:2]
     show["effects"][0]["name"] = "Show look"

@@ -250,8 +250,16 @@ ctrl del 1
 scene play 1 0f
 scene stop 1
 scene part 0 0f 1 mirror rev
-scene group 0 1
+scene part 0 g0 1 strip rev pal=12
+scene part 0 g99 1 pal=99
 scene play 0 group 0
+palette
+palette add Extra
+palette set 0 ff0000,00ff00,0000ff,ffffff
+palette name 0 Renamed
+palette move 0 1
+palette del 1
+ctrl add palette g0
 ctrl add bank g0
 ctrl add direction g1
 fx envelope 1 64 128
@@ -266,7 +274,7 @@ ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/sc
           "GET /api/fseq/files", "GET /api/logs", "/api/show", "/api/control",
           "GET /api/control/fixture", "/api/effect", "/api/effects/add", "/api/effects/move",
           "/api/groups", "/api/profiles", "GET /api/profile/2/fixture",
-          "/api/effect/preview"]
+          "/api/effect/preview", "/api/palette", "/api/palettes/add", "/api/palettes/move"]
 R = {r: i for i, r in enumerate(ROUTES)}
 WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
@@ -315,13 +323,19 @@ WEB = [
     (R["GET /api/control/fixture"], 0, ""),
     (R["/api/scene"], 1, '{"outputs":240}'),
     (R["/api/global"], 0, '{"scene_fade_ms":2500}'),
-    # Scenes on fixture groups: a default group, a part from the far end, a
-    # play on a group, control channels aimed at one.
-    (R["/api/scene"], 0, '{"group":0,"parts":[{"mask":0,"effect":2,"fixture_mode":"mirror",'
-                         '"reverse":true}]}'),
+    # Scenes on fixture groups: a part on one, in a palette, the scene-wide
+    # group of older clients, a play on a group, control channels aimed at one.
+    (R["/api/scene"], 0, '{"parts":[{"group":0,"effect":2,"palette":12,"fixture_mode":"mirror",'
+                         '"reverse":true},{"mask":15,"group":-1,"effect":1,"palette":-1}]}'),
+    (R["/api/scene"], 2, '{"group":0,"parts":[{"mask":0,"effect":2}]}'),
     (R["/api/scene"], 1, '{"group":0}'),
     (R["/api/control"], 0, '{"slots":[{"fn":"bank","group":0},{"fn":"direction","group":1},'
                            '{"fn":"fixmode","mask":3}]}'),
+    (R["/api/palette"], 1, '{"name":"Sea","colors":["#0014a0",[0,110,255],"#00ffbe"]}'),
+    (R["/api/palettes/add"], 0, '{"name":"Web","colors":["#ff0000"]}'),
+    (R["/api/palettes/move"], 0, '{"from":3,"to":0}'),
+    (R["/api/restore"], 0, '{"backup_version":3,"palettes":[{"name":"One","colors":["#112233"]}],'
+                           '"scenes":[{"name":"P","parts":[{"mask":255,"effect":0,"palette":0}]}]}'),
     (R["/api/effect"], 1, '{"phaser":{"wave":"pwm","width":100,"attack":64,"decay":255}}'),
     (R["/api/effect/preview"], 0, '{"index":1,"effect":{"generator":8,"colors":["#ff0000","#0000ff"],'
                                   '"speed":40,"phaser":{"wave":"sin","rate":20,"spread":16},'

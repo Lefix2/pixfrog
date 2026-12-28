@@ -342,17 +342,19 @@ bool exec_cmd(const std::string& line) {
         std::printf("]}\n");
         std::fflush(stdout);
     } else if (line.rfind("dump scene ", 0) == 0) {
-        // dump scene <idx> — the list's length, then that scene: name, default
-        // group (-1 = its outputs), parts as [mask, effect, mode, reversed].
+        // dump scene <idx> — the list's length, then that scene: name, parts as
+        // [mask, effect, mode, reversed, group, palette] (-1 = its outputs, the
+        // effect's colours).
         const auto& sc = pixfrog::config::get_scene(
             static_cast<size_t>(std::atoi(line.c_str() + 11)));
-        std::printf("{\"count\":%u,\"name\":\"%s\",\"group\":%d,\"parts\":[",
-                    static_cast<unsigned>(pixfrog::config::num_scenes()), sc.name,
-                    pixfrog::config::scene_group(sc));
+        std::printf("{\"count\":%u,\"name\":\"%s\",\"parts\":[",
+                    static_cast<unsigned>(pixfrog::config::num_scenes()), sc.name);
         for (size_t k = 0; k < sc.num_parts; ++k)
-            std::printf("%s[%u,%u,%u,%d]", k ? "," : "", sc.parts[k].mask, sc.parts[k].effect,
+            std::printf("%s[%u,%u,%u,%d,%d,%d]", k ? "," : "", sc.parts[k].mask, sc.parts[k].effect,
                         pixfrog::config::scene_mode_of(sc.parts[k].fixture_mode),
-                        pixfrog::config::scene_reverse_of(sc.parts[k].fixture_mode) ? 1 : 0);
+                        pixfrog::config::scene_reverse_of(sc.parts[k].fixture_mode) ? 1 : 0,
+                        pixfrog::config::part_group(sc.parts[k]),
+                        pixfrog::config::part_palette(sc.parts[k]));
         std::printf("]}\n");
         std::fflush(stdout);
     } else if (line == "quit") {

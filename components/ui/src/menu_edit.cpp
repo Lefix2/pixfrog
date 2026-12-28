@@ -643,25 +643,32 @@ void commit_edit() {
         dmx::mark_channel_dirty(s.edit.channel);
         break;
     }
-    case Field::SceneGroup:
+    case Field::PartGroup:
     case Field::PartEffect:
+    case Field::PartPalette:
     case Field::PartMode:
     case Field::PartReverse: {
         if (g_scene_index >= config::num_scenes()) break;
         auto sc = config::get_scene(g_scene_index);
-        if (s.edit.field == Field::SceneGroup) {
-            sc.group = static_cast<uint8_t>(v);
-        } else if (g_part_index < sc.num_parts) {
-            auto& p            = sc.parts[g_part_index];
-            const uint8_t mode = config::scene_mode_of(p.fixture_mode);
-            const bool rev     = config::scene_reverse_of(p.fixture_mode);
-            if (s.edit.field == Field::PartEffect)
-                p.effect = static_cast<uint8_t>(v);
-            else if (s.edit.field == Field::PartMode)
-                p.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(v), rev, -1);
-            else
-                p.fixture_mode = config::pack_scene_mode(mode, v != 0, -1);
+        if (g_part_index >= sc.num_parts) break;
+        auto p       = sc.parts[g_part_index];
+        uint8_t mode = config::scene_mode_of(p.fixture_mode);
+        bool rev     = config::scene_reverse_of(p.fixture_mode);
+        int group    = config::part_group(p);
+        switch (s.edit.field) {
+        case Field::PartGroup:
+            group  = static_cast<int>(v) - 1;
+            p.mask = group >= 0 ? 0
+                                : static_cast<uint8_t>(p.mask ? p.mask : ~config::scene_mask(sc));
+            break;
+        case Field::PartEffect: p.effect = static_cast<uint8_t>(v); break;
+        case Field::PartPalette: p.palette = static_cast<uint8_t>(v); break;
+        case Field::PartMode: mode = static_cast<uint8_t>(v); break;
+        default: rev = v != 0; break;
         }
+        p.fixture_mode = config::pack_scene_mode(mode, rev, group);
+        // Follow the part: one that held the same group is gone.
+        g_part_index = static_cast<uint8_t>(config::scene_set_part(sc, g_part_index, p));
         config::set_scene(g_scene_index, sc);
         break;
     }

@@ -45,6 +45,18 @@
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function ok(extra) { return Object.assign({ ok: true }, extra || {}); }
   function bad(code, msg) { return { __status: code, __text: msg }; }
+  // Looks from before the palettes and the parts' own places — kept by this
+  // browser, or in a file. A scene as a whole then played on a group: its
+  // first part, along it.
+  function upgradeLooks(c) {
+    if (!c.palettes) c.palettes = clone(SNAP.config.palettes);
+    c.scenes.forEach(function (sc) {
+      if (sc.group >= 0 && sc.parts.length) sc.parts = [Object.assign(sc.parts[0], { group: sc.group })];
+      delete sc.group;
+      tidyScene(sc);
+    });
+  }
+  upgradeLooks(S.config);
 
   // ── the box's routes ──────────────────────────────────────────────────────
   function configJson() {
@@ -55,8 +67,9 @@
   }
   function backupJson() {
     var c = S.config;
-    return { backup_version: 2, firmware: c.version + ' (demo)', global: clone(c.global),
-             channels: clone(c.channels), effects: clone(c.effects), scenes: clone(c.scenes),
+    return { backup_version: 3, firmware: c.version + ' (demo)', global: clone(c.global),
+             channels: clone(c.channels), effects: clone(c.effects), palettes: clone(c.palettes),
+             scenes: clone(c.scenes),
              control: clone(c.control), playlist: clone(S.playlist), groups: clone(c.groups || []),
              profiles: clone(c.profiles || []) };
   }
@@ -112,41 +125,82 @@
     for (var i = 0; i < sc.length; ++i) if (sc[i] >= 0) return sc[i];
     return -1;
   }
-  // A scene's parts as the firmware keeps them: an output in one part only,
-  // empty parts dropped — a scene left with none keeps its first, the look it
-  // plays on a group; `mask` is every output it plays on.
+  // A scene's parts as the firmware keeps them: an output or a group in one
+  // part only, a part that plays nowhere dropped — a scene left with none
+  // keeps its first, the look it plays on a group it is called on; `mask` is
+  // every output its parts play on.
   function tidyScene(sc) {
-    var seen = 0;
+    var seen = 0, groups = {};
     var all = (sc.parts || []).map(function (p) {
-      var m = p.mask & ~seen;
+      var g = p.group >= 0 && !groups[p.group] ? p.group : -1, m = p.group >= 0 ? 0 : p.mask & ~seen;
+      if (g >= 0) groups[g] = true;
       seen |= m;
-      return { mask: m, effect: p.effect, fixture_mode: p.fixture_mode || 'each', reverse: !!p.reverse };
+      return { mask: m, group: g, effect: p.effect | 0, palette: p.palette >= 0 ? p.palette : -1,
+               fixture_mode: p.fixture_mode || 'each', reverse: !!p.reverse };
     });
-    sc.parts = all.filter(function (p) { return p.mask; });
+    sc.parts = all.filter(function (p) { return p.mask || p.group >= 0; });
     if (!sc.parts.length && all.length) sc.parts = [all[0]];
     sc.mask = seen;
-    if (sc.group == null) sc.group = -1;
     return sc;
   }
-  function inUse(fx) {
-    return S.config.scenes.some(function (sc) { return sc.parts.some(function (p) { return p.effect === fx; }); });
+  function inUse(what, i) {
+    return S.config.scenes.some(function (sc) { return sc.parts.some(function (p) { return p[what] === i; }); });
   }
-  // The scenes' parts follow their effect through an edit of the bank.
-  function remapEffects(fn) {
-    S.config.scenes.forEach(function (sc) { sc.parts.forEach(function (p) { p.effect = fn(p.effect); }); });
+  // The scenes' parts follow what they play — an "effect", a "palette" —
+  // through an edit of its list.
+  function remapParts(what, fn) {
+    S.config.scenes.forEach(function (sc) { sc.parts.forEach(function (p) { p[what] = fn(p[what]); }); });
+  }
+  // The two lists scenes are made from, edited alike: one entry, add, move.
+  function bankRoute(p, body, list, what, blank, max) {
+    var m = p.match(/^(\d+)(\/delete)?$/);
+    if (m) {
+      var i = +m[1];
+      if (!list[i]) return bad(404, 'no such ' + what);
+      if (m[2]) {
+        if (inUse(what, i)) return bad(409, what + ' in use by a scene');
+        list.splice(i, 1);
+        remapParts(what, function (x) { return x > i ? x - 1 : x; });
+        return ok();
+      }
+      Object.keys(body).forEach(function (k) { list[i][k] = body[k]; });
+      return ok();
+    }
+    if (p === 'add') {
+      if (list.length >= max) return bad(409, what + ' list full');
+      list.push(Object.assign(blank, body));
+      return ok({ index: list.length - 1 });
+    }
+    var a = body.from, b = body.to;
+    if (!(a in list) || !(b in list)) return bad(400, what + ' index');
+    list.splice(b, 0, list.splice(a, 1)[0]);
+    remapParts(what, function (x) {
+      if (x === a) return b;
+      if (a < b && x > a && x <= b) return x - 1;
+      if (b < a && x >= b && x < a) return x + 1;
+      return x;
+    });
+    return ok();
+  }
+  // The effect a part plays, in its colours (config::apply_palette).
+  function partLook(part) {
+    var fx = part && S.config.effects[part.effect], pal = part && S.config.palettes[part.palette];
+    return fx && pal ? Object.assign({}, fx, { colors: pal.colors.slice(0, fx.colors.length) }) : fx;
   }
   // Scenes on fixture groups: [[scene, group], …], one scene a group.
   function plays() { return S.status.show.plays || (S.status.show.plays = []); }
   function playScene(n, mask, group) {
     var sc = S.config.scenes[n];
     if (!sc) return bad(400, 'scene index');
-    if (group === undefined && mask === undefined && sc.group >= 0) group = sc.group;
+    function onGroup(g) { S.status.show.plays = plays().filter(function (pl) { return pl[1] !== g; }).concat([[n, g]]); }
     if (group !== undefined) {
       if (!(S.config.groups || [])[group]) return bad(400, 'outputs: 1..255, or group: an existing group');
-      S.status.show.plays = plays().filter(function (pl) { return pl[1] !== group; }).concat([[n, group]]);
+      onGroup(group);
       return ok();
     }
-    mask = mask === undefined ? sc.mask : (mask & sc.mask);  // the zone, within the scene's own
+    // Everywhere: its groups too. On a zone: that zone, within its outputs.
+    if (mask === undefined) sc.parts.forEach(function (p) { if (p.group >= 0) onGroup(p.group); });
+    mask = mask === undefined ? sc.mask : (mask & sc.mask);
     for (var o = 0; o < 8; ++o) if (mask & (1 << o)) S.status.show.scenes[o] = n;
     S.status.active_scene = activeScene();
     return ok();
@@ -243,36 +297,8 @@
       return ok({ next_free: uni, universes: used, pool: 72 });
     }
     if (p === '/api/effect/preview') return { __bytes: previewClip(body) };
-    if ((m = p.match(/^\/api\/effect\/(\d+)(\/delete)?$/))) {
-      var fi = +m[1];
-      if (!S.config.effects[fi]) return bad(404, 'no such effect');
-      if (m[2]) {
-        if (inUse(fi)) return bad(409, 'effect in use by a scene');
-        S.config.effects.splice(fi, 1);
-        remapEffects(function (e) { return e > fi ? e - 1 : e; });
-        return ok();
-      }
-      Object.keys(body).forEach(function (k) { S.config.effects[fi][k] = body[k]; });
-      return ok();
-    }
-    if (p === '/api/effects/add') {
-      if (S.config.effects.length >= 31) return bad(409, 'effect bank full');
-      S.config.effects.push(Object.assign({ name: 'New effect', generator: FX_SOLID, colors: ['#ffffff'],
-                                            speed: 0, param: 0 }, body));
-      return ok({ index: S.config.effects.length - 1 });
-    }
-    if (p === '/api/effects/move') {
-      var fa = body.from, fb = body.to, bank = S.config.effects;
-      if (!(fa in bank) || !(fb in bank)) return bad(400, 'effect index');
-      bank.splice(fb, 0, bank.splice(fa, 1)[0]);
-      remapEffects(function (e) {
-        if (e === fa) return fb;
-        if (fa < fb && e > fa && e <= fb) return e - 1;
-        if (fb < fa && e >= fb && e < fa) return e + 1;
-        return e;
-      });
-      return ok();
-    }
+    if ((m = p.match(/^\/api\/effects?\/(.+)$/))) return bankRoute(m[1], body, S.config.effects, 'effect', { name: 'New effect', generator: FX_SOLID, colors: ['#ffffff'], speed: 0, param: 0 }, 31);
+    if ((m = p.match(/^\/api\/palettes?\/(.+)$/))) return bankRoute(m[1], body, S.config.palettes, 'palette', { name: 'New palette', colors: ['#ffffff'] }, 31);
     if ((m = p.match(/^\/api\/scene\/(\d+)(\/(play|stop|delete))?$/))) {
       var n = +m[1];
       if (!S.config.scenes[n]) return bad(400, 'scene index');
@@ -293,7 +319,7 @@
       if (S.config.scenes.length >= 30) return bad(409, 'scene list full');
       // Optional body: the new scene's fields (a duplicate sends a whole scene).
       S.config.scenes.push(tidyScene(Object.assign(
-        { name: 'New scene', group: -1, parts: [{ mask: 255, effect: 0, fixture_mode: 'each' }] }, body)));
+        { name: 'New scene', parts: [{ mask: 255, effect: 0 }] }, body)));
       return ok({ index: S.config.scenes.length - 1 });
     }
     if (p === '/api/scenes/move') {
@@ -338,9 +364,10 @@
       return ok();
     }
     if (p === '/api/restore') {
-      ['global', 'channels', 'effects', 'scenes', 'control', 'groups', 'profiles'].forEach(function (k) {
+      ['global', 'channels', 'effects', 'palettes', 'scenes', 'control', 'groups', 'profiles'].forEach(function (k) {
         if (body[k]) S.config[k] = clone(body[k]);
       });
+      upgradeLooks(S.config);
       if (body.playlist) S.playlist = clone(body.playlist);
       return ok();
     }
@@ -471,7 +498,7 @@
     // The scene's part for this output, then the effect that part plays.
     var si = sh.scenes[o], sc = si >= 0 ? S.config.scenes[si] : null;
     var part = sc ? sc.parts.filter(function (pt) { return pt.mask & (1 << o); })[0] : null;
-    var fx = part ? S.config.effects[part.effect] : null;
+    var fx = partLook(part);
     // The scene as the box draws it over the output's fixtures, downsampled
     // to the samples the box sends (an average a sample); the stand-in while
     // the engine loads.

@@ -284,7 +284,7 @@ bool identify_lit();     // its blink phase now (on/off)
 // Set from ui/console/web/artnet/render tasks (per-output atomics).
 constexpr uint8_t kAllOutputs  = 0xFF;
 constexpr int32_t kDefaultFade = -1;    // the configured / desk-overridden fade
-void scene_start(uint8_t scene_index);  // on the scene's own mask
+void scene_start(uint8_t scene_index);  // every part, on its outputs or its group
 void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms = kDefaultFade);
 void scene_stop();  // every output back to live
 void scene_stop_on(uint8_t outputs, int32_t fade_ms = kDefaultFade);

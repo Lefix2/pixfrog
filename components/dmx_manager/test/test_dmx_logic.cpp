@@ -2870,6 +2870,20 @@ static void test_control_group_slots() {
     EXPECT_EQ(config::scene_mode_of(pm2), config::kFixtureModeMirror);
     EXPECT_TRUE(!config::scene_reverse_of(pm2));
     EXPECT_EQ(apply_mode_override(pm2, EffectOverride{}), pm2);  // nothing asked: untouched
+    // Palettes, on outputs and on a group, in bands of 8 (band 0: none picked).
+    config::ControlConfig pal{};
+    pal.enabled        = 1;
+    pal.address        = 1;
+    pal.count          = 3;
+    pal.slots[0]       = config::control_slot(config::CtlFn::Palette, 0x03);
+    pal.slots[1]       = config::control_slot(config::CtlFn::Palette, 2, 0, config::kCtlFlagGroup);
+    pal.slots[2]       = config::control_slot(config::CtlFn::Palette, 0x80);
+    const uint8_t y[3] = { 8, 250, 7 };
+    evaluate_control(pal, y, sizeof(y), ev);
+    EXPECT_EQ(ev.ovr[1].palette, 0);
+    EXPECT_EQ(ev.ovr[2].palette, -1);
+    EXPECT_EQ(ev.ovr[7].palette, -1);
+    EXPECT_EQ(ev.govr[2].palette, 30);
     // The effect bank, the phaser and the MAtricks on a group.
     config::ControlConfig e{};
     e.enabled                   = 1;

@@ -947,8 +947,17 @@ size_t parse_scene_colors(const char* arg, uint8_t out[][3]) {
     return n;
 }
 
+void print_colors(const uint8_t (*rgb)[3], size_t n) {
+    for (size_t k = 0; k < n; ++k)
+        printf("%s%02x%02x%02x", k ? "," : "", rgb[k][0], rgb[k][1], rgb[k][2]);
+}
+
 bool parse_effect_index(const char* s, uint32_t& out) {
     return config::num_effects() > 0 && parse_u32_in(s, 0, config::num_effects() - 1, out);
+}
+
+bool parse_palette_index(const char* s, uint32_t& out) {
+    return config::num_palettes() > 0 && parse_u32_in(s, 0, config::num_palettes() - 1, out);
 }
 
 int cmd_fx(int argc, char** argv) {
@@ -957,9 +966,7 @@ int cmd_fx(int argc, char** argv) {
             const auto& e = config::get_effect(i);
             printf("fx%u name=%s generator=%s color=", static_cast<unsigned>(i), e.name,
                    kSceneFxNames[e.generator < config::kSceneFxCount ? e.generator : 0]);
-            for (size_t k = 0; k < config::effect_num_colors(e); ++k)
-                printf("%s%02x%02x%02x", k ? "," : "", e.colors[k][0], e.colors[k][1],
-                       e.colors[k][2]);
+            print_colors(e.colors, config::effect_num_colors(e));
             // phaser: wave,rate,spread,width,low[,reverse]
             // matricks: block,groups,wings
             // envelope: attack,decay (of a PWM phaser)
@@ -1111,6 +1118,68 @@ int cmd_fx(int argc, char** argv) {
                "matricks <n> <block> <groups> <wings> | add [name] | del <n> | move <from> <to>]");
 }
 
+// ── palette bank ────────────────────────────────────────────────────────────
+
+int cmd_palette(int argc, char** argv) {
+    if (argc == 1) {
+        for (size_t i = 0; i < config::num_palettes(); ++i) {
+            const auto& p = config::get_palette(i);
+            printf("palette%u name=%s color=", static_cast<unsigned>(i), p.name);
+            print_colors(p.colors, config::palette_num_colors(p));
+            printf(" used=%d\n", config::palette_in_use(i));
+        }
+        return ok();
+    }
+    uint32_t n = 0, to = 0;
+    if (strcmp(argv[1], "set") == 0) {
+        // palette set <n> <rrggbb[,rrggbb…]>
+        if (argc != 4 || !parse_palette_index(argv[2], n))
+            return err("usage: palette set <index> <rrggbb[,rrggbb...]>");
+        uint8_t cols[config::kSceneColorsMax][3] = {};
+        const size_t ncols                       = parse_scene_colors(argv[3], cols);
+        if (ncols == 0) return err("colors: rrggbb[,rrggbb...] (1..4)");
+        config::ScopedLock lock;
+        auto p = config::get_palette(n);
+        memcpy(p.colors, cols, sizeof(p.colors));
+        p.num_colors = static_cast<uint8_t>(ncols);
+        if (!config::set_palette(n, p)) printf("warn=not_persisted\n");
+        return ok();
+    }
+    if (strcmp(argv[1], "name") == 0) {
+        if (argc != 4 || !parse_palette_index(argv[2], n))
+            return err("usage: palette name <index> <text>");
+        config::ScopedLock lock;
+        auto p = config::get_palette(n);
+        copy_str(p.name, sizeof(p.name), argv[3]);
+        if (!config::set_palette(n, p)) printf("warn=not_persisted\n");
+        return ok();
+    }
+    if (strcmp(argv[1], "add") == 0) {
+        // palette add [name] — one white, appended.
+        config::Palette p{};
+        copy_str(p.name, sizeof(p.name), argc >= 3 ? argv[2] : "New palette");
+        p.num_colors = 1;
+        memset(p.colors[0], 255, 3);
+        const int idx = config::add_palette(p);
+        if (idx < 0) return err("palette bank full (31)");
+        printf("index=%d\n", idx);
+        return ok();
+    }
+    if (strcmp(argv[1], "del") == 0) {
+        if (argc != 3 || !parse_palette_index(argv[2], n)) return err("usage: palette del <index>");
+        if (!config::delete_palette(n)) return err("palette in use by a scene");
+        return ok();
+    }
+    if (strcmp(argv[1], "move") == 0) {
+        if (argc != 4 || !parse_palette_index(argv[2], n) || !parse_palette_index(argv[3], to))
+            return err("usage: palette move <from> <to>");
+        config::move_palette(n, to);
+        return ok();
+    }
+    return err("usage: palette [set <n> <rrggbb,...> | name <n> <text> | add [name] | del <n> | "
+               "move <from> <to>]");
+}
+
 // ── standalone scenes ───────────────────────────────────────────────────────
 
 bool parse_scene_index(const char* s, uint32_t& out) {
@@ -1126,13 +1195,19 @@ int cmd_scene(int argc, char** argv) {
         printf("\n");
         for (size_t i = 0; i < config::num_scenes(); ++i) {
             const auto& sc = config::get_scene(i);
-            // parts: <outputs-hex>:<effect>:<fixture mode>[:rev], comma-separated
-            printf("scene%u name=%s mask=%02x group=%d parts=", static_cast<unsigned>(i), sc.name,
-                   config::scene_mask(sc), config::scene_group(sc));
-            for (size_t k = 0; k < sc.num_parts; ++k)
-                printf("%s%02x:%u:%s%s", k ? "," : "", sc.parts[k].mask, sc.parts[k].effect,
-                       config::fixture_mode_id(config::scene_mode_of(sc.parts[k].fixture_mode)),
-                       config::scene_reverse_of(sc.parts[k].fixture_mode) ? ":rev" : "");
+            // parts: <outputs-hex or g<group>>:<effect>:<fixture mode>[:rev][:pal=<palette>],
+            // comma-separated
+            printf("scene%u name=%s mask=%02x parts=", static_cast<unsigned>(i), sc.name,
+                   config::scene_mask(sc));
+            for (size_t k = 0; k < sc.num_parts; ++k) {
+                const auto& p = sc.parts[k];
+                printf(config::part_group(p) >= 0 ? "%sg%d" : "%s%02x", k ? "," : "",
+                       config::part_group(p) >= 0 ? config::part_group(p) : p.mask);
+                printf(":%u:%s%s", p.effect,
+                       config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)),
+                       config::scene_reverse_of(p.fixture_mode) ? ":rev" : "");
+                if (config::part_palette(p) >= 0) printf(":pal=%d", config::part_palette(p));
+            }
             printf("\n");
         }
         return ok();
@@ -1180,49 +1255,45 @@ int cmd_scene(int argc, char** argv) {
         return ok();
     }
     if (strcmp(argv[1], "part") == 0) {
-        // scene part <n> <outputs-hex> <effect> [mode] [rev] — those outputs play
-        // that effect; they leave the part they were in. `rev`: from the far end.
-        uint8_t mask[1];
-        uint32_t fx    = 0;
-        const bool rev = argc >= 6 && strcmp(argv[argc - 1], "rev") == 0;
-        if (rev) --argc;
-        if ((argc != 5 && argc != 6) || !parse_scene_index(argv[2], n))
-            return err(
-                "usage: scene part <n> <outputs-hex> <effect> [each|strip|chain|mirror] [rev]");
-        if (parse_hex(argv[3], mask, 1) != 1 || mask[0] == 0)
+        // scene part <n> <outputs-hex|g<group>> <effect> [mode] [rev] [pal=<palette>]
+        // — those outputs, or that fixture group, play that effect; they leave the
+        // part they were in. `rev`: from the far end. `pal`: in that palette.
+        config::ScenePart part{};
+        uint32_t fx = 0, g = 0;
+        int mode = config::kFixtureModeEach;
+        if (argc < 5 || argc > 8 || !parse_scene_index(argv[2], n))
+            return err("usage: scene part <n> <outputs-hex|g<group>> <effect> "
+                       "[each|strip|chain|mirror] [rev] [pal=<palette>]");
+        const bool on_group = argv[3][0] == 'g';
+        if (on_group && !parse_u32_in(argv[3] + 1, 0, config::kMaxGroups - 1, g))
+            return err("group: g0..g15");
+        if (!on_group && (parse_hex(argv[3], &part.mask, 1) != 1 || part.mask == 0))
             return err("outputs: 2-digit hex, 01..ff");
         if (!parse_effect_index(argv[4], fx)) return err("effect: an existing index (see `fx`)");
-        int mode = config::kFixtureModeEach;
-        if (argc == 6) {
+        bool rev = false;
+        for (int a = 5; a < argc; ++a) {
+            if (strcmp(argv[a], "rev") == 0) {
+                rev = true;
+                continue;
+            }
+            if (strncmp(argv[a], "pal=", 4) == 0) {
+                uint32_t p = 0;
+                if (!parse_palette_index(argv[a] + 4, p))
+                    return err("pal: an existing index (see `palette`)");
+                part.palette = static_cast<uint8_t>(p + 1);
+                continue;
+            }
             mode = -1;
             for (uint8_t m = 0; m < config::kFixtureModeCount; ++m)
-                if (strcmp(argv[5], config::fixture_mode_id(m)) == 0) mode = m;
+                if (strcmp(argv[a], config::fixture_mode_id(m)) == 0) mode = m;
             if (mode < 0) return err("mode: each|strip|chain|mirror");
         }
+        part.effect       = static_cast<uint8_t>(fx);
+        part.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode), rev,
+                                                    on_group ? static_cast<int>(g) : -1);
         config::ScopedLock lock;
         auto sc = config::get_scene(n);
-        for (size_t k = 0; k < sc.num_parts; ++k)
-            sc.parts[k].mask = static_cast<uint8_t>(sc.parts[k].mask & ~mask[0]);
-        config::sanitize_scene(sc);  // drops the parts left without an output
-        if (sc.num_parts == config::kMaxSceneParts) return err("scene parts full (8)");
-        sc.parts[sc.num_parts++] = config::ScenePart{
-            mask[0], static_cast<uint8_t>(fx),
-            static_cast<uint8_t>(mode | (rev ? config::kSceneReverseBit : 0)), 0
-        };
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
-        return ok();
-    }
-    if (strcmp(argv[1], "group") == 0) {
-        // scene group <n> <g|none> — the fixture group it plays on by default
-        uint32_t g = 0;
-        if (argc != 4 || !parse_scene_index(argv[2], n))
-            return err("usage: scene group <index> <group 0..15|none>");
-        const bool none = strcmp(argv[3], "none") == 0;
-        if (!none && !parse_u32_in(argv[3], 0, config::kMaxGroups - 1, g))
-            return err("group: 0..15, or none");
-        config::ScopedLock lock;
-        auto sc  = config::get_scene(n);
-        sc.group = static_cast<uint8_t>(none ? 0 : g + 1);
+        if (config::scene_set_part(sc, sc.num_parts, part) < 0) return err("scene parts full (8)");
         if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
@@ -1702,9 +1773,10 @@ void start() {
                  cmd_audio);
     register_cmd("fx", "fx [name|set|phaser|invert|matricks|add|del|move] — the effect bank",
                  cmd_fx);
+    register_cmd("palette", "palette [set|name|add|del|move] — the palette bank", cmd_palette);
     register_cmd(
         "scene",
-        "scene [play <n> [outputs|group <g>]|stop [n]|name|part|group|clear] — standalone scenes",
+        "scene [play <n> [outputs|group <g>]|stop [n]|name|part|clear] — standalone scenes",
         cmd_scene);
     register_cmd("profile", "profile [add|del|name|preset|slots] — fixture DMX profiles",
                  cmd_profile);

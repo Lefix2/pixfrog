@@ -211,8 +211,8 @@ enum class NodeId : uint8_t {
     Fixtures,     // the open channel's fixtures
     Fixture,      // one of them
     SceneList,    // scenes to edit (Scenes above plays them)
-    SceneEdit,    // one scene: name, group, parts
-    ScenePart,    // one part: outputs, effect, fixture mode, direction
+    SceneEdit,    // one scene: name, parts
+    ScenePart,    // one part: where, effect, colours, fixture mode, direction
     PartOutputs,  // its outputs, one toggle each
     PatchList,    // the outputs, for their DMX patch
     OutputPatch,  // one output's: pixel map, layout, universe, address, profiles
@@ -241,10 +241,12 @@ uint16_t strip_end(const config::ChannelConfig& cc);
 // Short names of the DMX layouts and the fixture modes (value column).
 const char* packing_label(uint8_t packing);
 const char* fix_mode_label(uint8_t mode);
-// The effect's name ("Effect 3" when it has none, "?" past the bank), and the
-// group picker's ("Outputs" for 0, else group v-1's name).
+// The effect's name ("Effect 3" when it has none, "?" past the bank), the
+// group picker's ("Outputs" for 0, else group v-1's name) and the palette
+// picker's ("Effect's" for 0: the effect's own colours).
 void effect_label(size_t index, char* out, size_t cap);
 void group_label(int32_t v, char* out, size_t cap);
+void palette_label(int32_t v, char* out, size_t cap);
 
 extern uint8_t g_gap_index;  // gap being edited (== gap_count for a new one)
 void preview_gap_edit(uint16_t pos0, uint16_t len);
@@ -292,9 +294,10 @@ enum class Field : uint8_t {
     FixLen,
     FixReversed,
     FixProfile,
-    FixSplit,    // replace the list with N equal fixtures over the strip
-    SceneGroup,  // scene g_scene_index: 0 = its outputs, g + 1 = a fixture group
-    PartEffect,  // part g_part_index of it
+    FixSplit,   // replace the list with N equal fixtures over the strip
+    PartGroup,  // part g_part_index of scene g_scene_index: 0 = outputs, g + 1 = a group
+    PartEffect,
+    PartPalette,  // 0 = the effect's own colours, p + 1 = a palette
     PartMode,
     PartReverse,
     AutoPatch,
@@ -341,6 +344,7 @@ enum class ValueKind : uint8_t {
     FixMode,     // each / strip / chain / mirror
     Effect,      // an effect of the bank, by name
     Group,       // "Outputs" or a fixture group, by name
+    Palette,     // "Effect's" or a palette of the bank, by name
     Profile,     // a fixture DMX profile, by name
 };
 

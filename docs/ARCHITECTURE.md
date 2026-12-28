@@ -276,8 +276,9 @@ read-modify-write (`get_*` → change a field → `set_*`) holds a
 between. Writes go through to NVS under the lock and can take a few ms.
 
 `render_task` never takes that lock: it reads the RAM cache by reference, and
-copies what an output plays — a scene's part and the effect it points at — with
-`config::copy_scene_part()`, a **seqlock** over the effect and scene banks: a
+copies what an output plays — a scene's part, the effect and the palette it
+points at — with `config::copy_scene_part()`, a **seqlock** over the effect,
+palette and scene banks: a
 list edit (memmove) bumps a counter around the RAM change and the reader
 retries if it overlapped, falling back to the lock only if a writer keeps
 getting in the way. NVS blobs carry a layout version (`v_<key>`) next to

@@ -358,7 +358,7 @@ TEST(scene_list_capacity_and_bounds) {
     EXPECT_EQ(num_scenes(), kMaxScenes);
     s           = make_scene("twice", 0x0F, 1);
     s.num_parts = 2;
-    s.parts[1]  = { 0x1F, 2, 200, 0 };  // overlapping, bad mode → sanitized on write
+    s.parts[1]  = { 0x1F, 2, 200, 0 };  // overlapping, no such group → sanitized on write
     EXPECT_TRUE(set_scene(0, s));
     EXPECT_EQ(get_scene(0).parts[1].mask, 0x10);
     EXPECT_EQ(get_scene(0).parts[1].fixture_mode, kFixtureModeEach);
@@ -430,6 +430,114 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
     EXPECT_EQ(num_effects(), kMaxEffects);
     EXPECT_TRUE(replace_effects(many, 2));
     EXPECT_EQ(shim::nvs_raw(kNs, "effects").size(), effect_bank_bytes(2));
+}
+
+TEST(palette_bank_edits_persist_and_the_scenes_follow) {
+    fresh_boot();
+    const size_t n = num_palettes();
+    EXPECT_EQ(n, 16);  // the factory set
+    EXPECT_STREQ(get_palette(0).name, "Red");
+    EXPECT_EQ(palette_num_colors(get_palette(n - 1)), 4);
+
+    Palette p{ "Mine", 2, { { 1, 2, 3 }, { 4, 5, 6 } }, {} };
+    EXPECT_EQ(add_palette(p), static_cast<int>(n));
+    p.num_colors = 200;  // sanitized on write
+    EXPECT_TRUE(set_palette(n, p));
+    EXPECT_EQ(get_palette(n).num_colors, kSceneColorsMax);
+    p.num_colors = 2;
+    EXPECT_TRUE(set_palette(n, p));
+    EXPECT_FALSE(set_palette(99, p));
+
+    Effect run{};
+    run.num_colors = 3;
+    run.generator  = kSceneFxChase;
+    set_effect(2, run);
+    Scene s            = make_scene("In colours", 0x0F, 2);
+    s.parts[0].palette = static_cast<uint8_t>(n + 1);
+    s.parts[1]         = { 0, 3, pack_scene_mode(kFixtureModeChain, false, 1), 1 };
+    s.num_parts        = 2;
+    EXPECT_TRUE(set_scene(0, s));
+    EXPECT_TRUE(palette_in_use(n));
+    EXPECT_TRUE(palette_in_use(0));
+    EXPECT_FALSE(palette_in_use(1));
+    EXPECT_FALSE(delete_palette(n));  // the scene would lose its colours
+
+    // The scene's part, in its palette — or in the desk's pick of the banks.
+    Effect out{};
+    uint8_t mode = 0;
+    EXPECT_TRUE(copy_scene_part(0, 0, out, mode));
+    EXPECT_EQ(out.generator, kSceneFxChase);
+    EXPECT_EQ(out.num_colors, 2);
+    EXPECT_EQ(out.colors[1][2], 6);
+    EXPECT_TRUE(copy_scene_part(0, 0, out, mode, 1, -1));  // effect 1, still in its colours
+    EXPECT_STREQ(out.name, get_effect(1).name);
+    EXPECT_EQ(out.colors[0][0], 1);
+    EXPECT_TRUE(copy_scene_part(0, 0, out, mode, -1, 3));  // in palette 3
+    EXPECT_EQ(out.num_colors, 1);
+    EXPECT_EQ(out.colors[0][1], 255);
+    EXPECT_TRUE(copy_scene_part(0, 0, out, mode, 99, 99));  // past the banks: its own
+    EXPECT_EQ(out.generator, kSceneFxChase);
+    EXPECT_EQ(out.colors[0][0], 1);
+    EXPECT_FALSE(copy_scene_part(0, 7, out, mode, 1, 1));  // an output it leaves alone
+    EXPECT_TRUE(copy_scene_look(0, 1, out, mode));         // the part on that group
+    EXPECT_EQ(scene_mode_of(mode), kFixtureModeChain);
+    EXPECT_EQ(out.colors[0][0], 255);
+    EXPECT_TRUE(copy_scene_look(0, 5, out, mode));  // no part on it: the first one
+    EXPECT_EQ(out.generator, kSceneFxChase);
+    EXPECT_FALSE(copy_scene_look(99, 0, out, mode));
+
+    EXPECT_TRUE(move_palette(n, 0));  // the others shift down, the parts follow
+    EXPECT_EQ(part_palette(get_scene(0).parts[0]), 0);
+    EXPECT_EQ(part_palette(get_scene(0).parts[1]), 1);
+    EXPECT_EQ(part_palette(get_scene(1).parts[0]), -1);  // none: still none
+    EXPECT_TRUE(move_palette(0, 0));
+    EXPECT_FALSE(move_palette(0, 99));
+    EXPECT_TRUE(delete_palette(2));
+    EXPECT_FALSE(delete_palette(99));
+    EXPECT_EQ(part_palette(get_scene(0).parts[1]), 1);  // before the hole
+    EXPECT_TRUE(move_palette(1, 4));
+    EXPECT_EQ(part_palette(get_scene(0).parts[1]), 4);
+    EXPECT_TRUE(delete_palette(2));
+    EXPECT_EQ(part_palette(get_scene(0).parts[1]), 3);
+
+    init();  // reboot: all of it came from NVS
+    EXPECT_EQ(num_palettes(), n - 1);
+    EXPECT_STREQ(get_palette(0).name, "Mine");
+    EXPECT_EQ(part_palette(get_scene(0).parts[1]), 3);
+    EXPECT_TRUE(copy_palette(0, p));
+    EXPECT_EQ(p.colors[1][1], 5);
+    EXPECT_FALSE(copy_palette(99, p));
+    EXPECT_EQ(get_palette(99).name[0], 0);
+
+    while (num_palettes() < kMaxPalettes)
+        EXPECT_TRUE(add_palette(p) >= 0);
+    EXPECT_EQ(add_palette(p), -1);
+    static Palette many[kMaxPalettes + 3];
+    EXPECT_TRUE(replace_palettes(many, kMaxPalettes + 3));
+    EXPECT_EQ(num_palettes(), kMaxPalettes);
+    EXPECT_TRUE(replace_palettes(many, 2));
+    EXPECT_EQ(shim::nvs_raw(kNs, "palettes").size(), palette_bank_bytes(2));
+    reset_to_defaults();
+    EXPECT_EQ(num_palettes(), 16);
+}
+
+// A box from before the palettes: it gains the factory set, its scenes keep
+// their look, and one that had a default group plays its first part there.
+TEST(a_store_from_before_the_palettes_upgrades) {
+    fresh_boot();
+    auto raw = shim::nvs_raw(kNs, "scenes4");
+    // Scene 2 as those firmwares wrote it: a group (+ 1) after the part count.
+    raw[4 + sizeof(Scene) + offsetof(Scene, legacy_group)] = 3;
+    shim::nvs_put_raw(kNs, "scenes4", raw.data(), raw.size());
+    shim::nvs_erase_key(kNs, "palettes");
+    init();
+    EXPECT_EQ(num_palettes(), 16);
+    EXPECT_EQ(shim::nvs_raw(kNs, "palettes").size(), palette_bank_bytes(16));
+    EXPECT_EQ(part_palette(get_scene(0).parts[0]), -1);
+    EXPECT_EQ(scene_mask(get_scene(0)), 0xFF);
+    EXPECT_EQ(scene_mask(get_scene(1)), 0);
+    EXPECT_EQ(scene_groups(get_scene(1)), 1u << 2);
+    EXPECT_EQ(get_scene(1).parts[0].effect, 1);
 }
 
 TEST(fixture_profiles_default_persist_and_reset) {

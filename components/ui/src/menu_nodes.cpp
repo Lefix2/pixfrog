@@ -1111,7 +1111,7 @@ uint8_t build_fixture(ListItem* items, OnClick* fns) {
 
 // ── EDIT SCENES NODE ─────────────────────────────────────────────────────────
 // The scenes as things to edit (the SCENES node plays them): one row a scene,
-// with the group it plays on or its number of parts, and [New].
+// with its number of parts — or the group its only part plays on — and [New].
 
 namespace {
 
@@ -1135,22 +1135,28 @@ void toggle_part_output(uint8_t o) {
     if (g_scene_index >= config::num_scenes()) return;
     auto sc = config::get_scene(g_scene_index);
     if (g_part_index >= sc.num_parts) return;
-    const auto bit = static_cast<uint8_t>(1u << o);
-    uint8_t& mine  = sc.parts[g_part_index].mask;
-    if (mine & bit) {
-        if (mine == bit) return;
-        mine = static_cast<uint8_t>(mine & ~bit);
-    } else {
-        for (size_t k = 0; k < sc.num_parts; ++k)
-            sc.parts[k].mask = static_cast<uint8_t>(sc.parts[k].mask & ~bit);
-        mine = static_cast<uint8_t>(mine | bit);
-    }
-    const uint8_t keep = mine;
-    config::set_scene(g_scene_index, sc);
+    auto p = sc.parts[g_part_index];
+    p.mask = static_cast<uint8_t>(p.mask ^ (1u << o));
+    if (p.mask == 0) return;
     // A part left without an output is gone: follow ours to where it sits now.
-    const auto& stored = config::get_scene(g_scene_index);
-    for (size_t k = 0; k < stored.num_parts; ++k)
-        if (stored.parts[k].mask == keep) g_part_index = static_cast<uint8_t>(k);
+    g_part_index = static_cast<uint8_t>(config::scene_set_part(sc, g_part_index, p));
+    config::set_scene(g_scene_index, sc);
+}
+
+// Where [Add part] would put a new part of `sc`: the outputs no part holds
+// yet, else the first group none plays on. False when there is neither, or no
+// room for a part.
+bool free_part(const config::Scene& sc, config::ScenePart& out) {
+    if (sc.num_parts >= config::kMaxSceneParts || config::num_effects() == 0) return false;
+    out      = config::ScenePart{};
+    out.mask = static_cast<uint8_t>(~config::scene_mask(sc));
+    if (out.mask) return true;
+    for (uint8_t g = 0; g < config::get_groups().count; ++g)
+        if (!((config::scene_groups(sc) >> g) & 1)) {
+            out.fixture_mode = config::pack_scene_mode(config::kFixtureModeEach, false, g);
+            return true;
+        }
+    return false;
 }
 
 }  // namespace
@@ -1160,8 +1166,8 @@ uint8_t build_scene_list(ListItem* items, OnClick* fns) {
     const auto count = static_cast<uint8_t>(config::num_scenes());
     for (uint8_t i = 0; i < count; ++i) {
         const auto& sc = config::get_scene(i);
-        if (config::scene_group(sc) >= 0)
-            group_label(sc.group, values[i], sizeof(values[i]));
+        if (sc.num_parts == 1 && config::part_group(sc.parts[0]) >= 0)
+            group_label(config::part_group(sc.parts[0]) + 1, values[i], sizeof(values[i]));
         else
             std::snprintf(values[i], sizeof(values[i]), "%up", sc.num_parts);
         items[i] = { sc.name[0] ? sc.name : "(no name)", values[i] };
@@ -1182,9 +1188,8 @@ uint8_t build_scene_list(ListItem* items, OnClick* fns) {
 }
 
 // ── SCENE NODE ───────────────────────────────────────────────────────────────
-// One scene: its name, where it plays by default (its outputs or a fixture
-// group), one row per part ("1234----  Chase") and [Add part], then play /
-// stop to see the result, and delete.
+// One scene: its name, one row per part ("1234----  Chase", or its group's
+// name) and [Add part], then play / stop to see the result, and delete.
 
 uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
     uint8_t n = 0;
@@ -1195,39 +1200,32 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
         return n;
     }
     const auto& sc = config::get_scene(g_scene_index);
-    static char vname[10], vgroup[10];
+    static char vname[10];
     static char plabel[config::kMaxSceneParts][10], pvalue[config::kMaxSceneParts][10];
     truncate(vname, sizeof(vname), sc.name);
-    group_label(sc.group, vgroup, sizeof(vgroup));
     items[n] = { "Name", vname };
     fns[n++] = [](uint8_t) {
         enter_edit_string(StringField::SceneName, config::get_scene(g_scene_index).name,
                           config::kSceneNameMax - 1, "Name", Screen::Menu);
     };
-    items[n] = { "Plays on", vgroup };
-    fns[n++] = [](uint8_t) {
-        const int32_t hi = config::get_groups().count;
-        int32_t cur      = config::get_scene(g_scene_index).group;
-        if (cur > hi) cur = 0;
-        enter_edit(Field::SceneGroup, ValueKind::Group, cur, 0, hi, 1, "Plays on", Screen::Menu);
-    };
-    constexpr uint8_t kFirstPartRow = 2;
+    constexpr uint8_t kFirstPartRow = 1;
     for (uint8_t k = 0; k < sc.num_parts; ++k) {
-        format_mask(sc.parts[k].mask, plabel[k], sizeof(plabel[k]));
+        if (const int g = config::part_group(sc.parts[k]); g >= 0)
+            group_label(g + 1, plabel[k], sizeof(plabel[k]));
+        else
+            format_mask(sc.parts[k].mask, plabel[k], sizeof(plabel[k]));
         effect_label(sc.parts[k].effect, pvalue[k], sizeof(pvalue[k]));
         items[n] = { plabel[k], pvalue[k] };
         fns[n++] = [](uint8_t row) { open_part(static_cast<uint8_t>(row - kFirstPartRow)); };
     }
-    if (sc.num_parts < config::kMaxSceneParts && config::scene_mask(sc) != 0xFF &&
-        config::num_effects() > 0) {
+    config::ScenePart fresh;
+    if (free_part(sc, fresh)) {
         items[n] = { "[Add part]", "" };
         fns[n++] = [](uint8_t) {
-            // The outputs no part holds yet, on the first effect.
             auto e = config::get_scene(g_scene_index);
-            if (e.num_parts >= config::kMaxSceneParts) return;
-            const auto free = static_cast<uint8_t>(~config::scene_mask(e));
-            if (!free) return;
-            e.parts[e.num_parts++] = config::ScenePart{ free, 0, config::kFixtureModeEach, 0 };
+            config::ScenePart p;
+            if (!free_part(e, p)) return;
+            e.parts[e.num_parts++] = p;  // on the first effect
             config::set_scene(g_scene_index, e);
             const uint8_t parts = config::get_scene(g_scene_index).num_parts;
             if (parts) open_part(static_cast<uint8_t>(parts - 1));
@@ -1250,8 +1248,9 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
 }
 
 // ── PART NODE ────────────────────────────────────────────────────────────────
-// One part of the open scene: its outputs, the effect of the bank it plays
-// there, how the effect spreads over the fixtures, and its direction.
+// One part of the open scene: the outputs or the fixture group it plays on, the
+// effect of the bank it plays there and in which colours, how the effect
+// spreads over the fixtures, and its direction.
 
 uint8_t build_scene_part(ListItem* items, OnClick* fns) {
     uint8_t n = 0;
@@ -1264,15 +1263,29 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
         return n;
     }
     const config::ScenePart& p = config::get_scene(g_scene_index).parts[g_part_index];
-    static char vmask[10], veffect[10];
+    static char vgroup[10], vmask[10], veffect[10], vpalette[10];
+    group_label(config::part_group(p) + 1, vgroup, sizeof(vgroup));
     format_mask(p.mask, vmask, sizeof(vmask));
     effect_label(p.effect, veffect, sizeof(veffect));
-    items[n] = { "Outputs", vmask };
+    palette_label(p.palette, vpalette, sizeof(vpalette));
+    items[n] = { "Plays on", vgroup };
     fns[n++] = [](uint8_t) {
-        s.cur[static_cast<uint8_t>(NodeId::PartOutputs)] = 0;
-        s.scr[static_cast<uint8_t>(NodeId::PartOutputs)] = 0;
-        go(NodeId::PartOutputs);
+        const auto& sc   = config::get_scene(g_scene_index);
+        const int32_t hi = config::get_groups().count;
+        int32_t cur      = config::part_group(sc.parts[g_part_index]) + 1;
+        // Back to outputs only when there are some to play on.
+        const int32_t lo = cur == 0 || config::scene_mask(sc) != 0xFF ? 0 : 1;
+        if (cur > hi) cur = lo;
+        enter_edit(Field::PartGroup, ValueKind::Group, cur, lo, hi, 1, "Plays on", Screen::Menu);
     };
+    if (config::part_group(p) < 0) {
+        items[n] = { "Outputs", vmask };
+        fns[n++] = [](uint8_t) {
+            s.cur[static_cast<uint8_t>(NodeId::PartOutputs)] = 0;
+            s.scr[static_cast<uint8_t>(NodeId::PartOutputs)] = 0;
+            go(NodeId::PartOutputs);
+        };
+    }
     if (config::num_effects() > 0) {
         items[n] = { "Effect", veffect };
         fns[n++] = [](uint8_t) {
@@ -1282,6 +1295,13 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
             enter_edit(Field::PartEffect, ValueKind::Effect, cur, 0, hi, 1, "Effect", Screen::Menu);
         };
     }
+    items[n] = { "Colours", vpalette };
+    fns[n++] = [](uint8_t) {
+        const int32_t hi = static_cast<int32_t>(config::num_palettes());
+        int32_t cur      = config::get_scene(g_scene_index).parts[g_part_index].palette;
+        if (cur > hi) cur = 0;
+        enter_edit(Field::PartPalette, ValueKind::Palette, cur, 0, hi, 1, "Colours", Screen::Menu);
+    };
     items[n] = { "Fixtures", fix_mode_label(config::scene_mode_of(p.fixture_mode)) };
     fns[n++] = [](uint8_t) {
         const auto& part = config::get_scene(g_scene_index).parts[g_part_index];
