@@ -868,14 +868,16 @@ struct FxClock {
     bool live       = false;
 };
 
-// Advances `c` to `ms` at the rates it ran at since its last tick, then takes
+// Brings `c` to `ms` at the rates it ran at since its last tick, then takes
 // `e`'s: the frame after a change already moves at the new speed.
 inline constexpr uint64_t kFxClockIdleMs = 1000;  // longer than any frame
 inline FxTime clock_tick(FxClock& c, uint32_t key, const config::Effect& e, uint64_t ms) {
-    if (!c.live || c.key != key || ms < c.at || ms - c.at > kFxClockIdleMs) {
+    const uint64_t off = ms > c.at ? ms - c.at : c.at - ms;
+    if (!c.live || c.key != key || off > kFxClockIdleMs) {
         c.gen = ms * effect_rate(e);
         c.ph  = ms * e.ph_rate;
     } else {
+        // Modulo 2^64: a step back takes off what one forward adds.
         c.gen += (ms - c.at) * c.rate;
         c.ph  += (ms - c.at) * c.ph_rate;
     }

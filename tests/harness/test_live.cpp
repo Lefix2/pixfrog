@@ -676,6 +676,15 @@ TEST(a_box_that_goes_along_keeps_the_clocks_it_is_given) {
     dmx::clocks_keep({ dmx::clocks().show + 10, 550 });
     frame();
     EXPECT_EQ((head(0) - before + static_cast<int>(kPixels)) % static_cast<int>(kPixels), 5);
+    // Held, time that is waited for would never come: it goes back, and that
+    // motion with it.
+    dmx::freeze_set(true);
+    dmx::clocks_keep({ dmx::clocks().show - 20, 550 });
+    frame();
+    EXPECT_EQ((before - head(0) + static_cast<int>(kPixels)) % static_cast<int>(kPixels), 5);
+    later(5000);
+    EXPECT_EQ((before - head(0) + static_cast<int>(kPixels)) % static_cast<int>(kPixels), 5);
+    dmx::freeze_set(false);
 }
 
 TEST(the_tempo_and_the_beat_are_on_the_clock_at_once) {

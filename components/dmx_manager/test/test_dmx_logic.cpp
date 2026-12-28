@@ -1463,6 +1463,9 @@ static void test_fx_clock_bends_on_a_speed_change() {
     EXPECT_EQ(t.ms, 1532u);
     t = clock_tick(c, 1, e, 1532);  // the same instant twice does not move it
     EXPECT_EQ(t.gen, 33520u);
+    t = clock_tick(c, 1, e, 1522);  // a little back, by as much
+    EXPECT_EQ(t.gen, 31520u);
+    EXPECT_EQ(t.ph, 6704u - 10u * 40u);
     t = clock_tick(c, 2, e, 2000);  // another look: the wall clock
     EXPECT_EQ(t.gen, 400000u);
     EXPECT_EQ(t.ph, 80000u);
@@ -1470,7 +1473,7 @@ static void test_fx_clock_bends_on_a_speed_change() {
     clock_tick(c, 2, e, 2016);
     t = clock_tick(c, 2, e, 2016 + kFxClockIdleMs + 1);  // undrawn a while: the wall clock
     EXPECT_EQ(t.gen, wall_time(e, 2016 + kFxClockIdleMs + 1).gen);
-    t = clock_tick(c, 2, e, 100);  // a clock set back: the wall clock
+    t = clock_tick(c, 2, e, 100);  // set far back: the wall clock
     EXPECT_EQ(t.gen, 2000u);
 }
 

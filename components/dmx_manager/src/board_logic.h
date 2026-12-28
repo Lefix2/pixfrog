@@ -38,9 +38,9 @@ struct Fade {
 };
 
 // The time the effects move on, in 1/65536 ms: the wall clock's at first, then
-// at the tempo's pace from where it was. A motion only adds up what goes by
-// (FxClock), so it does not go back: to lose time it waits, and a jump puts
-// every motion in step with it again.
+// at the tempo's pace from where it was. To lose time it waits, as motions that
+// go back show; held, it goes back at once, as the wait would never end. A jump
+// puts every motion in step with it again.
 struct ShowClock {
     static constexpr uint64_t kBeat = 500ull << 16;  // at 120 BPM
     static constexpr uint64_t kJump = 100ull << 16;  // a wait longer than this is a jump
@@ -84,8 +84,8 @@ struct ShowClock {
         const uint64_t at  = show_ms << 16;
         const uint64_t off = at > q16 ? at - q16 : q16 - at;
         if (off > kJump) return jump_to(at);
-        wait = at < q16 ? off : 0;
-        if (at > q16) q16 = at;
+        wait = at < q16 && pace ? off : 0;
+        if (!wait) q16 = at;
     }
 };
 
