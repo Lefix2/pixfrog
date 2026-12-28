@@ -1,5 +1,5 @@
-// Single-threaded FreeRTOS subset: the harness drives tasks explicitly and
-// blocking calls advance the fake clock instead of sleeping.
+// FreeRTOS subset: the harness drives tasks explicitly and blocking calls
+// advance the fake clock instead of sleeping; the API host runs them on threads.
 #pragma once
 #include "esp_attr.h"  // as in IDF, via portmacro.h
 #include <cstdint>
@@ -20,11 +20,15 @@ typedef struct shim_eg* EventGroupHandle_t;
 typedef void* TaskHandle_t;
 typedef void (*TaskFunction_t)(void*);
 typedef struct {
-    int unused;
+    int taken;
 } portMUX_TYPE;
 // clang-format 18.1.3 (CI) and 18.1.8 disagree on brace-init macros.
 // clang-format off
 #define portMUX_INITIALIZER_UNLOCKED { 0 }
 // clang-format on
-#define portENTER_CRITICAL(m) ((void)(m))
-#define portEXIT_CRITICAL(m) ((void)(m))
+inline void portENTER_CRITICAL(portMUX_TYPE* m) {
+    while (__atomic_exchange_n(&m->taken, 1, __ATOMIC_ACQUIRE)) {}
+}
+inline void portEXIT_CRITICAL(portMUX_TYPE* m) {
+    __atomic_store_n(&m->taken, 0, __ATOMIC_RELEASE);
+}

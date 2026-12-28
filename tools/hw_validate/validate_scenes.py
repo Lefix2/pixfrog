@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Standalone scenes: the effect bank's generators, scene parts (which effect on
-which outputs), network priority, ArtTrigger, boot scene."""
-import sys, time
+which outputs, or across the stage plan), network priority, ArtTrigger, boot
+scene."""
+import json, sys, time
 from pixfrog_uart import Board, Checks, artnet_trigger, http, udp_send, main_guard
 
 JSON_POST = ["-X", "POST", "-H", "Content-Type: application/json", "-d"]
@@ -14,10 +15,11 @@ def run(board: Board):
     c.check("link up", board.wait_link())
     # The board's own layout and looks must not show through: an even strip
     # without fixtures (put back at the end), effects without their layers.
-    pixels0 = board.get("ch 0", "pixels") or "48"
-    fixtures0 = board.get("ch 0", "fixtures") or "-"
-    board.cmd("ch 0 pixels 48")
-    board.cmd("ch 0 fixtures -")
+    pixels0 = [board.get(f"ch {n}", "pixels") or "48" for n in (0, 1)]
+    fixtures0 = [board.get(f"ch {n}", "fixtures") or "-" for n in (0, 1)]
+    for n in (0, 1):
+        board.cmd(f"ch {n} pixels 48")
+        board.cmd(f"ch {n} fixtures -")
 
     # Scene n plays effect n on every output; the looks are set on the effects.
     for n in (0, 1, 2):
@@ -165,10 +167,40 @@ def run(board: Board):
     board.cmd("status")
     c.check("stop gives the bar back to the output",
             board.get("pixr 0 12 12", "data") == "000000" * 4)
-    board.cmd("scene part 0 ff 0")
-    board.cmd("fx set 0 solid 102030 0 0")
     http("/api/groups", *JSON_POST, '{"groups":[]}')
     board.cmd("ch 0 fixtures -")
+
+    # Across the stage: outputs 1 and 2 as two upright lines, side by side. Sent
+    # down, a gradient runs along both alike; sent to the right, each is of one
+    # colour, not of the same.
+    try:
+        plan0 = json.loads(http("/api/config")[1])["stage"]
+    except (ValueError, KeyError):
+        plan0 = []
+    code, _ = http("/api/stage", *JSON_POST, json.dumps(
+        {"stage": [[n, -1, "path", 0, 20 * n, 0, 20 * n, 47] for n in (0, 1)]}))
+    c.check("a stage plan is taken over REST", code == 200)
+
+    def lines(way):
+        board.cmd(f"scene part 0 03 0 across={way}")
+        board.cmd("status")
+        return [bar(board.get(f"pixr {n}", "data", deadline=8) or "") for n in (0, 1)]
+
+    board.cmd("scene clear 0")
+    board.cmd("scene part 0 03 0")
+    board.cmd("scene play 0")
+    a, b = lines("sweep turn=90")
+    c.check("a sweep down runs along both lines alike",
+            len(a) == 48 and a == b and len(set(a)) > 20)
+    a, b = lines("sweep turn=0")
+    c.check("to the right, each line has the colour of its place",
+            len(a) == len(b) == 48 and len(set(a)) == len(set(b)) == 1 and a[0] != b[0])
+    a, b = lines("circles")
+    c.check("circles spread from the middle", a == b and a == a[::-1] and a[0] != a[23])
+    board.cmd("scene stop")
+    board.cmd("scene part 0 ff 0")
+    board.cmd("fx set 0 solid 102030 0 0")
+    board.cmd("scene part 2 ff 2 across=radar turn=45 x=64")
 
     # Scene list: add / rename / move / delete, persisted across a reboot.
     count = lambda: sum(1 for l in board.cmd("scene").splitlines()
@@ -182,6 +214,8 @@ def run(board: Board):
             .splitlines()[0])
     c.check("reboot (scene list)", board.reboot_and_resync())
     c.check("list survives reboot", count() == n0 + 1)
+    c.check("and how a part crosses the stage",
+            ":across=radar:turn=45:x=64:y=128" in board.cmd("scene"))
     board.cmd("scene del 0")
     c.check("scene del restores the count", count() == n0)
     c.check("delete beyond the list is refused", "ERR" in board.cmd(f"scene del {n0 + 5}"))
@@ -200,9 +234,12 @@ def run(board: Board):
 
     board.cmd("scene stop")
     board.cmd("global boot_scene 0")
+    board.cmd("scene part 2 ff 2")
     board.cmd("ch 1 protocol Off")
-    board.cmd(f"ch 0 pixels {pixels0}")
-    board.cmd(f"ch 0 fixtures {fixtures0}")
+    for n in (0, 1):
+        board.cmd(f"ch {n} pixels {pixels0[n]}")
+        board.cmd(f"ch {n} fixtures {fixtures0[n]}")
+    http("/api/stage", *JSON_POST, json.dumps({"stage": plan0}))
     return c.finish()
 
 

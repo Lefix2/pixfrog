@@ -172,6 +172,26 @@ TEST(card_mounts_at_init_and_lists_only_fseq_files) {
     EXPECT_EQ(fseq::list_files(names, 0), 0u);
 }
 
+TEST(names_with_accents_are_listed_and_play) {
+    char names[fseq::kMaxFiles][fseq::kMaxNameLen];
+    const auto listed = [&](const char* name) {
+        const size_t n = fseq::list_files(names, fseq::kMaxFiles);
+        for (size_t i = 0; i < n; ++i)
+            if (!strcmp(names[i], name)) return true;
+        return false;
+    };
+    write_file("Été.fseq", cat(header(12, 3), frames_data(12, 3)));
+    EXPECT_TRUE(listed("Été.fseq"));
+    EXPECT_TRUE(play("Été.fseq"));
+    EXPECT_EQ(g_seen.size(), 3u);
+    // Too long to be played: its name is cut between two characters.
+    const std::string base(62, 'n');
+    write_file((base + "é.fseq").c_str(), header(3, 1));
+    EXPECT_TRUE(listed(base.c_str()));
+    unlink((g_dir + "/Été.fseq").c_str());
+    unlink((g_dir + "/" + base + "é.fseq").c_str());
+}
+
 TEST(uncompressed_file_plays_every_frame_into_the_banks) {
     write_file("lin.fseq", cat(header(12, 3), frames_data(12, 3)));
     EXPECT_TRUE(play("lin.fseq"));

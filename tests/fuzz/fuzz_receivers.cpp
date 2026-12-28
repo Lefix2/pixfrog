@@ -37,6 +37,7 @@ void init_once() {
     }
     auto g         = config::get_global();
     g.sacn_enabled = true;
+    g.follow_live  = true;
     config::set_global(g);
     // The full control mode on universe 1 (shared with output 1), so desk
     // bytes also reach the show-control evaluation.
@@ -49,6 +50,12 @@ void init_once() {
     dmx::mark_global_dirty();
     dmx::handle_pending_remaps();
     artnet::set_local_ip(0xC0A80232);
+    // What it is given is all there to read (fuzz_web_api does what it says).
+    artnet::set_show_handler([](const char* json, size_t len, uint32_t) {
+        static volatile char last;
+        for (size_t i = 0; i < len; ++i)
+            last = json[i];
+    });
 }
 
 }  // namespace

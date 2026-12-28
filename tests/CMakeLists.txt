@@ -52,6 +52,7 @@ set(PIXFROG_SUITES
     "sacn:test_sacn_parser"
     "fseq_player:test_fseq_parser"
     "fpp_sync:test_fpp_sync_parser"
+    "web_config:test_engine"
 )
 foreach(entry IN LISTS PIXFROG_SUITES)
     string(REPLACE ":" ";" parts "${entry}")
@@ -61,9 +62,11 @@ foreach(entry IN LISTS PIXFROG_SUITES)
     add_test(NAME ${component} COMMAND ${exe})
 endforeach()
 
+add_test(NAME dmx_manager_across COMMAND test_across)
+
 set(PIXFROG_TEST_ENV
     "ASAN_OPTIONS=detect_leaks=1:abort_on_error=1;UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
-set_tests_properties(led_protocols dmx_manager artnet config_store sacn fseq_player fpp_sync
-    PROPERTIES ENVIRONMENT "${PIXFROG_TEST_ENV}")
+set_tests_properties(led_protocols dmx_manager dmx_manager_across artnet config_store sacn
+    fseq_player fpp_sync web_config PROPERTIES ENVIRONMENT "${PIXFROG_TEST_ENV}")
 
 add_subdirectory(harness)

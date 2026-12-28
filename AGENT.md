@@ -25,7 +25,7 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
   wraps `get → change → set` in `config::ScopedLock`. Never hold it around a service
   start/stop (`web::stop` waits for httpd handlers that may want the lock). The frame pipeline
   (`compose_task`, `render_task`) never takes it: what an output plays is read with `config::copy_scene_part()` (seqlock
-  over the effect and scene banks). See ARCHITECTURE §6.
+  over the effect, palette and scene banks). See ARCHITECTURE §6.
 
 ## Module map
 
@@ -35,9 +35,9 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
 | `components/led_protocols`     | Pure C++ NRZ + SPI encoders (host-testable)             |
 | `components/led_output`    | 16-bit LED bus output: PARLIO TX loop (default, triple-buffered PSRAM FBs) or legacy LCD_CAM RGB backend (Kconfig choice, NOT CI-built, double-buffered), calibration |
 | `components/net`               | IP addressing (static / DHCP / fallback), applied at boot and live  |
-| `components/artnet`            | UDP receiver + parser; ArtDmx/Poll/Sync/Address/IpProg  |
+| `components/artnet`            | UDP receiver + parser; ArtDmx/Poll/Sync/Address/IpProg/Trigger/TimeCode/Command |
 | `components/sacn`              | sACN (E1.31) receiver: multicast joins, priority gate (opt-in) |
-| `components/dmx_manager`       | Universe pool, channel mapping, capacity check, sync, scene zones + crossfade, show control (master/blackout/strobe, DMX control universe — docs/SHOW_CONTROL.md) |
+| `components/dmx_manager`       | Universe pool, channel mapping, capacity check, sync, scene zones + crossfade, show control (master/blackout/strobe, live controls, DMX control universe — docs/SHOW_CONTROL.md) |
 | `components/config_store`      | NVS-backed `GlobalConfig` + `ChannelConfig`             |
 | `components/fseq_player`       | `.fseq` playback from microSD (SDMMC + FATFS, zstd)     |
 | `components/fpp_sync`          | FPP MultiSync receiver: slaves FSEQ playback to a master |
@@ -74,41 +74,69 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
 ## Web configuration UI
 
 `components/web_config`: optional HTTP server (port 80) with an embedded SPA + REST API,
-one source per API area (`api_config/show/status/fseq/system.cpp`, `web_push.cpp`,
+one source per API area (`api_config/show/live/midi/stage/status/fseq/system.cpp`, `web_push.cpp`,
 `web_mdns.cpp`; the map is at the top of `web_internal.h`).
 Controlled by `GlobalConfig::web_enabled` (NVS-backed, default **off**). No TCP socket is
 opened while the flag is off — opt-in only. Toggle from the Network submenu, via
 `global web_enabled 0|1` in the UART console, or via POST `/api/global`.
 
 REST endpoints (all JSON; every POST/DELETE, plus `GET /api/logs` and `GET /api/coredump`,
-behind the optional password):
+behind the optional password). Names are UTF-8: one longer than its field (15 bytes, 17 and 63
+for the two of the box) is cut between two characters, by `config::close_name()`:
 - config: `GET /api/config`, `POST /api/global`, `POST /api/channel/{0..7}[/identify]`
   (3 blinks), `POST /api/identify` (`{outputs:mask}`, default every configured
-  output, blinked one after the other),
+  output, blinked one after the other; `{fixtures:[[output, fixture],…]}` blinks those
+  together, over what plays, fixture -1 = the whole output),
   `POST /api/autopatch`, `GET /api/backup`, `POST /api/restore`; `GET /api/config`
   carries `patch_clashes`, the saved ranges that share DMX channels (PROTOCOLS
   §Auto-patch, overlap check)
 - effect bank: `POST /api/effect/{n}[/delete]` (`{name, generator, colors, speed, param}`;
-  delete answers 409 while a scene plays the effect), `POST /api/effects/add|move`,
-  `POST /api/effect/preview` (`{effect, index, pixels, frames, fps, t}` → frames × pixels × 3
-  bytes of RGB drawn by `fill_effect_run`; read-only, no password)
-- scenes also take `"group"` (default fixture group, -1 = none) and `"reverse"` on a part;
-  play takes `{"group":g}` as well
-- scenes: `POST /api/scene/{n}[/play|/stop|/delete]` (`{name, parts:[{mask, effect,
-  fixture_mode}]}`; play takes `{"outputs":mask}`), `POST /api/scenes/add|move|stop`
-- groups: `POST /api/groups`
+  delete answers 409 while a scene plays the effect; `colors` are its own, played when
+  neither the scene nor the desk gives a palette), `POST /api/effects/add|move`
+- palettes: `POST /api/palette/{n}[/delete]` (`{name, colors}`, 1–4 colours; delete answers
+  409 while a scene uses it), `POST /api/palettes/add|move`
+- scenes: `POST /api/scene/{n}[/play|/stop|/delete]` (`{name, parts:[{mask | group, effect,
+  palette, fixture_mode, reverse, across, turn, x, y, phaser_only}]}`; `group` and `palette`
+  are indices, -1 = none; `across` = `"off"|"sweep"|"circles"|"radar"` over the stage plan; play takes
+  `{}` = everywhere its parts are, `{"outputs":mask}` or `{"group":g}`),
+  `POST /api/scenes/add|move|stop`
+- groups: `POST /api/groups`; stage plan: `POST /api/stage` (`{stage:[[output, fixture,
+  "path"|"ring"|"grid", arg, x1, y1, …],…]}`, whole or not at all; `StageItem` in
+  `config_store.h`: fixture -1 = the LEDs of no fixture, lengths in LED pitches, y down)
 - fixture DMX profiles: `POST /api/profiles`, `GET /api/profile/{n}/fixture` (OFL profile)
-- show control: `POST /api/show`, `POST /api/control`, `GET /api/control/fixture` (OFL profile)
+- show control: `POST /api/show`, the one command of the live controls (what it takes: docs/SHOW_CONTROL.md
+  "The command"; answers the `show` of the status), `POST /api/control`,
+  `GET /api/control/fixture` (OFL profile);
+  what a MIDI controller and the keyboard do on the Live screen: `POST /api/midi`
+  (`{midi:["note:0:36 scene:3", "cc:0:7 level:all held", …]}`, the whole map, at most 128;
+  the grammar is at the top of `api_midi.cpp`)
 - FSEQ: `GET /api/fseq/files`, `POST /api/fseq/play` (`{filename, loop?}` or
   `{playlist:true}`), `POST /api/fseq/stop|upload`, `GET|POST /api/fseq/playlist`
   (`{loop, autostart, items:[{name, repeat}]}`, 16 items, own NVS blob, in the backup)
 - system: `GET /api/status`, `GET /api/ws` (WebSocket: the status JSON at 1 Hz
   as `{"type":"status",…}` text frames + a 5 Hz binary output preview — `'P'`,
-  output count, per output n + n RGB triplets, n ≤ 64), `GET /api/diag`, `GET /api/logs`, `POST /api/loglevel`,
+  output count, per output n + n RGB triplets, n ≤ 64; a client that sends the text
+  `leds 1` gets every LED at 25 Hz instead, until `leds 0` — `'L'`, output count, per
+  output its LED count and n, 16-bit little-endian, + n RGB triplets, n ≤ 512),
+  `GET /api/diag`, `GET /api/logs`, `POST /api/loglevel`,
   `GET|DELETE /api/coredump`, `POST /api/rollback/ack`, `POST /api/ota` (raw .bin body),
   `POST /api/reboot`, `POST /api/factory-reset`, `GET /api/peers`,
   `POST /api/audio/test` (the speaker chime; 409 without a speaker or at volume 0),
-  `GET /` (SPA)
+  `GET /` (SPA), `GET /engine.wasm` (what the SPA draws its previews with)
+
+**The page draws with the firmware's code**: `components/web_config/engine/engine.cpp`
+compiles `dmx_logic.h`, `stage_logic.h` and `across_logic.h` to `engine.wasm`, committed like
+the other generated sources. The effect preview, a scene tried on the stage plan and the online
+demo all come out of it, never out of a JavaScript copy. After a change in one of these headers,
+rebuild it (`docker run --rm -v "$PWD":/src -w /src -u "$(id -u):$(id -g)" emscripten/emsdk
+components/web_config/engine/build.sh`); `tests/web` compares it with the host firmware.
+
+**MIDI stays in the browser**: the box keeps the map (`config::MidiMap`), never hears a
+note. A browser gives MIDI to secure pages only, which a box's is not, so `web_ui.html`
+is also deployed as `https://lefix2.github.io/pixfrog/midi.html` (`pages.yml`; or saved as
+a file, for want of Internet): there it runs `linkPage()`, a small window that hands the
+controllers to the box's page by `postMessage`. What an APC mini does out of the box is
+`midiUsual()`.
 
 Multi-node: every box is `pixfrog-<last 4 hex of MAC>.local`; the alias
 `pixfrog.local` is published (delegated hostname) by one box at a time —
@@ -122,12 +150,16 @@ record, self listed first, each with `host`/`mac`/`hub`, `alias:true` on the
 holder). With several boxes the SPA puts a tab bar at the very top of the page,
 `[All pixfrogs] [box A] [box B] …` in name order. No box is shown as the master:
 the alias only decides which box serves the page. "All" is the overview, one
-card per box (status, playback, alerts) from cross-origin `GET /api/status`. A
+card per box (its outputs live on its stage plan, status, playback, alerts) from
+cross-origin `GET /api/status`, `GET /api/config` and its WebSocket. A
 box tab shows that box's UI full page: the native one for the box that served
 the page, a sibling in a full-page `iframe` (`/?embed=1`: no tab bar of its
 own, so menus never nest). Opened as `pixfrog.local` the page starts on "All";
 by a unique name or IP, on that box. No
-cross-origin writes. All JSON GET responses carry `Access-Control-Allow-Origin: *`
+cross-origin writes: what the Live screen does on other boxes goes to the one that
+served the page (`boxes` of `POST /api/show`), which passes it on as an `ArtCommand`
+to those with `follow_live` on (off by default: the web password does not stop it;
+PROTOCOLS §8). All JSON GET responses carry `Access-Control-Allow-Origin: *`
 (simple read-only requests, no preflight); writes stay behind Basic auth.
 
 SPA styling (`web_ui.html`, one embedded file): colours are `var(--…)` from the

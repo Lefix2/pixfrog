@@ -4,8 +4,10 @@
 
 #include <string>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
+#include "artnet.h"
 #include "cJSON.h"
 #include "config_store.h"
 #include "dmx_manager.h"
@@ -84,7 +86,7 @@ TEST(every_route_fits_the_handler_table) {
     // esp_http_server refuses handlers past max_uri_handlers and start()
     // ignores the result: an overflow would silently lose the last routes.
     EXPECT_TRUE(shim::http_running());
-    EXPECT_EQ(shim::http_routes(), 40);
+    EXPECT_EQ(shim::http_routes(), 46);
     EXPECT_TRUE(post("/api/loglevel", "{\"level\":\"info\"}").handled);  // the last one
 }
 
@@ -92,7 +94,7 @@ TEST(root_page_is_gzipped_with_etag_revalidation) {
     const auto r = get("/");
     EXPECT_EQ(r.status, 200);
     EXPECT_STREQ(r.headers.at("Content-Encoding").c_str(), "gzip");
-    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 150000);
+    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 220000);
     EXPECT_EQ(static_cast<uint8_t>(r.body[0]), 0x1f);  // gzip magic
     const std::string etag = r.headers.at("ETag");
     const auto again       = shim::http_request("GET", "/", "", { { "If-None-Match", etag } });
@@ -100,6 +102,19 @@ TEST(root_page_is_gzipped_with_etag_revalidation) {
     EXPECT_EQ(again.body.size(), 0);
     EXPECT_EQ(shim::http_request("GET", "/", "", { { "If-None-Match", "\"stale\"" } }).status, 200);
     EXPECT_EQ(get("/?embed=1").status, 200);
+}
+
+// The page's drawing engine: the effects' code as WebAssembly, next to it.
+TEST(the_drawing_engine_is_served_like_the_page) {
+    const auto r = get("/engine.wasm");
+    EXPECT_EQ(r.status, 200);
+    EXPECT_STREQ(r.content_type.c_str(), "application/wasm");
+    EXPECT_STREQ(r.headers.at("Content-Encoding").c_str(), "gzip");
+    EXPECT_EQ(static_cast<uint8_t>(r.body[0]), 0x1f);
+    const std::string etag = r.headers.at("ETag");
+    EXPECT_TRUE(etag != get("/").headers.at("ETag"));
+    EXPECT_EQ(shim::http_request("GET", "/engine.wasm", "", { { "If-None-Match", etag } }).status,
+              304);
 }
 
 TEST(config_json_shape_and_cors) {
@@ -343,6 +358,7 @@ TEST(fixture_groups_round_trip_and_bad_lists_are_refused) {
     EXPECT_EQ(cJSON_GetArraySize(cfg["groups"]), 2);
     EXPECT_EQ(post("/api/groups", "{\"groups\":[{\"name\":\"X\",\"members\":[[8,0]]}]}").status,
               400);  // output 8 does not exist
+    EXPECT_EQ(post("/api/groups", "{\"groups\":[{\"members\":[]}]}").status, 400);  // no name
     EXPECT_EQ(post("/api/groups", "{\"groups\":{}}").status, 400);
     EXPECT_EQ(post("/api/groups", "{oops").status, 400);
     EXPECT_EQ(config::get_groups().count, 2);  // kept
@@ -355,6 +371,138 @@ TEST(fixture_groups_round_trip_and_bad_lists_are_refused) {
     EXPECT_EQ(config::get_groups().count, 0);
 }
 
+// The stage plan: replaced whole, in the config and the backup; a malformed
+// one is refused and the stored one kept.
+TEST(stage_plan_round_trips_and_bad_plans_are_refused) {
+    const std::string plan = "[[0,3,\"path\",0,-1.25,0,58.75,0.5],"
+                             "[0,-1,\"path\",1,0,0,10,0,10,10,0,10],"
+                             "[1,0,\"ring\",1,40,20,40,12.75],"
+                             "[2,-1,\"grid\",136,0,30,16,30,0,38]]";
+    const auto r           = post("/api/stage", "{\"stage\":" + plan + "}");
+    EXPECT_EQ(r.status, 200);
+    EXPECT_STREQ(r.body.c_str(), ("{\"stage\":" + plan + "}").c_str());  // the same, both ways
+    EXPECT_TRUE(get("/api/config").body.find("\"stage\":" + plan) != std::string::npos);
+    const std::string backup = get("/api/backup").body;
+
+    // Rounded to a quarter of a pitch, and kept within what the store holds.
+    EXPECT_STREQ(
+        post("/api/stage", "{\"stage\":[[0,0,\"path\",0,0.3,-0.3,1e9,-1e9]]}").body.c_str(),
+        "{\"stage\":[[0,0,\"path\",0,0.25,-0.25,8191.75,-8192]]}");
+    const std::string one = get("/api/config").body;
+    for (const char* bad :
+         { "{}", "{\"stage\":{}}", "{\"stage\":[1]}", "{\"stage\":[[0,0,\"path\",0]]}",
+           "{\"stage\":[[8,0,\"path\",0,0,0,1,1]]}", "{\"stage\":[[0,32,\"path\",0,0,0,1,1]]}",
+           "{\"stage\":[[0,0,\"blob\",0,0,0,1,1]]}", "{\"stage\":[[0,0,3,0,0,0,1,1]]}",
+           "{\"stage\":[[0,0,\"path\",256,0,0,1,1]]}", "{\"stage\":[[0,0,\"path\",0,0,0,1]]}",
+           "{\"stage\":[[0,0,\"path\",0,0,0,1,\"1\"]]}",
+           "{\"stage\":[[0,0,\"ring\",0,0,0,1,1,2,2]]}",
+           "{\"stage\":[[0,0,\"grid\",0,0,0,1,1,2,2]]}",
+           "{\"stage\":[[0,0,\"path\",0,0,0,1,1],[0,0,\"path\",0,0,0,2,2]]}",
+           "{\"stage\":[[0,0,\"path\",0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8]]}", "{oops" }) {
+        EXPECT_EQ(post("/api/stage", bad).status, 400);
+    }
+    EXPECT_TRUE(get("/api/config").body == one);
+
+    // Every bar of the rig fits several times over; what does not is refused.
+    std::string many = "{\"stage\":[";
+    for (int o = 0; o < 8; ++o)
+        for (int f = 0; f < 32; ++f)
+            many += (o + f ? ",[" : "[") + std::to_string(o) + "," + std::to_string(f) +
+                    ",\"path\",0,0,0,60,0]";
+    EXPECT_EQ(post("/api/stage", many + "]}").status, 400);
+
+    config::reset_to_defaults();
+    EXPECT_EQ(config::get_stage().bytes, 0);
+    EXPECT_EQ(post("/api/restore", backup).status, 200);
+    EXPECT_TRUE(get("/api/config").body.find("\"stage\":" + plan) != std::string::npos);
+    config::set_web_password("pa55");
+    EXPECT_EQ(post("/api/stage", "{\"stage\":[]}").status, 401);
+    config::set_web_password("");
+    EXPECT_STREQ(post("/api/stage", "{\"stage\":[]}").body.c_str(), "{\"stage\":[]}");
+}
+
+// The MIDI map: one line of text a control, the same both ways, in the config
+// and the backup; a line that says nothing refuses the lot.
+TEST(midi_map_round_trips_and_bad_maps_are_refused) {
+    const std::string map =
+        "[\"note:9:36 scene:29 held\",\"note:0:0 scene:0\",\"cc:0:7 level:all\","
+        "\"cc:15:127 level:o7\",\"bend:3 level:g15\",\"apc:63 palette:30\",\"apc:115 palette:own\","
+        "\"apc:116 effect:-1\",\"apc:117 effect:own\",\"apc:0 effect:30 held\","
+        "\"key:44 beat\",\"key:5 dark:all\",\"key:4 bump:strobe\",\"key:6 wave:ramp_up\","
+        "\"key:7 mode:mirror\",\"key:8 pick:g0\",\"key:9 pick:all\",\"key:10 none\","
+        "\"key:11 flash\",\"key:12 reverse\",\"key:13 fade\",\"key:14 speed\","
+        "\"key:15 across:off\",\"key:16 across:radar held\",\"cc:0:1 turn\",\"cc:0:2 x\","
+        "\"cc:0:3 y\",\"key:17 phaser_only\"]";
+    const auto r = post("/api/midi", "{\"midi\":" + map + "}");
+    EXPECT_EQ(r.status, 200);
+    EXPECT_STREQ(r.body.c_str(), ("{\"midi\":" + map + "}").c_str());
+    const std::string kept = get("/api/config").body;
+    EXPECT_TRUE(kept.find("\"midi\":" + map) != std::string::npos);
+    const std::string backup = get("/api/backup").body;
+
+    for (const char* bad : { "1",
+                             "",
+                             "note",
+                             "note:0:36",
+                             "note:0:36 ",
+                             "note:0:36  scene:1",
+                             "note:0 scene:1",
+                             "note:16:0 scene:1",
+                             "note:0:128 scene:1",
+                             "note::1 scene:1",
+                             "bend:1:2 scene:1",
+                             "cc:0:99999999999 scene:1",
+                             "apc:1:2 beat",
+                             "drum:1 beat",
+                             "key:4 scene:30",
+                             "key:4 scene:own",
+                             "key:4 scene",
+                             "key:4 scene:1x",
+                             "key:4 scene:01",
+                             "key:4 level:o8",
+                             "key:4 level:g16",
+                             "key:4 level:own",
+                             "key:4 bump:blue",
+                             "key:4 bump:all",
+                             "key:4 across",
+                             "key:4 across:spiral",
+                             "key:4 turn:90",
+                             "key:4 beat:1",
+                             "key:4 beats",
+                             "key:4 bea",
+                             "key:4 beat held ",
+                             "key:4 beat hold",
+                             "key:4 effect:-2",
+                             "key:4 palette:-1" }) {
+        EXPECT_EQ(
+            post("/api/midi", std::string("{\"midi\":[\"key:99 beat\",\"") + bad + "\"]}").status,
+            400);
+    }
+    for (const char* bad : { "{}", "{\"midi\":{}}", "{\"midi\":[3]}", "{\"midi\":\"key:4 beat\"}",
+                             "{\"midi\":[\"key:4 beat\",\"key:4 stop\"]}", "{oops" })
+        EXPECT_EQ(post("/api/midi", bad).status, 400);
+    EXPECT_TRUE(get("/api/config").body == kept);
+
+    // As many as there is room for, and not one more.
+    std::string many = "{\"midi\":[\"cc:1:0 half\"";
+    for (int n = 1; n < 128; ++n)
+        many += ",\"cc:1:" + std::to_string(n) + " half\"";
+    EXPECT_EQ(post("/api/midi", many + "]}").status, 200);
+    EXPECT_EQ(post("/api/midi", many + ",\"cc:2:0 half\"]}").status, 400);
+    EXPECT_EQ(config::get_midi().count, 128);
+
+    config::reset_to_defaults();
+    EXPECT_EQ(config::get_midi().count, 0);
+    EXPECT_EQ(post("/api/restore", backup).status, 200);
+    EXPECT_TRUE(get("/api/config").body.find("\"midi\":" + map) != std::string::npos);
+    EXPECT_EQ(post("/api/restore", "{\"midi\":[\"key:4 nonsense\"]}").status, 200);
+    EXPECT_EQ(config::get_midi().count, 28);  // a map that says nothing is skipped
+    config::set_web_password("pa55");
+    EXPECT_EQ(post("/api/midi", "{\"midi\":[]}").status, 401);
+    config::set_web_password("");
+    EXPECT_STREQ(post("/api/midi", "{\"midi\":[]}").body.c_str(), "{\"midi\":[]}");
+}
+
 // A scene on a group: {"group": g} plays it there, the status lists it.
 TEST(scene_play_on_a_group_and_the_status_lists_it) {
     post("/api/groups", "{\"groups\":[{\"name\":\"A\",\"members\":[[0,0]]}]}");
@@ -364,24 +512,42 @@ TEST(scene_play_on_a_group_and_the_status_lists_it) {
     const cJSON* plays = cJSON_GetObjectItem(st["show"], "plays");
     EXPECT_EQ(cJSON_GetArraySize(plays), 1);
     EXPECT_EQ(post("/api/scene/0/play", "{\"group\":5}").status, 400);  // no such group
-    // The default group is the scene's, the direction its part's.
-    EXPECT_EQ(post("/api/scene/0", "{\"group\":0,\"parts\":[{\"mask\":255,\"effect\":0,"
+    // A part of its own for the group, next to one on outputs: started, the
+    // scene plays both.
+    EXPECT_EQ(post("/api/scene/0/stop").status, 200);
+    EXPECT_EQ(post("/api/scene/0", "{\"parts\":[{\"mask\":240,\"effect\":0},"
+                                   "{\"group\":0,\"effect\":1,\"palette\":2,"
                                    "\"fixture_mode\":\"chain\",\"reverse\":true}]}")
                   .status,
               200);
-    EXPECT_EQ(config::scene_group(config::get_scene(0)), 0);
-    EXPECT_TRUE(config::scene_reverse_of(config::get_scene(0).parts[0].fixture_mode));
-    EXPECT_EQ(config::scene_mode_of(config::get_scene(0).parts[0].fixture_mode),
-              config::kFixtureModeChain);
+    const config::ScenePart& on_group = config::get_scene(0).parts[1];
+    EXPECT_EQ(config::part_group(on_group), 0);
+    EXPECT_EQ(config::part_palette(on_group), 2);
+    EXPECT_TRUE(config::scene_reverse_of(on_group.fixture_mode));
+    EXPECT_EQ(config::scene_mode_of(on_group.fixture_mode), config::kFixtureModeChain);
     Json cfg(get("/api/config").body);
     const cJSON* js = cJSON_GetArrayItem(cfg["scenes"], 0);
-    EXPECT_EQ(cJSON_GetObjectItem(js, "group")->valueint, 0);
-    const cJSON* jp = cJSON_GetArrayItem(cJSON_GetObjectItem(js, "parts"), 0);
+    EXPECT_EQ(cJSON_GetObjectItem(js, "mask")->valueint, 240);
+    const cJSON* jp = cJSON_GetArrayItem(cJSON_GetObjectItem(js, "parts"), 1);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "group")->valueint, 0);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "palette")->valueint, 2);
     EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(jp, "reverse")));
     EXPECT_STREQ(cJSON_GetObjectItem(jp, "fixture_mode")->valuestring, "chain");
-    post("/api/scene/0", "{\"group\":-1,\"parts\":[{\"mask\":255,\"effect\":0}]}");
-    EXPECT_EQ(config::scene_group(config::get_scene(0)), -1);
-    EXPECT_TRUE(!config::scene_reverse_of(config::get_scene(0).parts[0].fixture_mode));
+    jp = cJSON_GetArrayItem(cJSON_GetObjectItem(js, "parts"), 0);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "group")->valueint, -1);
+    EXPECT_EQ(cJSON_GetObjectItem(jp, "palette")->valueint, -1);
+    EXPECT_EQ(post("/api/scene/0/play").status, 200);
+    EXPECT_EQ(dmx::scene_outputs(0), 0xF0);
+    dmx::PlayInfo playing[4];
+    EXPECT_EQ(dmx::active_plays(playing, 4), 1);
+    EXPECT_EQ(playing[0].group, 0);
+    // The scene-wide group of older clients and backups: its first part's.
+    EXPECT_EQ(post("/api/scene/0", "{\"group\":0,\"parts\":[{\"mask\":255,\"effect\":3}]}").status,
+              200);
+    EXPECT_EQ(config::part_group(config::get_scene(0).parts[0]), 0);
+    EXPECT_EQ(post("/api/scene/0", "{\"group\":77,\"parts\":[{\"mask\":255,\"effect\":0}]}").status,
+              200);
+    EXPECT_EQ(config::part_group(config::get_scene(0).parts[0]), -1);
     EXPECT_EQ(post("/api/scene/0/stop").status, 200);
     post("/api/groups", "{\"groups\":[]}");
 }
@@ -406,6 +572,13 @@ TEST(identify_endpoint_runs_the_configured_outputs_in_turn) {
     EXPECT_EQ(dmx::identify_channel(), 0);
     EXPECT_EQ(post("/api/identify", "{nope").status, 400);
     dmx::identify_stop();
+    // Fixtures picked on the stage plan: together, and no output in turn.
+    Json picked(post("/api/identify", "{\"fixtures\":[[0,1],[2,-1],[0,3]]}").body);
+    EXPECT_EQ(cJSON_GetObjectItem(picked.j, "outputs")->valueint, 5);
+    EXPECT_EQ(dmx::identify_channel(), -1);
+    for (const char* bad : { "[[8,0]]", "[[0,32]]", "[[0,-2]]", "[[0]]", "[0]", "3" })
+        EXPECT_EQ(post("/api/identify", std::string("{\"fixtures\":") + bad + "}").status, 400);
+    dmx::identify_stop();
 }
 
 TEST(fragmented_request_bodies_are_reassembled) {
@@ -426,47 +599,6 @@ TEST(out_of_range_numbers_are_ignored_not_wrapped) {
     const auto g = config::get_global();
     post("/api/global", "{\"refresh_hz\":-60}");
     EXPECT_EQ(config::get_global().refresh_rate_hz, g.refresh_rate_hz);
-}
-
-// The effect editor's preview: frames of RGB drawn by the outputs' renderer,
-// the unsaved fields of "effect" over the bank's own, without a password.
-TEST(effect_preview_renders_frames_with_unsaved_edits) {
-    const auto def = post("/api/effect/preview", "{}");
-    EXPECT_EQ(def.status, 200);
-    EXPECT_EQ(def.body.size(), 30u * 60u * 3u);         // a second at 30 fps on 60 LEDs
-    EXPECT_EQ(static_cast<uint8_t>(def.body[0]), 255);  // no look given: plain white
-
-    // A solid with a colour of its own, on 8 LEDs, 2 frames.
-    const auto solid = post("/api/effect/preview",
-                            "{\"effect\":{\"generator\":0,\"colors\":[\"#102030\"],\"speed\":0},"
-                            "\"pixels\":8,\"frames\":2,\"fps\":10}");
-    EXPECT_EQ(solid.body.size(), 2u * 8u * 3u);
-    for (size_t px = 0; px < 16; ++px) {
-        EXPECT_EQ(static_cast<uint8_t>(solid.body[px * 3]), 0x10);
-        EXPECT_EQ(static_cast<uint8_t>(solid.body[px * 3 + 2]), 0x30);
-    }
-    // The bank's chase with an edited colour: it moves from a frame to the next.
-    const auto chase = post("/api/effect/preview",
-                            "{\"index\":1,\"effect\":{\"colors\":[\"#00ff00\"],\"speed\":100},"
-                            "\"pixels\":40,\"frames\":10,\"fps\":10,\"t\":5000}");
-    EXPECT_EQ(chase.body.size(), 10u * 40u * 3u);
-    EXPECT_TRUE(chase.body.find('\xff') != std::string::npos);  // the edited green is there
-    EXPECT_TRUE(chase.body.substr(0, 120) != chase.body.substr(120, 120));
-    EXPECT_STREQ(config::get_effect(1).name, "Chase");  // and the bank is untouched
-    EXPECT_EQ(config::get_effect(1).colors[0][0], 255);
-    // Out of range sizes fall back to the defaults; a broken body is refused.
-    EXPECT_EQ(post("/api/effect/preview", "{\"pixels\":5000,\"frames\":0}").body.size(),
-              30u * 60u * 3u);
-    EXPECT_EQ(post("/api/effect/preview", "{nope").status, 400);
-    EXPECT_EQ(post("/api/effect/preview", "").status, 400);
-    // Read-only: a password does not gate it.
-    config::set_web_password("pa55");
-    EXPECT_EQ(post("/api/effect/preview", "{\"pixels\":4,\"frames\":1}").body.size(), 12u);
-    EXPECT_EQ(post("/api/effect/0", "{\"speed\":3}").status, 401);
-    config::set_web_password("");
-    uint8_t rgb[9];
-    EXPECT_EQ(dmx::render_effect_preview(config::get_effect(0), 3, 0, rgb, sizeof(rgb)), 3u);
-    EXPECT_EQ(dmx::render_effect_preview(config::get_effect(0), 4, 0, rgb, sizeof(rgb)), 0u);
 }
 
 TEST(effect_endpoints_manage_the_bank) {
@@ -582,6 +714,57 @@ TEST(effect_endpoints_manage_the_bank) {
     config::replace_effects(saved.data(), saved.size());
 }
 
+TEST(palette_endpoints_manage_the_bank) {
+    const size_t n = config::num_palettes();
+    Json added(
+        post("/api/palettes/add", "{\"name\":\"Web\",\"colors\":[\"#102030\",\"#ffffff\"]}").body);
+    EXPECT_EQ(added["index"]->valueint, static_cast<int>(n));
+    EXPECT_EQ(config::get_palette(n).num_colors, 2);
+    const std::string url = "/api/palette/" + std::to_string(n);
+    EXPECT_EQ(post(url, "{\"colors\":[\"#ff8800\"]}").status, 200);
+    EXPECT_EQ(config::get_palette(n).num_colors, 1);
+    EXPECT_EQ(config::get_palette(n).colors[0][1], 0x88);
+    EXPECT_STREQ(config::get_palette(n).name, "Web");  // left out: kept
+    EXPECT_EQ(post(url, "{\"colors\":[\"nope\"]}").status, 200);
+    EXPECT_EQ(config::get_palette(n).colors[0][1], 0x88);  // a bad list is ignored
+    Json cfg(get("/api/config").body);
+    const cJSON* jp = cJSON_GetArrayItem(cfg["palettes"], static_cast<int>(n));
+    EXPECT_STREQ(cJSON_GetObjectItem(jp, "name")->valuestring, "Web");
+    EXPECT_STREQ(cJSON_GetArrayItem(cJSON_GetObjectItem(jp, "colors"), 0)->valuestring, "#ff8800");
+
+    EXPECT_EQ(post("/api/palettes/move", "{\"from\":" + std::to_string(n) + ",\"to\":0}").status,
+              200);
+    EXPECT_STREQ(config::get_palette(0).name, "Web");
+    const config::Scene kept = config::get_scene(0);
+    post("/api/scene/0", "{\"parts\":[{\"mask\":255,\"effect\":0,\"palette\":0}]}");
+    EXPECT_EQ(post("/api/palette/0/delete").status, 409);  // scene 0 is in it
+
+    // A backup carries them, and the parts that point at them.
+    const std::string backup = get("/api/backup").body;
+    config::reset_to_defaults();
+    EXPECT_EQ(config::num_palettes(), 16);
+    EXPECT_EQ(post("/api/restore", backup).status, 200);
+    EXPECT_EQ(config::num_palettes(), n + 1);
+    EXPECT_STREQ(config::get_palette(0).name, "Web");
+    EXPECT_EQ(config::part_palette(config::get_scene(0).parts[0]), 0);
+
+    config::set_scene(0, kept);
+    EXPECT_EQ(post("/api/palette/0/delete").status, 200);
+    EXPECT_EQ(config::num_palettes(), n);
+    EXPECT_EQ(post("/api/palette/99/delete").status, 404);
+    EXPECT_EQ(post("/api/palette/99", "{}").status, 404);
+    EXPECT_EQ(post("/api/palette/0", "{nope").status, 400);
+    EXPECT_EQ(post("/api/palettes/add", "{nope").status, 400);
+    EXPECT_EQ(post("/api/palettes/move", "{\"from\":0,\"to\":99}").status, 400);
+    std::vector<config::Palette> saved;
+    for (size_t i = 0; i < n; ++i)
+        saved.push_back(config::get_palette(i));
+    while (config::num_palettes() < config::kMaxPalettes)
+        EXPECT_EQ(post("/api/palettes/add").status, 200);
+    EXPECT_EQ(post("/api/palettes/add").status, 409);  // full
+    config::replace_palettes(saved.data(), saved.size());
+}
+
 TEST(scene_endpoints_manage_the_list) {
     const size_t n = config::num_scenes();
     Json added(post("/api/scenes/add", "{\"name\":\"Web\"}").body);
@@ -613,6 +796,9 @@ TEST(scene_endpoints_manage_the_list) {
            "{\"parts\":[{\"mask\":1}]}", "{\"parts\":[{\"mask\":1,\"effect\":31}]}",
            "{\"parts\":[{\"mask\":1,\"effect\":0,\"fixture_mode\":\"spiral\"}]}",
            "{\"parts\":[{\"mask\":1,\"effect\":0,\"fixture_mode\":3}]}",
+           "{\"parts\":[{\"effect\":0}]}", "{\"parts\":[{\"group\":16,\"effect\":0}]}",
+           "{\"parts\":[{\"group\":\"Top\",\"effect\":0}]}",
+           "{\"parts\":[{\"mask\":1,\"effect\":0,\"palette\":31}]}",
            "{\"name\":\"x\",\"parts\":[{\"mask\":1,\"effect\":0},{\"mask\":2,\"effect\":0},"
            "{\"mask\":4,\"effect\":0},{\"mask\":8,\"effect\":0},{\"mask\":16,\"effect\":0},"
            "{\"mask\":32,\"effect\":0},{\"mask\":64,\"effect\":0},{\"mask\":128,\"effect\":0},"
@@ -638,6 +824,71 @@ TEST(scene_endpoints_manage_the_list) {
     EXPECT_EQ(post("/api/scene/99/play").status, 404);
     EXPECT_EQ(post("/api/scenes/move", "{\"from\":0,\"to\":99}").status, 400);
     EXPECT_EQ(config::num_scenes(), n);
+}
+
+// A part whose effect crosses the stage says how, and only then: the setting
+// goes in and out by the same names, backups included.
+TEST(scenes_cross_the_stage_through_the_api) {
+    const std::string initial = get("/api/backup").body;  // put back at the end
+    const auto part           = [](const Json& cfg, int k) {
+        return cJSON_GetArrayItem(
+            cJSON_GetObjectItem(cJSON_GetArrayItem(cfg["scenes"], 0), "parts"), k);
+    };
+    EXPECT_EQ(post("/api/scene/0",
+                   "{\"parts\":[{\"mask\":15,\"effect\":1,\"across\":\"sweep\",\"turn\":315},"
+                   "{\"mask\":240,\"effect\":2,\"fixture_mode\":\"mirror\",\"across\":\"radar\","
+                   "\"turn\":90,\"x\":0,\"y\":255,\"phaser_only\":true},"
+                   "{\"group\":3,\"effect\":0,\"across\":\"off\",\"turn\":45,\"x\":9}]}")
+                  .status,
+              200);
+    const config::Across& first = config::get_scene(0).parts[0].across;
+    EXPECT_EQ(config::across_shape(first), config::kAcrossSweep);
+    EXPECT_EQ(config::across_turn(first), 315);
+    EXPECT_EQ(config::across_x(first), 128);  // left out: the middle
+    EXPECT_EQ(config::across_shape(config::get_scene(0).parts[2].across), config::kAcrossOff);
+    Json cfg(get("/api/config").body);
+    EXPECT_STREQ(cJSON_GetObjectItem(part(cfg, 0), "across")->valuestring, "sweep");
+    EXPECT_TRUE(cJSON_IsFalse(cJSON_GetObjectItem(part(cfg, 0), "phaser_only")));
+    const cJSON* radar = part(cfg, 1);
+    EXPECT_STREQ(cJSON_GetObjectItem(radar, "across")->valuestring, "radar");
+    EXPECT_EQ(cJSON_GetObjectItem(radar, "turn")->valueint, 90);
+    EXPECT_EQ(cJSON_GetObjectItem(radar, "x")->valueint, 0);
+    EXPECT_EQ(cJSON_GetObjectItem(radar, "y")->valueint, 255);
+    EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(radar, "phaser_only")));
+    EXPECT_STREQ(cJSON_GetObjectItem(radar, "fixture_mode")->valuestring, "mirror");
+    for (const char* key : { "across", "turn", "x", "y", "phaser_only" })
+        EXPECT_TRUE(cJSON_GetObjectItem(part(cfg, 2), key) == nullptr);
+
+    for (const char* bad : { "\"across\":\"spiral\"", "\"across\":1", "\"turn\":360", "\"turn\":-1",
+                             "\"turn\":\"up\"", "\"x\":256", "\"y\":-1", "\"y\":\"top\"" })
+        EXPECT_EQ(
+            post("/api/scene/0", std::string("{\"parts\":[{\"mask\":1,\"effect\":0,") + bad + "}]}")
+                .status,
+            400);
+    EXPECT_EQ(config::get_scene(0).num_parts, 3);
+
+    // Every scene the box can hold, eight parts each, all of it said: it fits a
+    // request, the backup of the box too, and comes back the same.
+    std::string parts;
+    for (int k = 0; k < 8; ++k)
+        parts += std::string(k ? "," : "") + "{\"mask\":" + std::to_string(1 << k) +
+                 ",\"group\":-1,\"effect\":7,\"palette\":15,\"fixture_mode\":\"mirror\","
+                 "\"reverse\":false,\"across\":\"circles\",\"turn\":" +
+                 std::to_string(300 + k) + ",\"x\":200,\"y\":" + std::to_string(100 + k) +
+                 ",\"phaser_only\":false}";
+    parts = "{\"name\":\"Everything everywhere\",\"parts\":[" + parts + "]}";
+    for (size_t i = 0; i < config::num_scenes(); ++i)
+        EXPECT_EQ(post("/api/scene/" + std::to_string(i), parts).status, 200);
+    while (config::num_scenes() < config::kMaxScenes)
+        EXPECT_EQ(post("/api/scenes/add", parts).status, 200);
+    const std::string full = get("/api/backup").body;
+    Json before(full);
+    config::reset_to_defaults();
+    EXPECT_EQ(post("/api/restore", full).status, 200);
+    EXPECT_EQ(config::num_scenes(), config::kMaxScenes);
+    Json after(get("/api/backup").body);
+    EXPECT_TRUE(cJSON_Compare(before["scenes"], after["scenes"], true));
+    EXPECT_EQ(post("/api/restore", initial).status, 200);
 }
 
 TEST(profile_endpoints_edit_the_bank_and_export_a_fixture) {
@@ -974,10 +1225,12 @@ TEST(backup_then_restore_round_trips) {
     };
     swap("\"fpp_remote\":false", "\"fpp_remote\":true");
     swap("\"lang\":0", "\"lang\":1");
+    swap("\"follow_live\":false", "\"follow_live\":true");
     const int fpp_starts = ::fake::modules().fpp_starts;
     EXPECT_EQ(post("/api/restore", flipped).status, 200);
     EXPECT_TRUE(config::get_global().fpp_remote);
     EXPECT_EQ(config::get_global().language, 1);
+    EXPECT_TRUE(config::get_global().follow_live);
     EXPECT_EQ(::fake::modules().fpp_starts, fpp_starts + 1);  // started now, not at reboot
     EXPECT_EQ(post("/api/restore", backup.body).status, 200);
     EXPECT_FALSE(config::get_global().fpp_remote);
@@ -1129,37 +1382,135 @@ TEST(turning_the_web_ui_off_from_it_stops_the_server) {
     EXPECT_TRUE(shim::http_running());
 }
 
+// Runs the push task for `ticks` of its 40 ms ticks (kept for the next cases).
+void push_ticks(int ticks) {
+    shim::run_task_for("web_push", ticks + 1, [] {}, true);
+}
+
+size_t frames_of(int fd, char kind) {
+    size_t n = 0;
+    for (const auto& f : shim::ws_frames(fd))
+        n += f[0] == kind;
+    return n;
+}
+
 // The SPA's live status: once a WebSocket client is on /api/ws, the push task
-// sends the /api/status JSON (typed "status") to it every second.
+// sends the /api/status JSON (typed "status") to it every second, and the
+// outputs' small preview five times a second.
 TEST(status_is_pushed_to_websocket_clients) {
     EXPECT_EQ(shim::ws_open("/api/nope"), -1);
     const int fd = shim::ws_open("/api/ws");
     EXPECT_TRUE(fd >= 0);
     EXPECT_TRUE(shim::ws_frames(fd).empty());
-    shim::run_task_for("web_push", 11, [] {}, true);  // ten 200 ms ticks; kept for the next cases
-    std::vector<std::string> status, preview;
+    push_ticks(50);  // two seconds
+    EXPECT_EQ(frames_of(fd, '{'), 2u);
+    EXPECT_EQ(frames_of(fd, 'P'), 10u);
+    EXPECT_EQ(shim::ws_frames(fd).size(), 12u);
+    std::string status, preview;
     for (const auto& f : shim::ws_frames(fd))
-        (f[0] == '{' ? status : preview).push_back(f);
-    EXPECT_EQ(status.size(), 2u);    // 1 Hz
-    EXPECT_EQ(preview.size(), 10u);  // 5 Hz
-    if (!status.empty()) {
-        Json j(status.back());
-        EXPECT_STREQ(j["type"]->valuestring, "status");
-        EXPECT_TRUE(cJSON_IsNumber(j["fps"]));
-        EXPECT_TRUE(cJSON_IsArray(j["channels"]));
-        EXPECT_TRUE(cJSON_IsObject(j["fseq"]));
-    }
-    if (!preview.empty()) {
-        // 'P', the output count, then per output n + n RGB triplets.
-        const std::string& p = preview.back();
-        EXPECT_EQ(p[0], 'P');
-        EXPECT_EQ(static_cast<size_t>(p[1]), config::kNumChannels);
-        size_t len = 2;
-        for (size_t ch = 0; ch < config::kNumChannels && len < p.size(); ++ch)
-            len += 1 + static_cast<uint8_t>(p[len]) * 3;
-        EXPECT_EQ(len, p.size());
-    }
+        (f[0] == '{' ? status : preview) = f;
+    Json j(status);
+    EXPECT_STREQ(j["type"]->valuestring, "status");
+    EXPECT_TRUE(cJSON_IsNumber(j["fps"]));
+    EXPECT_TRUE(cJSON_IsArray(j["channels"]));
+    EXPECT_TRUE(cJSON_IsObject(j["fseq"]));
+    // 'P', the output count, then per output n + n RGB triplets.
+    EXPECT_EQ(static_cast<size_t>(preview[1]), config::kNumChannels);
+    size_t len = 2;
+    for (size_t ch = 0; ch < config::kNumChannels && len < preview.size(); ++ch)
+        len += 1 + static_cast<uint8_t>(preview[len]) * 3;
+    EXPECT_EQ(len, preview.size());
     shim::ws_close(fd);
+}
+
+// A browser closes the WebSocket on a text that is not UTF-8: the name of the
+// file that plays is as the card has it, here in code page 850.
+TEST(a_live_status_is_utf8_whatever_file_plays) {
+    const int fd                   = shim::ws_open("/api/ws");
+    ::fake::modules().fseq_started = "\x90t\x82.fseq";
+    push_ticks(26);
+    std::string status;
+    for (const auto& f : shim::ws_frames(fd))
+        if (f[0] == '{') status = f;
+    Json j(status);
+    EXPECT_STREQ(cJSON_GetObjectItem(j["fseq"], "active")->valuestring, "?t?.fseq");
+    ::fake::modules().fseq_started.clear();
+    shim::ws_close(fd);
+}
+
+// A name longer than its field loses whole characters, wherever it is kept.
+TEST(a_name_is_never_cut_within_an_accent) {
+    const std::string initial = get("/api/backup").body;
+    const auto named          = [](const char* path, const char* body) {
+        EXPECT_EQ(post(path, body).status, 200);
+    };
+    // 15 characters, 17 bytes: the 15th byte is the first half of the last accent.
+    named("/api/scene/0", "{\"name\":\"Forêt enchantée\"}");
+    named("/api/effect/0", "{\"name\":\"Forêt enchantée\"}");
+    named("/api/palette/0", "{\"name\":\"Forêt enchantée\"}");
+    named("/api/groups", "{\"groups\":[{\"name\":\"Forêt enchantée\",\"members\":[[0,0]]}]}");
+    named("/api/global", "{\"short_name\":\"Grand théâtre été\"}");
+    Json cfg(get("/api/config").body);
+    const auto first = [&](const char* list) {
+        return cJSON_GetObjectItem(cJSON_GetArrayItem(cfg[list], 0), "name")->valuestring;
+    };
+    for (const char* list : { "scenes", "effects", "palettes", "groups" })
+        EXPECT_STREQ(first(list), "Forêt enchant");
+    EXPECT_STREQ(cJSON_GetObjectItem(cfg["global"], "short_name")->valuestring, "Grand théâtre ");
+    post("/api/restore", initial);
+}
+
+// The stage view asks for every LED on its connection and gets them 25 times a
+// second instead of the small preview; the other pages see no difference.
+TEST(a_page_gets_every_led_when_it_asks) {
+    const auto saved = config::get_channel(0);
+    auto c           = saved;
+    c.protocol       = led::Protocol::WS2815;
+    c.pixel_count    = 600;
+    config::set_channel(0, c);
+    const auto g         = config::get_global();
+    auto slow            = g;
+    slow.refresh_rate_hz = 30;  // 600 LEDs take 18 ms on the wire
+    config::set_global(slow);
+    const int stage = shim::ws_open("/api/ws"), other = shim::ws_open("/api/ws");
+    EXPECT_TRUE(shim::ws_send(stage, "leds 1"));
+    push_ticks(25);
+    EXPECT_EQ(frames_of(stage, 'L'), 25u);
+    EXPECT_EQ(frames_of(stage, 'P'), 0u);
+    EXPECT_EQ(frames_of(stage, '{'), 1u);
+    EXPECT_EQ(frames_of(other, 'L'), 0u);
+    EXPECT_EQ(frames_of(other, 'P'), 5u);
+    const std::string f = shim::ws_frames(stage).back();
+    const auto u16      = [&](size_t at) {
+        return static_cast<uint8_t>(f[at]) | static_cast<uint8_t>(f[at + 1]) << 8;
+    };
+    EXPECT_EQ(static_cast<size_t>(f[1]), config::kNumChannels);
+    EXPECT_EQ(u16(2), 600);  // the strip's LEDs
+    EXPECT_EQ(u16(4), 512);  // the samples: a long strip is shrunk
+    size_t len = 2;
+    for (size_t ch = 0; ch < config::kNumChannels && len + 4 <= f.size(); ++ch)
+        len += 4 + static_cast<size_t>(u16(len + 2)) * 3;
+    EXPECT_EQ(len, f.size());
+
+    // Done with them; anything else a page says is ignored.
+    EXPECT_TRUE(shim::ws_send(stage, "leds 0"));
+    EXPECT_TRUE(shim::ws_send(stage, "hello"));
+    EXPECT_TRUE(shim::ws_send(stage, ""));
+    EXPECT_TRUE(shim::ws_send(stage, "leds 1", false));  // not a text frame
+    push_ticks(5);
+    EXPECT_EQ(frames_of(stage, 'L'), 25u);
+    EXPECT_EQ(frames_of(stage, 'P'), 1u);
+    // A page that leaves without a word stops the stream too.
+    EXPECT_TRUE(shim::ws_send(stage, "leds 1"));
+    shim::ws_close(stage);
+    push_ticks(5);
+    EXPECT_EQ(frames_of(other, 'L'), 0u);
+    EXPECT_EQ(frames_of(other, 'P'), 7u);
+    // One that sends more than a command is cut off.
+    EXPECT_TRUE(shim::ws_send(other, std::string(500, 'x')));
+    EXPECT_FALSE(shim::ws_is_open(other));
+    config::set_channel(0, saved);
+    config::set_global(g);
 }
 
 // Bench, 2026-10-05: a browser that stopped reading held the httpd task in
@@ -1168,12 +1519,12 @@ TEST(status_is_pushed_to_websocket_clients) {
 TEST(a_websocket_client_that_reads_no_more_is_closed) {
     const int good = shim::ws_open("/api/ws"), dead = shim::ws_open("/api/ws");
     shim::ws_stall(dead);
-    shim::run_task_for("web_push", 2, [] {}, true);  // one tick
+    push_ticks(5);
     EXPECT_FALSE(shim::ws_is_open(dead));
     EXPECT_TRUE(shim::ws_is_open(good));
     EXPECT_EQ(shim::ws_frames(good).size(), 1u);
-    shim::run_task_for("web_push", 6, [] {}, true);  // five more
-    EXPECT_EQ(shim::ws_frames(good).size(), 7u);     // 6 previews + a status
+    push_ticks(25);
+    EXPECT_EQ(shim::ws_frames(good).size(), 7u);  // 6 previews + a status
     shim::ws_close(good);
 }
 
@@ -1182,12 +1533,12 @@ TEST(a_websocket_client_that_reads_no_more_is_closed) {
 TEST(the_websocket_backlog_is_bounded) {
     const int fd = shim::ws_open("/api/ws");
     shim::http_hold_work(true);
-    shim::run_task_for("web_push", 51, [] {}, true);  // ten seconds of ticks
+    push_ticks(250);  // ten seconds
     EXPECT_EQ(shim::http_pending_work(), 2u);
     EXPECT_TRUE(shim::ws_frames(fd).empty());
     shim::http_hold_work(false);  // the task is back: the two held frames go out
     EXPECT_EQ(shim::ws_frames(fd).size(), 2u);
-    shim::run_task_for("web_push", 6, [] {}, true);
+    push_ticks(25);
     EXPECT_EQ(shim::ws_frames(fd).size(), 8u);  // and the push runs again: 5 previews, a status
     shim::ws_close(fd);
 }
@@ -1205,8 +1556,15 @@ int main(int argc, char** argv) {
 
 TEST(show_endpoint_sets_master_blackout_strobe) {
     Json r(post("/api/show", "{\"master\":50}").body);
-    EXPECT_EQ(dmx::master_local(0), 32768);
+    EXPECT_EQ(dmx::grand_master(), 32768);  // over everything, the outputs' levels alone
+    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
+    EXPECT_TRUE(r["grand"]->valuedouble == 50.0);
     EXPECT_TRUE(cJSON_GetArrayItem(r["master"], 0)->valuedouble == 50.0);
+    EXPECT_TRUE(cJSON_GetArrayItem(r["master_local"], 0)->valuedouble == 100.0);
+    Json one(post("/api/show", "{\"outputs\":2,\"master\":50}").body);
+    EXPECT_EQ(dmx::master_local(1), 32768);
+    EXPECT_TRUE(cJSON_GetArrayItem(one["master"], 1)->valuedouble == 25.0);
+    EXPECT_TRUE(cJSON_GetArrayItem(one["master_local"], 1)->valuedouble == 50.0);
     EXPECT_STREQ(r["control"]->valuestring, "off");
     EXPECT_EQ(post("/api/show", "{\"outputs\":3,\"blackout\":true}").status, 200);
     EXPECT_EQ(dmx::blackout_local(), 0x03);
@@ -1214,6 +1572,7 @@ TEST(show_endpoint_sets_master_blackout_strobe) {
     EXPECT_EQ(dmx::blackout_local(), 0xFF);
     EXPECT_EQ(post("/api/show", "{\"blackout\":false,\"strobe_hz\":12,\"master\":100}").status,
               200);
+    EXPECT_EQ(post("/api/show", "{\"outputs\":2,\"master\":100}").status, 200);
     EXPECT_EQ(dmx::blackout_local(), 0);
     EXPECT_EQ(dmx::strobe_local(5), 120);
     EXPECT_EQ(post("/api/show", "{\"master\":101}").status, 400);
@@ -1225,6 +1584,431 @@ TEST(show_endpoint_sets_master_blackout_strobe) {
     EXPECT_TRUE(cJSON_IsObject(st["show"]));
     EXPECT_EQ(cJSON_GetArraySize(cJSON_GetObjectItemCaseSensitive(st["show"], "scenes")), 8);
     post("/api/show", "{\"strobe_hz\":0}");
+}
+
+// What the live controls ride, as the status tells it: places alike together.
+const cJSON* ride(const Json& show, size_t i) {
+    return cJSON_GetArrayItem(show["live"], static_cast<int>(i));
+}
+const cJSON* ridden(const Json& show, size_t i, const char* field) {
+    return cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(ride(show, i), "set"),
+                                            field);
+}
+double at(const Json& show, const char* list, int i) {
+    return cJSON_GetArrayItem(show[list], i)->valuedouble;
+}
+
+TEST(live_controls_ride_the_looks) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"Top\",\"members\":[[0,0]]}]}");
+    Json r(post("/api/show", "{\"outputs\":3,\"groups\":1,\"set\":{\"palette\":2,\"speed\":200,"
+                             "\"effect\":1,\"wave\":\"sin\",\"reverse\":true,\"mode\":\"chain\"}}")
+               .body);
+    EXPECT_EQ(cJSON_GetArraySize(r["live"]), 1);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(r, 0), "outputs")->valuedouble == 3);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(r, 0), "groups")->valuedouble == 1);
+    EXPECT_TRUE(ridden(r, 0, "palette")->valuedouble == 2);
+    EXPECT_TRUE(ridden(r, 0, "effect")->valuedouble == 1);
+    EXPECT_STREQ(ridden(r, 0, "wave")->valuestring, "sin");
+    EXPECT_STREQ(ridden(r, 0, "mode")->valuestring, "chain");
+    EXPECT_TRUE(cJSON_IsTrue(ridden(r, 0, "reverse")));
+    EXPECT_TRUE(ridden(r, 0, "param") == nullptr);
+    // They show it: a look of the live controls', not a scene.
+    EXPECT_TRUE(at(r, "scenes", 0) == dmx::kLiveLook);
+    EXPECT_TRUE(at(r, "scenes", 2) == -1);
+    EXPECT_EQ(cJSON_GetArraySize(r["plays"]), 1);
+
+    // One output apart, in two colours picked by hand; the palette goes.
+    Json two(post("/api/show", "{\"outputs\":2,\"now\":true,"
+                               "\"set\":{\"colors\":[\"#ff0000\",\"#0000ff\"],\"speed\":0}}")
+                 .body);
+    EXPECT_EQ(cJSON_GetArraySize(two["live"]), 2);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(two, 0), "outputs")->valuedouble == 1);
+    EXPECT_TRUE(cJSON_GetObjectItem(ride(two, 1), "outputs")->valuedouble == 2);
+    EXPECT_TRUE(ridden(two, 1, "palette") == nullptr);
+    EXPECT_TRUE(ridden(two, 1, "speed") == nullptr);  // 0 = as stored
+    EXPECT_EQ(cJSON_GetArraySize(ridden(two, 1, "colors")), 2);
+    EXPECT_STREQ(cJSON_GetArrayItem(ridden(two, 1, "colors"), 1)->valuestring, "#0000ff");
+
+    // Given back, one field or all of them.
+    Json back(post("/api/show", "{\"outputs\":2,\"set\":{\"effect\":-1,\"wave\":null}}").body);
+    EXPECT_TRUE(ridden(back, 1, "effect")->valuedouble == -1);  // the colours alone
+    EXPECT_TRUE(ridden(back, 1, "wave") == nullptr);
+    Json none(post("/api/show", "{\"clear\":true}").body);
+    EXPECT_EQ(cJSON_GetArraySize(none["live"]), 0);
+    EXPECT_TRUE(at(none, "scenes", 0) == -1);
+    EXPECT_EQ(cJSON_GetArraySize(none["plays"]), 0);
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+// Over the stage as well, one field at a time; and the look stored as a scene
+// crosses it the same.
+TEST(live_controls_cross_the_stage) {
+    const auto play = [](const char* set) {
+        return Json(post("/api/show", std::string("{\"outputs\":1,\"set\":{") + set + "}}").body);
+    };
+    Json r(play("\"effect\":1,\"across\":\"sweep\",\"turn\":359"));
+    EXPECT_STREQ(ridden(r, 0, "across")->valuestring, "sweep");
+    EXPECT_TRUE(ridden(r, 0, "turn")->valuedouble == 359);
+    EXPECT_TRUE(ridden(r, 0, "x") == nullptr);
+    Json moved(play("\"across\":\"circles\",\"x\":0,\"y\":255,\"phaser_only\":false"));
+    EXPECT_STREQ(ridden(moved, 0, "across")->valuestring, "circles");
+    EXPECT_TRUE(ridden(moved, 0, "y")->valuedouble == 255);
+    EXPECT_TRUE(cJSON_IsFalse(ridden(moved, 0, "phaser_only")));
+    for (const char* bad :
+         { "\"across\":\"round\"", "\"across\":2", "\"turn\":360", "\"x\":-1", "\"y\":256" })
+        EXPECT_EQ(post("/api/show", std::string("{\"outputs\":1,\"set\":{") + bad + "}}").status,
+                  400);
+
+    Json kept(post("/api/scenes/add", "{\"name\":\"Over it\",\"from\":\"live\"}").body);
+    const auto n               = static_cast<size_t>(kept["index"]->valueint);
+    const config::ScenePart& p = config::get_scene(n).parts[0];
+    EXPECT_EQ(config::across_shape(p.across), config::kAcrossCircles);
+    EXPECT_EQ(config::across_turn(p.across), 359);
+    EXPECT_EQ(config::across_x(p.across), 0);
+    EXPECT_EQ(config::across_y(p.across), 255);
+
+    // A mode asked for alone brings it back on its fixtures.
+    Json back(play("\"mode\":\"strip\""));
+    EXPECT_TRUE(ridden(back, 0, "across") == nullptr);
+    EXPECT_STREQ(ridden(back, 0, "mode")->valuestring, "strip");
+    // Unless the phaser alone crosses: the pattern has its mode besides.
+    Json both(play("\"across\":\"radar\",\"phaser_only\":true"));
+    Json still(play("\"mode\":\"chain\""));
+    EXPECT_STREQ(ridden(still, 0, "across")->valuestring, "radar");
+    EXPECT_STREQ(ridden(still, 0, "mode")->valuestring, "chain");
+    post("/api/scene/" + std::to_string(n) + "/delete");
+    post("/api/show", "{\"clear\":true}");
+}
+
+TEST(live_controls_play_scenes_and_hold_them) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"Top\",\"members\":[[0,0]]}]}");
+    Json r(post("/api/show", "{\"scene\":0,\"outputs\":2,\"groups\":1}").body);
+    EXPECT_TRUE(at(r, "scenes", 0) == -1);
+    EXPECT_TRUE(at(r, "scenes", 1) == 0);
+    EXPECT_TRUE(cJSON_GetArrayItem(cJSON_GetArrayItem(r["plays"], 0), 1)->valuedouble == 0);
+    Json stop(post("/api/show", "{\"scene\":null,\"outputs\":2}").body);
+    EXPECT_TRUE(at(stop, "scenes", 1) == -1);
+    EXPECT_EQ(cJSON_GetArraySize(stop["plays"]), 1);  // the group plays on
+    post("/api/show", "{\"scene\":null}");
+    EXPECT_EQ(dmx::active_plays(nullptr, 0), 0u);
+
+    // Held: over the show, and no trace of it.
+    EXPECT_EQ(
+        post("/api/show", "{\"hold\":7,\"outputs\":4,\"blackout\":true,\"strobe_hz\":10}").status,
+        200);
+    EXPECT_EQ(dmx::blackout_effective(), 0x04);
+    EXPECT_EQ(dmx::blackout_local(), 0);
+    EXPECT_EQ(dmx::strobe_effective(2), 100);
+    static dmx::LiveView v;
+    dmx::live_view(v);
+    EXPECT_EQ(v.holds, 1);
+    EXPECT_EQ(post("/api/show", "{\"release\":7}").status, 200);
+    EXPECT_EQ(dmx::blackout_effective(), 0);
+    EXPECT_EQ(post("/api/show", "{\"hold\":8,\"scene\":0}").status, 200);
+    EXPECT_EQ(dmx::scene_on_output(0), -1);  // it is not what plays
+    post("/api/show", "{\"release\":8}");
+    dmx::live_view(v);
+    EXPECT_EQ(v.holds, 0);
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+TEST(live_controls_of_groups_and_of_the_box) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"A\",\"members\":[[0,0]]},"
+                        "{\"name\":\"B\",\"members\":[[1,0]]}]}");
+    Json r(post("/api/show", "{\"groups\":2,\"master\":40,\"strobe_hz\":5,\"blackout\":\"toggle\"}")
+               .body);
+    EXPECT_EQ(cJSON_GetArraySize(r["group_master"]), 2);
+    EXPECT_TRUE(at(r, "group_master", 0) == 100.0 && at(r, "group_master", 1) == 40.0);
+    EXPECT_TRUE(at(r, "group_strobe_hz", 1) == 5.0);
+    EXPECT_TRUE(r["group_blackout"]->valuedouble == 2);
+    EXPECT_TRUE(r["blackout"]->valuedouble == 0 && r["grand"]->valuedouble == 100.0);
+    // Half of them dark: a toggle darkens the rest first.
+    post("/api/show", "{\"outputs\":1,\"groups\":3,\"blackout\":\"toggle\"}");
+    EXPECT_EQ(dmx::group_blackout_local(), 3u);
+    EXPECT_EQ(dmx::blackout_local(), 1);
+    post("/api/show", "{\"outputs\":1,\"groups\":3,\"blackout\":\"toggle\"}");
+    EXPECT_EQ(dmx::group_blackout_local(), 0u);
+    EXPECT_EQ(dmx::blackout_local(), 0);
+
+    Json t(post("/api/show", "{\"bpm\":128.5,\"beat\":true,\"freeze\":\"toggle\",\"fade_ms\":250}")
+               .body);
+    EXPECT_TRUE(t["bpm"]->valuedouble == 128.5);
+    EXPECT_TRUE(cJSON_IsTrue(t["freeze"]));
+    EXPECT_TRUE(t["fade_ms"]->valuedouble == 250);
+    Json back(post("/api/show", "{\"bpm\":120,\"freeze\":false,\"fade_ms\":null}").body);
+    EXPECT_TRUE(cJSON_IsFalse(back["freeze"]));
+    EXPECT_TRUE(back["fade_ms"]->valuedouble == config::get_global().scene_fade_ms);
+    post("/api/show", "{\"groups\":3,\"master\":100,\"strobe_hz\":0}");
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+TEST(a_refused_live_command_changes_nothing) {
+    const uint32_t before = dmx::show_revision();
+    for (const char* body : { "[]",
+                              "3",
+                              "{\"set\":3}",
+                              "{\"set\":{\"laser\":1}}",
+                              "{\"set\":{\"palette\":99}}",
+                              "{\"set\":{\"effect\":-2}}",
+                              "{\"set\":{\"wave\":\"flat\"}}",
+                              "{\"set\":{\"wave\":2}}",
+                              "{\"set\":{\"param\":256}}",
+                              "{\"set\":{\"reverse\":2}}",
+                              "{\"set\":{\"colors\":[]}}",
+                              "{\"set\":{\"colors\":[\"red\"]}}",
+                              "{\"outputs\":0,\"groups\":0,\"set\":{}}",
+                              "{\"outputs\":256}",
+                              "{\"groups\":65536}",
+                              "{\"scene\":99}",
+                              "{\"scene\":\"No such\"}",
+                              "{\"scene\":\"\"}",
+                              "{\"stop\":null}",
+                              "{\"set\":{\"effect\":\"No such\"}}",
+                              "{\"groups\":[\"No such\"]}",
+                              "{\"groups\":[],\"scene\":0}",
+                              "{\"within\":[]}",
+                              "{\"within\":[1,2,3]}",
+                              "{\"within\":[1,\"2\"]}",
+                              "{\"within\":[8192,0]}",
+                              "{\"within\":{\"x\":1}}",
+                              "{\"clock\":[1]}",
+                              "{\"clock\":[-1,0]}",
+                              "{\"boxes\":{}}",
+                              "{\"boxes\":[{\"show\":{}}],\"scene\":0}",
+                              "{\"boxes\":[{\"ip\":\"rack-b\"}],\"scene\":0}",
+                              "{\"boxes\":[{\"ip\":\"239.0.0.1\"}],\"scene\":0}",
+                              "{\"boxes\":[{\"ip\":\"10.0.0.5\",\"show\":3}],\"scene\":0}",
+                              "{\"hold\":-1}",
+                              "{\"release\":70000}",
+                              "{\"bpm\":481}",
+                              "{\"freeze\":1}",
+                              "{\"fade_ms\":99999}",
+                              "{\"master\":10,\"strobe_hz\":\"fast\"}" })
+        EXPECT_EQ(post("/api/show", body).status, 400);
+    EXPECT_EQ(dmx::show_revision(), before);
+    EXPECT_EQ(post("/api/show", "{\"groups\":32768,\"set\":{\"palette\":0}}").status,
+              200);  // no such group
+    EXPECT_EQ(dmx::active_plays(nullptr, 0), 0u);
+    post("/api/show", "{\"clear\":true}");
+}
+
+// The stage a box's looks cross when its rig is a part of a larger one.
+TEST(a_live_command_says_how_far_the_stage_goes) {
+    Json r(post("/api/show", "{\"within\":[-12.25,0,40,0.5,8191.75,-8192]}").body);
+    EXPECT_EQ(cJSON_GetArraySize(r["within"]), 6);
+    EXPECT_TRUE(cJSON_GetArrayItem(r["within"], 0)->valuedouble == -12.25);
+    EXPECT_TRUE(cJSON_GetArrayItem(r["within"], 3)->valuedouble == 0.5);
+    const dmx::Outline o = dmx::outline();
+    EXPECT_EQ(o.count, 3);
+    EXPECT_EQ(o.corner[0][0], -49);
+    EXPECT_EQ(o.corner[2][0], 32767);
+    EXPECT_EQ(o.corner[2][1], -32768);
+    post("/api/show", "{\"set\":{\"palette\":1}}");
+    EXPECT_EQ(dmx::outline().count, 3);
+    // A scene has it said each time.
+    post("/api/show", "{\"scene\":0,\"within\":[0,0,9,9]}");
+    EXPECT_EQ(dmx::outline().count, 2);
+    Json own(post("/api/show", "{\"scene\":0}").body);
+    EXPECT_EQ(dmx::outline().count, 0);
+    EXPECT_TRUE(own["within"] == nullptr);
+    std::string full = "{\"within\":[0";
+    for (int k = 1; k < 32; ++k)
+        full += "," + std::to_string(k);
+    EXPECT_EQ(post("/api/show", full + "]}").status, 200);
+    EXPECT_EQ(dmx::outline().count, 16);
+    EXPECT_EQ(post("/api/show", full + ",32,33]}").status, 400);
+    EXPECT_EQ(dmx::outline().count, 16);
+    // From another box, even when nothing is asked of the places this one has.
+    const auto told = [](const std::string& json) {
+        web::follow_show(json.data(), json.size(), 0x0A000005);
+    };
+    told("{\"groups\":[\"Right\"],\"scene\":0,\"within\":[1,1,2,2,3,3]}");
+    EXPECT_EQ(dmx::outline().count, 3);
+    told("{\"within\":[1,1,2],\"set\":{}}");
+    EXPECT_EQ(dmx::outline().count, 3);
+    told("{\"within\":null}");
+    EXPECT_EQ(dmx::outline().count, 0);
+    post("/api/show", "{\"scene\":null,\"clear\":true}");
+}
+
+// Lists differ from one box to the next: a name says it for all of them.
+TEST(a_live_command_goes_by_names_too) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"Left\",\"members\":[[0,0]]},"
+                        "{\"name\":\"Right\",\"members\":[[1,0]]}]}");
+    const std::string scene = config::get_scene(1).name, effect = config::get_effect(3).name;
+    std::string shouted = scene;
+    for (char& c : shouted)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    Json r(post("/api/show", "{\"groups\":[\"right\",0],\"scene\":\"" + shouted + "\"}").body);
+    EXPECT_EQ(cJSON_GetArraySize(r["plays"]), 2);
+    EXPECT_TRUE(cJSON_GetArrayItem(cJSON_GetArrayItem(r["plays"], 0), 0)->valuedouble == 1);
+    Json one(post("/api/show", "{\"groups\":[\"Left\"],\"stop\":\"" + scene + "\"}").body);
+    EXPECT_EQ(cJSON_GetArraySize(one["plays"]), 1);
+    EXPECT_TRUE(cJSON_GetArrayItem(cJSON_GetArrayItem(one["plays"], 0), 1)->valuedouble == 1);
+    Json other(post("/api/show", "{\"stop\":0}").body);
+    EXPECT_EQ(cJSON_GetArraySize(other["plays"]), 1);  // another scene: this one plays on
+    Json fx(post("/api/show", "{\"outputs\":1,\"set\":{\"effect\":\"" + effect + "\"}}").body);
+    EXPECT_TRUE(ridden(fx, 0, "effect")->valuedouble == 3);
+    post("/api/show", "{\"scene\":null,\"clear\":true}");
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+// ── Several boxes ───────────────────────────────────────────────────────────
+
+// What a POST /api/show makes this box say to others, by Art-Net.
+std::vector<shim::Datagram> told_by(const std::string& body, int status = 200) {
+    static std::string b;
+    static int got;
+    b = body;
+    shim::net_reset();
+    shim::net_on_idle(artnet::kArtnetPort, [] {
+        got = post("/api/show", b).status;
+        artnet::stop();
+    });
+    artnet::start();
+    shim::run_task("artnet_rx");
+    EXPECT_EQ(got, status);
+    return shim::net_sent();
+}
+// "Show={…}&" of an ArtCommand → {…}
+std::string shown(const shim::Datagram& d) {
+    const std::string text(d.bytes.begin() + 16, d.bytes.end());
+    EXPECT_STREQ(text.substr(0, 5).c_str(), "Show=");
+    EXPECT_TRUE(text.size() > 7 && text[text.size() - 2] == '&' && text.back() == '\0');
+    return text.substr(5, text.size() - 7);
+}
+
+TEST(the_boxes_that_go_along_are_told_what_to_do) {
+    dmx::clocks_keep({ 7'000, 9'000 });
+    const auto sent = told_by(
+        "{\"master\":30,\"boxes\":["
+        "{\"ip\":\"10.0.0.5\",\"show\":{\"scene\":\"Rock & Roll\",\"clock\":[1,2]}},"
+        "{\"ip\":\"10.0.0.6\"}]}");
+    EXPECT_EQ(dmx::grand_master(), 19661);  // what this one does
+    EXPECT_EQ(sent.size(), 4);              // each twice: a datagram may not arrive
+    for (size_t i = 0; i < sent.size(); ++i) {
+        EXPECT_EQ(sent[i].ip, i % 2 ? 0x0A000006u : 0x0A000005u);
+        EXPECT_EQ(sent[i].port, artnet::kArtnetPort);
+        const std::string text = shown(sent[i]);
+        EXPECT_TRUE(text.find('&') == std::string::npos);  // it would end the command
+        Json j(text);
+        EXPECT_TRUE(cJSON_GetArrayItem(j["clock"], 0)->valuedouble == 7'000);
+        EXPECT_TRUE(cJSON_GetArrayItem(j["clock"], 1)->valuedouble == 9'000);
+        EXPECT_EQ(cJSON_GetArraySize(j.j), i % 2 ? 1 : 2);
+        if (i % 2 == 0) EXPECT_STREQ(j["scene"]->valuestring, "Rock & Roll");
+    }
+    // One of them asked for more than fits an ArtCommand: nothing of it is done.
+    const auto grand = dmx::grand_master();
+    for (const std::string& name : { std::string(500, 'x'), std::string(90, '&') })
+        EXPECT_EQ(told_by("{\"master\":100,\"boxes\":[{\"ip\":\"10.0.0.6\"},{\"ip\":\"10.0.0.5\","
+                          "\"show\":{\"scene\":\"" +
+                              name + "\"}}]}",
+                          400)
+                      .size(),
+                  0);
+    EXPECT_EQ(dmx::grand_master(), grand);
+    post("/api/show", "{\"master\":100}");
+}
+
+TEST(a_box_does_what_another_tells_it_as_far_as_it_can) {
+    const auto told = [](const std::string& json) {
+        web::follow_show(json.data(), json.size(), 0x0A000005);
+    };
+    post("/api/groups", "{\"groups\":[{\"name\":\"Left\",\"members\":[[0,0]]}]}");
+    const std::string scene = config::get_scene(1).name;
+    told("{\"scene\":\"" + scene +
+         "\",\"set\":{\"effect\":\"No such\",\"laser\":4,"
+         "\"palette\":99,\"speed\":200},\"bpm\":90,\"clock\":[50000,60000],\"from\":\"v9\"}");
+    EXPECT_EQ(dmx::active_scene(), 1);
+    EXPECT_EQ(dmx::tempo(), 900);
+    EXPECT_EQ(dmx::clocks().show, 50'000u);
+    EXPECT_EQ(dmx::clocks().flash, 60'000u);
+    static dmx::LiveView v;
+    dmx::live_view(v);
+    EXPECT_EQ(v.outputs[0].speed, 200);
+    EXPECT_EQ(v.outputs[0].bank, -1);
+    // A group it does not have is not everywhere; a scene it does not have is
+    // no stop; and there is no telling which way a toggle would go.
+    told("{\"groups\":[\"Right\"],\"scene\":null,\"clear\":true,\"master\":0,\"hold\":3,\"fade_"
+         "ms\":700}");
+    told("{\"scene\":\"No such\",\"stop\":\"No "
+         "such\",\"blackout\":\"toggle\",\"freeze\":\"toggle\"}");
+    EXPECT_EQ(dmx::active_scene(), 1);
+    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
+    EXPECT_EQ(dmx::grand_master(), dmx::kMasterFull);
+    EXPECT_EQ(dmx::blackout_local(), 0);
+    EXPECT_FALSE(dmx::frozen());
+    EXPECT_EQ(dmx::scene_fade_ms(), 700u);
+    dmx::live_view(v);
+    EXPECT_EQ(v.outputs[0].speed, 200);
+    EXPECT_EQ(v.holds, 0);
+    told("{\"groups\":[\"Right\",\"left\"],\"master\":40}");
+    EXPECT_EQ(dmx::group_master_local(0), 26214);
+    // Not JSON, or nested as no command is — with brackets in strings, that a
+    // hasty count would take for the end of it.
+    const auto stop = [&](int deep) {
+        std::string from;
+        for (int i = 0; i < deep; ++i)
+            from += "[\"\\\"]\",";
+        told("{\"scene\":null,\"from\":" + from + "0" + std::string(deep, ']') + "}");
+    };
+    const uint32_t rev = dmx::show_revision();
+    told("scene 3");
+    told("[1,2]");
+    told(std::string(400, '['));
+    stop(12);
+    EXPECT_EQ(dmx::show_revision(), rev);
+    EXPECT_EQ(dmx::active_scene(), 1);
+    stop(3);
+    EXPECT_EQ(dmx::active_scene(), -1);
+    post("/api/show", "{\"scene\":null,\"clear\":true,\"bpm\":120,\"fade_ms\":null}");
+    post("/api/groups", "{\"groups\":[]}");
+    dmx::group_master_set(1, dmx::kMasterFull);
+}
+
+TEST(what_plays_live_becomes_a_scene) {
+    const size_t scenes = config::num_scenes();
+    EXPECT_EQ(post("/api/scenes/add", "{\"name\":\"Dark\",\"from\":\"live\"}").status, 409);
+    post("/api/show", "{\"outputs\":5,\"set\":{\"palette\":1}}");
+    Json r(post("/api/scenes/add", "{\"name\":\"Mine\",\"from\":\"live\"}").body);
+    EXPECT_EQ(static_cast<size_t>(r["index"]->valuedouble), scenes);
+    EXPECT_TRUE(cJSON_IsFalse(r["wider"]));
+    Json cfg(get("/api/config").body);
+    const cJSON* sc   = cJSON_GetArrayItem(cfg["scenes"], static_cast<int>(scenes));
+    const cJSON* part = cJSON_GetArrayItem(cJSON_GetObjectItem(sc, "parts"), 0);
+    EXPECT_STREQ(cJSON_GetObjectItem(sc, "name")->valuestring, "Mine");
+    EXPECT_TRUE(cJSON_GetObjectItem(part, "mask")->valuedouble == 5);
+    EXPECT_TRUE(cJSON_GetObjectItem(part, "effect")->valuedouble == -1);  // the colours alone
+    EXPECT_TRUE(cJSON_GetObjectItem(part, "palette")->valuedouble == 1);
+    // And such a part goes back in as it came out.
+    const std::string at = "/api/scene/" + std::to_string(scenes);
+    EXPECT_EQ(post(at, "{\"parts\":[{\"mask\":1,\"effect\":-1,\"palette\":0}]}").status, 200);
+    EXPECT_EQ(config::get_scene(scenes).parts[0].effect, config::kSteadyEffect);
+    EXPECT_EQ(post(at, "{\"parts\":[{\"mask\":1,\"palette\":0}]}").status, 400);
+    post(at + "/delete");
+    post("/api/show", "{\"clear\":true}");
+}
+
+// Every page sees a fader move, five times a second at most.
+TEST(a_change_of_the_show_is_pushed_at_once) {
+    static int fd, tick;
+    static std::vector<int> pushed;  // the ticks a status came at
+    fd   = shim::ws_open("/api/ws");
+    tick = 0;
+    pushed.clear();
+    shim::run_task_for(
+        "web_push", 60,
+        [] {
+            if (frames_of(fd, '{') > pushed.size()) pushed.push_back(tick);
+            ++tick;
+            if (tick >= 8 && tick < 20) dmx::grand_set(static_cast<uint16_t>(40000 + tick));
+        },
+        true);
+    // The first change, two in the course of the move, where it ended; then the
+    // second that passes without any.
+    EXPECT_TRUE((pushed == std::vector<int>{ 8, 13, 18, 23, 48 }));
+    dmx::grand_set(dmx::kMasterFull);
+    shim::ws_close(fd);
 }
 
 // A control slot can aim at a fixture group; the fixture profile names it.
@@ -1361,14 +2145,15 @@ TEST(fixture_profile_covers_every_control_function) {
 
     // The channels on the effect a scene plays: bank, phaser, Block / Groups /
     // Wings — every one a gapless 0..255 list.
-    EXPECT_EQ(
-        post("/api/control",
-             "{\"slots\":[{\"fn\":\"bank\",\"mask\":15},{\"fn\":\"ph_wave\"},"
-             "{\"fn\":\"ph_rate\"},{\"fn\":\"ph_spread\"},{\"fn\":\"ph_width\"},"
-             "{\"fn\":\"ph_attack\"},{\"fn\":\"ph_decay\"},"
-             "{\"fn\":\"block\"},{\"fn\":\"groups\"},{\"fn\":\"wings\"},{\"fn\":\"effect\"}]}")
-            .status,
-        200);
+    EXPECT_EQ(post("/api/control",
+                   "{\"slots\":[{\"fn\":\"bank\",\"mask\":15},{\"fn\":\"ph_wave\"},"
+                   "{\"fn\":\"ph_rate\"},{\"fn\":\"ph_spread\"},{\"fn\":\"ph_width\"},"
+                   "{\"fn\":\"ph_attack\"},{\"fn\":\"ph_decay\"},"
+                   "{\"fn\":\"block\"},{\"fn\":\"groups\"},{\"fn\":\"wings\"},{\"fn\":\"effect\"},"
+                   "{\"fn\":\"palette\"},{\"fn\":\"across\"},{\"fn\":\"turn\"},"
+                   "{\"fn\":\"centre_x\"},{\"fn\":\"centre_y\"}]}")
+                  .status,
+              200);
     Json fx(get("/api/control/fixture").body);
     int listed = 0;
     for (const cJSON* ch = fx["availableChannels"]->child; ch; ch = ch->next) {
@@ -1382,9 +2167,23 @@ TEST(fixture_profile_covers_every_control_function) {
         EXPECT_EQ(next, 256);
         ++listed;
     }
-    EXPECT_EQ(listed, 11);
+    EXPECT_EQ(listed, 16);
+    const cJSON* across = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Across the stage"),
+        "capabilities");
+    EXPECT_EQ(cJSON_GetArraySize(across), 8);
+    EXPECT_STREQ(cJSON_GetObjectItem(cJSON_GetArrayItem(across, 7), "comment")->valuestring,
+                 "Phaser across the stage: radar");
     EXPECT_TRUE(cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Phaser decay") !=
                 nullptr);
+    // The palette channel gives the desk the names and the colours.
+    const cJSON* pal = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Palette"), "capabilities");
+    EXPECT_EQ(cJSON_GetArraySize(pal), static_cast<int>(config::num_palettes()) + 2);
+    const cJSON* red = cJSON_GetArrayItem(pal, 1);
+    EXPECT_STREQ(cJSON_GetObjectItem(red, "type")->valuestring, "ColorPreset");
+    EXPECT_STREQ(cJSON_GetObjectItem(red, "comment")->valuestring, config::get_palette(0).name);
+    EXPECT_STREQ(cJSON_GetArrayItem(cJSON_GetObjectItem(red, "colors"), 0)->valuestring, "#ff0000");
     // The bank channel names the effects, band by band; the generator channel
     // is no longer called "Effect".
     const cJSON* bank = cJSON_GetObjectItemCaseSensitive(fx["availableChannels"],
@@ -1516,7 +2315,7 @@ TEST(global_post_sets_network_display_failsafe_and_services) {
                 "{\"dhcp\":0,\"ip\":\"10.1.2.3\",\"mask\":\"255.255.0.0\",\"gw\":\"10.1.0.1\","
                 "\"long_name\":\"A long name\",\"tft_brightness\":55,\"tft_dim_delay_s\":80,"
                 "\"failsafe_scene\":1,\"failsafe_color\":\"#102030\",\"sacn_enabled\":1,"
-                "\"fpp_remote\":true}")
+                "\"fpp_remote\":true,\"follow_live\":true}")
                .body);
     // Applied live: the answer says where the box now is.
     EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(r["network"], "applied")));
@@ -1536,7 +2335,13 @@ TEST(global_post_sets_network_display_failsafe_and_services) {
     EXPECT_EQ(g.failsafe_g, 0x20);
     EXPECT_TRUE(sacn::is_running());
     EXPECT_TRUE(::fake::modules().fpp_running);
-    Json r2(post("/api/global", "{\"sacn_enabled\":false,\"fpp_remote\":false}").body);
+    EXPECT_TRUE(g.follow_live);
+    // Said in the status too: the page that leads needs no more than that.
+    EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(Json(get("/api/status").body)["show"], "follow")));
+    Json r2(
+        post("/api/global", "{\"sacn_enabled\":false,\"fpp_remote\":false,\"follow_live\":false}")
+            .body);
+    EXPECT_FALSE(g.follow_live);
     EXPECT_TRUE(r2["network"] == nullptr);  // nothing of the network changed
     EXPECT_EQ(::fake::net().applies, 1);
     shim::run_task("sacn_rx");  // the stopped task runs to its end
@@ -1799,6 +2604,16 @@ TEST(fseq_upload_writes_the_file_and_handles_card_errors) {
     ::fake::modules().fseq_started = "show 1.fseq";
     EXPECT_EQ(post("/api/fseq/upload?name=show+1.fseq", "new").status, 200);
     EXPECT_TRUE(::fake::modules().fseq_stopped);
+    // 36 characters, 68 once in the address: the limit is on the name itself.
+    EXPECT_EQ(post("/api/fseq/upload?name=For%C3%AAt%20enchant%C3%A9e%20%C3%A0%20No%C3%ABl%20-%20"
+                   "acte%202.fseq",
+                   "abc")
+                  .status,
+              200);
+    EXPECT_EQ(access((dir + "/Forêt enchantée à Noël - acte 2.fseq").c_str(), F_OK), 0);
+    EXPECT_EQ(
+        post(("/api/fseq/upload?name=" + std::string(59, 'n') + ".fseq").c_str(), "abc").status,
+        400);  // 64 bytes: one too many
     // A directory where the file should go: the rename fails, nothing is left.
     mkdir((dir + "/dir.fseq").c_str(), 0700);
     mkdir((dir + "/dir.fseq/x").c_str(), 0700);

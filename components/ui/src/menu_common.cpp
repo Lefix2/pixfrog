@@ -239,13 +239,30 @@ const char* fix_mode_label(uint8_t mode) {
     return kLabels[mode < config::kFixtureModeCount ? mode : 0];
 }
 
-void effect_label(size_t index, char* out, size_t cap) {
-    if (index >= config::num_effects())
-        std::snprintf(out, cap, "?");
-    else if (config::get_effect(index).name[0])
-        truncate(out, cap, config::get_effect(index).name);
+const char* across_label(uint8_t shape) {
+    static const char* const kLabels[] = { "Off", "Sweep", "Circles", "Radar" };
+    static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == config::kAcrossCount,
+                  "one label per shape");
+    return kLabels[shape < config::kAcrossCount ? shape : 0];
+}
+
+void way_label(uint16_t turn, char* out, size_t cap) {
+    static const char* const kSides[] = { "Right", "Down", "Left", "Up" };
+    if (turn % 90 == 0)
+        std::snprintf(out, cap, "%s", kSides[turn / 90 % 4]);
     else
-        std::snprintf(out, cap, "Effect %u", static_cast<unsigned>(index + 1));
+        std::snprintf(out, cap, "%u deg", turn);
+}
+
+void effect_label(int32_t v, char* out, size_t cap) {
+    if (v < 0)
+        std::snprintf(out, cap, "%s", v == kPickSteady ? "Steady" : "Scene's");
+    else if (v >= static_cast<int32_t>(config::num_effects()))
+        std::snprintf(out, cap, "?");
+    else if (const auto& e = config::get_effect(static_cast<size_t>(v)); e.name[0])
+        truncate(out, cap, e.name);
+    else
+        std::snprintf(out, cap, "Effect %ld", static_cast<long>(v + 1));
 }
 
 void group_label(int32_t v, char* out, size_t cap) {
@@ -258,12 +275,22 @@ void group_label(int32_t v, char* out, size_t cap) {
         std::snprintf(out, cap, "Group %ld", static_cast<long>(v));
 }
 
+void palette_label(int32_t v, char* out, size_t cap) {
+    if (v <= 0 || v > static_cast<int32_t>(config::num_palettes()))
+        std::snprintf(out, cap, "Effect's");
+    else if (const auto& p = config::get_palette(static_cast<size_t>(v - 1)); p.name[0])
+        truncate(out, cap, p.name);
+    else
+        std::snprintf(out, cap, "Palet. %ld", static_cast<long>(v));
+}
+
 // Pick-from-a-list kinds (wheel) vs numeric ones (gauge).
 bool is_enum_kind(ValueKind k) {
     return k == ValueKind::Protocol || k == ValueKind::ColorOrder || k == ValueKind::Failsafe ||
            k == ValueKind::CtlFn || k == ValueKind::Preset || k == ValueKind::IpFallback ||
            k == ValueKind::Packing || k == ValueKind::FixMode || k == ValueKind::Effect ||
-           k == ValueKind::Group || k == ValueKind::Profile || k == ValueKind::WhiteMode;
+           k == ValueKind::Group || k == ValueKind::Palette || k == ValueKind::Profile ||
+           k == ValueKind::WhiteMode || k == ValueKind::Across || k == ValueKind::Way;
 }
 
 bool is_gauge_kind(ValueKind k) {
@@ -274,10 +301,11 @@ bool is_gauge_kind(ValueKind k) {
 // TFT labels of the control functions, indexed by config::CtlFn.
 const char* ctl_fn_label(uint8_t fn) {
     static const char* const kLabels[] = {
-        "Spare",    "Master", "Blackout", "Strobe",  "Scene",   "Speed",    "Param",
-        "Red",      "Green",  "Blue",     "Generat", "Fade",    "FSEQ",     "Direction",
-        "Fix mode", "Effect", "Ph wave",  "Ph rate", "Ph sprd", "Ph width", "Block",
-        "Groups",   "Wings",  "Ph attck", "Ph decay"
+        "Spare",    "Master",    "Blackout", "Strobe", "Scene",    "Speed",
+        "Param",    "Red",       "Green",    "Blue",   "Generat",  "Fade",
+        "FSEQ",     "Direction", "Fix mode", "Effect", "Ph wave",  "Ph rate",
+        "Ph sprd",  "Ph width",  "Block",    "Groups", "Wings",    "Ph attck",
+        "Ph decay", "Palette",   "Across",   "Way",    "Centre X", "Centre Y"
     };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == static_cast<size_t>(config::CtlFn::Count),
                   "one label per control function");
@@ -419,8 +447,18 @@ void format_value(const EditCtx& e, int32_t v, char* out, size_t cap) {
     case ValueKind::FixMode:
         std::snprintf(out, cap, "%s", fix_mode_label(static_cast<uint8_t>(v)));
         return;
-    case ValueKind::Effect: effect_label(static_cast<size_t>(v), out, cap); return;
+    case ValueKind::Across:
+        std::snprintf(out, cap, "%s", across_label(static_cast<uint8_t>(v)));
+        return;
+    case ValueKind::Way: way_label(static_cast<uint16_t>(v * kWayDeg), out, cap); return;
+    case ValueKind::Effect: effect_label(v, out, cap); return;
     case ValueKind::Group: group_label(v, out, cap); return;
+    case ValueKind::Palette:
+        if (v <= 0 && e.field == Field::ShowPalette)
+            effect_label(kPickScene, out, cap);
+        else
+            palette_label(v, out, cap);
+        return;
     case ValueKind::Profile: {
         const auto& bank = config::get_profiles();
         if (v >= 0 && v < bank.count && bank.profiles[v].name[0])

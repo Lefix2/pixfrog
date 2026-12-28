@@ -798,7 +798,10 @@ esp-web-install-button {
   .media-grid {
     grid-template-columns: 1.7fr 1fr;
   }
-  .media-grid .figure:first-child {
+  .media-grid .figure.wide {
+    grid-column: 1 / -1;
+  }
+  .media-grid .figure.tall {
     grid-row: span 2;
   }
 }

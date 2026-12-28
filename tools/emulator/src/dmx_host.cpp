@@ -4,6 +4,8 @@
 // zero and channels report idle/ok. emu_dmx_* lets the agent API inject fake
 // telemetry to exercise the HOME screen.
 
+#include <cstdio>
+
 #include "dmx_emu.h"
 #include "dmx_manager.h"
 
@@ -81,6 +83,11 @@ uint16_t g_master[config::kNumChannels] = { kMasterFull, kMasterFull, kMasterFul
                                             kMasterFull, kMasterFull, kMasterFull, kMasterFull };
 uint8_t g_blackout                      = 0;
 uint8_t g_strobe[config::kNumChannels]  = {};
+uint16_t g_grand                        = kMasterFull;
+uint16_t g_tempo                        = kTempoAsStored;
+EffectOverride g_ride;  // the live controls': the same on every output
+Hold g_hold;            // the menu's preview of it
+bool g_held = false;
 }  // namespace
 void identify_start(size_t channel_index, uint8_t /*blinks*/) {
     g_identify = static_cast<int>(channel_index);
@@ -107,6 +114,7 @@ void scene_stop_on(uint8_t outputs, int32_t) {
 }
 void scene_stop() {
     scene_stop_on(kAllOutputs);
+    g_ride = EffectOverride{};
 }
 uint8_t scene_outputs(uint8_t index) {
     uint8_t m = 0;
@@ -114,11 +122,18 @@ uint8_t scene_outputs(uint8_t index) {
         if (g_scene_out[o] == index) m |= static_cast<uint8_t>(1u << o);
     return m;
 }
-void scene_stop_scene(uint8_t scene_index) {
+void scene_stop_scene(uint8_t scene_index, Targets, int32_t) {
     scene_stop_on(scene_outputs(scene_index));
 }
+bool scene_plays(uint8_t index) {
+    return scene_outputs(index) != 0;
+}
 int scene_on_output(size_t ch) {
-    return ch < config::kNumChannels ? g_scene_out[ch] : -1;
+    const int scene = ch < config::kNumChannels ? g_scene_out[ch] : -1;
+    return scene < 0 && override_asks(g_ride, kRideShows) ? kLiveLook : scene;
+}
+size_t active_plays(PlayInfo*, size_t) {
+    return 0;  // no groups here
 }
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b) {
     for (auto& sc : g_scene_out)
@@ -141,7 +156,35 @@ uint16_t master_local(size_t ch) {
     return ch < config::kNumChannels ? g_master[ch] : kMasterFull;
 }
 uint16_t master_effective(size_t ch) {
-    return master_local(ch);
+    return static_cast<uint16_t>(static_cast<uint32_t>(master_local(ch)) * g_grand / kMasterFull);
+}
+void grand_set(uint16_t level) {
+    g_grand = level;
+}
+uint16_t grand_master() {
+    return g_grand;
+}
+void tempo_set(uint16_t bpm10) {
+    g_tempo = bpm10;
+}
+uint16_t tempo() {
+    return g_tempo;
+}
+void live_ride(Targets, const OverrideEdit& e, int32_t) {
+    apply_edit(g_ride, e);
+}
+void live_view(LiveView& out) {
+    out = LiveView{};
+    for (auto& o : out.outputs)
+        o = g_ride;
+    out.holds = g_held;
+}
+void hold(const Hold& h) {
+    g_hold = h;
+    g_held = true;
+}
+void hold_release(uint16_t) {
+    g_held = false;
 }
 void blackout_set(uint8_t outputs, bool on) {
     g_blackout = on ? (g_blackout | outputs) : (g_blackout & static_cast<uint8_t>(~outputs));
@@ -224,9 +267,31 @@ void emu_set_active(size_t ch, bool on) {
     if (ch < config::kNumChannels) g_active[ch] = on;
 }
 
+void emu_dump_show() {
+    EffectOverride seen = g_ride;
+    if (g_held) apply_edit(seen, g_hold.edit);
+    const auto look = [](const EffectOverride& o) {
+        std::printf("[%d,%d]",
+                    o.bank == config::kSteadyEffect ? -1
+                    : o.bank < 0                    ? -2
+                                                    : o.bank,
+                    o.palette);
+    };
+    std::printf("{\"grand\":%u,\"bpm\":%u,\"strobe\":%u,\"look\":", g_grand * 100u / kMasterFull,
+                g_tempo / 10u, g_strobe[0] / 10u);
+    look(g_ride);
+    std::printf(",\"seen\":");
+    look(seen);
+    std::printf(",\"scene\":%d}\n", active_scene());
+    std::fflush(stdout);
+}
+
 }  // namespace pixfrog::dmx
 
 // ── Emulator-facing telemetry injection (free functions) ─────────────────────
+void emu_dmx_dump_show() {
+    pixfrog::dmx::emu_dump_show();
+}
 void emu_dmx_set_stats(uint32_t fps, uint64_t pkts) {
     pixfrog::dmx::emu_set_stats(fps, pkts);
 }

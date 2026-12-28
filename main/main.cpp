@@ -493,6 +493,7 @@ extern "C" void app_main() {
     if (speaker_ok) pixfrog::ui::set_speaker_present(pixfrog::audio::init(audio_cfg));
 
     init_network();
+    pixfrog::artnet::set_show_handler(pixfrog::web::follow_show);
     pixfrog::artnet::start();
 
     // Many sACN universes outgrow the EMAC's multicast filter: pass them all.

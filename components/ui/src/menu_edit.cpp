@@ -25,6 +25,15 @@ void enter_edit(Field field, ValueKind kind, int32_t cur, int32_t mn, int32_t mx
     accel_reset();
 }
 
+namespace {
+// The pick `off` detents away; false past an end of the list. A way has none.
+[[maybe_unused]] bool pick_at(int off, int32_t& v) {
+    v = s.edit.current + off;
+    if (s.edit.kind == ValueKind::Way) v = (v + kWays) % kWays;
+    return v >= s.edit.min && v <= s.edit.max;
+}
+}  // namespace
+
 void render_edit_value() {
 #ifdef CONFIG_PIXFROG_DISPLAY_NV3007
     // ── NV3007 design: EDIT · <label> with a Mega cyan value ──────────────────
@@ -56,8 +65,8 @@ void render_edit_value() {
         int nc     = 0;
         int center = -1;  // index of the off==0 (Mega, selected) cell within cells[]
         for (int off = -2; off <= 2; ++off) {
-            const int32_t v = s.edit.current + off;
-            if (v < s.edit.min || v > s.edit.max) continue;
+            int32_t v;
+            if (!pick_at(off, v)) continue;
             Cell& c = cells[nc];
             format_value(s.edit, v, c.txt, sizeof(c.txt));
             c.f = (off == 0)              ? FontId::Mega
@@ -189,8 +198,8 @@ void render_edit_value() {
             return midY + (off < 0 ? -d : d);
         };
         for (int off = -3; off <= 3; ++off) {
-            const int32_t v = s.edit.current + off;
-            if (v < s.edit.min || v > s.edit.max) continue;
+            int32_t v;
+            if (!pick_at(off, v)) continue;
             char buf[24];
             format_value(s.edit, v, buf, sizeof(buf));
             const int len = static_cast<int>(std::strlen(buf));
@@ -324,6 +333,14 @@ void render_edit_value() {
 #endif
 }
 
+namespace {
+// What a pick of the live effect or colours asks for.
+dmx::OverrideEdit live_pick(Field f, int32_t v) {
+    if (f == Field::ShowPalette) return dmx::edit_of(&dmx::EffectOverride::palette, v - 1);
+    return dmx::edit_of(&dmx::EffectOverride::bank, v == kPickScene ? -1 : effect_of_pick(v));
+}
+}  // namespace
+
 void commit_edit() {
     const int32_t v = s.edit.current;
     switch (s.edit.field) {
@@ -368,13 +385,23 @@ void commit_edit() {
             fpp::stop();
         break;
     }
+    case Field::FollowLive: {
+        auto g        = config::get_global();
+        g.follow_live = (v != 0);
+        config::set_global(g);
+        break;
+    }
     case Field::AutoPatch:
         // Re-address every channel contiguously from the chosen base universe.
         // auto_patch_universes persists each channel and marks it dirty itself.
         dmx::auto_patch_universes(static_cast<uint16_t>(v));
         break;
-    case Field::ShowMaster:
-        dmx::master_set(dmx::kAllOutputs, static_cast<uint16_t>(v * 65535 / 100));
+    case Field::ShowMaster: dmx::grand_set(static_cast<uint16_t>(v * 65535 / 100)); break;
+    case Field::ShowTempo: dmx::tempo_set(static_cast<uint16_t>(v * 10)); break;
+    case Field::ShowEffect:
+    case Field::ShowPalette:
+        // As it was: each place keeps its own.
+        if (v != s.edit.original) dmx::live_ride(dmx::Targets{}, live_pick(s.edit.field, v), 0);
         break;
     case Field::ShowStrobe: dmx::strobe_set(dmx::kAllOutputs, static_cast<uint8_t>(v * 10)); break;
     case Field::ShowFade: {
@@ -643,31 +670,97 @@ void commit_edit() {
         dmx::mark_channel_dirty(s.edit.channel);
         break;
     }
-    case Field::SceneGroup:
+    case Field::PartGroup:
     case Field::PartEffect:
+    case Field::PartPalette:
     case Field::PartMode:
-    case Field::PartReverse: {
+    case Field::PartReverse:
+    case Field::PartAcross:
+    case Field::PartWay:
+    case Field::PartPhaser: {
         if (g_scene_index >= config::num_scenes()) break;
         auto sc = config::get_scene(g_scene_index);
-        if (s.edit.field == Field::SceneGroup) {
-            sc.group = static_cast<uint8_t>(v);
-        } else if (g_part_index < sc.num_parts) {
-            auto& p            = sc.parts[g_part_index];
-            const uint8_t mode = config::scene_mode_of(p.fixture_mode);
-            const bool rev     = config::scene_reverse_of(p.fixture_mode);
-            if (s.edit.field == Field::PartEffect)
-                p.effect = static_cast<uint8_t>(v);
-            else if (s.edit.field == Field::PartMode)
-                p.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(v), rev, -1);
-            else
-                p.fixture_mode = config::pack_scene_mode(mode, v != 0, -1);
+        if (g_part_index >= sc.num_parts) break;
+        auto p       = sc.parts[g_part_index];
+        uint8_t mode = config::scene_mode_of(p.fixture_mode);
+        bool rev     = config::scene_reverse_of(p.fixture_mode);
+        int group    = config::part_group(p);
+        switch (s.edit.field) {
+        case Field::PartGroup:
+            group  = static_cast<int>(v) - 1;
+            p.mask = group >= 0 ? 0
+                                : static_cast<uint8_t>(p.mask ? p.mask : ~config::scene_mask(sc));
+            break;
+        case Field::PartEffect: p.effect = static_cast<uint8_t>(effect_of_pick(v)); break;
+        case Field::PartPalette: p.palette = static_cast<uint8_t>(v); break;
+        case Field::PartMode: mode = static_cast<uint8_t>(v); break;
+        case Field::PartReverse: rev = v != 0; break;
+        default: {
+            const config::Across& a = p.across;
+            uint8_t shape           = config::across_shape(a);
+            uint16_t turn           = config::across_turn(a);
+            bool phaser_only        = config::across_phaser_only(a);
+            if (s.edit.field == Field::PartAcross)
+                shape = static_cast<uint8_t>(v);
+            else if (s.edit.field == Field::PartPhaser)
+                phaser_only = v != 0;
+            else if (v != s.edit.original)  // a click alone keeps a way between two detents
+                turn = static_cast<uint16_t>(v * kWayDeg);
+            p.across = config::make_across(shape, turn, config::across_x(a), config::across_y(a),
+                                           phaser_only);
         }
+        }
+        p.fixture_mode = config::pack_scene_mode(mode, rev, group);
+        // Follow the part: one that held the same group is gone.
+        g_part_index = static_cast<uint8_t>(config::scene_set_part(sc, g_part_index, p));
         config::set_scene(g_scene_index, sc);
         break;
     }
 
     default: break;
     }
+}
+
+namespace {
+// The strips follow the knob: a level at once, a look held over the show until
+// the click keeps it.
+void follow_edit() {
+    switch (s.edit.field) {
+    case Field::ShowMaster:
+    case Field::ShowStrobe:
+    case Field::ShowTempo: commit_edit(); break;
+    case Field::ShowEffect:
+    case Field::ShowPalette: {
+        dmx::Hold h;
+        h.id    = dmx::kHoldBox;
+        h.edit  = live_pick(s.edit.field, s.edit.current);
+        h.stays = true;
+        dmx::hold(h);
+        break;
+    }
+    default: break;
+    }
+}
+
+}  // namespace
+
+void cancel_edit() {
+    const bool level = s.edit.field == Field::ShowMaster || s.edit.field == Field::ShowStrobe ||
+                       s.edit.field == Field::ShowTempo;
+    if (level && s.edit.current != s.edit.original) {
+        s.edit.current = s.edit.original;
+        commit_edit();
+    }
+    end_edit_previews();
+}
+
+void end_edit_previews() {
+    dmx::clear_pixel_preview();
+    if (s.edit.field == Field::ShowEffect || s.edit.field == Field::ShowPalette)
+        dmx::hold_release(dmx::kHoldBox);
+#ifdef CONFIG_PIXFROG_DISPLAY_TFT
+    backlight_preview_end();  // hands over to the stored level
+#endif
 }
 
 void dispatch_edit_value(Event e) {
@@ -685,6 +778,7 @@ void dispatch_edit_value(Event e) {
         const int32_t mult  = (s.edit.kind == ValueKind::Int) ? accel_note_rotation(e) : 1;
         const int32_t step  = s.edit.step * mult;
         s.edit.current     += (e == Event::RotateRight) ? step : -step;
+        if (s.edit.kind == ValueKind::Way) s.edit.current = (s.edit.current + kWays) % kWays;
         if (s.edit.current < s.edit.min) s.edit.current = s.edit.min;
         if (s.edit.current > s.edit.max) s.edit.current = s.edit.max;
         // Live strip preview while the pixel count moves.
@@ -705,14 +799,12 @@ void dispatch_edit_value(Event e) {
         if (s.edit.field == Field::DisplayBrightness)
             backlight_preview(static_cast<uint8_t>(s.edit.current));
 #endif
+        follow_edit();
     }
     if (e == Event::Click) {
         const Field done = s.edit.field;
-        dmx::clear_pixel_preview();
         commit_edit();
-#ifdef CONFIG_PIXFROG_DISPLAY_TFT
-        backlight_preview_end();  // after commit_edit: hands over to the stored level
-#endif
+        end_edit_previews();
         s.screen = s.edit.return_screen;
         if (done == Field::ChGapPos) enter_gap_len_edit();  // position, then length
     }

@@ -1,5 +1,5 @@
 // Show control API: the DMX control universe and its OFL fixture profile,
-// /api/control, /api/show, scenes.
+// /api/control, the fixtures' DMX profiles, the effects, palettes and scenes.
 
 #include "web_internal.h"
 
@@ -164,7 +164,22 @@ static cJSON* ofl_generic(const char* comment) {
     return c;
 }
 
-// Bands of 8 over the effect bank: `none` names band 0.
+// Bands of 8 over a list of `n`, from the second one up: `item(i)` is entry
+// i's capability, the values past the list do nothing.
+template <typename F> static void ofl_bands(cJSON* caps, size_t n, F item) {
+    for (size_t i = 0; i < n; ++i)
+        ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), item(i));
+    if (8 * (n + 1) <= 255)
+        ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+}
+
+static cJSON* ofl_effect(const char* name) {
+    cJSON* c = ofl_cap("Effect");
+    cJSON_AddStringToObject(c, "effectName", name);
+    return c;
+}
+
+// The effect bank: `none` names band 0.
 static void ofl_bank(cJSON* caps, const char* none, const char* colour = nullptr) {
     if (colour) {
         ofl_range(caps, 0, 0, ofl_generic(none));
@@ -172,14 +187,20 @@ static void ofl_bank(cJSON* caps, const char* none, const char* colour = nullptr
     } else {
         ofl_range(caps, 0, 7, ofl_generic(none));
     }
-    const size_t n = config::num_effects();
-    for (size_t i = 0; i < n; ++i) {
-        cJSON* c = ofl_cap("Effect");
-        cJSON_AddStringToObject(c, "effectName", config::get_effect(i).name);
-        ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), c);
-    }
-    if (8 * (n + 1) <= 255)
-        ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+    ofl_bands(caps, config::num_effects(),
+              [](size_t i) { return ofl_effect(config::get_effect(i).name); });
+}
+
+// The palette pool, with the colours a desk shows on its picker.
+static void ofl_palettes(cJSON* caps) {
+    ofl_range(caps, 0, 7, ofl_generic("The scene's own colours"));
+    ofl_bands(caps, config::num_palettes(), [](size_t i) {
+        const auto& p = config::get_palette(i);
+        cJSON* c      = ofl_cap("ColorPreset");
+        cJSON_AddStringToObject(c, "comment", p.name);
+        add_colors_json(c, p.colors, config::palette_num_colors(p));
+        return c;
+    });
 }
 
 // The Speed channel: a tempo over the look as a whole (the generator's motion
@@ -205,12 +226,7 @@ static void ofl_phaser_wave(cJSON* caps) {
     static_assert(sizeof(kNames) / sizeof(kNames[0]) == config::kPhaserWaveCount,
                   "one name per waveform");
     ofl_range(caps, 0, 7, ofl_generic("The effect's own phaser"));
-    for (int w = 0; w < config::kPhaserWaveCount; ++w) {
-        cJSON* c = ofl_cap("Effect");
-        cJSON_AddStringToObject(c, "effectName", kNames[w]);
-        ofl_range(caps, 8 * (w + 1), 8 * (w + 1) + 7, c);
-    }
-    ofl_range(caps, 8 * (config::kPhaserWaveCount + 1), 255, ofl_cap("NoFunction"));
+    ofl_bands(caps, config::kPhaserWaveCount, [](size_t w) { return ofl_effect(kNames[w]); });
 }
 
 // "0 = the effect's own, 1 = off, 2-255 = N" (Block / Groups / Wings).
@@ -250,14 +266,8 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
     }
     case config::CtlFn::Scene: {
         ofl_range(caps, 0, 7, ofl_cap("NoFunction"));
-        const size_t n = config::num_scenes();
-        for (size_t i = 0; i < n; ++i) {
-            cJSON* c = ofl_cap("Effect");
-            cJSON_AddStringToObject(c, "effectName", config::get_scene(i).name);
-            ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), c);
-        }
-        if (8 * (n + 1) <= 255)
-            ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+        ofl_bands(caps, config::num_scenes(),
+                  [](size_t i) { return ofl_effect(config::get_scene(i).name); });
         break;
     }
     case config::CtlFn::Speed: ofl_tempo(caps); break;
@@ -286,16 +296,14 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
         for (int v = 1; v <= 255; ++v) {
             const int e = dmx::effect_for_dmx_value(static_cast<uint8_t>(v));
             if (v == 255 || dmx::effect_for_dmx_value(static_cast<uint8_t>(v + 1)) != e) {
-                cJSON* c = ofl_cap("Effect");
-                cJSON_AddStringToObject(c, "effectName",
-                                        config::scene_fx_label(static_cast<uint8_t>(e)));
-                ofl_range(caps, lo, v, c);
+                ofl_range(caps, lo, v, ofl_effect(config::scene_fx_label(static_cast<uint8_t>(e))));
                 lo = v + 1;
             }
         }
         break;
     }
     case config::CtlFn::Bank: ofl_bank(caps, "The scene's own effect"); break;
+    case config::CtlFn::Palette: ofl_palettes(caps); break;
     case config::CtlFn::PhWave: ofl_phaser_wave(caps); break;
     case config::CtlFn::PhRate: {
         cJSON* c = ofl_cap("EffectSpeed");
@@ -346,6 +354,31 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
         }
         break;
     }
+    case config::CtlFn::Across: {
+        ofl_range(caps, 0, 0, ofl_cap("NoFunction"));
+        const char* const kShapes[7] = { "Along the fixtures",
+                                         "Across the stage: sweep",
+                                         "Across the stage: circles",
+                                         "Across the stage: radar",
+                                         "Phaser across the stage: sweep",
+                                         "Phaser across the stage: circles",
+                                         "Phaser across the stage: radar" };
+        for (int b = 0; b < 7; ++b) {
+            cJSON* c = ofl_cap("EffectParameter");
+            cJSON_AddStringToObject(c, "comment", kShapes[b]);
+            ofl_range(caps, b ? b * 32 : 1, b == 6 ? 255 : b * 32 + 31, c);
+        }
+        break;
+    }
+    case config::CtlFn::Turn:
+        ofl_override(caps, ofl_generic("Way across the stage: 1 right, 65 down, 129 left, 193 up"));
+        break;
+    case config::CtlFn::CentreX:
+        ofl_override(caps, ofl_generic("Point on the stage, left (1) to right (255)"));
+        break;
+    case config::CtlFn::CentreY:
+        ofl_override(caps, ofl_generic("Point on the stage, top (1) to bottom (255)"));
+        break;
     case config::CtlFn::Fseq: {
         cJSON* c = ofl_cap("Generic");
         cJSON_AddStringToObject(c, "comment", "Stop the show file");
@@ -386,6 +419,7 @@ static const char* ofl_base_name(const config::ControlSlot& sl, char* buf, size_
     case config::CtlFn::Direction: return "Direction";
     case config::CtlFn::FixMode: return "Fixture mode";
     case config::CtlFn::Bank: return "Effect";
+    case config::CtlFn::Palette: return "Palette";
     case config::CtlFn::PhWave: return "Phaser wave";
     case config::CtlFn::PhRate: return "Phaser rate";
     case config::CtlFn::PhSpread: return "Phaser spread";
@@ -395,6 +429,10 @@ static const char* ofl_base_name(const config::ControlSlot& sl, char* buf, size_
     case config::CtlFn::Block: return "Block";
     case config::CtlFn::Groups: return "Groups";
     case config::CtlFn::Wings: return "Wings";
+    case config::CtlFn::Across: return "Across the stage";
+    case config::CtlFn::Turn: return "Way across";
+    case config::CtlFn::CentreX: return "Centre X";
+    case config::CtlFn::CentreY: return "Centre Y";
     default: return nullptr;
     }
 }
@@ -512,91 +550,6 @@ esp_err_t handle_post_control(httpd_req_t* req) {
     return send_json(req, build_control_json());
 }
 
-// ── POST /api/show — grand master, blackout, strobe (runtime) ───────────────
-// {"outputs":255, "master":80, "blackout":true|false|"toggle", "strobe_hz":5}
-
-cJSON* build_show_json() {
-    cJSON* js  = cJSON_CreateObject();
-    cJSON* jm  = cJSON_CreateArray();
-    cJSON* jl  = cJSON_CreateArray();
-    cJSON* jst = cJSON_CreateArray();
-    for (size_t o = 0; o < config::kNumChannels; ++o) {
-        cJSON_AddItemToArray(
-            jm,
-            cJSON_CreateNumber((static_cast<unsigned>(dmx::master_effective(o)) * 1000u + 32767u) /
-                               65535u / 10.0));
-        cJSON_AddItemToArray(
-            jl, cJSON_CreateNumber((static_cast<unsigned>(dmx::master_local(o)) * 1000u + 32767u) /
-                                   65535u / 10.0));
-        cJSON_AddItemToArray(jst, cJSON_CreateNumber(dmx::strobe_effective(o) / 10.0));
-    }
-    cJSON_AddItemToObject(js, "master", jm);
-    cJSON_AddItemToObject(js, "master_local", jl);
-    cJSON_AddNumberToObject(js, "blackout", dmx::blackout_effective());
-    cJSON_AddNumberToObject(js, "blackout_local", dmx::blackout_local());
-    cJSON_AddItemToObject(js, "strobe_hz", jst);
-    cJSON_AddNumberToObject(js, "fade_ms", dmx::scene_fade_ms());
-    cJSON_AddStringToObject(js, "control",
-                            !config::get_control().enabled ? "off"
-                            : dmx::control_live()          ? "live"
-                                                           : "idle");
-    cJSON* jso = cJSON_CreateArray();
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        cJSON_AddItemToArray(jso, cJSON_CreateNumber(dmx::scene_on_output(o)));
-    cJSON_AddItemToObject(js, "scenes", jso);
-    // Scenes on groups: [[scene, group], ...] (the fixtures they own).
-    dmx::PlayInfo plays[16];
-    const size_t np = dmx::active_plays(plays, 16);
-    cJSON* jpl      = cJSON_CreateArray();
-    for (size_t i = 0; i < np && i < 16; ++i) {
-        cJSON* p = cJSON_CreateArray();
-        cJSON_AddItemToArray(p, cJSON_CreateNumber(plays[i].scene));
-        cJSON_AddItemToArray(p, cJSON_CreateNumber(plays[i].group));
-        cJSON_AddItemToArray(jpl, p);
-    }
-    cJSON_AddItemToObject(js, "plays", jpl);
-    return js;
-}
-
-esp_err_t handle_post_show(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    char buf[256];
-    if (!read_body(req, buf, sizeof(buf) - 1)) return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(buf);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    uint8_t outs    = dmx::kAllOutputs;
-    const char* why = nullptr;
-    const cJSON* it = cJSON_GetObjectItemCaseSensitive(j, "outputs");
-    if (it && (!cJSON_IsNumber(it) || !(it->valuedouble >= 1 && it->valuedouble <= 255)))
-        why = "outputs: 1..255";
-    else if (it)
-        outs = static_cast<uint8_t>(it->valuedouble);
-    const cJSON* jm = cJSON_GetObjectItemCaseSensitive(j, "master");
-    const cJSON* jb = cJSON_GetObjectItemCaseSensitive(j, "blackout");
-    const cJSON* js = cJSON_GetObjectItemCaseSensitive(j, "strobe_hz");
-    if (!why && jm && (!cJSON_IsNumber(jm) || !(jm->valuedouble >= 0 && jm->valuedouble <= 100)))
-        why = "master: 0..100";
-    if (!why && jb && !cJSON_IsBool(jb) &&
-        !(cJSON_IsString(jb) && !strcmp(jb->valuestring, "toggle")))
-        why = "blackout: true|false|\"toggle\"";
-    if (!why && js && (!cJSON_IsNumber(js) || !(js->valuedouble >= 0 && js->valuedouble <= 25)))
-        why = "strobe_hz: 0..25";
-    if (why) {
-        cJSON_Delete(j);
-        return send_err(req, 400, why);
-    }
-    if (jm) dmx::master_set(outs, static_cast<uint16_t>(jm->valuedouble * 65535.0 / 100.0 + 0.5));
-    if (jb) {
-        if (cJSON_IsString(jb))
-            dmx::blackout_toggle(outs);
-        else
-            dmx::blackout_set(outs, cJSON_IsTrue(jb));
-    }
-    if (js) dmx::strobe_set(outs, static_cast<uint8_t>(js->valuedouble * 10.0 + 0.5));
-    cJSON_Delete(j);
-    return send_json(req, build_show_json());
-}
-
 // ── Fixture DMX profiles ─────────────────────────────────────────────────────
 // POST /api/profiles              {"profiles":[{name, slots:[{fn, index?, fine?}]} | {preset}]}
 //                                 replaces the bank, whole or not at all
@@ -624,8 +577,8 @@ cJSON* build_profiles_json() {
     return jps;
 }
 
-bool apply_profiles_json(const cJSON* j, config::ProfileBank& b, const char** why,
-                         bool legacy_shutter) {
+bool set_profiles_json(const cJSON* j, const char** why, bool legacy_shutter) {
+    static config::ProfileBank b;  // 548 B: off the httpd stack
     auto fail = [&](const char* msg) {
         *why = msg;
         return false;
@@ -686,27 +639,16 @@ bool apply_profiles_json(const cJSON* j, config::ProfileBank& b, const char** wh
     for (size_t i = 0; i < b.count; ++i)
         if (config::profile_footprint(b.profiles[i]) > 512)
             return fail("a profile cannot pass 512 channels");
+    config::set_profiles(b);
+    dmx::mark_global_dirty();  // footprints moved: the universe map follows
     return true;
 }
 
 esp_err_t handle_post_profiles(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    char* buf = big_body_buffer();  // 8 profiles of 24 slots: ~7 kB of JSON
-    if (!buf) return send_err(req, 500, "out of memory");
-    if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(buf);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    static config::ProfileBank bank;  // 548 B: off the httpd stack
-    const char* why = nullptr;
-    const bool ok   = apply_profiles_json(cJSON_GetObjectItemCaseSensitive(j, "profiles"), bank,
-                                          &why);
-    cJSON_Delete(j);
-    if (!ok) return send_err(req, 400, why);
-    config::set_profiles(bank);
-    dmx::mark_global_dirty();  // footprints moved: the universe map follows
-    cJSON* root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "profiles", build_profiles_json());
-    return send_json(req, root);
+    return post_list(
+        req, "profiles",
+        [](const cJSON* j, const char** why) { return set_profiles_json(j, why, false); },
+        build_profiles_json);
 }
 
 static const char* ofl_profile_base(const config::ProfileSlot& sl, char* buf, size_t cap) {
@@ -886,10 +828,21 @@ static esp_err_t send_index(httpd_req_t* req, int idx) {
     return send_json(req, root);
 }
 
-// An effect or a scene body (a name and 4 colours + the phaser, or a name
-// and up to 8 parts). Static, off the httpd stack — the server runs one
-// handler at a time.
-static char g_scene_body[640];
+// An effect, palette or scene body (a name and 4 colours + the phaser, or a
+// name and up to 8 parts of ~170 B). Static, off the httpd stack — the server
+// runs one handler at a time.
+static char g_scene_body[2048];
+
+// The posted JSON, in the shared buffer; nullptr once the error is answered.
+static cJSON* read_scene_body(httpd_req_t* req) {
+    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1)) {
+        send_err(req, 400, "body too large or empty");
+        return nullptr;
+    }
+    cJSON* j = cJSON_Parse(g_scene_body);
+    if (!j) send_err(req, 400, "invalid JSON");
+    return j;
+}
 
 // ── Effect bank ──────────────────────────────────────────────────────────────
 // POST /api/effect/{n}          partial update (apply_effect_json)
@@ -897,115 +850,119 @@ static char g_scene_body[640];
 //                               effects shift down by one, the scenes follow
 // POST /api/effects/add         append (optional effect JSON body) → {"index":n}
 // POST /api/effects/move        {"from":a,"to":b}
-// POST /api/effect/preview      {"effect":{…}, "index":n, "pixels":p, "frames":f,
-//                               "fps":r, "t":ms} → f × p × 3 bytes of RGB
 
-// The effect editor's preview: `frames` frames of an effect on `pixels` RGB
-// pixels, `fps` apart from time `t`, drawn by the renderer the outputs use.
-// The look is the bank's effect `index` (else a plain white one) with the
-// fields of "effect" over it, so unsaved edits show. Changes nothing: no
-// password asked.
-constexpr uint16_t kPreviewMaxPixels = 144;
-constexpr uint16_t kPreviewMaxFrames = 60;
+// What the effects and the palettes — the banks scenes draw from — have in
+// common: the same calls, on their own list.
+template <typename T> struct BankApi {
+    size_t (*count)();
+    const T& (*get)(size_t);
+    bool (*set)(size_t, const T&);
+    int (*add)(const T&);
+    bool (*erase)(size_t);
+    bool (*move)(size_t, size_t);
+    void (*edited)(config::SceneEdit, size_t, size_t);  // what plays follows
+    void (*apply)(const cJSON*, T&);
+    const char *missing, *in_use, *full;
+};
+static constexpr BankApi<config::Effect> kEffectApi{
+    config::num_effects,   config::get_effect,         config::set_effect,      config::add_effect,
+    config::delete_effect, config::move_effect,        dmx::effect_list_edited, apply_effect_json,
+    "no such effect",      "effect in use by a scene", "effect bank full"
+};
+static constexpr BankApi<config::Palette> kPaletteApi{
+    config::num_palettes,        config::get_palette,    config::set_palette,
+    config::add_palette,         config::delete_palette, config::move_palette,
+    dmx::palette_list_edited,    apply_palette_json,     "no such palette",
+    "palette in use by a scene", "palette bank full"
+};
 
-static esp_err_t handle_effect_preview(httpd_req_t* req) {
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-        return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(g_scene_body);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    config::Effect e{};
-    e.num_colors = 1;
-    std::memset(e.colors[0], 255, 3);
-    auto num = [&](const char* key, double lo, double hi, double fallback) {
-        const cJSON* n = cJSON_GetObjectItemCaseSensitive(j, key);
-        return cJSON_IsNumber(n) && n->valuedouble >= lo && n->valuedouble <= hi ? n->valuedouble
-                                                                                 : fallback;
-    };
-    const double index = num("index", 0, static_cast<double>(config::kMaxEffects) - 1, -1);
-    if (index >= 0) config::copy_effect(static_cast<size_t>(index), e);
-    const cJSON* je = cJSON_GetObjectItemCaseSensitive(j, "effect");
-    if (cJSON_IsObject(je)) apply_effect_json(je, e);
-    const auto pixels = static_cast<uint16_t>(num("pixels", 1, kPreviewMaxPixels, 60));
-    const auto frames = static_cast<uint16_t>(num("frames", 1, kPreviewMaxFrames, 30));
-    const auto fps    = static_cast<uint32_t>(num("fps", 1, 60, 30));
-    const auto t0     = static_cast<uint64_t>(num("t", 0, 1e15, 0));
+template <typename T>
+static esp_err_t bank_post(httpd_req_t* req, const char* tail, const BankApi<T>& bank) {
+    if (!require_auth(req)) return ESP_OK;
+    const int n = atoi(tail);
+    if (n < 0 || static_cast<size_t>(n) >= bank.count()) return send_err(req, 404, bank.missing);
+    const auto i = static_cast<size_t>(n);
+    if (strstr(tail, "/delete")) {
+        if (!bank.erase(i)) return send_err(req, 409, bank.in_use);
+        bank.edited(config::SceneEdit::Delete, i, 0);
+        return send_ok(req);
+    }
+
+    cJSON* j = read_scene_body(req);
+    if (!j) return ESP_OK;
+    config::ScopedLock lock;  // read-modify-write
+    T item = bank.get(i);
+    bank.apply(j, item);
     cJSON_Delete(j);
+    bank.set(i, item);
+    return send_ok(req);
+}
 
-    const size_t frame_bytes = static_cast<size_t>(pixels) * 3;
-    const size_t bytes       = frame_bytes * frames;  // 26 kB at most: PSRAM, for the request
-    auto* buf                = static_cast<uint8_t*>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM));
-    if (!buf) buf = static_cast<uint8_t*>(malloc(bytes));
-    if (!buf) return send_err(req, 500, "out of memory");
-    for (uint32_t f = 0; f < frames; ++f)
-        dmx::render_effect_preview(e, pixels, t0 + f * 1000u / fps, buf + f * frame_bytes,
-                                   frame_bytes);
-    httpd_resp_set_type(req, "application/octet-stream");
-    const esp_err_t rc = httpd_resp_send(req, reinterpret_cast<const char*>(buf),
-                                         static_cast<ssize_t>(bytes));
-    heap_caps_free(buf);
-    return rc;
+// Appends `item`, with the fields of the body — if there is one — over it.
+template <typename T> static esp_err_t bank_add(httpd_req_t* req, T item, const BankApi<T>& bank) {
+    if (!require_auth(req)) return ESP_OK;
+    if (req->content_len > 0) {
+        cJSON* j = read_scene_body(req);
+        if (!j) return ESP_OK;
+        bank.apply(j, item);
+        cJSON_Delete(j);
+    }
+    const int idx = bank.add(item);
+    return idx < 0 ? send_err(req, 409, bank.full) : send_index(req, idx);
+}
+
+template <typename T> static esp_err_t bank_move(httpd_req_t* req, const BankApi<T>& bank) {
+    if (!require_auth(req)) return ESP_OK;
+    size_t from, to;
+    if (!read_move(req, bank.count(), from, to)) return ESP_OK;
+    bank.move(from, to);
+    bank.edited(config::SceneEdit::Move, from, to);
+    return send_ok(req);
 }
 
 esp_err_t handle_post_effect(httpd_req_t* req) {
     const char* tail = req->uri + strlen("/api/effect/");
-    if (std::strncmp(tail, "preview", 7) == 0) return handle_effect_preview(req);
-    if (!require_auth(req)) return ESP_OK;
-
-    const int idx = atoi(tail);
-    if (idx < 0 || static_cast<size_t>(idx) >= config::num_effects())
-        return send_err(req, 404, "no such effect");
-
-    if (strstr(tail, "/delete")) {
-        if (!config::delete_effect(static_cast<size_t>(idx)))
-            return send_err(req, 409, "effect in use by a scene");
-        return send_ok(req);
-    }
-
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-        return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(g_scene_body);
-    if (!j) return send_err(req, 400, "invalid JSON");
-
-    config::ScopedLock lock;  // read-modify-write
-    auto e = config::get_effect(static_cast<size_t>(idx));
-    apply_effect_json(j, e);
-    cJSON_Delete(j);
-    config::set_effect(static_cast<size_t>(idx), e);
-    return send_ok(req);
+    return bank_post(req, tail, kEffectApi);
 }
 
 esp_err_t handle_effects_add(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
     config::Effect e{};
     std::strncpy(e.name, "New effect", sizeof(e.name) - 1);
     e.num_colors = 1;
     std::memset(e.colors[0], 255, 3);
-    if (req->content_len > 0) {
-        if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-            return send_err(req, 400, "body too large");
-        cJSON* j = cJSON_Parse(g_scene_body);
-        if (!j) return send_err(req, 400, "invalid JSON");
-        apply_effect_json(j, e);
-        cJSON_Delete(j);
-    }
-    const int idx = config::add_effect(e);
-    if (idx < 0) return send_err(req, 409, "effect bank full");
-    return send_index(req, idx);
+    return bank_add(req, e, kEffectApi);
 }
 
 esp_err_t handle_effects_move(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    size_t from, to;
-    if (!read_move(req, config::num_effects(), from, to)) return ESP_OK;
-    config::move_effect(from, to);
-    return send_ok(req);
+    return bank_move(req, kEffectApi);
+}
+
+// ── Palette bank ─────────────────────────────────────────────────────────────
+// POST /api/palette/{n}[/delete], /api/palettes/add, /api/palettes/move: as for
+// the effects, with {"name", "colors": ["#rrggbb", …]} (1 to 4 colours).
+
+esp_err_t handle_post_palette(httpd_req_t* req) {
+    return bank_post(req, req->uri + strlen("/api/palette/"), kPaletteApi);
+}
+
+esp_err_t handle_palettes_add(httpd_req_t* req) {
+    config::Palette p{};
+    std::strncpy(p.name, "New palette", sizeof(p.name) - 1);
+    p.num_colors = 1;
+    std::memset(p.colors[0], 255, 3);
+    return bank_add(req, p, kPaletteApi);
+}
+
+esp_err_t handle_palettes_move(httpd_req_t* req) {
+    return bank_move(req, kPaletteApi);
 }
 
 // ── Scenes ───────────────────────────────────────────────────────────────────
 // POST /api/scene/{n}          partial update (apply_scene_json)
 // POST /api/scene/{n}/play     play it
 // POST /api/scene/{n}/delete   remove it; later scenes shift down by one
-// POST /api/scenes/add         append (optional scene JSON body) → {"index":n}
+// POST /api/scenes/add         append (optional scene JSON body) → {"index":n};
+//                              {"name":"…","from":"live"} = what plays now
 // POST /api/scenes/move        {"from":a,"to":b}
 // POST /api/scenes/stop
 
@@ -1054,10 +1011,8 @@ esp_err_t handle_post_scene(httpd_req_t* req) {
         return send_ok(req);
     }
 
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-        return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(g_scene_body);
-    if (!j) return send_err(req, 400, "invalid JSON");
+    cJSON* j = read_scene_body(req);
+    if (!j) return ESP_OK;
 
     config::ScopedLock lock;  // read-modify-write
     auto sc         = config::get_scene(static_cast<size_t>(idx));
@@ -1073,15 +1028,28 @@ esp_err_t handle_scenes_add(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // A new scene plays the first effect everywhere until its parts are set.
     config::Scene sc = config::make_scene("New scene", 0xFF, 0);
+    bool live        = false;
     if (req->content_len > 0) {
-        if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1))
-            return send_err(req, 400, "body too large");
-        cJSON* j = cJSON_Parse(g_scene_body);
-        if (!j) return send_err(req, 400, "invalid JSON");
-        const char* why = nullptr;
-        const bool ok   = apply_scene_json(j, sc, &why);
+        cJSON* j = read_scene_body(req);
+        if (!j) return ESP_OK;
+        const char* why  = nullptr;
+        const cJSON* src = cJSON_GetObjectItemCaseSensitive(j, "from");
+        live             = cJSON_IsString(src) && std::strcmp(src->valuestring, "live") == 0;
+        const bool ok    = apply_scene_json(j, sc, &why);
         cJSON_Delete(j);
         if (!ok) return send_err(req, 400, why);
+    }
+    if (live) {
+        const char* why = nullptr;
+        bool wider      = false;
+        const int idx   = dmx::live_store(sc.name, &why, &wider);
+        if (idx < 0) return send_err(req, 409, why);
+        cJSON* root = cJSON_CreateObject();
+        cJSON_AddBoolToObject(root, "ok", true);
+        cJSON_AddNumberToObject(root, "index", idx);
+        // A group played on some of its bars only: the scene takes them all.
+        cJSON_AddBoolToObject(root, "wider", wider);
+        return send_json(req, root);
     }
     const int idx = config::add_scene(sc);
     if (idx < 0) return send_err(req, 409, "scene list full");

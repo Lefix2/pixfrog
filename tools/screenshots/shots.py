@@ -6,7 +6,8 @@
     tools/screenshots/shots.py --only web --out /tmp/shots
 
 Web UI: the real API (`pixfrog_api_host --demo`, a show-sized setup kept
-alive) in headless Chromium (Playwright), one PNG per screen and language.
+alive) in headless Chromium (Playwright), one PNG per screen and language, and
+the Live screen with a second box that goes along, then on one stage with it.
 Device: the SDL emulator (NV3007 and ST7789 builds) walked to each screen.
 
 Needs: build/tests/harness/pixfrog_api_host, tools/emulator/build*/pixfrog_emu
@@ -32,27 +33,38 @@ EMULATORS = {
 
 # What the site and the docs show, per UI language (index-{en,fr}.html,
 # docs/SHOW_CONTROL.md); --all takes every screen below.
-SITE_WEB    = {"en": {"dashboard", "scenes", "effects", "profiles", "channel-control", "control"},
-               "fr": {"dashboard", "scenes"}}
+SITE_WEB    = {"en": {"dashboard", "scenes", "effects", "profiles", "channel-control", "control",
+                      "stage", "live", "live-boxes", "one-stage"},
+               "fr": {"dashboard", "scenes", "live"}}
 SITE_DEVICE = {("nv3007", "home")}
 
 # Web screens: (file stem, nav target, optional element to click before the shot).
+# The last two are taken with LOOK playing.
 WEB = [
     ("dashboard", "dashboard", None),
-    ("scenes", "scenes", '[data-scene-row="0"]'),
+    ("scenes", "scenes", '[data-scene-row="8"]'),  # the one that crosses the stage
     ("effects", "effects", '[data-fx-row="8"]'),
+    ("palettes", "palettes", None),
     ("fseq", "fseq", None),
     ("channels", "channels", None),
+    ("groups", "groups", None),
     # An output driven by its fixtures' profiles, in the fixture patch.
     ("channel-control", "fixpatch", '#fixpatch-list-mount [data-chan="6"]'),
+    ("pixpatch", "pixpatch", None),
+    ("autopatch", "patch", None),
     ("auto", "auto", None),
     ("maint", "maint", None),
     ("profiles", "profiles", '[data-pf-row="2"]'),
     ("control", "control", None),
     ("network", "network", None),
-    ("artnet", "artnet", None),
     ("system", "system", None),
+    ("stage", "stage", None),
+    ("live", "live", None),
 ]
+# POST /api/show of the demo's rig: its Fire from the floor up to the truss, in
+# the palette Sunset, and in Ice on its bars.
+LOOK = [{"scene": 4, "set": {"palette": 13, "across": "sweep", "turn": 270}},
+        {"groups": [0], "set": {"palette": 11}}]
 
 # Device screens: (file stem, menu path from HOME — one cursor per level).
 DEVICE = [
@@ -78,49 +90,93 @@ def free_port():
     return port
 
 
+class Box:
+    """A simulated box with the demo's rig, for as long as the `with` lasts."""
+
+    def __init__(self, port, *args):
+        self.port, self.url = port, f"http://127.0.0.1:{port}"
+        self.host = subprocess.Popen([API_HOST, "--port", str(port), "--demo", *args],
+                                     stdout=subprocess.DEVNULL)
+
+    def __enter__(self):
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(self.url + "/api/status", timeout=0.2)
+                break
+            except OSError:
+                time.sleep(0.1)
+        return self
+
+    def __exit__(self, *_):
+        self.host.terminate()
+        self.host.wait()
+
+    def post(self, path, body):
+        urllib.request.urlopen(urllib.request.Request(
+            self.url + path, data=json.dumps(body).encode(), method="POST",
+            headers={"Content-Type": "application/json"}))
+
+
 def shoot_web(out, langs, every):
     from playwright.sync_api import sync_playwright
 
     if not os.path.exists(API_HOST):
         sys.exit(f"missing {API_HOST} — cmake --build build/tests --target pixfrog_api_host")
-    port = free_port()
-    host = subprocess.Popen([API_HOST, "--port", str(port), "--demo"],
-                            stdout=subprocess.DEVNULL)
-    url = f"http://127.0.0.1:{port}"
-    try:
-        for _ in range(50):
-            try:
-                urllib.request.urlopen(url + "/api/status", timeout=0.2)
-                break
-            except OSError:
-                time.sleep(0.1)
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch()
-            for lang in langs:
-                body = json.dumps({"lang": 1 if lang == "fr" else 0}).encode()
-                urllib.request.urlopen(urllib.request.Request(
-                    url + "/api/global", data=body, method="POST",
-                    headers={"Content-Type": "application/json"}))
-                page = browser.new_page(viewport={"width": 1440, "height": 900})
-                page.goto(url + "/")
-                page.wait_for_selector("[data-screen-title]")
-                time.sleep(8)  # status polls: live numbers and the sparklines filled
-                for stem, nav, action in WEB:
-                    if not every and stem not in SITE_WEB[lang]:
-                        continue
-                    page.locator(f'div[data-nav="{nav}"]').click()
-                    if action:
-                        page.locator(action).first.click()
-                    time.sleep(0.6)  # transitions settle
-                    suffix = "" if lang == "en" else "-fr"
-                    path = os.path.join(out, f"web-{stem}{suffix}.png")
-                    page.screenshot(path=path)
-                    print("wrote", os.path.relpath(path, REPO))
-                page.close()
-            browser.close()
-    finally:
-        host.terminate()
-        host.wait()
+
+    def snap(page, stem, lang):
+        path = os.path.join(out, f"web-{stem}{'' if lang == 'en' else '-' + lang}.png")
+        page.screenshot(path=path)
+        print("wrote", os.path.relpath(path, REPO))
+
+    def shoot_screens(browser, lang):
+        with Box(free_port()) as box:
+            box.post("/api/global", {"lang": 1 if lang == "fr" else 0})
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(box.url + "/")
+            page.wait_for_selector("[data-screen-title]")
+            time.sleep(8)  # status polls: live numbers and the sparklines filled
+            for stem, nav, action in WEB:
+                if not every and stem not in SITE_WEB[lang]:
+                    continue
+                if stem in ("stage", "live"):
+                    for command in LOOK:
+                        box.post("/api/show", command)
+                page.locator(f'div[data-nav="{nav}"]').click()
+                if action:
+                    page.locator(action).first.click()
+                # Transitions settle, and the fade to LOOK.
+                time.sleep(2.5 if stem in ("stage", "live") else 0.6)
+                snap(page, stem, lang)
+            page.close()
+
+    def shoot_boxes(browser, lang):
+        a, b = free_port(), free_port()
+        with Box(b, "--mac", "30eda0000002") as rack_b, \
+                Box(a, "--mac", "30eda0000001", "--peer", f"Rack B,{b},30eda0000002,0") as rack_a:
+            for box, name in ((rack_a, "Rack A"), (rack_b, "Rack B")):
+                box.post("/api/global", {"short_name": name, "lang": 1 if lang == "fr" else 0,
+                                         "follow_live": box is rack_b})
+            for command in LOOK:
+                rack_a.post("/api/show", command)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(rack_a.url + "/#live")
+            page.locator(".lv-plan-h button", has_text="Rack B").click()  # its stage, along
+            time.sleep(3)
+            snap(page, "live-boxes", lang)
+            page.locator('[data-lv-act="stop"]').click()
+            page.locator('[data-lv-rig^="one:"]').click()  # …then on this one
+            page.locator('[data-lv-act="scene:8"]').click()
+            time.sleep(3)
+            snap(page, "one-stage", lang)
+            page.close()
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(args=["--no-proxy-server"])
+        for lang in langs:
+            shoot_screens(browser, lang)
+            if every or {"live-boxes", "one-stage"} & SITE_WEB[lang]:
+                shoot_boxes(browser, lang)
+        browser.close()
 
 
 def shoot_device(out, every):

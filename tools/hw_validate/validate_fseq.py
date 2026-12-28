@@ -6,9 +6,11 @@ sequence (hwtest.fseq, 20 s of black @ 25 fps) over HTTP, so the card does
 not need any pre-existing file. web_enabled is turned on for the upload and
 restored afterwards.
 """
+import json
 import struct
 import sys
 import time
+import urllib.parse
 
 from pixfrog_uart import (BOARD_IP, Board, Checks, http, main_guard,
                           prime_network, udp_send)
@@ -17,6 +19,7 @@ TEST_FILE = "hwtest.fseq"
 
 
 SHORT_FILE = "hwshort.fseq"
+ACCENT_FILE = "hwtest été.fseq"
 
 
 def make_fseq(frames=800, channels=12, step_ms=25):
@@ -163,6 +166,20 @@ def run(board: Board):
         f.write(make_fseq(frames=40))  # 1 s
     code, _ = http(f"/api/fseq/upload?name={SHORT_FILE}", "--data-binary", "@/tmp/hwshort.fseq")
     c.check("short file uploaded", code == 200)
+
+    # The card's names are UTF-8: what the page sends is what it lists and plays.
+    code, _ = http(f"/api/fseq/upload?name={urllib.parse.quote(ACCENT_FILE)}",
+                   "--data-binary", "@/tmp/hwshort.fseq")
+    c.check("file with accents uploaded", code == 200)
+    _, files = http("/api/fseq/files")
+    c.check("file with accents listed as sent", ACCENT_FILE in files)
+    code, _ = http("/api/fseq/play", "-H", "Content-Type: application/json", "-d",
+                   json.dumps({"filename": ACCENT_FILE, "loop": True}))
+    time.sleep(0.5)
+    c.check("file with accents plays",
+            code == 200 and board.get("fseq", "status") == "playing")
+    board.cmd("fseq stop")
+
     board.cmd(f"fseq play {SHORT_FILE} loop")
     time.sleep(2.5)
     c.check("a looping file is still playing past its end",

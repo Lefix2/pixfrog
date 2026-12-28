@@ -127,6 +127,10 @@ waits 10 ms before the first mount. GPIO 45 must carry nothing else — it used
 to be the TFT backlight, and a lit screen switched the card off (the mount then
 fails with `send_op_cond … 0x107`, visible with `loglevel debug`).
 
+File names are UTF-8 (`CONFIG_FATFS_API_ENCODING_UTF_8`), 63 bytes at most, an
+accent taking two. A firmware before this option wrote the accents of an
+uploaded file wrongly: send it again under its name.
+
 ### 2.6 Pad power domains (VDD_IO_5 LDO)
 
 GPIO 39–48 sit in the **VDD_IO_5** pad domain, powered by the SoC's internal LDO output **VO4**. Left unprogrammed, VO4 idles near **1.2 V**, so those pads only swing ~1.2 V — not enough to drive a 5 V buffer or an SD card. `main::power_vdd_io5_pads()` programs VO4 to **3.3 V** at boot. This domain covers **CH5 CLOCK (46)**, **CH7 DATA/CLOCK (47/48)** and the entire **microSD** bus (39–44), so the LDO step is mandatory for those outputs.

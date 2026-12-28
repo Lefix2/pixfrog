@@ -210,6 +210,85 @@ inline void build_ip_prog_reply(uint8_t pkt[kIpProgReplySize], const IpProgReply
     detail::write_ip(pkt + 28, in.gw);
 }
 
+// ── ArtCommand ──────────────────────────────────────────────────────────────
+// Text, "Command=Data&" once or more, null-terminated, at most 512 bytes with
+// the null; a command's name in any case. EstaMan says whose commands they are:
+// 0xFFFF for the ones Art-Net defines (SwoutText, SwinText), else a
+// manufacturer's. pixfrog has no ESTA code: it goes by one of those kept for
+// prototypes and experiments.
+
+constexpr uint16_t kEstaPixfrog  = 0x7FF0;
+constexpr size_t kCommandHeader  = 16;
+constexpr size_t kCommandTextMax = 512;
+
+struct CommandFields {
+    uint16_t esta;
+    const char* text;  // into the caller's buf, NOT null-terminated
+    size_t len;
+};
+
+inline bool parse_command(const uint8_t* buf, size_t len, CommandFields* out) {
+    if (!buf || len < kCommandHeader) return false;
+    const size_t said = (static_cast<size_t>(buf[14]) << 8) | buf[15];
+    if (said > kCommandTextMax || kCommandHeader + said > len) return false;
+    if (!out) return true;
+    out->esta = static_cast<uint16_t>((buf[12] << 8) | buf[13]);
+    out->text = reinterpret_cast<const char*>(buf + kCommandHeader);
+    out->len  = 0;
+    while (out->len < said && out->text[out->len] != '\0')
+        ++out->len;
+    return true;
+}
+
+// Takes the next "Command=Data&" off `f`; false when there is none left. One
+// without an "=" has no data; the last may lack its "&".
+struct Command {
+    const char* name;
+    size_t name_len;
+    const char* data;
+    size_t data_len;
+};
+inline bool next_command(CommandFields& f, Command* out) {
+    if (f.len == 0) return false;
+    size_t end = 0;
+    while (end < f.len && f.text[end] != '&')
+        ++end;
+    size_t eq = 0;
+    while (eq < end && f.text[eq] != '=')
+        ++eq;
+    *out = Command{ f.text, eq, f.text + (eq < end ? eq + 1 : end), eq < end ? end - eq - 1 : 0 };
+    const size_t taken  = end < f.len ? end + 1 : end;
+    f.text             += taken;
+    f.len              -= taken;
+    return true;
+}
+inline bool command_is(const Command& c, const char* lower_name) {
+    size_t i = 0;
+    for (; i < c.name_len && lower_name[i]; ++i) {
+        const char k = c.name[i];
+        if ((k >= 'A' && k <= 'Z' ? k - 'A' + 'a' : k) != lower_name[i]) return false;
+    }
+    return i == c.name_len && lower_name[i] == '\0';
+}
+
+// The packet of `text` (at most kCommandTextMax - 1 characters) in `pkt`, of
+// kCommandHeader + kCommandTextMax bytes; its size, 0 when the text is too long.
+inline size_t build_command(uint8_t* pkt, uint16_t esta, const char* text, size_t len) {
+    if (len >= kCommandTextMax) return 0;
+    std::memset(pkt, 0, kCommandHeader);
+    std::memcpy(pkt, kArtnetId, 8);
+    pkt[8]  = kOpCommand & 0xFF;
+    pkt[9]  = kOpCommand >> 8;
+    pkt[11] = 14;  // ProtVer
+    pkt[12] = static_cast<uint8_t>(esta >> 8);
+    pkt[13] = static_cast<uint8_t>(esta & 0xFF);
+    pkt[14] = static_cast<uint8_t>((len + 1) >> 8);
+    pkt[15] = static_cast<uint8_t>((len + 1) & 0xFF);
+    std::memcpy(pkt + kCommandHeader, text, len);
+    pkt[kCommandHeader + len] = 0;
+    return kCommandHeader + len + 1;
+}
+
 // ── ArtTimeCode body ────────────────────────────────────────────────────────
 // Wall-clock timecode broadcast by the controller (Art-Net 4 §9.1). Used to
 // slave FSEQ playback to a master desk/player.

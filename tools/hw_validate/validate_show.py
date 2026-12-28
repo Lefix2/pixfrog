@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Show control on the board: grand master / blackout / strobe (console and
-ArtTrigger), scene zones and crossfade, and the DMX control universe driven by
-real Art-Net packets (master, blackout, scene band, release on loss)."""
+ArtTrigger), scene zones and crossfade, the live controls (console, and the
+ArtCommand of another pixfrog), and the DMX control universe driven by real
+Art-Net packets (master, blackout, scene band, release on loss)."""
 import json
 import random
 import sys
 import time
 
-from pixfrog_uart import (Board, Checks, artnet_dmx, artnet_trigger, http, main_guard,
-                          prime_network, udp_send)
+from pixfrog_uart import (Board, Checks, artnet_command, artnet_dmx, artnet_trigger, http,
+                          main_guard, prime_network, udp_send)
 
 CTRL_UNI = 100
 
@@ -21,6 +22,12 @@ def px0(board):
 
 def macro(sub):
     return artnet_trigger(sub, key=1)  # KeyMacro: 1 toggle, 2 on, 3 off
+
+
+def leader(show):
+    """A live command, as the box with the Live screen open sends it to others."""
+    udp_send(artnet_command("Show=" + json.dumps(show) + "&"), 6454, repeat=5, gap=0.1)
+    time.sleep(0.2)
 
 
 def desk(values, repeat=12):
@@ -93,6 +100,32 @@ def run(board: Board):
             mid and end == (0, 0, 255) and 0 < mid[2] < 255)
     board.cmd("scene stop")
     board.cmd("show fade 0")
+
+    # ── live controls ───────────────────────────────────────────────────────
+    board.cmd("scene play 0")
+    board.cmd("show look colors 00ff00")
+    c.check("a colour put on by hand goes over the scene", px0(board) == (0, 255, 0))
+    board.cmd("show look clear")
+    c.check("released, the scene is back", px0(board) == (255, 0, 0))
+    board.cmd("fx set 0 rainbow ff0000 200 64")
+    moves = board.get("pixr 0 0 180", "data") != board.get("pixr 0 0 180", "data")
+    board.cmd("show freeze 1")
+    held = board.get("pixr 0 0 180", "data") == board.get("pixr 0 0 180", "data")
+    board.cmd("show freeze 0")
+    c.check("a rainbow moves, and freeze holds it", moves and held)
+    board.cmd("scene stop")
+
+    follow = board.get("global", "follow_live") or "0"
+    board.cmd("global follow_live 0")
+    leader({"master": 50})
+    c.check("another pixfrog plays this one only when allowed to", board.get("show", "grand") == "100")
+    board.cmd("global follow_live 1")
+    leader({"master": 50, "set": {"colors": ["#00ff00"]}})
+    p = px0(board)
+    c.check(f"then it does ({p})", p and p[0] == p[2] == 0 and abs(p[1] - 127) <= 1)
+    leader({"master": 100, "clear": True})
+    c.check("and lets go", board.get("show", "grand") == "100" and board.get("scene", "active") == "-1")
+    board.cmd(f"global follow_live {follow}")
 
     # ── DMX control universe over Art-Net ───────────────────────────────────
     board.cmd("ctrl preset simple")

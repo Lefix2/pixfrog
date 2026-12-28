@@ -59,6 +59,12 @@ pixfrog_harness(harness_dmx_manager
     ${REPO}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
+pixfrog_harness(harness_live
+    test_live.cpp
+    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
+    ${REPO}/components/config_store/src/config_store.cpp
+    ${LED_PROTOCOLS_SRC}
+)
 pixfrog_harness(harness_dmx_init
     test_dmx_init.cpp
     ${REPO}/components/dmx_manager/src/dmx_manager.cpp
@@ -138,36 +144,45 @@ pixfrog_harness(harness_console
 )
 
 # web_config: the real handlers + cJSON (vendored, the library IDF ships) +
-# the gzipped SPA linked in as the same _binary_web_ui_html_gz_* symbols the
-# firmware's EMBED gets.
+# the gzipped SPA and its drawing engine linked in as the same _binary_*_gz_*
+# symbols the firmware's EMBED gets.
 add_library(cjson STATIC ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cJSON/cJSON.c)
 target_include_directories(cjson PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/cJSON)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(WEB_GZ_DIR ${CMAKE_CURRENT_BINARY_DIR}/webui)
 file(MAKE_DIRECTORY ${WEB_GZ_DIR})
-add_custom_command(
-    OUTPUT ${WEB_GZ_DIR}/web_ui_blob.o
-    COMMAND ${Python3_EXECUTABLE} -c
-            "import gzip,sys; open(sys.argv[2],'wb').write(gzip.compress(open(sys.argv[1],'rb').read(),9,mtime=0))"
-            ${REPO}/components/web_config/src/web_ui.html ${WEB_GZ_DIR}/web_ui.html.gz
-    COMMAND ld -r -b binary -z noexecstack -o web_ui_blob.o web_ui.html.gz
-    WORKING_DIRECTORY ${WEB_GZ_DIR}
-    DEPENDS ${REPO}/components/web_config/src/web_ui.html
-    VERBATIM)
+set(WEB_BLOBS)
+foreach(file src/web_ui.html engine/engine.wasm)
+    get_filename_component(name ${file} NAME)
+    add_custom_command(
+        OUTPUT ${WEB_GZ_DIR}/${name}.o
+        COMMAND ${Python3_EXECUTABLE} -c
+                "import gzip,sys; open(sys.argv[2],'wb').write(gzip.compress(open(sys.argv[1],'rb').read(),9,mtime=0))"
+                ${REPO}/components/web_config/${file} ${WEB_GZ_DIR}/${name}.gz
+        COMMAND ld -r -b binary -z noexecstack -o ${name}.o ${name}.gz
+        WORKING_DIRECTORY ${WEB_GZ_DIR}
+        DEPENDS ${REPO}/components/web_config/${file}
+        VERBATIM)
+    list(APPEND WEB_BLOBS ${WEB_GZ_DIR}/${name}.o)
+endforeach()
 
-# A library, so targets in other directories (tests/fuzz) can link the blob.
-add_library(webui_blob STATIC ${WEB_GZ_DIR}/web_ui_blob.o)
+# A library, so targets in other directories (tests/fuzz) can link the blobs.
+add_library(webui_blob STATIC ${WEB_BLOBS})
 set_target_properties(webui_blob PROPERTIES LINKER_LANGUAGE C)
 
 set(WEB_SOURCES
+    ${REPO}/components/artnet/src/artnet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/fseq_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/net_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/modules_fake.cpp
     ${REPO}/components/web_config/src/web_config.cpp
     ${REPO}/components/web_config/src/web_util.cpp
     ${REPO}/components/web_config/src/api_show.cpp
+    ${REPO}/components/web_config/src/api_live.cpp
     ${REPO}/components/web_config/src/api_config.cpp
+    ${REPO}/components/web_config/src/api_stage.cpp
+    ${REPO}/components/web_config/src/api_midi.cpp
     ${REPO}/components/web_config/src/api_status.cpp
     ${REPO}/components/web_config/src/web_push.cpp
     ${REPO}/components/web_config/src/api_system.cpp
@@ -240,7 +255,10 @@ pixfrog_harness(harness_boot
     ${REPO}/components/web_config/src/web_config.cpp
     ${REPO}/components/web_config/src/web_util.cpp
     ${REPO}/components/web_config/src/api_show.cpp
+    ${REPO}/components/web_config/src/api_live.cpp
     ${REPO}/components/web_config/src/api_config.cpp
+    ${REPO}/components/web_config/src/api_stage.cpp
+    ${REPO}/components/web_config/src/api_midi.cpp
     ${REPO}/components/web_config/src/api_status.cpp
     ${REPO}/components/web_config/src/web_push.cpp
     ${REPO}/components/web_config/src/api_system.cpp

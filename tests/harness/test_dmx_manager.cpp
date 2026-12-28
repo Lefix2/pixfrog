@@ -337,6 +337,40 @@ TEST(identify_runs_the_outputs_one_after_the_other) {
     one_channel();
 }
 
+// Fixtures picked on the stage plan blink together, over a show that goes on
+// around them — a blackout included.
+TEST(identified_fixtures_blink_over_the_show) {
+    one_channel(6);
+    auto c        = config::get_channel(0);
+    c.fixtures[0] = config::make_fixture(0, 2);
+    c.fixtures[1] = config::make_fixture(2, 2);
+    config::set_channel(0, c);
+    solid_scene(0, 10, 0, 0);
+    dmx::scene_start(0);
+    shim::advance_ms(3000);
+    decode0();
+
+    dmx::identify_fixtures({ 1u << 1 });
+    std::string seen, beside;
+    for (int i = 0; i < 7; ++i, shim::advance_ms(250)) {
+        const uint8_t* px  = decode0();
+        seen              += px[2 * 3 + 1] == 255 ? '#' : px[2 * 3] == 0 ? '.' : '-';
+        beside            += px[0] == 10 ? '-' : '?';
+    }
+    EXPECT_STREQ(seen.c_str(), "#.#.#.-");  // then back to the scene
+    EXPECT_STREQ(beside.c_str(), "-------");
+
+    dmx::blackout_set(dmx::kAllOutputs, true);
+    dmx::identify_fixtures({ dmx::kWholeOutput });
+    EXPECT_EQ(decode0()[5 * 3], 255);  // also what is outside every fixture
+    dmx::identify_stop();
+    EXPECT_EQ(decode0()[5 * 3], 0);
+    dmx::blackout_set(dmx::kAllOutputs, false);
+    dmx::scene_stop();
+    c.fixtures[0] = c.fixtures[1] = config::Fixture{};
+    config::set_channel(0, c);
+}
+
 TEST(htp_merge_of_two_sources_and_third_rejected) {
     const uint8_t a[3] = { 100, 0, 50 }, b[3] = { 20, 90, 60 }, c[3] = { 255, 255, 255 };
     dmx::write_universe_from_source(1, a, 3, kSrcA, dmx::kArtnetMergeTimeoutUs);
@@ -577,7 +611,7 @@ TEST(a_scene_of_parts_plays_an_effect_per_output_group) {
     solid_scene(4, 0, 150, 0);
     config::Scene sc = config::make_scene("Two looks", 0x01, 3);
     sc.num_parts     = 2;
-    sc.parts[1]      = { 0x02, 4, config::kFixtureModeEach, 0 };
+    sc.parts[1]      = { 0x02, 4, config::kFixtureModeEach, 0, {} };
     config::set_scene(5, sc);
 
     const uint8_t live[3] = { 5, 5, 5 };
@@ -879,12 +913,20 @@ TEST(a_speed_change_bends_the_motion_instead_of_jumping_it) {
     shim::advance_ms(100);
     EXPECT_EQ(head(), 50);
 
-    // Another scene starts on the wall clock, in step with any other output
-    // playing that look from scratch.
+    // Another scene with the same effect carries its motion on: a crossfade
+    // between them (the colours) does not show it twice.
     EXPECT_TRUE(config::set_scene(1, config::make_scene("Chase 2", 0x01, 0)));
     u[4] = 16;
     ctrl_frame(u, sizeof(u));
-    EXPECT_EQ(head(), (1'200'260 / 10) % 60);
+    EXPECT_EQ(head(), 50);
+    // Left alone for a while it starts over on the show clock.
+    u[4] = 0;
+    ctrl_frame(u, sizeof(u));
+    decode0();
+    shim::advance_ms(2000);
+    u[4] = 16;
+    ctrl_frame(u, sizeof(u));
+    EXPECT_EQ(head(), (1'202'260 / 10) % 60);
     reset_show();
     dmx::scene_stop();
 }
@@ -1365,6 +1407,189 @@ TEST(a_group_plays_the_first_part_and_follows_its_desk_channels) {
     dmx::scene_stop_on(dmx::kAllOutputs, 0);
 }
 
+// A scene of several parts, on outputs and on groups, starts and stops as one;
+// where two groups share a fixture the later part shows. Aimed at some outputs
+// only, it leaves the groups alone.
+TEST(a_scene_plays_its_parts_on_outputs_and_groups) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    for (uint8_t i = 0; i < 3; ++i)
+        solid_scene(i, i == 0 ? 200 : 0, i == 1 ? 200 : 0, i == 2 ? 200 : 0);
+    config::Scene sc = config::make_scene("All", 0x02, 0);  // red on output 2
+    sc.num_parts     = 3;
+    sc.parts[1]      = { 0, 1, config::pack_scene_mode(0, false, 0), 0, {} };  // green on Top
+    sc.parts[2]      = { 0, 2, config::pack_scene_mode(0, false, 1), 0, {} };  // blue on Centre
+    config::set_scene(0, sc);
+    dmx::scene_start(0);
+    EXPECT_EQ(dmx::scene_outputs(0), 0x02);
+    dmx::PlayInfo plays[4];
+    EXPECT_EQ(dmx::active_plays(plays, 4), 2);
+    EXPECT_TRUE(dmx::scene_plays(0));
+    EXPECT_FALSE(dmx::scene_plays(1));
+    for (int i = 0; i < 40; ++i) {  // past the crossfade
+        shim::advance_us(50'000);
+        frame(0);
+    }
+    const uint8_t* px = frame(0);
+    EXPECT_EQ(px[4 * 3 + 1], 200);  // a bar of Top alone
+    EXPECT_EQ(px[2], 200);          // one of Centre, which Top holds too: the later part
+    dmx::scene_stop_scene(0);
+    EXPECT_EQ(dmx::active_plays(plays, 4), 0);
+    EXPECT_EQ(dmx::scene_outputs(0), 0);
+    EXPECT_FALSE(dmx::scene_plays(0));
+    dmx::scene_start_on(0, 0x0F, 0);
+    EXPECT_EQ(dmx::scene_outputs(0), 0x02);
+    EXPECT_EQ(dmx::active_plays(plays, 4), 0);
+    EXPECT_TRUE(dmx::scene_plays(0));
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
+// The ten bars side by side on the plan, output 1's then output 2's, upright. A
+// scene whose effect crosses the stage gives each bar the colour of its place,
+// over the two outputs or within a group — and goes with the plan.
+TEST(a_scene_crosses_the_stage_as_the_plan_lays_it) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    const auto hang = [](bool backwards) {
+        static config::StageConfig plan;
+        plan = config::StageConfig{};
+        for (int k = 0; k < 10; ++k) {
+            const auto x = static_cast<int16_t>((backwards ? 9 - k : k) * 10 * 4);
+            EXPECT_TRUE(config::stage_add(plan, config::StageItem{ static_cast<uint8_t>(k / 5),
+                                                                   static_cast<uint8_t>(k % 5),
+                                                                   config::kStagePath,
+                                                                   0,
+                                                                   2,
+                                                                   { { x, 0 }, { x, 16 } } }));
+        }
+        config::set_stage(plan);
+        dmx::mark_stage_dirty();
+        dmx::handle_pending_remaps();
+    };
+    hang(false);
+    config::Effect e{};
+    e.generator    = config::kSceneFxGradient;  // red on the left, blue in the middle
+    e.num_colors   = 2;
+    e.colors[0][0] = e.colors[1][2] = 255;
+    config::set_effect(0, e);
+    config::Scene sc   = config::make_scene("Across", 0x03, 0);
+    sc.parts[0].across = config::make_across(config::kAcrossSweep, 0);
+    config::set_scene(0, sc);
+    dmx::scene_start(0);
+    // The red of bar `k`, the same on its four LEDs.
+    const auto bar = [](int k) {
+        const uint8_t* px = frame(static_cast<size_t>(k / 5)) + k % 5 * 4 * 3;
+        for (int i = 1; i < 4; ++i)
+            EXPECT_EQ(px[i * 3], px[0]);
+        return px[0];
+    };
+    const int first = bar(0), second = bar(1);
+    EXPECT_TRUE(first > 240);
+    for (int k = 1; k < 5; ++k)
+        EXPECT_TRUE(bar(k) < bar(k - 1));
+    for (int k = 6; k < 10; ++k)
+        EXPECT_TRUE(bar(k) > bar(k - 1));
+
+    // Hung the other way round while it plays: seen at the next frame.
+    hang(true);
+    EXPECT_EQ(bar(9), first);
+    EXPECT_EQ(bar(8), second);
+    EXPECT_TRUE(bar(0) != first);
+    // Nothing placed: two rows, one under the other, the bars end to end.
+    static const config::StageConfig none{};
+    config::set_stage(none);
+    EXPECT_EQ(bar(9), first);  // no word of it yet
+    dmx::mark_channel_dirty(0);
+    dmx::handle_pending_remaps();
+    const uint8_t* px = frame(0);
+    EXPECT_TRUE(px[0] > 230 && px[3] < px[0]);
+    hang(false);
+
+    // On a group it has the group's width: Centre is a bar of each output.
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    dmx::group_play(0, 1, 0);
+    EXPECT_EQ(bar(0), first);
+    EXPECT_TRUE(bar(5) > 230);  // the end of it: red again, not the blue of the middle
+    dmx::group_stop(1, 0);
+
+    // And as the look a lost signal falls back on.
+    set_failsafe(config::kFailsafeScene, 1);
+    auto gl           = config::get_global();
+    gl.failsafe_scene = 0;
+    config::set_global(gl);
+    dmx::note_channel_activity(0);
+    shim::advance_ms(1500);
+    EXPECT_EQ(bar(0), first);
+    EXPECT_EQ(bar(1), second);
+    set_failsafe(config::kFailsafeHold, 0);
+    config::set_stage(none);
+    dmx::mark_stage_dirty();
+    dmx::handle_pending_remaps();
+    reset_show();
+}
+
+// A scene's palette recolours its effect; the desk's Palette channel swaps it,
+// on outputs and on a group, over the scene fade and without restarting the
+// motion.
+TEST(the_desk_palette_recolours_a_scene_over_the_fade) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    solid_scene(0, 10, 10, 10);
+    config::Palette red{ "R", 1, { { 200, 0, 0 } }, {} }, blue{ "B", 1, { { 0, 0, 200 } }, {} };
+    config::set_palette(0, red);
+    config::set_palette(1, blue);
+    config::Scene sc    = config::make_scene("Coloured", 0x01, 0);
+    sc.parts[0].palette = 1;
+    config::set_scene(0, sc);
+    dmx::scene_start_on(0, 0x01, 0);
+    EXPECT_EQ(frame(0)[0], 200);
+
+    auto g          = config::get_global();
+    g.scene_fade_ms = 1000;
+    config::set_global(g);
+    auto c     = config::default_control();
+    c.enabled  = 1;
+    c.universe = kCtrlUni;
+    c.address  = 1;
+    c.count    = 2;
+    c.slots[0] = config::control_slot(config::CtlFn::Palette, 0x01);
+    c.slots[1] = config::control_slot(config::CtlFn::Palette, 1, 0, config::kCtlFlagGroup);
+    config::set_control(c);
+    dmx::mark_global_dirty();
+    dmx::handle_pending_remaps();
+    uint8_t u[2]    = { 0, 0 };
+    const auto play = [&](uint32_t ms) {  // the desk and the render task, running
+        for (uint32_t t = 0; t < ms; t += 20) {
+            shim::advance_ms(20);
+            ctrl_frame(u, sizeof(u));
+            frame(0);
+        }
+        return frame(0);
+    };
+    play(100);
+    u[0]              = 16;  // palette 2 on output 1
+    const uint8_t* px = play(540);
+    EXPECT_TRUE(px[0] > 70 && px[0] < 130 && px[2] > 70 && px[2] < 130);  // half way
+    px = play(600);
+    EXPECT_EQ(px[0], 0);
+    EXPECT_EQ(px[2], 200);
+    u[0] = 255;  // past the bank: the scene's own
+    u[1] = 16;
+    EXPECT_EQ(play(1200)[0], 200);
+    dmx::group_play(0, 1, 0);  // Centre, on its own channel: palette 2
+    px = play(1200);
+    EXPECT_EQ(px[2], 200);
+    EXPECT_EQ(px[4 * 3], 200);  // a bar outside Centre: its output's colours
+    g.scene_fade_ms = 0;
+    config::set_global(g);
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
 // The desk on a group: a Scene channel plays on "Top", a Master channel dims
 // only "Centre"'s bars; the selector at 0 stops the group.
 TEST(the_control_universe_drives_scenes_and_masters_on_groups) {
@@ -1402,6 +1627,46 @@ TEST(the_control_universe_drives_scenes_and_masters_on_groups) {
     dmx::scene_stop_on(dmx::kAllOutputs, 0);
 }
 
+// The desk's pick of an effect crossfades on a group as it does on an output.
+TEST(the_desk_effect_pick_crossfades_on_a_group) {
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+    two_outputs_of_bars();
+    solid_scene(0, 200, 0, 0);
+    solid_scene(1, 0, 0, 200);
+    auto c     = config::default_control();
+    c.enabled  = 1;
+    c.universe = kCtrlUni;
+    c.address  = 1;
+    c.count    = 3;
+    c.slots[0] = config::control_slot(config::CtlFn::Scene, 0, 0, config::kCtlFlagGroup);  // Top
+    c.slots[1] = config::control_slot(config::CtlFn::Bank, 0, 0, config::kCtlFlagGroup);
+    c.slots[2] = config::control_slot(config::CtlFn::Fade);
+    config::set_control(c);
+    dmx::mark_global_dirty();
+    dmx::handle_pending_remaps();
+    uint8_t u[3] = { 8, 0, 10 };  // scene 1 on Top, its own effect, 1 s fades
+    ctrl_frame(u, sizeof(u));
+    frame(0);
+    shim::advance_ms(1100);  // past the scene's own fade in
+    EXPECT_EQ(frame(0)[4 * 3], 200);
+    u[1] = 16;  // effect 2 of the bank: blue
+    ctrl_frame(u, sizeof(u));
+    for (int i = 0; i < 3; ++i) {  // settling, then the fade starts from red
+        EXPECT_EQ(frame(0)[4 * 3], 200);
+        shim::advance_ms(i < 2 ? 16 : 0);
+    }
+    shim::advance_ms(500);
+    const uint8_t* px = frame(0) + 4 * 3;
+    EXPECT_TRUE(px[0] > 80 && px[0] < 120 && px[2] > 80 && px[2] < 120);
+    shim::advance_ms(600);
+    px = frame(0) + 4 * 3;
+    EXPECT_EQ(px[0], 0);
+    EXPECT_EQ(px[2], 200);
+    reset_show();
+    dmx::scene_stop_on(dmx::kAllOutputs, 0);
+}
+
 // ── Accessors and corners ───────────────────────────────────────────────────
 
 TEST(accessors_report_the_current_state) {
@@ -1411,9 +1676,9 @@ TEST(accessors_report_the_current_state) {
     auto c    = config::get_channel(0);
     c.gaps[0] = { 1, 2 };
     config::set_channel(0, c);
-    EXPECT_EQ(dmx::channel_gap_count(0), 1u);
-    EXPECT_EQ(dmx::channel_gap_count(99), 0u);
-    EXPECT_EQ(dmx::physical_pixels(config::get_channel(0)), 6u);  // 4 live + 2 dead
+    EXPECT_EQ(dmx::wire_desc(0).gap_count, 1);
+    EXPECT_EQ(dmx::wire_desc(0).pixel_count, 6);  // 4 live + 2 dead
+    EXPECT_TRUE(led::is_off(dmx::wire_desc(1).protocol));
     one_channel();
     dmx::fseq_set_active(true);
     EXPECT_TRUE(dmx::fseq_is_active());
@@ -1448,8 +1713,8 @@ TEST(an_exhausted_pool_is_reported_not_overrun) {
     one_channel();
 }
 
-// The dashboard preview reads the front buffer: averaged buckets, W folded
-// into every colour, nothing for an Off output.
+// The live preview reads the front buffer: averaged buckets, W folded into
+// every colour, nothing for an Off output.
 TEST(output_preview_shrinks_the_front_buffer_to_rgb) {
     one_channel(4);
     const uint8_t d[12] = { 10, 20, 30, 30, 40, 50, 200, 0, 0, 100, 0, 0 };
@@ -1462,13 +1727,64 @@ TEST(output_preview_shrinks_the_front_buffer_to_rgb) {
     const uint8_t halves[6] = { 20, 30, 40, 150, 0, 0 };
     EXPECT_TRUE(std::memcmp(rgb, halves, 6) == 0);
     EXPECT_EQ(dmx::output_preview(1, rgb, 4), 0u);  // Off
+    EXPECT_EQ(dmx::output_preview(config::kNumChannels, rgb, 4), 0u);
 
     const uint8_t rgbw[8] = { 10, 250, 0, 20, 0, 0, 0, 0 };
+    led::ChannelDesc w{};
+    w.protocol    = led::Protocol::SK6812;
+    w.pixel_count = 1;
     uint8_t out[3];
-    EXPECT_EQ(dmx::logic::downsample_rgb(rgbw, 1, 4, out, 1), 1u);
+    EXPECT_EQ(dmx::logic::downsample_strip(w, rgbw, out, 1), 1u);
     EXPECT_EQ(out[0], 30);
     EXPECT_EQ(out[1], 255);  // clipped
     EXPECT_EQ(out[2], 20);
+}
+
+// ... LED by LED as the strip hangs: dead LEDs dark, the direction and the
+// grouping applied — what the encoder clocks out, not the buffer it reads.
+TEST(output_preview_follows_the_strip) {
+    one_channel(4);
+    auto c             = config::get_channel(0);
+    c.gaps[0]          = { 1, 2 };  // LEDs 2 and 3 are dead
+    c.invert_direction = true;
+    config::set_channel(0, c);
+    apply_channels();
+    const uint8_t d[12] = { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4 };
+    frame(1, d, sizeof(d));
+    dmx::swap_pixels(0);
+    uint8_t rgb[18]{};
+    EXPECT_EQ(dmx::output_preview(0, rgb, 6), 6u);
+    const uint8_t want[6] = { 4, 0, 0, 3, 2, 1 };
+    for (size_t i = 0; i < 6; ++i)
+        EXPECT_EQ(rgb[i * 3], want[i]);
+
+    // With its size in front, as the stage view gets it; Off: 0 and 0.
+    uint8_t led_frame[4 + 18]{};
+    EXPECT_EQ(dmx::output_leds(0, led_frame, 6), 22u);
+    EXPECT_EQ(led_frame[0] | led_frame[1] << 8, 6);
+    EXPECT_EQ(led_frame[2] | led_frame[3] << 8, 6);
+    EXPECT_TRUE(std::memcmp(led_frame + 4, rgb, sizeof(rgb)) == 0);
+    EXPECT_EQ(dmx::output_leds(0, led_frame, 3), 13u);  // fewer samples, the same strip
+    EXPECT_EQ(led_frame[0], 6);
+    EXPECT_EQ(led_frame[2], 3);
+    EXPECT_EQ(dmx::output_leds(1, led_frame, 6), 4u);
+    EXPECT_EQ(led_frame[0] | led_frame[2], 0);
+    EXPECT_EQ(dmx::output_leds(config::kNumChannels, led_frame, 6), 0u);
+
+    c.gaps[0]          = {};
+    c.invert_direction = false;
+    c.grouping         = 2;
+    config::set_channel(0, c);
+    apply_channels();
+    frame(1, d, sizeof(d));
+    dmx::swap_pixels(0);
+    EXPECT_EQ(dmx::output_preview(0, rgb, 6), 4u);
+    EXPECT_EQ(rgb[0], 1);
+    EXPECT_EQ(rgb[3], 1);
+    EXPECT_EQ(rgb[6], 2);
+    c.grouping = 1;
+    config::set_channel(0, c);
+    one_channel();
 }
 
 // An RGBW output: the box's own colours put their shared white on W

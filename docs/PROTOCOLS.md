@@ -313,7 +313,9 @@ fixtures, the dead LEDs and any overlap.
   effect spreads: `each` (every fixture plays it on its own — the default, so
   defining fixtures is enough), `strip` (the whole strip, fixtures ignored), `chain` (the fixtures end to end as one strip, without the
   LEDs between them), `mirror` (chained over the first half, mirrored on the
-  second). Live pixels in no fixture stay dark outside `strip`. The part's
+  second). Live pixels in no fixture stay dark outside `strip`. Or the effect
+  leaves the strips and runs over the stage plan (`"across"`:
+  [SHOW_CONTROL](SHOW_CONTROL.md#effects-across-the-stage)). The part's
   direction (`"reverse"` in the API, the desk's Direction channel) runs the
   effect from the far end: of each fixture in `each`, of the chained run in
   `chain` and `mirror` (centre out), of the strip in `strip`.
@@ -340,7 +342,8 @@ Up to 16 named groups (`config::GroupsConfig`, own NVS blob `groups`), each an
 ordered list of up to 64 fixtures taken on any outputs (`FixtureRef {output,
 fixture}`, the fixture by its index in the output's strip order). A group is
 where a scene plays, and its order is the strip the effect runs along —
-"Top" listed from the left edge to the right one, whatever the wiring.
+"Top" listed from the left edge to the right one, whatever the wiring. Each
+part of a scene is on outputs or on one group.
 
 - API: `"groups": [{"name", "members": [[output, fixture], ...]}]` in
   `/api/config` and the backup; `POST /api/groups {"groups": [...]}`
@@ -356,7 +359,8 @@ Scenes on groups (`dmx::group_play / group_stop`, the render task draws them):
   virtual strip (members end to end, in order — `logic::render_group_strip`):
   `each` member on its own, `strip`/`chain` one effect across, `mirror` over the
   first half mirrored on the rest; the part's **reverse** bit runs it from the
-  far end (in mirror: from the centre out). Each member's slice then goes into
+  far end (in mirror: from the centre out). A part that crosses the stage is
+  drawn over the plan instead, within the group. Each member's slice then goes into
   its fixture (`put_member`: flipped for a reversed bar or an inverted output;
   RGB, W off on RGBW).
 - Ownership is per fixture: a play takes its group's fixtures over from any
@@ -364,17 +368,25 @@ Scenes on groups (`dmx::group_play / group_stop`, the render task draws them):
   own source (live, FSEQ, an output scene). Starting a scene on outputs, or
   stopping them, takes their fixtures back. Fixtures crossfade from a snapshot
   of what they showed (`scene_fade_ms` / the desk's Fade).
-- On a group a scene plays its **first part**: that effect of the bank, with
-  the part's fixture mode and direction (`config::copy_scene_look`); the
-  part's outputs do not matter there, and a scene may keep a part without any
-  output for that purpose alone.
-- Up to 16 plays; strips up to 4096 pixels (PSRAM). A scene's default group is
-  `Scene::group`; a part's reverse bit shares `ScenePart::fixture_mode` with
-  the mode. A scene with a default group plays there when started whole (web
-  ▶, boot, menu). API: `POST /api/scene/n/play {"group": g}`, `"group"` on a
-  scene and `"reverse"` on its parts, `show.plays` = `[[scene, group], …]` in
-  the status; console `scene play <n> group <g>`, `scene group <n> <g|none>`,
-  `scene part … [rev]`.
+- Started whole (web ▶, boot, menu, `POST /api/scene/n/play {}`), a scene plays
+  each part where it is aimed: the parts on outputs first, then the parts on
+  groups in the order of the parts, over them. Two groups may share bars: the
+  later part has them.
+- Called on a group (`{"group": g}`, a desk's Scene slot on that group), it
+  plays the part aimed at that group, else its **first part**: the effect of
+  the bank, in the part's palette, fixture mode and direction
+  (`config::copy_scene_look`). Its outputs do not matter there, and a scene may
+  keep a part aimed nowhere for that purpose alone.
+- Up to 16 plays; strips up to 4096 pixels (PSRAM). A part's group and reverse
+  bit share `ScenePart::fixture_mode` with the mode. API: `"group"` (-1 = on
+  its outputs) and `"reverse"` on a part, `show.plays` = `[[scene, group], …]`
+  in the status; console `scene play <n> group <g>`, `scene part <n> g<g> …
+  [rev]`. A `"group"` on the scene itself, from an older client or backup, is
+  read as its first part's.
+- Across the stage, a part — on outputs or on a group — also has `"across"`
+  (`"sweep"`, `"circles"`, `"radar"`), `"turn"` (0–359°, clockwise from the
+  right), `"x"` and `"y"` (0–255 across what it crosses, 128 = the middle) and
+  `"phaser_only"`. A part without `"across"` stays on its fixtures.
 
 ### 5.6 Fixture patch, pixel patch and auto-patch
 
@@ -554,11 +566,12 @@ universe_start + N-1` whichever protocol delivered the data.
 Port-Address), `ArtPoll` → `ArtPollReply`, `ArtSync` (sync mode, below),
 `ArtAddress` (remote names, a bind's Port-Address, merge mode; persisted +
 replied), `ArtIpProg`/`ArtIpProgReply` (remote IP, applied at
-once: the node answers on its new address), `ArtTrigger` global KeyShow (SubKey 1..8 plays standalone scene
-N-1, 0 stops), `ArtTimeCode` (slaves a *running* FSEQ playback to the desk
-clock — re-seeks beyond 100 ms drift, never auto-starts a file).
-`ArtNzs`/`ArtCommand` are validated and counted (`stats artnet_ctrl_rx`)
-but not consumed yet.
+once: the node answers on its new address), `ArtTrigger` global KeyShow (SubKey
+*n* plays the *n*th scene, 0 stops them all) and KeyMacro (SubKey 1 / 2 / 3 =
+blackout toggle / on / off), `ArtTimeCode` (slaves a *running* FSEQ playback to
+the desk clock — re-seeks beyond 100 ms drift, never auto-starts a file),
+`ArtCommand` (the live controls of another pixfrog, opt-in, below).
+`ArtNzs` is validated and counted (`stats artnet_ctrl_rx`) but not consumed.
 
 There is no node-wide Net/Sub-Net: every output holds the full Port-Address
 of its ranges (`universe_start`, `fix_universe`), so one box can span several
@@ -598,3 +611,37 @@ render wait, so the frame leaves within the refresh period.
 the box follows an FPP/xSchedule master — START plays the named local
 `.fseq`, STOP stops, periodic SYNC corrects drift > 100 ms and hot-joins a
 show already running on the master. Media sync packets are ignored.
+
+**Live commands from another pixfrog** (`ArtCommand`, opt-in `follow_live`):
+when the Live screen of a box plays others along with it
+([Several boxes](SHOW_CONTROL.md#several-boxes)), that box tells each of them
+what to do, unicast, from its Art-Net port:
+
+| Field | Value |
+|---|---|
+| EstaMan | `0x7FF0`: pixfrog has no ESTA code, and goes by one of those kept for prototypes and experiments |
+| Length | of the data with its null, 512 at most |
+| Data | `Show={…}&` and a null |
+
+`{…}` is the body of [`POST /api/show`](SHOW_CONTROL.md#the-command), so
+anything that sends UDP can play a box that follows. Some of it differs from the
+web request:
+
+- **Names and colours, not numbers.** An index is one of the lists of the box
+  that receives it. Scenes, effects and groups are better named, and a palette
+  sent as its `colors`.
+- **It does what it can.** A scene, an effect or a group that the box lacks, or a
+  field that its firmware does not know, is left out instead of refused.
+- **Told twice.** A datagram can get lost, so each command goes out twice and has
+  to do the same both times: `"toggle"` is not taken.
+- **`"clock": [show, flash]`** sets the clocks of the box, in ms: the one that the
+  effects move on and the one that the strobes flash on. Every command carries
+  those of the box that leads, and while a Live screen is open one goes out
+  every ten seconds at least: the same look has the same phase on every box.
+- **`"within"` is in the plan of the box that receives it:** where the stage it
+  shares with others ends, seen from its own 0, 0.
+- **`&` ends a command:** inside the JSON it is spelled `\u0026`.
+
+A box that was not told to follow counts the command and does nothing, like any
+box for the commands of other makers and Art-Net's own (`0xFFFF`). None passes
+on what it was told.

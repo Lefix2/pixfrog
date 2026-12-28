@@ -12,9 +12,12 @@
 #include <cstring>
 
 #include "config_store.h"
+#include "effect_override.h"
 #include "led_protocols.h"
 
 namespace pixfrog::dmx::logic {
+
+using dmx::EffectOverride;
 
 constexpr size_t kUniverseSize = 512;
 
@@ -333,11 +336,16 @@ inline void fill_failsafe_pattern(uint8_t* dst, size_t dst_capacity, uint16_t pi
 
 // ── Live preview ────────────────────────────────────────────────────────────
 //
-// Shrink `count` pixels of `bpp` bytes (canonical RGB(W)) to at most `max_out`
-// RGB triplets for the web dashboard: each output sample averages its bucket,
-// W is folded into all three colours (clipped). Returns triplets written.
-inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uint8_t* out,
-                             size_t max_out) {
+// The strip `d` describes as it hangs, LED by LED, shrunk to at most `max_out`
+// RGB triplets for the web UI: the encoder's own mapping (led::source_pixel) of
+// the canonical RGB(W) buffer `px` — dead LEDs dark, direction and grouping
+// applied — before brightness and gamma. Each output sample averages its
+// bucket, W is folded into all three colours (clipped). Returns triplets
+// written.
+inline size_t downsample_strip(const led::ChannelDesc& d, const uint8_t* px, uint8_t* out,
+                               size_t max_out) {
+    const size_t bpp     = led::bytes_per_pixel(d.protocol);
+    const uint32_t count = d.pixel_count;
     if (!px || bpp < 3 || count == 0 || max_out == 0) return 0;
     const size_t n = count < max_out ? count : max_out;
     for (size_t i = 0; i < n; ++i) {
@@ -345,7 +353,8 @@ inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uin
         const uint32_t b = static_cast<uint32_t>((i + 1) * count / n);
         uint32_t sum[3]  = { 0, 0, 0 };
         for (uint32_t p = a; p < b; ++p) {
-            const uint8_t* q = px + static_cast<size_t>(p) * bpp;
+            const uint8_t* q = led::source_pixel(d, px, static_cast<uint16_t>(p), bpp);
+            if (!q) continue;
             const uint32_t w = bpp > 3 ? q[3] : 0;
             for (int k = 0; k < 3; ++k)
                 sum[k] += q[k] + w > 255 ? 255 : q[k] + w;
@@ -354,6 +363,21 @@ inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uin
             out[i * 3 + k] = static_cast<uint8_t>(sum[k] / (b - a));
     }
     return n;
+}
+
+// One output of a live frame (web_push.cpp's 'L' and the page's engine): the
+// strip's LED count and the sample count n (uint16, little-endian), then n RGB
+// triplets — 0 and 0 for an output that is off. Returns the bytes written, at
+// most 4 + 3 * max_samples.
+inline size_t put_leds(const led::ChannelDesc& d, const uint8_t* px, uint8_t* out,
+                       size_t max_samples) {
+    const size_t n      = downsample_strip(d, px, out + 4, max_samples);
+    const uint16_t leds = n ? d.pixel_count : uint16_t{ 0 };
+    out[0]              = static_cast<uint8_t>(leds);
+    out[1]              = static_cast<uint8_t>(leds >> 8);
+    out[2]              = static_cast<uint8_t>(n);
+    out[3]              = static_cast<uint8_t>(n >> 8);
+    return 4 + n * 3;
 }
 
 // ── Standalone scene generators ─────────────────────────────────────────────
@@ -369,9 +393,14 @@ inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uin
 // replayed at the new speed. With a speed that never changed both are the
 // same, so outputs playing the same look stay in step.
 struct FxTime {
-    uint64_t ms;   // wall clock: twinkle and fire drift on it besides their rate
+    uint64_t ms;   // the show clock: twinkle and fire drift on it besides their rate
     uint64_t gen;  // the generator's position, rate × ms
     uint64_t ph;   // the phaser's, ph_rate × ms
+    // How far `gen` came since the last frame, for a head that must light all it
+    // passes: on a line over the stage (Run) a whole bar may hang at one place,
+    // which a head that jumped over it would leave dark for that pass. Along a
+    // strip the LED before it was lit, and that is the look: not used there.
+    uint64_t step = 0;
 };
 
 // Integer HSV→RGB, h in [0,360), s/v fixed at max — enough for a wheel.
@@ -563,8 +592,13 @@ inline uint32_t ref_px(uint32_t px, uint16_t n) {  // a size, scaled to the run
     const uint32_t v = px * n / kRefBarPixels;
     return v ? v : 1;
 }
-inline uint64_t ref_travel(uint64_t gen_px1000, uint16_t n) {  // a distance run, in px
+inline uint64_t ref_travel(uint64_t gen_px1000, uint32_t n) {  // a distance run, in px
     return gen_px1000 * n / (kRefBarPixels * 1000u);
+}
+inline uint32_t head_px(uint32_t px, uint16_t n, const FxTime& t) {  // a size, see FxTime::step
+    const uint32_t v = ref_px(px, n);
+    const auto ran   = t.step ? static_cast<uint32_t>(ref_travel(t.step, n)) + 1 : 0;
+    return v > ran ? v : ran;
 }
 
 // Per-effect meaning of speed/param. param 0 always means the effect's default.
@@ -600,11 +634,11 @@ inline void solid(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint32_
 inline void chase(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8_t param,
                   const FxTime& t) {
     std::memset(d, 0, static_cast<size_t>(n) * bpp);
-    const uint16_t width = static_cast<uint16_t>(ref_px(param ? param : 1, n));
+    const uint32_t width = head_px(param ? param : 1, n, t);
     const uint32_t head  = static_cast<uint32_t>(ref_travel(t.gen, n) % n);
     for (uint8_t k = 0; k < p.n; ++k) {
         const uint32_t h = head + static_cast<uint32_t>(k) * n / p.n;
-        for (uint16_t w = 0; w < width && w < n; ++w)
+        for (uint32_t w = 0; w < width && w < n; ++w)
             set_px(d, bpp, static_cast<uint16_t>((h + n - w % n) % n), p.c[k]);
     }
 }
@@ -620,23 +654,41 @@ inline void rainbow(uint8_t* d, uint16_t n, uint8_t bpp, uint8_t param, const Fx
     }
 }
 
+constexpr uint32_t kMaxBlobs = 16;
+inline uint32_t blob_count(uint8_t param) {
+    return param ? (param > kMaxBlobs ? kMaxBlobs : param) : 3;
+}
+// What is random of blob `k`.
+inline uint32_t blob_hash(uint32_t k) {
+    return hash32(k * 0x9E3779B9u + 1);
+}
+// 0.6×..1.4× the nominal speed, so blobs overtake and cross each other.
+inline uint64_t blob_ran256(uint32_t h, const FxTime& t, uint32_t n) {
+    return ref_travel(t.gen * (96 + (h & 127)) / 160 * 256, n);
+}
+// On a line over the stage, whose length may change as it plays, blobs and
+// scanner go by the pass, not by the pixel: they stay where they are of it. In
+// 1/256 of a pixel, from 0 to `span`.
+inline uint32_t blob_on_line256(uint32_t h, const FxTime& t, uint32_t span) {
+    const uint64_t from = static_cast<uint64_t>(h >> 16) * span >> 7;
+    return bounce256(blob_ran256(h, t, span) + from, span);
+}
 inline void blobs(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8_t param,
-                  const FxTime& t) {
+                  const FxTime& t, bool line) {
     std::memset(d, 0, static_cast<size_t>(n) * bpp);
-    const uint32_t count = param ? (param > 16 ? 16 : param) : 3;
+    const uint32_t count = blob_count(param);
     const uint32_t span  = n > 1 ? n - 1u : 1u;
     uint32_t radius      = n / ((count + 1) * 2);
     if (radius < 2) radius = 2;
     const uint32_t r256 = radius * 256;
     for (uint32_t k = 0; k < count; ++k) {
-        const uint32_t h = hash32(k * 0x9E3779B9u + 1);
-        // 0.6×..1.4× the nominal speed, so blobs overtake and cross each other.
-        const uint32_t vel    = 96 + (h & 127);
-        const uint64_t travel = ref_travel(t.gen * vel / 160 * 256, n);  // 1/256 px
-        const uint32_t pos    = bounce256(travel + (h >> 8) % (2 * span * 256), span);
-        const Rgb c           = p.c[k % p.n];
-        const uint32_t lo     = pos > r256 ? (pos - r256) / 256 : 0;
-        const uint32_t hi     = (pos + r256) / 256;
+        const uint32_t h   = blob_hash(k);
+        const uint32_t pos = line ? blob_on_line256(h, t, span)
+                                  : bounce256(blob_ran256(h, t, n) + (h >> 8) % (2 * span * 256),
+                                              span);
+        const Rgb c        = p.c[k % p.n];
+        const uint32_t lo  = pos > r256 ? (pos - r256) / 256 : 0;
+        const uint32_t hi  = (pos + r256) / 256;
         for (uint32_t i = lo; i <= hi && i < n; ++i) {
             const uint32_t x    = i * 256;
             const uint32_t dist = x > pos ? x - pos : pos - x;
@@ -663,50 +715,63 @@ inline void fade(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, const Fx
         set_px(d, bpp, i, c);
 }
 
+// Pixel `i`, at `ticks` of its tempo (twinkle_ticks): each its own, whatever is
+// next to it.
+inline uint64_t twinkle_ticks(const FxTime& t) {
+    return (t.gen + 4u * t.ms) / 64;  // 64-bit: no wrap in a lifetime
+}
+inline Rgb twinkle_at(uint32_t i, const Palette& p, uint8_t param, uint64_t ticks) {
+    const uint32_t h      = hash32(i * 2654435761u ^ 0x5bd1e995u);
+    const uint32_t period = 512 + (h & 1023);
+    const uint64_t u      = ticks + (h >> 12);
+    const uint32_t cycle  = static_cast<uint32_t>(u / period);  // only hashed
+    const uint32_t local  = static_cast<uint32_t>(u % period);
+    const uint32_t roll   = hash32(h ^ (cycle * 0x27d4eb2du));
+    if (local >= 256 || (roll & 255) >= (param ? param : 64u)) return Rgb{ 0, 0, 0 };
+    return scale_rgb(p.c[(roll >> 8) % p.n], wave8(static_cast<uint8_t>(local)));
+}
 inline void twinkle(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8_t param,
                     const FxTime& t) {
-    const uint32_t density = param ? param : 64;
-    const uint64_t ticks   = (t.gen + 4u * t.ms) / 64;  // 64-bit: no wrap in a lifetime
-    for (uint16_t i = 0; i < n; ++i) {
-        const uint32_t h      = hash32(i * 2654435761u ^ 0x5bd1e995u);
-        const uint32_t period = 512 + (h & 1023);
-        const uint64_t u      = ticks + (h >> 12);
-        const uint32_t cycle  = static_cast<uint32_t>(u / period);  // only hashed
-        const uint32_t local  = static_cast<uint32_t>(u % period);
-        const uint32_t roll   = hash32(h ^ (cycle * 0x27d4eb2du));
-        if (local < 256 && (roll & 255) < density)
-            set_px(d, bpp, i,
-                   scale_rgb(p.c[(roll >> 8) % p.n], wave8(static_cast<uint8_t>(local))));
-        else
-            set_px(d, bpp, i, 0, 0, 0);
-    }
+    const uint64_t ticks = twinkle_ticks(t);
+    for (uint16_t i = 0; i < n; ++i)
+        set_px(d, bpp, i, twinkle_at(i, p, param, ticks));
 }
 
+// The noise coordinate wraps at 2^32 (every ~6 days at full speed): one reseed of
+// a chaotic field, invisible in flames.
+inline uint32_t fire_ticks(const FxTime& t) {
+    return static_cast<uint32_t>((t.gen + 8u * t.ms) / 32);
+}
+// Where the noise is read at the base of the flames: further down as time runs,
+// which makes it rise.
+inline uint32_t fire_base(uint32_t ticks) {
+    return 0x40000000u - ticks / 4;
+}
+// `u` from the base, 0, to the tip, 65535. Coarse tongues, plus a finer and faster
+// octave for the flicker.
+inline uint32_t fire_heat(uint32_t u, uint32_t tongues, uint32_t flicker) {
+    const uint32_t fall = 255 - (u >> 8), nv = (2u * tongues + flicker) / 3;
+    const uint32_t heat = nv * fall / 255 * 5 / 4 + fall / 5;
+    return heat > 255 ? 255 : heat;
+}
 inline void fire(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, const FxTime& t) {
-    // The noise coordinate wraps at 2^32 (every ~6 days at full speed): one
-    // reseed of a chaotic field, invisible in flames.
-    const uint32_t y    = static_cast<uint32_t>((t.gen + 8u * t.ms) / 32);
+    const uint32_t y    = fire_ticks(t);
     const uint32_t span = n > 1 ? n - 1u : 1u;
     for (uint16_t i = 0; i < n; ++i) {
-        const uint32_t u    = static_cast<uint32_t>(i) * 65535u / span;  // 0 at the base
-        const uint32_t fall = 255 - (u >> 8);
-        // Sampling further down the strip as time runs makes the noise rise.
-        const uint32_t base = u * 8 / 256 + 0x40000000u - y / 4;
-        // Coarse tongues plus a finer, faster octave for the flicker.
-        const uint32_t nv = (2u * noise8(base, y / 4) + noise8(base * 3, y / 2)) / 3;
-        uint32_t heat     = nv * fall / 255 * 5 / 4 + fall / 5;
-        if (heat > 255) heat = 255;
+        const uint32_t u    = static_cast<uint32_t>(i) * 65535u / span;
+        const uint32_t base = u * 8 / 256 + fire_base(y);
+        const uint32_t heat = fire_heat(u, noise8(base, y / 4), noise8(base * 3, y / 2));
         set_px(d, bpp, i, palette_ramp(p, heat));
     }
 }
 
 inline void scanner(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8_t param,
-                    const FxTime& t) {
+                    const FxTime& t, bool line) {
     const uint32_t span   = n > 1 ? n - 1u : 1u;
-    const uint32_t width  = param ? ref_px(param, n) : (n / 20 ? n / 20 : 1);
+    const uint32_t width  = head_px(param ? param : 3, n, t);
     const uint32_t half   = width * 128;
     const uint32_t trail  = width * 4 * 256;
-    const uint64_t travel = ref_travel(t.gen * 256, n);
+    const uint64_t travel = ref_travel(t.gen * 256, line ? span : n);
     const uint64_t leg    = static_cast<uint64_t>(span) * 256;
     const bool forward    = travel % (2 * leg) < leg;
     const uint32_t pos    = bounce256(travel, span);
@@ -767,7 +832,36 @@ inline void stripes(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8
     }
 }
 
+// The stripes on a line of any length, which may change as they play: theirs is
+// not rounded to whole pixels, so that they do not jump then. `closed`: the line
+// ends where it starts, and holds them a whole number of times.
+inline void stripes_on_line(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8_t param,
+                            bool closed, const FxTime& t) {
+    const uint32_t bands = p.n > 1 ? p.n : 2;
+    // The line holds `a` / `b` stripes, and they run its length in the time of
+    // the reference bar.
+    uint32_t a = kRefBarPixels, b = param ? param : 4;
+    if (closed) {
+        const uint32_t turns = (a + b * bands / 2) / (b * bands);
+        a                    = (turns ? turns : 1) * bands;
+        b                    = 1;
+    }
+    const uint64_t cycle = static_cast<uint64_t>(kRefBarPixels) * 1000 * b * bands;
+    const uint64_t ran = ((t.gen % cycle * a) << 16) / (kRefBarPixels * 1000u * b);  // Q16 stripes
+    const uint64_t pitch = (static_cast<uint64_t>(a) << 32) / (static_cast<uint64_t>(n) * b);
+    uint64_t at          = (static_cast<uint64_t>(a) * bands << 32) - (ran << 16);
+    for (uint16_t i = 0; i < n; ++i, at += pitch) {
+        const uint32_t band = static_cast<uint32_t>(at >> 32) % bands;
+        set_px(d, bpp, i, band < p.n ? p.c[band] : Rgb{ 0, 0, 0 });
+    }
+}
+
 }  // namespace fx
+
+// What a run of pixels is: LEDs next to each other on a strip, or a line over
+// the stage (across_logic.h) that the LEDs find their colour on — a loop when
+// it ends where it starts.
+enum class Run : uint8_t { Strip, Line, Loop };
 
 // Renders one frame of `generator` (kSceneFx*) on a run of `pixel_count`
 // pixels at `t`, `rate` being the speed in the generator's own units (solid
@@ -777,7 +871,7 @@ inline void stripes(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8
 // and brightness apply at encode time.
 inline void fill_generator(uint8_t* dst, size_t dst_capacity, uint16_t pixel_count,
                            uint8_t bytes_per_pixel, uint8_t generator, const Palette& p,
-                           uint32_t rate, uint8_t param, const FxTime& t) {
+                           uint32_t rate, uint8_t param, const FxTime& t, Run run = Run::Strip) {
     const size_t total = static_cast<size_t>(pixel_count) * bytes_per_pixel;
     if (total > dst_capacity || bytes_per_pixel == 0 || pixel_count == 0) return;
     const uint8_t k   = param;
@@ -786,19 +880,24 @@ inline void fill_generator(uint8_t* dst, size_t dst_capacity, uint16_t pixel_cou
     switch (generator) {
     case config::kSceneFxChase: fx::chase(dst, n, bpp, p, k, t); break;
     case config::kSceneFxRainbow: fx::rainbow(dst, n, bpp, k, t); break;
-    case config::kSceneFxBlobs: fx::blobs(dst, n, bpp, p, k, t); break;
+    case config::kSceneFxBlobs: fx::blobs(dst, n, bpp, p, k, t, run != Run::Strip); break;
     case config::kSceneFxGradient: fx::gradient(dst, n, bpp, p, k, t); break;
     case config::kSceneFxFade: fx::fade(dst, n, bpp, p, t); break;
     case config::kSceneFxTwinkle: fx::twinkle(dst, n, bpp, p, k, t); break;
     case config::kSceneFxFire: fx::fire(dst, n, bpp, p, t); break;
-    case config::kSceneFxScanner: fx::scanner(dst, n, bpp, p, k, t); break;
+    case config::kSceneFxScanner: fx::scanner(dst, n, bpp, p, k, t, run != Run::Strip); break;
     case config::kSceneFxWave: fx::wave(dst, n, bpp, p, k, t); break;
-    case config::kSceneFxStripes: fx::stripes(dst, n, bpp, p, k, t); break;
+    case config::kSceneFxStripes:
+        if (run == Run::Strip)
+            fx::stripes(dst, n, bpp, p, k, t);
+        else
+            fx::stripes_on_line(dst, n, bpp, p, k, run == Run::Loop, t);
+        break;
     default: fx::solid(dst, n, bpp, p, rate, t); break;
     }
 }
 
-// The same at wall-clock `phase_ms`, the rate as it is.
+// The same at `phase_ms`, the rate as it is.
 inline void fill_generator(uint8_t* dst, size_t dst_capacity, uint16_t pixel_count,
                            uint8_t bytes_per_pixel, uint8_t generator, const Palette& p,
                            uint32_t rate, uint8_t param, uint64_t phase_ms) {
@@ -813,7 +912,18 @@ inline uint32_t effect_rate(const config::Effect& e) {
     return e.generator == config::kSceneFxSolid ? e.speed : 2u * e.speed;
 }
 
-// `e` at wall-clock `ms` with its speeds as they are: a look nobody rides.
+// The time a frame is drawn at, on two clocks: the wall clock for what keeps
+// real time — a fade, a shutter, a strobe — and the one the effects move on,
+// the show clock, which a tempo bends or stops (dmx::tempo_set).
+struct FrameTime {
+    uint64_t ms;
+    uint64_t show;
+    constexpr FrameTime(uint64_t t) : ms(t), show(t) {}
+    constexpr FrameTime(uint64_t t, uint64_t show_ms) : ms(t), show(show_ms) {}
+};
+
+// `e` at `ms` of the show clock with its speeds as they are: a look nobody
+// rides.
 inline FxTime wall_time(const config::Effect& e, uint64_t ms) {
     return FxTime{ ms, ms * effect_rate(e), ms * e.ph_rate };
 }
@@ -822,34 +932,39 @@ inline FxTime wall_time(const config::Effect& e, uint64_t ms) {
 // kept from frame to frame so a speed change carries on from where the look
 // is. `key` names the look drawn there: another one — or the same one again
 // after kFxClockIdleMs undrawn, a scene stopped and restarted — starts on the
-// wall clock, in step with every other place playing it.
+// show clock, in step with every other place playing it.
 struct FxClock {
     uint64_t gen    = 0;
     uint64_t ph     = 0;
     uint64_t at     = 0;  // ms of the last tick
+    uint32_t step   = 0;  // what `gen` gained from the frame before
     uint32_t key    = 0;
     uint16_t rate   = 0;
     uint8_t ph_rate = 0;
     bool live       = false;
 };
 
-// Advances `c` to `ms` at the rates it ran at since its last tick, then takes
+// Brings `c` to `ms` at the rates it ran at since its last tick, then takes
 // `e`'s: the frame after a change already moves at the new speed.
 inline constexpr uint64_t kFxClockIdleMs = 1000;  // longer than any frame
 inline FxTime clock_tick(FxClock& c, uint32_t key, const config::Effect& e, uint64_t ms) {
-    if (!c.live || c.key != key || ms < c.at || ms - c.at > kFxClockIdleMs) {
-        c.gen = ms * effect_rate(e);
-        c.ph  = ms * e.ph_rate;
+    const uint64_t off = ms > c.at ? ms - c.at : c.at - ms;
+    if (!c.live || c.key != key || off > kFxClockIdleMs) {
+        c.gen  = ms * effect_rate(e);
+        c.ph   = ms * e.ph_rate;
+        c.step = 0;
     } else {
+        // Modulo 2^64: a step back takes off what one forward adds.
         c.gen += (ms - c.at) * c.rate;
         c.ph  += (ms - c.at) * c.ph_rate;
+        if (off) c.step = static_cast<uint32_t>(off * c.rate);  // not of a second tick in a frame
     }
     c.at      = ms;
     c.key     = key;
     c.rate    = static_cast<uint16_t>(effect_rate(e));
     c.ph_rate = e.ph_rate;
     c.live    = true;
-    return FxTime{ ms, c.gen, c.ph };
+    return FxTime{ ms, c.gen, c.ph, c.step };
 }
 
 // Of the `n` clocks of one place, the one already on `key`, else the one
@@ -994,10 +1109,19 @@ inline uint8_t phaser_level(uint8_t wave, uint32_t phase, uint8_t width, uint8_t
 
 // The phaser's dimmer (0..255) for pixel `i` of a run of `n` at `t`.
 // ph_rate counts 1/20 Hz (3 BPM a step), ph_spread 1/16 cycle along the run.
+// A pixel shows the wave at its centre. Taken at its edge, pixel 0 sat on the
+// start of a cycle and pixel 1 at the end of the one before: a still ramp up
+// began with a lone dark pixel. Rounded away from pixel 0 both ways, so whole
+// cycles played in reverse are the exact mirror, and the smallest spread on
+// the longest strip still leaves the start of the cycle.
 inline uint8_t phaser_dimmer(const config::Effect& e, uint32_t i, uint32_t n, const FxTime& t) {
     const uint32_t time  = static_cast<uint32_t>(t.ph * 4096 / 1250);
-    const uint32_t along = n ? i * e.ph_spread * 4096u / n : 0;
-    const uint32_t phase = (e.flags & config::kEffectPhaserReverse) ? time + along : time - along;
+    const uint32_t along = (2 * i + 1) * e.ph_spread * 2048u;  // × n: 32 bits up to 4096 pixels
+    uint32_t phase       = time;
+    if (n && (e.flags & config::kEffectPhaserReverse))
+        phase += along / n;
+    else if (n)
+        phase -= (along + n - 1) / n;
     const uint32_t level = phaser_level(e.ph_wave, phase, e.ph_width, e.ph_attack, e.ph_decay);
     return static_cast<uint8_t>(e.ph_low + (255u - e.ph_low) * level / 255);
 }
@@ -1006,42 +1130,57 @@ inline uint8_t phaser_dimmer(const config::Effect& e, uint32_t i, uint32_t n, ui
     return phaser_dimmer(e, i, n, wall_time(e, phase_ms));
 }
 
-// Applies the effect's dimmer layers to the `n` pixels the generator just
-// drew: the phaser, then the invert — an intensity negative measured against
-// colour 1 (a pixel as bright as colour 1 goes dark, a dark one takes colour
-// 1). The invert is worked out from the generator's pixel, so a pixel the
-// phaser dimmed to black still knows its hue.
-inline void apply_effect_dimmer(uint8_t* d, uint16_t n, uint8_t bpp, const config::Effect& e,
-                                const FxTime& t) {
-    const bool phaser = e.ph_wave != config::kPhaserNone && e.ph_wave < config::kPhaserWaveCount;
-    const bool invert = (e.flags & config::kEffectDimmerInvert) != 0;
-    if (!phaser && !invert) return;
-    const uint8_t* c1 = e.colors[0];
-    uint32_t ref      = c1[0] > c1[1] ? c1[0] : c1[1];
-    if (c1[2] > ref) ref = c1[2];
-    // Rainbow ignores the palette: its reference is full brightness.
-    if (e.generator == config::kSceneFxRainbow) ref = 255;
-    for (uint16_t i = 0; i < n; ++i) {
-        uint8_t* px        = d + static_cast<size_t>(i) * bpp;
-        const uint32_t dim = phaser ? phaser_dimmer(e, i, n, t) + 1u : 256u;
+// The effect's dimmer layers on a pixel the generator just drew: the phaser,
+// then the invert — an intensity negative measured against colour 1 (a pixel as
+// bright as colour 1 goes dark, a dark one takes colour 1). The invert is worked
+// out from the generator's pixel, so a pixel the phaser dimmed to black still
+// knows its hue.
+class EffectDimmer {
+  public:
+    explicit EffectDimmer(const config::Effect& e)
+        : phaser(e.ph_wave != config::kPhaserNone && e.ph_wave < config::kPhaserWaveCount),
+          invert((e.flags & config::kEffectDimmerInvert) != 0),
+          c1_(e.colors[0]) {
+        ref_ = c1_[0] > c1_[1] ? c1_[0] : c1_[1];
+        if (c1_[2] > ref_) ref_ = c1_[2];
+        // Rainbow ignores the palette: its reference is full brightness.
+        if (e.generator == config::kSceneFxRainbow) ref_ = 255;
+    }
+    const bool phaser, invert;
+
+    void apply(uint8_t* px, uint8_t level) const {  // the phaser's, 255 without one
+        const uint32_t dim = level + 1u;
         if (!invert) {
             for (uint8_t k = 0; k < 3; ++k)
                 px[k] = static_cast<uint8_t>(px[k] * dim >> 8);
-            continue;
+            return;
         }
         uint32_t own = px[0] > px[1] ? px[0] : px[1];  // the generator's intensity here
         if (px[2] > own) own = px[2];
         if (own == 0) {
-            px[0] = c1[0];
-            px[1] = c1[1];
-            px[2] = c1[2];
-            continue;
+            px[0] = c1_[0];
+            px[1] = c1_[1];
+            px[2] = c1_[2];
+            return;
         }
         const uint32_t lum  = own * dim >> 8;
-        const uint32_t left = lum < ref ? ref - lum : 0;
+        const uint32_t left = lum < ref_ ? ref_ - lum : 0;
         for (uint8_t k = 0; k < 3; ++k)
             px[k] = static_cast<uint8_t>(px[k] * left / own);
     }
+
+  private:
+    const uint8_t* c1_;
+    uint32_t ref_;
+};
+
+inline void apply_effect_dimmer(uint8_t* d, uint16_t n, uint8_t bpp, const config::Effect& e,
+                                const FxTime& t) {
+    const EffectDimmer dimmer(e);
+    if (!dimmer.phaser && !dimmer.invert) return;
+    for (uint16_t i = 0; i < n; ++i)
+        dimmer.apply(d + static_cast<size_t>(i) * bpp,
+                     dimmer.phaser ? phaser_dimmer(e, i, n, t) : uint8_t{ 255 });
 }
 
 // ── Block / Groups / Wings ──────────────────────────────────────────────────
@@ -1067,6 +1206,13 @@ inline Matricks matricks_for(const config::Effect& e, uint32_t n) {
     m.virt               = e.groups >= 2 && e.groups < cells ? e.groups : cells;
     m.active             = n > 0 && m.virt < n;
     return m;
+}
+
+// The value pixel `i` of the run shows.
+inline uint32_t matricks_value(uint32_t i, const Matricks& m) {
+    if (!m.active) return i;
+    const uint32_t at = i % m.wing;
+    return ((i / m.wing) & 1 ? m.wing - 1 - at : at) / m.block % m.virt;
 }
 
 // Spreads the `m.virt` values at the head of `d` over the `n` pixels of the
@@ -1107,14 +1253,15 @@ inline void expand_matricks(uint8_t* d, uint32_t n, uint8_t bpp, const Matricks&
 // generator and the dimmer layers on the virtual run, then Block / Groups /
 // Wings spread it over the pixels.
 inline void fill_effect_run(uint8_t* dst, size_t dst_capacity, uint16_t pixel_count,
-                            uint8_t bytes_per_pixel, const config::Effect& effect,
-                            const FxTime& t) {
+                            uint8_t bytes_per_pixel, const config::Effect& effect, FxTime t,
+                            Run run = Run::Strip) {
     const size_t total = static_cast<size_t>(pixel_count) * bytes_per_pixel;
     if (total > dst_capacity || bytes_per_pixel == 0 || pixel_count == 0) return;
+    if (run == Run::Strip) t.step = 0;
     const Matricks m = matricks_for(effect, pixel_count);
     const auto drawn = static_cast<uint16_t>(m.active ? m.virt : pixel_count);
     fill_generator(dst, dst_capacity, drawn, bytes_per_pixel, effect.generator,
-                   effect_palette(effect), effect_rate(effect), effect.param, t);
+                   effect_palette(effect), effect_rate(effect), effect.param, t, run);
     apply_effect_dimmer(dst, drawn, bytes_per_pixel, effect, t);
     expand_matricks(dst, pixel_count, bytes_per_pixel, m);
 }
@@ -2126,37 +2273,28 @@ inline int effect_from_dmx(uint8_t v) {
     return static_cast<int>((static_cast<uint32_t>(v) - 1) * config::kSceneFxCount / 255);
 }
 
-// Per-output scene overrides from the control universe (-1 = not overridden).
-// What a desk asks of the effect a scene plays; -1 = its own.
-struct EffectOverride {
-    int16_t bank      = -1;  // another effect of the bank altogether
-    int16_t speed     = -1;
-    int16_t param     = -1;
-    int16_t generator = -1;
-    int16_t ph_wave   = -1;
-    int16_t ph_rate   = -1;
-    int16_t ph_spread = -1;
-    int16_t ph_width  = -1;
-    int16_t ph_attack = -1;
-    int16_t ph_decay  = -1;
-    int16_t block     = -1;
-    int16_t groups    = -1;
-    int16_t wings     = -1;
-    int8_t reverse    = -1;  // 0 forward, 1 from the far end
-    int8_t fix_mode   = -1;  // config::kFixtureMode*
-    int16_t color[config::kSceneColorsMax][3];
-    EffectOverride() {
-        for (auto& c : color)
-            c[0] = c[1] = c[2] = -1;
-    }
-};
-
 // A part's fixture-mode byte with the desk's Direction / Fixture mode on it.
 inline uint8_t apply_mode_override(uint8_t fixture_mode, const EffectOverride& o) {
     if (o.reverse < 0 && o.fix_mode < 0) return fixture_mode;
     return config::pack_scene_mode(
         o.fix_mode >= 0 ? static_cast<uint8_t>(o.fix_mode) : config::scene_mode_of(fixture_mode),
         o.reverse >= 0 ? o.reverse == 1 : config::scene_reverse_of(fixture_mode), -1);
+}
+
+// And its way across the stage. A mode asked for alone brings a pattern that
+// crosses the stage back on its fixtures; one that is there already, under a
+// phaser that crosses alone, just takes that mode.
+inline config::Across apply_across_override(const config::Across& a, const EffectOverride& o) {
+    const bool phaser_only = o.phaser_only >= 0 ? o.phaser_only == 1
+                                                : config::across_phaser_only(a);
+    const auto byte        = [](int16_t asked, uint8_t own) {
+        return asked >= 0 ? static_cast<uint8_t>(asked) : own;
+    };
+    uint8_t shape = byte(o.across, config::across_shape(a));
+    if (o.across < 0 && o.fix_mode >= 0 && !phaser_only) shape = config::kAcrossOff;
+    return config::make_across(shape, o.turn >= 0 ? o.turn : config::across_turn(a),
+                               byte(o.cx, config::across_x(a)), byte(o.cy, config::across_y(a)),
+                               phaser_only);
 }
 
 // The Speed channel is a tempo over the look as a whole — the generator's
@@ -2172,8 +2310,8 @@ inline uint8_t tempo_scaled(uint8_t rate, uint8_t tempo, bool solid) {
     return static_cast<uint8_t>(v < 1 ? 1 : v > 255 ? 255 : v);
 }
 
-// Everything but `bank` and the fixture mode: swapping the effect itself is
-// the caller's, which holds the bank (see dmx_manager's render_source).
+// Everything but `bank`, `palette` and the fixture mode: another effect or
+// palette comes out of the banks, with the scene's part (config::copy_scene_part).
 inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
     auto take = [](uint8_t& field, int16_t v) {
         if (v >= 0) field = static_cast<uint8_t>(v);
@@ -2194,6 +2332,7 @@ inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
     take(e.block, o.block);
     take(e.groups, o.groups);
     take(e.wings, o.wings);
+    const uint8_t takes = config::effect_num_colors(e);
     for (size_t k = 0; k < config::kSceneColorsMax; ++k) {
         const int16_t* c = o.color[k];
         if (c[0] < 0 && c[1] < 0 && c[2] < 0) continue;
@@ -2201,6 +2340,9 @@ inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
             e.colors[k][j] = static_cast<uint8_t>(c[j] < 0 ? 0 : c[j]);
         if (k + 1 > config::effect_num_colors(e)) e.num_colors = static_cast<uint8_t>(k + 1);
     }
+    // A palette, as config::apply_palette: it gives no more than the look takes.
+    if (o.num_colors > 0)
+        e.num_colors = o.num_colors < takes ? static_cast<uint8_t>(o.num_colors) : takes;
 }
 
 // An Attack / Decay channel: 0 is "the effect's own" (the caller's), 1 hard
@@ -2264,13 +2406,61 @@ inline int fix_mode_from_dmx(uint8_t v) {
     return config::kFixtureModeStrip;
 }
 
+// An Across channel's value on `o`: 0 = the scene's own, then along the fixtures,
+// the three shapes, and from 128 the same with the phaser alone to cross.
+inline void across_from_dmx(uint8_t v, EffectOverride& o) {
+    if (v == 0) return;
+    const uint8_t band = v / 32 % 4;
+    o.across = static_cast<int16_t>(v >= 224 ? config::kAcrossRadar : v >= 128 ? band + 1 : band);
+    if (o.across != config::kAcrossOff) o.phaser_only = v >= 128 ? 1 : 0;
+}
+
+// A Turn channel's: the whole circle in 256 steps from 1 (rightwards): 65 is
+// down, 129 left, 193 up.
+inline int16_t turn_from_dmx(uint8_t v) {
+    return static_cast<int16_t>((v - 1) * config::kAcrossTurns / 256);
+}
+
+// The slots that act on the look a place shows: 0 leaves it as it is. Nothing
+// for the other functions.
+inline void apply_look_slot(EffectOverride& o, config::CtlFn fn, uint8_t v) {
+    if (v == 0) return;
+    const auto n = static_cast<int16_t>(v);
+    switch (fn) {
+    case config::CtlFn::Speed: o.speed = n; break;
+    case config::CtlFn::Param: o.param = n; break;
+    case config::CtlFn::Effect: o.generator = static_cast<int16_t>(effect_from_dmx(v)); break;
+    case config::CtlFn::Bank:
+        if (dmx_band(v)) o.bank = static_cast<int16_t>(dmx_band(v) - 1);
+        break;
+    case config::CtlFn::Palette:
+        if (dmx_band(v)) o.palette = static_cast<int16_t>(dmx_band(v) - 1);
+        break;
+    case config::CtlFn::PhWave: o.ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v)); break;
+    case config::CtlFn::PhRate: o.ph_rate = n; break;
+    case config::CtlFn::PhSpread: o.ph_spread = n; break;
+    case config::CtlFn::PhWidth: o.ph_width = n; break;
+    case config::CtlFn::PhAttack: o.ph_attack = envelope_from_dmx(v); break;
+    case config::CtlFn::PhDecay: o.ph_decay = envelope_from_dmx(v); break;
+    case config::CtlFn::Block: o.block = n; break;
+    case config::CtlFn::Groups: o.groups = n; break;
+    case config::CtlFn::Wings: o.wings = n; break;
+    case config::CtlFn::Direction: o.reverse = v >= 128 ? 1 : 0; break;
+    case config::CtlFn::FixMode: o.fix_mode = static_cast<int16_t>(fix_mode_from_dmx(v)); break;
+    case config::CtlFn::Across: across_from_dmx(v, o); break;
+    case config::CtlFn::Turn: o.turn = turn_from_dmx(v); break;
+    case config::CtlFn::CentreX: o.cx = n; break;
+    case config::CtlFn::CentreY: o.cy = n; break;
+    default: break;
+    }
+}
+
 // One group-targeted slot (its value `v`, `v2` the next channel for a fine
 // Master) into the group's fields of `out`; colours gathered in `gcol`.
 inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneColorsMax][3],
                              int group, config::CtlFn fn, const config::ControlSlot& s, uint8_t v,
                              uint8_t v2) {
     if (group < 0 || group >= static_cast<int>(config::kMaxGroups)) return;
-    EffectOverride& o = out.govr[group];
     switch (fn) {
     case config::CtlFn::Master: {
         const uint32_t lvl = (s.flags & config::kCtlFlagFine) ? (static_cast<uint32_t>(v) << 8) | v2
@@ -2281,56 +2471,13 @@ inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneCol
     case config::CtlFn::Blackout:
         if (v >= 128) out.gblackout |= 1u << group;
         break;
-    case config::CtlFn::Speed:
-        if (v) o.speed = v;
-        break;
-    case config::CtlFn::Param:
-        if (v) o.param = v;
-        break;
-    case config::CtlFn::Effect:
-        if (v) o.generator = static_cast<int16_t>(effect_from_dmx(v));
-        break;
-    case config::CtlFn::Bank:
-        if (dmx_band(v)) o.bank = static_cast<int16_t>(dmx_band(v) - 1);
-        break;
-    case config::CtlFn::PhWave: o.ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v)); break;
-    case config::CtlFn::PhRate:
-        if (v) o.ph_rate = v;
-        break;
-    case config::CtlFn::PhSpread:
-        if (v) o.ph_spread = v;
-        break;
-    case config::CtlFn::PhWidth:
-        if (v) o.ph_width = v;
-        break;
-    case config::CtlFn::PhAttack:
-        if (v) o.ph_attack = envelope_from_dmx(v);
-        break;
-    case config::CtlFn::PhDecay:
-        if (v) o.ph_decay = envelope_from_dmx(v);
-        break;
-    case config::CtlFn::Block:
-        if (v) o.block = v;
-        break;
-    case config::CtlFn::Groups:
-        if (v) o.groups = v;
-        break;
-    case config::CtlFn::Wings:
-        if (v) o.wings = v;
-        break;
-    case config::CtlFn::Direction:
-        if (v) o.reverse = v >= 128 ? 1 : 0;
-        break;
-    case config::CtlFn::FixMode:
-        if (v) o.fix_mode = static_cast<int8_t>(fix_mode_from_dmx(v));
-        break;
     case config::CtlFn::Red:
     case config::CtlFn::Green:
     case config::CtlFn::Blue:
         gcol[group][s.index % config::kSceneColorsMax]
             [static_cast<size_t>(fn) - static_cast<size_t>(config::CtlFn::Red)] = v;
         break;
-    default: break;
+    default: apply_look_slot(out.govr[group], fn, v); break;
     }
 }
 
@@ -2372,51 +2519,6 @@ inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx,
                 if (hz > out.strobe_hz10[o]) out.strobe_hz10[o] = hz;
                 break;
             }
-            case config::CtlFn::Speed:
-                if (v) out.ovr[o].speed = v;
-                break;
-            case config::CtlFn::Param:
-                if (v) out.ovr[o].param = v;
-                break;
-            case config::CtlFn::Effect:
-                if (v) out.ovr[o].generator = static_cast<int16_t>(effect_from_dmx(v));
-                break;
-            case config::CtlFn::Bank:
-                if (dmx_band(v)) out.ovr[o].bank = static_cast<int16_t>(dmx_band(v) - 1);
-                break;
-            case config::CtlFn::PhWave:
-                out.ovr[o].ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v));
-                break;
-            case config::CtlFn::PhRate:
-                if (v) out.ovr[o].ph_rate = v;
-                break;
-            case config::CtlFn::PhSpread:
-                if (v) out.ovr[o].ph_spread = v;
-                break;
-            case config::CtlFn::PhWidth:
-                if (v) out.ovr[o].ph_width = v;
-                break;
-            case config::CtlFn::PhAttack:
-                if (v) out.ovr[o].ph_attack = envelope_from_dmx(v);
-                break;
-            case config::CtlFn::PhDecay:
-                if (v) out.ovr[o].ph_decay = envelope_from_dmx(v);
-                break;
-            case config::CtlFn::Block:
-                if (v) out.ovr[o].block = v;
-                break;
-            case config::CtlFn::Groups:
-                if (v) out.ovr[o].groups = v;
-                break;
-            case config::CtlFn::Wings:
-                if (v) out.ovr[o].wings = v;
-                break;
-            case config::CtlFn::Direction:
-                if (v) out.ovr[o].reverse = v >= 128 ? 1 : 0;
-                break;
-            case config::CtlFn::FixMode:
-                if (v) out.ovr[o].fix_mode = static_cast<int8_t>(fix_mode_from_dmx(v));
-                break;
             case config::CtlFn::Red:
             case config::CtlFn::Green:
             case config::CtlFn::Blue: {
@@ -2425,7 +2527,7 @@ inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx,
                 col[o][s.index % config::kSceneColorsMax][comp] = v;
                 break;
             }
-            default: break;
+            default: apply_look_slot(out.ovr[o], fn, v); break;
             }
         }
         if (fn == config::CtlFn::Scene) {
@@ -2562,18 +2664,18 @@ inline void decode_fixture(const config::Profile& p, const uint8_t* dmx, Fixture
 // pixels. With the bank channel at 0 they stay, under the fixture's dimmer
 // and shutter (its colour channels mean nothing next to pixel data); at 1-7
 // (kBankColour) or on an effect, what the desk asks replaces them. `clocks`: the fixture's two
-// (clock_tick: the look it shows and the one it fades from), nullptr for the wall clock.
+// (clock_tick: the look it shows and the one it fades from), nullptr for the show clock.
 template <typename GetEffect>
 inline void render_fixture(uint8_t* d, size_t cap, uint16_t n, uint8_t bpp, const FixtureFrame& f,
-                           bool reversed, uint64_t phase_ms, GetEffect get_effect,
+                           bool reversed, FrameTime t, GetEffect get_effect,
                            bool over_pixels = false, FxClock* clocks = nullptr, uint32_t seed = 0,
                            uint8_t white = config::kWhiteOff) {
     const size_t total = static_cast<size_t>(n) * bpp;
     if (total > cap || bpp == 0 || n == 0) return;
     // The dimmer under the shutter and the strobe: a closed or dark fixture
     // draws nothing at all.
-    const uint32_t lit = static_cast<uint32_t>(shutter_level(f.shutter, phase_ms, seed)) *
-                         shutter_level(f.strobe, phase_ms, seed) / 255u;
+    const uint32_t lit = static_cast<uint32_t>(shutter_level(f.shutter, t.ms, seed)) *
+                         shutter_level(f.strobe, t.ms, seed) / 255u;
     const auto level = static_cast<uint16_t>(static_cast<uint32_t>(f.dimmer) * lit / 255u);
     if (level == 0) {
         std::memset(d, 0, total);
@@ -2605,8 +2707,8 @@ inline void render_fixture(uint8_t* d, size_t cap, uint16_t n, uint8_t bpp, cons
     // bends the motion instead of jumping it.
     const auto key = static_cast<uint32_t>(f.bank + 1);
     fill_effect_run(d, cap, n, bpp, e,
-                    clocks ? clock_tick(clock_slot(clocks, 2, key), key, e, phase_ms)
-                           : wall_time(e, phase_ms));
+                    clocks ? clock_tick(clock_slot(clocks, 2, key), key, e, t.show)
+                           : wall_time(e, t.show));
     if (plain && bpp == 4 && f.white)
         for (uint16_t i = 0; i < n; ++i)
             d[static_cast<size_t>(i) * 4 + 3] = f.white;
@@ -2632,20 +2734,19 @@ struct FixtureFx {
 // output (`over_pixels`: `dst` holds the decoded pixels) they are left as
 // they are, and each fixture keeps its pixels until its channels ask for an
 // effect (render_fixture). `fx`: config::kMaxFixtures of them, one a fixture
-// in patch order — nullptr draws on the wall clock and cuts on every change.
+// in patch order — nullptr draws on the show clock and cuts on every change.
 // `scratch` (dst_capacity bytes) is where a fading fixture draws the look it
 // leaves; without it a change cuts.
 template <typename GetUniverse, typename GetEffect>
 inline void render_fixtures(uint8_t* dst, size_t dst_capacity, const config::ChannelConfig& cc,
-                            const config::ProfileBank& bank, uint64_t phase_ms,
-                            GetUniverse get_universe, GetEffect get_effect,
-                            bool over_pixels = false, FixtureFx* fx = nullptr,
+                            const config::ProfileBank& bank, FrameTime t, GetUniverse get_universe,
+                            GetEffect get_effect, bool over_pixels = false, FixtureFx* fx = nullptr,
                             uint8_t* scratch = nullptr) {
     const uint8_t bpp  = led::bytes_per_pixel(cc.protocol);
     const size_t total = static_cast<size_t>(cc.pixel_count) * bpp;
     if (total > dst_capacity || total == 0) return;
     if (!over_pixels) std::memset(dst, 0, total);
-    const auto now = static_cast<uint32_t>(phase_ms);
+    const auto now = static_cast<uint32_t>(t.ms);
     size_t k       = 0;  // the fixture's rank: its state
     for_each_fixture_patch(cc, bank, [&](const FixturePatch& p) {
         FixtureFx* st = fx ? &fx[k] : nullptr;
@@ -2673,13 +2774,13 @@ inline void render_fixtures(uint8_t* dst, size_t dst_capacity, const config::Cha
         const uint32_t seed = hash32(
             (static_cast<uint32_t>(config::fix_universe(cc) + p.uni_off) << 9) | p.slot);
         const uint8_t white = config::white_mode(cc);
-        render_fixture(d, total - at, n, bpp, frame, p.reversed, phase_ms, get_effect, over_pixels,
-                       clocks, seed, white);
+        render_fixture(d, total - at, n, bpp, frame, p.reversed, t, get_effect, over_pixels, clocks,
+                       seed, white);
         if (!fading) return;
         FixtureFrame old = frame;
         old.bank         = static_cast<int16_t>(st->fade.from);
-        render_fixture(scratch, dst_capacity, n, bpp, old, p.reversed, phase_ms, get_effect,
-                       over_pixels, clocks, seed, white);
+        render_fixture(scratch, dst_capacity, n, bpp, old, p.reversed, t, get_effect, over_pixels,
+                       clocks, seed, white);
         blend_into(d, scratch, len, fade_weight(now - st->fade.start, st->fade.len));
     });
 }

@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "config_store.h"
+#include "effect_override.h"
 
 namespace pixfrog::dmx {
 
@@ -128,6 +129,7 @@ void note_universe_terminated(uint16_t universe_number);
 // use a FreeRTOS event group:
 //   bit n (0..7)   — channel n config changed, remap LUT
 //   bit 8          — global config changed (ArtNet net/subnet, network)
+//   bit 9          — stage plan changed: only the effects across it care
 //
 // UI calls `mark_channel_dirty(n)` or `mark_global_dirty()` after each
 // successful NVS commit. render_task calls `handle_pending_remaps()` at
@@ -136,9 +138,11 @@ void note_universe_terminated(uint16_t universe_number);
 // Bit 8 currently triggers a global LUT rebuild as well (cheap).
 constexpr uint32_t kRemapAllChannelsMask = 0xFFu;
 constexpr uint32_t kRemapGlobalBit       = 1u << 8;
+constexpr uint32_t kRemapStageBit        = 1u << 9;
 
 void mark_channel_dirty(size_t channel_index);
 void mark_global_dirty();
+void mark_stage_dirty();
 void handle_pending_remaps();
 
 // ── Auto-patch ──────────────────────────────────────────────────────────────
@@ -273,22 +277,25 @@ uint8_t identify_configured_outputs();                                     // ev
 void identify_stop();
 int identify_channel();  // the output blinking now, -1 = none
 bool identify_lit();     // its blink phase now (on/off)
+// The same blink on some fixtures, all together, over what the rest plays:
+// bit f of fixtures[n] = fixture f of output n, kWholeOutput = all its LEDs.
+constexpr uint32_t kWholeOutput = 0xFFFFFFFFu;
+void identify_fixtures(const uint32_t (&fixtures)[config::kNumChannels]);
 
-// ── Standalone scenes (manual override), one per output ────────────────────
+// ── Scenes (manual override) ───────────────────────────────────────────────
 // Every output plays its own scene or the live input, so several scenes run
 // at once on disjoint groups ("zones"). Starting a scene claims the outputs
 // of its channel mask (∩ `outputs`) and leaves the others alone; a later
 // start on an overlapping group takes those outputs over. While a scene
 // plays on an output, network traffic for it is ignored until stopped
 // (manual-stop policy). Changes crossfade over scene_fade_ms().
-// Set from ui/console/web/artnet/render tasks (per-output atomics).
+// Any task may call these; the next frame shows it.
 constexpr uint8_t kAllOutputs  = 0xFF;
-constexpr int32_t kDefaultFade = -1;    // the configured / desk-overridden fade
-void scene_start(uint8_t scene_index);  // on the scene's own mask
+constexpr int32_t kDefaultFade = -1;    // scene_fade_ms()
+void scene_start(uint8_t scene_index);  // every part, on its outputs or its group
 void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms = kDefaultFade);
-void scene_stop();  // every output back to live
+void scene_stop();  // every output back to live, and nothing left of the live controls' rides
 void scene_stop_on(uint8_t outputs, int32_t fade_ms = kDefaultFade);
-void scene_stop_scene(uint8_t scene_index);  // only the outputs playing it
 
 // Scenes on fixture groups (config::GroupsConfig): the scene is drawn once
 // along the group, in its order, and each member fixture shows its slice.
@@ -300,36 +307,149 @@ void scene_stop_scene(uint8_t scene_index);  // only the outputs playing it
 // Up to 16 plays at once; any task.
 void group_play(uint8_t scene_index, uint8_t group, int32_t fade_ms = kDefaultFade);
 void group_stop(uint8_t group, int32_t fade_ms = kDefaultFade);
+
+// Where an action of the live controls goes: some outputs, some fixture
+// groups, or everywhere when it names none.
+struct Targets {
+    uint8_t outputs = 0;  // bit n = output n
+    uint32_t groups = 0;  // bit g = group g
+    bool everywhere() const { return outputs == 0 && groups == 0; }
+};
+
+// The larger stage this box's rig is a part of, when several boxes play as one:
+// the corners of it all on this box's own plan, in quarters of an LED pitch as
+// the plan's. What plays on the outputs crosses it all (config::Across), each
+// box lighting its part: with the same look and the same clocks a wave leaves
+// one rig and enters the next. On a group it stays within the group.
+struct Outline {
+    static constexpr size_t kMost = 16;
+    int16_t corner[kMost][2]      = {};
+    uint16_t count                = 0;  // 0 = this box's rig alone
+};
+
+// The same two on both at once. A scene is started on outputs with the stage it
+// crosses: whoever does so without a word of it has it on this box's rig alone.
+void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms = kDefaultFade,
+                    const Outline& within = {});
+void scene_stop_at(Targets on, int32_t fade_ms = kDefaultFade);
+void outline_set(const Outline& within);  // of what plays already
+Outline outline();
+// Only where that scene plays; whatever else plays there goes on.
+void scene_stop_scene(uint8_t scene_index, Targets on = {}, int32_t fade_ms = kDefaultFade);
+
+constexpr int kLiveLook = -2;                  // in place of a scene: a look of the live controls'
 int fixture_scene(size_t ch, size_t fixture);  // the scene a fixture plays, -1 = none
 struct PlayInfo {
-    int8_t scene;
+    int8_t scene;  // or kLiveLook
     int8_t group;
 };
 size_t active_plays(PlayInfo* out, size_t cap);  // count (may exceed cap)
 // Call after config::delete_scene / move_scene: playing outputs follow their
-// scene to its new position, or go back to live when it was deleted.
+// scene to its new position, or go back to live when it was deleted. The live
+// controls follow their effect and their palette in the same way.
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b = 0);
-int scene_on_output(size_t ch);        // -1 = live
+void effect_list_edited(config::SceneEdit op, size_t a, size_t b = 0);
+void palette_list_edited(config::SceneEdit op, size_t a, size_t b = 0);
+int scene_on_output(size_t ch);        // -1 = the live input, or kLiveLook
 uint8_t scene_outputs(uint8_t index);  // outputs playing scene `index`
-int active_scene();                    // lowest output's scene, -1 = none (summary)
-uint32_t scene_fade_ms();              // effective: desk Fade channel, else config
+bool scene_plays(uint8_t index);       // on an output or on a group
+int active_scene();                    // one that plays, the lowest output's first; -1 = none
+// The crossfade: the desk's Fade channel, else fade_set's, else the configured
+// one.
+uint32_t scene_fade_ms();
+void fade_set(int32_t ms);  // -1 = the configured one, as when that one is changed
 
-// ── Show control: grand master, blackout, strobe ────────────────────────────
+// ── Show control: masters, blackout, strobe ─────────────────────────────────
 // Local values (web / TFT / UART / ArtTrigger) combine with the control
 // universe's: masters multiply, blackouts OR, the faster strobe wins. Runtime
 // only — a reboot comes back at full, lit, steady. Identify and the pixel
 // ruler bypass all three (commissioning must stay visible).
 constexpr uint16_t kMasterFull = 65535;
-void master_set(uint8_t outputs, uint16_t level);
+void grand_set(uint16_t level);  // over every output
+uint16_t grand_master();
+void master_set(uint8_t outputs, uint16_t level);  // each output's own
 uint16_t master_local(size_t ch);
 uint16_t master_effective(size_t ch);
+void group_master_set(uint32_t groups, uint16_t level);  // a group's, over its fixtures
+uint16_t group_master_local(size_t group);
 void blackout_set(uint8_t outputs, bool on);
 void blackout_toggle(uint8_t outputs = kAllOutputs);  // dark if any is lit
 uint8_t blackout_local();                             // outputs
 uint8_t blackout_effective();                         // outputs
-void strobe_set(uint8_t outputs, uint8_t hz10);       // tenths of Hz, 0 = off, ≤ 250
+void group_blackout_set(uint32_t groups, bool on);
+uint32_t group_blackout_local();                 // groups
+void strobe_set(uint8_t outputs, uint8_t hz10);  // tenths of Hz, 0 = off, ≤ 250
 uint8_t strobe_local(size_t ch);
 uint8_t strobe_effective(size_t ch);
+void group_strobe_set(uint32_t groups, uint8_t hz10);
+uint8_t group_strobe_local(size_t group);
+
+// ── Live controls ───────────────────────────────────────────────────────────
+// What a hand rides over the scenes, from the web page, a MIDI controller or
+// another box: what the control universe's slots do, value by value, on each
+// output and each group until it is released (the desk's value wins). A place
+// asked for a look — an effect, a palette, a colour — shows it: it recolours
+// the scene it plays, and lights up when it plays nothing (kLiveLook). Runtime
+// only.
+// Another look crossfades like a scene; `fade_ms` 0 follows the hand at once,
+// a colour being dragged, inside whatever fade is still running.
+void live_ride(Targets on, const OverrideEdit& e, int32_t fade_ms = kDefaultFade);
+void live_clear(Targets on);  // back to the scenes as they are; the live looks end
+struct LiveView {
+    EffectOverride outputs[config::kNumChannels];
+    EffectOverride groups[config::kMaxGroups];
+    uint8_t holds = 0;  // how many
+};
+void live_view(LiveView& out);
+
+// Adds a scene that shows what plays now — not the levels, nor what a desk or a
+// hold puts over it. The effects and the colours tuned by hand join their banks
+// under its name. Returns its index, or -1 with the reason in *why; *wider when
+// a group plays on some of its bars only: the scene takes them all.
+int live_store(const char* name, const char** why, bool* wider);
+
+// Something held down — a flash pad: it cuts in over the show and leaves no
+// trace once released. Up to eight at once, in the order they were pressed;
+// the same `id` again replaces it. Whoever holds it says so again now and then:
+// after kHoldMs without a word it is let go, so that a page that went away does
+// not leave the rig strobing. The box's own knob goes nowhere (`stays`).
+constexpr uint32_t kHoldMs  = 10'000;
+constexpr uint16_t kHoldBox = 0;  // the id of the box's own; the others' are up to them
+struct Hold {
+    uint16_t id = 0;
+    Targets on;
+    int8_t scene = -1;        // started there as scene_start_at would,
+    OverrideEdit edit;        // ridden as live_ride would (none = nothing),
+    uint8_t strobe_hz10 = 0;  // strobing,
+    bool dark           = false;
+    bool stays          = false;
+};
+void hold(const Hold& h);
+void hold_release(uint16_t id);
+
+// The tempo every effect of the box moves at: 120 BPM is the speeds as stored
+// — a phaser at rate 40 (2 Hz) beats once a beat —, twice that is twice as
+// fast, 0 still. The strobe, the shutters and the fades keep the wall clock.
+constexpr uint16_t kTempoAsStored = 1200;  // tenths of BPM
+constexpr uint16_t kTempoMax      = 4800;
+void tempo_set(uint16_t bpm10);
+uint16_t tempo();
+void tempo_beat();         // a beat falls now: the effects line up on it
+void freeze_set(bool on);  // hold every effect where it is
+bool frozen();
+
+// The time, now: what the effects move on and what the strobes flash on, in ms.
+// Two boxes with the same clocks, told the same, show the same: one that
+// follows another keeps the clocks it is given.
+struct Clocks {
+    uint64_t show;
+    uint64_t flash;
+};
+Clocks clocks();
+void clocks_keep(const Clocks& lead);
+
+// One more at every change of the show by any of the calls above.
+uint32_t show_revision();
 
 // ── DMX control universe ────────────────────────────────────────────────────
 // Evaluates config::get_control() against the front universe bank. Render
@@ -414,17 +534,14 @@ void publish_pixels();
 // Read-only access to the front pixel buffer for channel `ch`.
 const uint8_t* pixel_front_buffer(size_t ch);
 
-// Live preview for the web dashboard: channel `ch`'s front buffer shrunk to at
-// most `max_samples` RGB triplets in `rgb` (see logic::downsample_rgb). Any
-// task; a frame swapped mid-read only tears the preview. 0 for an Off channel.
+// Live preview for the web UI: what channel `ch` shows now, its strip in
+// physical LED order shrunk to at most `max_samples` RGB triplets in `rgb`
+// (see logic::downsample_strip). Any task; a frame swapped mid-read only tears
+// the preview. 0 for an Off channel.
 size_t output_preview(size_t ch, uint8_t* rgb, size_t max_samples);
-
-// One frame of `effect` on a bare run of `pixels` RGB pixels at `t_ms`, into
-// `rgb` (3 bytes a pixel) — the very renderer the outputs use, for the web
-// UI's effect preview. Touches no state: any task. Returns the pixels drawn, 0
-// when they do not fit `cap` bytes.
-size_t render_effect_preview(const config::Effect& effect, uint16_t pixels, uint64_t t_ms,
-                             uint8_t* rgb, size_t cap);
+// The same with the strip's LED count, as a live frame carries it
+// (logic::put_leds): at most 4 + 3 * max_samples bytes at `out`.
+size_t output_leds(size_t ch, uint8_t* out, size_t max_samples);
 
 // Copy DMX bytes for channel `ch` from the front universe bank into
 // `pixel_back_buffer(ch)`. Spans multiple universes if a channel's pixel
@@ -457,10 +574,11 @@ uint16_t channel_max_pixels(size_t ch);
 // effects, encoder, pacing) goes through this; the stored count stays as set.
 config::ChannelConfig effective_channel(size_t ch);
 
-// Pixels on the wire for `cc`'s (live) pixel_count: live + dead (gaps).
-uint32_t physical_pixels(const config::ChannelConfig& cc);
-// Dead-pixel runs in use on channel `ch` (0 for an Off channel).
-size_t channel_gap_count(size_t ch);
+// How channel `ch`'s pixel buffer maps onto its strip this frame, for the
+// output stage (which adds the bus bits and the LUT) and the live preview: the
+// effective channel, its LEDs counted physically (live + dead) — or the pixel
+// ruler's own mapping while it is on this channel.
+led::ChannelDesc wire_desc(size_t ch);
 
 // Physical emission time (µs) of the current frame: the longest configured
 // channel's wire time (all channels emit in parallel on the shared bus). The

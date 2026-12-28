@@ -24,6 +24,7 @@ typedef struct httpd_req {
     void* aux;
     void* user_ctx;
     void* sess_ctx;
+    void (*free_ctx)(void* ctx);
 } httpd_req_t;
 typedef struct {
     const char* uri;
@@ -36,7 +37,8 @@ typedef struct {
 } httpd_uri_t;
 
 // WebSocket subset (CONFIG_HTTPD_WS_SUPPORT). A test opens a client with
-// shim::ws_open(uri) and reads what the server pushed with shim::ws_frames().
+// shim::ws_open(uri), talks with shim::ws_send() and reads what the server
+// pushed with shim::ws_frames().
 typedef enum {
     HTTPD_WS_TYPE_CONTINUE = 0x0,
     HTTPD_WS_TYPE_TEXT     = 0x1,
@@ -64,6 +66,7 @@ httpd_ws_client_info_t httpd_ws_get_fd_info(httpd_handle_t hd, int fd);
 esp_err_t httpd_get_client_list(httpd_handle_t handle, size_t* fds, int* client_fds);
 esp_err_t httpd_queue_work(httpd_handle_t handle, httpd_work_fn_t work, void* arg);
 esp_err_t httpd_sess_trigger_close(httpd_handle_t handle, int sockfd);
+void* httpd_sess_get_ctx(httpd_handle_t handle, int sockfd);
 typedef bool (*httpd_uri_match_func_t)(const char* tmpl, const char* uri, size_t len);
 typedef struct {
     unsigned task_priority;
@@ -79,10 +82,11 @@ typedef struct {
     uint16_t recv_wait_timeout;
     uint16_t send_wait_timeout;
     httpd_uri_match_func_t uri_match_fn;
+    esp_err_t (*open_fn)(httpd_handle_t hd, int sockfd);
 } httpd_config_t;
 // clang-format 18.1.3 (CI) and 18.1.8 disagree on brace-init macros.
 // clang-format off
-#define HTTPD_DEFAULT_CONFIG() { 5, 4096, 0x7fffffff, 80, 32768, 7, 8, 8, 5, false, 5, 5, nullptr }
+#define HTTPD_DEFAULT_CONFIG() { 5, 4096, 0x7fffffff, 80, 32768, 7, 8, 8, 5, false, 5, 5, nullptr, nullptr }
 // clang-format on
 bool httpd_uri_match_wildcard(const char* tmpl, const char* uri, size_t len);
 esp_err_t httpd_start(httpd_handle_t* handle, const httpd_config_t* cfg);

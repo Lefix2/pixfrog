@@ -121,10 +121,7 @@ void dispatch_long_press() {
     case Screen::Stats: s.screen = Screen::Menu; break;
     // Edit screens: cancel — discard the pending value, commit nothing.
     case Screen::EditValue: {
-        dmx::clear_pixel_preview();
-#ifdef CONFIG_PIXFROG_DISPLAY_TFT
-        backlight_preview_end();  // cancel → back to the stored level
-#endif
+        cancel_edit();
         s.screen = s.edit.return_screen;
         break;
     }
@@ -182,7 +179,7 @@ void menu_dispatch(Event e) {
 }
 
 void menu_on_idle_timeout() {
-    dmx::clear_pixel_preview();
+    end_edit_previews();
     s.screen = Screen::Home;
     // Reopening from Home shows the main menu at the top.
     s.node                                    = NodeId::Main;

@@ -220,6 +220,18 @@ def artnet_trigger(subkey, key=3):
     return bytes(pkt)
 
 
+def artnet_command(text, esta=0x7FF0):
+    """`text` is "Command=Data&"; the EstaMan code is the one pixfrog's own carry."""
+    data = text.encode() + b"\x00"
+    pkt = bytearray(16)
+    pkt[0:8] = b"Art-Net\x00"
+    pkt[8:10] = (0x2400).to_bytes(2, "little")
+    pkt[11] = 14
+    pkt[12:14] = esta.to_bytes(2, "big")
+    pkt[14:16] = len(data).to_bytes(2, "big")
+    return bytes(pkt) + data
+
+
 def sacn_data(universe, slots, priority=100, seq=0):
     import struct
 

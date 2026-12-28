@@ -28,6 +28,7 @@
 #include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "sdkconfig.h"
 #include "sdmmc_cmd.h"
 
 #include <dirent.h>
@@ -35,6 +36,11 @@
 #include "config_store.h"
 #include "dmx_manager.h"
 #include "fseq_format.h"
+
+// An sdkconfig made before this was in sdkconfig.defaults keeps IDF's code page.
+#ifndef CONFIG_FATFS_API_ENCODING_UTF_8
+#error "FATFS does not speak UTF-8: delete sdkconfig, then build again"
+#endif
 
 // Forward-declare the zstd functions from third_party/zstddeclib.c.
 extern "C" {
@@ -553,7 +559,7 @@ size_t list_files(char names[][kMaxNameLen], size_t max) {
         // name.fseq in any case; a bare ".fseq" is a hidden file, not a show.
         if (len <= 5 || strcasecmp(name + len - 5, ".fseq") != 0) continue;
         strncpy(names[count], name, kMaxNameLen - 1);
-        names[count][kMaxNameLen - 1] = '\0';
+        config::close_name(names[count]);
         ++count;
     }
     closedir(dir);

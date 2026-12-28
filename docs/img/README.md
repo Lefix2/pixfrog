@@ -25,8 +25,12 @@ docs viewer hide any image that fails to load, so adding/replacing one is safe.
 | `rack-closeup.jpg`          | JPG  | 1U rack front panel — screen and rotary encoder                | Landing hero |
 | `rack-open.jpg`             | JPG  | Rack with the lid off: daughterboard, supply, vent panels      | Landing page §01 |
 | `rack-full.jpg`             | JPG  | Complete 1U rack, eight XLR outputs across the front           | Landing page §01 |
+| `web-live[-fr].png`         | PNG  | Web UI Live screen, EN / FR — `tools/screenshots`              | Landing page §02, SHOW_CONTROL |
+| `web-live-boxes.png`        | PNG  | The Live screen with another box that goes along — `tools/screenshots` | SHOW_CONTROL |
+| `web-one-stage.png`         | PNG  | The Live screen, two boxes on one stage — `tools/screenshots`  | SHOW_CONTROL |
+| `web-stage.png`             | PNG  | Web UI stage plan — `tools/screenshots`                        | SHOW_CONTROL |
 | `web-dashboard[-fr].png`    | PNG  | Web UI dashboard, EN / FR — `tools/screenshots`                | Landing page §02 |
-| `web-scenes[-fr].png`       | PNG  | Web UI scene editor, EN / FR — `tools/screenshots`             | Landing page §02 |
+| `web-scenes[-fr].png`       | PNG  | Web UI scene editor, a scene across the stage, EN / FR — `tools/screenshots` | Landing page §02, SHOW_CONTROL |
 | `web-control.png`           | PNG  | Web UI DMX control editor — `tools/screenshots`                | SHOW_CONTROL |
 | `web-effects.png`           | PNG  | Web UI effect editor (phaser, Block / Groups / Wings) — `tools/screenshots` | SHOW_CONTROL |
 | `web-profiles.png`          | PNG  | Web UI DMX profiles editor — `tools/screenshots`               | SHOW_CONTROL |

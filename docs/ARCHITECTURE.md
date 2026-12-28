@@ -37,13 +37,13 @@ Layout follows IDF conventions: `main/`, `components/`, `sdkconfig.defaults`, ro
 |----------------------|:----:|:----:|:-----:|-------------------------------|---------------------------------------------------|
 | `lwip_tcpip_thread`  | 0    | 18   | 4 kB  | lwIP mailbox                  | IDF TCP/IP stack (provided)                       |
 | `eth_rx_task`        | 0    | 19   | 2 kB  | Ethernet IRQ                  | RMII → lwIP (provided)                            |
-| `artnet_rx_task`     | 0    | 10   | 4 kB  | blocking `lwip_recvfrom`      | Parse packets (Dmx/Poll/Sync/Address/IpProg/Trigger), write `universe_pool[back]` |
+| `artnet_rx_task`     | 0    | 10   | 6 kB  | blocking `lwip_recvfrom`      | Parse packets (Dmx/Poll/Sync/Address/IpProg/Trigger/TimeCode/Command), write `universe_pool[back]` |
 | `sacn_rx_task`       | 0    | 10   | 4 kB  | blocking `recvfrom` (1 s t/o) | **Opt-in.** E1.31 data + sync, multicast joins (5 s refresh), priority gate |
 | `fpp_sync`           | 0    | 9    | 4 kB  | blocking `recvfrom`           | **Opt-in.** FPP MultiSync remote: master start/stop/seek of local FSEQ files |
 | `fseq_play`          | 0    | 5    | 8 kB  | `vTaskDelayUntil` (step_time) | Per-playback: read/decompress FSEQ frames, inject into `universe_pool[back]` |
 | `sd_mon`             | 0    | 2    | 4 kB  | 1 s tick                      | microSD hot-plug mount/unmount |
 | `httpd`              | 0    | 5    | 8 kB  | TCP accept                    | **Opt-in.** Web SPA + REST API + OTA + backup/restore + live status (esp_http_server); mDNS `pixfrog-<mac4>.local` while running |
-| `web_push`           | 0    | 3    | 4 kB  | 200 ms tick                   | **Opt-in** (web). `/api/ws` frames: 5 Hz output preview, 1 Hz status |
+| `web_push`           | 0    | 3    | 4 kB  | 40 ms tick                    | **Opt-in** (web). `/api/ws` frames: 5 Hz output preview or 25 Hz LEDs; the status at 1 Hz, and as soon as the show changes (5 Hz at most) |
 | `web_hub`            | 0    | 2    | 4 kB  | 1 s tick, browse every 15 s   | **Opt-in** (web). Sibling browse + election of the shared `pixfrog.local` alias |
 | `compose_task`       | 0    | 9    | 4 kB  | refresh timer + `ArtSync`     | Frame N+1: apply remaps, swap universes, control universe, decode/generate every output's pixels, publish them |
 | `render_task`        | 1    | 20   | 4.5 kB | a composed frame             | Frame N: encode the published pixels, kick DMA, FPS |
@@ -87,7 +87,8 @@ When `compose_task` wakes (t = 0), it runs, in order:
    enabled and heard within 3 s) from the bank just published — master,
    blackout, strobe and scene overrides follow the desk continuously; scene and
    FSEQ bands act when they change (FSEQ is posted to `fseq_player`, the render
-   task never touches the SD card).
+   task never touches the SD card). Then the frame's copy of the board: what
+   plays where, and what the live controls changed in it (§6.6).
 3. Per channel, fill `pixel_back_buffer(ch)` from the **first matching source**
    in a fixed priority chain (published together by `publish_pixels()` once
    the encoder is free):
@@ -98,15 +99,20 @@ When `compose_task` wakes (t = 0), it runs, in order:
       once):
       - **Scene** — the effect its part sends to this output: a stateless
         parametric generator (11 generators, 1–4 colour palette,
-        `dmx_logic.h` `fill_effect_run`) with the desk's overrides;
-        overrides network until stopped
+        `dmx_logic.h` `fill_effect_run`), with what the live controls changed
+        in it and the desk's overrides over that; overrides network until
+        stopped. One that crosses the stage is drawn once, on a line laid over
+        the plan, and each LED takes the cell it hangs on (`across_logic.h`;
+        fire, twinkle and the blobs of a sweep are worked out LED by LED)
       - **Live path** — FSEQ, else **failsafe** (channel silent past the
         timeout: blackout / solid colour / scene; hold = decode the stale
         data), else **network decode** (DMX offset, multi-universe spanning)
       During a crossfade (`scene_fade_ms`, eased) the previous source renders
       into a 4 kB SRAM scratch buffer and is blended in.
-   4. **Show control** — blackout / strobe gate, then the grand master
-      (local × desk, 16-bit) scales the bytes. Identify and the ruler bypass it.
+   4. **Show control** — blackout / strobe gate, then the masters (the box's ×
+      the output's × the desk's, 16-bit) scale the bytes; a group's level,
+      blackout and strobe apply to its fixtures. Identify and the ruler bypass
+      it.
 4. *(render_task, core 1, once the frame is published)* `output::render_frame()`: encode every channel into a drained back buffer in a single pass (`led::encode_frame` — pure stores, no pre-zeroing; **gamma/white-balance LUT**, color order, brightness, grouping and invert applied inline per pixel) **while previous frames are still emitting from the other FBs** (PARLIO keeps two buffers mounted in its DMA loop; the third is the one being encoded — see §4.4), `esp_cache_msync(…, DIR_C2M)` on the written region, then hand the buffer to the DMA engine (PARLIO loop remount, or draw_bitmap on the legacy LCD_CAM path). Encode (CPU) and emission (DMA) overlap; the frame rate is bounded by max of the two, not their sum.
 5. *(compose_task)* `dmx::wait_for_sync_or_period(remaining)`: block until end-of-period **or** an ArtSync arrives.
 
@@ -176,6 +182,7 @@ default 20 × 512 B).
 | `frame_buf[3]` (PSRAM)            | 3 × 2.6 MB | triple-buffered (PARLIO) so encode overlaps the two FBs in the DMA loop; allocated once at the cap (1024 px × 32 bits × 40 samples) and never resized, so nothing on the render path allocates. Legacy LCD_CAM sizes 2 FBs to the longest configured channel instead. |
 | `universe_pool[2][N]`             | 2 × 48 kB  | 48 universes × 512 bytes × 2 buffers                |
 | `pixel_buf[8]`                    | 8 × 2 × 4 kB | per channel, double-buffered: 1024 px × 4 bytes RGBW worst case |
+| The stage                         | 130 kB + 50 kB | where each LED hangs, and the last four lines drawn across it (`across_logic.h`) |
 | Circular logs                     | 64 kB      | Post-mortem debug                                   |
 | Application headroom              | ~27 MB     | Future sequencer / FX engine / ...                  |
 
@@ -192,20 +199,33 @@ LCD_CAM has no such split — the frame length lives in the panel's timing regis
 
 ### NVS
 
-One blob per key, each with a one-byte layout version next to it:
+One blob per key, with a one-byte layout version next to it from its second
+layout on:
 
-| Key                                         | Size (max) |
-|---------------------------------------------|-----------:|
-| `global` (IP, ArtNet, names, show settings) | 172 B      |
-| `ch0`..`ch7` (gaps and fixtures included)   | 8 × 184 B  |
-| `effects` (31 effects)                      | 1.5 kB     |
-| `scenes4` (30 scenes of 8 parts)            | 1.6 kB     |
-| `control`, `playlist`, `groups`, `rollback` | 3.7 kB     |
-| `scenes` (pre-bank list, kept for a rollback) | 1.0 kB   |
-| Total                                       | ~9 kB      |
+| Key                                           | Size (max) |
+|-----------------------------------------------|-----------:|
+| `global` (IP, ArtNet, names, show settings)   | 172 B      |
+| `ch0`..`ch7` (gaps and fixtures included)     | 8 × 184 B  |
+| `effects` (31 effects)                        | 1.5 kB     |
+| `palettes` (31 palettes)                      | 1.0 kB     |
+| `scenes4` (30 scenes of 8 parts)              | 1.6 kB     |
+| `across` (how their parts cross the stage)    | 1.1 kB     |
+| `groups` (16 groups of 64 fixtures)           | 2.4 kB     |
+| `stage` (the stage plan, about 150 bars)      | 2.0 kB     |
+| `playlist` (FSEQ)                             | 1.1 kB     |
+| `control`, `profiles`, `midi`, `rollback`     | 1.3 kB     |
+| `scenes` (pre-bank list, kept for a rollback) | 1.0 kB     |
+| Total                                         | ~14.5 kB   |
 
-The 24 kB NVS partition (about 20 kB usable, one page being kept for garbage
-collection) holds it with room for a blob to be rewritten.
+The lists are stored to their last item in use, so a box has far less than that.
+Full to the last item they take 510 of the 630 entries of 32 bytes that the
+24 kB NVS partition can fill (one of its six pages is kept for garbage
+collection), headers and layout versions included: room enough to rewrite the
+largest blob, not for another list of that size.
+
+How the parts cross the stage is beside `scenes4`, not in it: a firmware rolled
+back to one that knows nothing of it still reads the scenes, and the settings
+come back with the next update, on the scenes that did not change meanwhile.
 
 ---
 
@@ -273,15 +293,40 @@ and `artnet_rx` (ArtAddress / ArtIpProg). Every setter takes one **recursive
 config lock**, so writers never interleave inside a struct; a caller's
 read-modify-write (`get_*` → change a field → `set_*`) holds a
 `config::ScopedLock` across it so another task's write cannot be lost in
-between. Writes go through to NVS under the lock and can take a few ms.
+between. Writes go through to NVS under the lock and can take a few ms. A live
+command (`POST /api/show`, or `ArtCommand` on `artnet_rx`) holds it as well: it
+writes nothing, but the lists stay what they are from the name of a scene to its
+start.
 
 `render_task` never takes that lock: it reads the RAM cache by reference, and
-copies what an output plays — a scene's part and the effect it points at — with
-`config::copy_scene_part()`, a **seqlock** over the effect and scene banks: a
+copies what an output plays — a scene's part, the effect and the palette it
+points at — with `config::copy_scene_part()`, a **seqlock** over the effect,
+palette and scene banks: a
 list edit (memmove) bumps a counter around the RAM change and the reader
 retries if it overlapped, falling back to the lock only if a writer keeps
 getting in the way. NVS blobs carry a layout version (`v_<key>`) next to
-them; one written by a newer firmware is ignored rather than misread.
+them, none for the first layout; one written by a newer firmware is ignored
+rather than misread.
+
+### 6.6 The board: what plays, and the live controls
+
+Which scene or look is on each output and on each group, what was changed there by
+hand and the pads held down are one struct, the **board** (`board_logic.h`,
+5.4 kB). Any task changes it — `httpd`, `ui_task`, the console, `artnet_rx` for a
+live command or a trigger, `compose_task` for the desk's bands — under
+**`g_play_mux`**, for the time of the change. `compose_task` takes that lock once
+a frame: it moves the clock of the effects on, copies the board, and draws from
+the copy with the held pads laid over it. So a frame shows a change whole or not
+at all, and a flash leaves nothing behind.
+
+The levels, the tempo and the freeze are atomics beside it. Lock order: the config
+lock, then `g_play_mux`.
+
+**The stage** (`across_logic.h`) is where each LED hangs, in LED pitches. It belongs
+to `compose_task`, which lays it out again after a change of the plan or of an
+output, for the first look that crosses it. Boxes on one stage (`within`) exchange
+nothing while they draw: each works out the whole of it from the same look, the
+same clocks and the same outline, and lights its own part.
 
 ---
 
@@ -327,18 +372,18 @@ the DMX node firmware (a separate project forked from this one).
 | `led_output`     | 16-bit bus output: PARLIO TX loop (default) or legacy LCD_CAM; PSRAM FBs, gamma-LUT cache | IDF HAL, `led_protocols`, `dmx_manager` |
 | `led_protocols`      | Per-protocol encoders (NRZ, SPI-like) + gamma/WB LUT builder         | (free)        |
 | `net`                | The box's IP addressing: static / DHCP / Art-Net fallback, applied at boot and live on every change (web, console, menu, ArtIpProg); link and address events, published to `main` through one callback | `esp_netif`, `config_store` |
-| `artnet`             | UDP parser, Dmx/Poll/Sync/Address/IpProg/Trigger, replies | `lwip`, `dmx_manager`, `net` |
+| `artnet`             | UDP parser, Dmx/Poll/Sync/Address/IpProg/Trigger/TimeCode/Command, replies | `lwip`, `dmx_manager`, `net` |
 | `sacn`               | E1.31 receiver: multicast joins, priority gate, sync | `lwip`, `dmx_manager`  |
-| `dmx_manager`        | Universe pool, 2-source HTP/LTP merge, channel mapping, capacity check, scenes/failsafe/identify state | `config_store` |
+| `dmx_manager`        | Universe pool, 2-source HTP/LTP merge, channel mapping, capacity check, scenes/failsafe/identify state, the live controls and their clock | `config_store` |
 | `fseq_player`        | microSD FSEQ show playback: SDMMC 4-bit + FAT mount/hot-plug, v2 zstd frame decode, pacing, inject into pool from the `fseq_universe` setting (byte 0's universe, default 1); ArtTimeCode / FPP seek hooks | `config_store`, `dmx_manager`, `sdmmc`, `fatfs` |
 | `fpp_sync`           | Opt-in FPP MultiSync remote (UDP 32320 + multicast): master START/STOP/SYNC drive the local FSEQ player | `lwip`, `fseq_player` |
 | `config_store`       | NVS wrappers + RAM cache + forward migration + web password hash | IDF NVS, mbedtls |
-| `web_config`         | Opt-in HTTP server: SPA, REST, OTA, backup/restore, Basic auth | esp_http_server, `app_update` |
+| `web_config`         | Opt-in HTTP server: SPA, REST, OTA, backup/restore, Basic auth; the live commands (`POST /api/show`), its own and the ones it passes on to other boxes | esp_http_server, `app_update`, `artnet` |
 | `ui`                 | Canvas API (OLED or TFT) + seesaw + menu FSM + splash | IDF I2C / SPI, `config_store`, `esp_lcd` (TFT only) |
 | `control_console`    | UART0 REPL: full config, telemetry, DMX injection  | esp_console             |
 | `boards/<hw>.h`      | Pinout, hardware capabilities                      | (header-only)           |
 
-**Dependency rule**: `led_output` knows nothing about ArtNet; `artnet` knows nothing about LCD_CAM. They meet in `main.cpp` via `dmx_manager`, which owns the pointer dance. Likewise `net` knows nothing of the screen or Art-Net: `main.cpp` registers the publisher that hands them the address, so the surfaces that change a setting (`ui`, `control_console`, `web_config`, `artnet`) can call `net::apply()` without a cycle.
+**Dependency rule**: `led_output` knows nothing about ArtNet; `artnet` knows nothing about LCD_CAM. They meet in `main.cpp` via `dmx_manager`, which owns the pointer dance. Likewise `net` knows nothing of the screen or Art-Net: `main.cpp` registers the publisher that hands them the address, so the surfaces that change a setting (`ui`, `control_console`, `web_config`, `artnet`) can call `net::apply()` without a cycle. And `artnet` does not know what a live command says: `main.cpp` registers the handler of `web_config`, which does.
 
 ---
 
@@ -370,7 +415,10 @@ Read by HOME, the UART console (`stats`) and `/api/config`.
 - The only always-on listener is ArtNet UDP. sACN (UDP 5568) and the web UI
   (TCP 80) are strictly opt-in — no socket while disabled.
 - ArtNet *can* reconfigure the node (ArtAddress/ArtIpProg, per Art-Net 4) and
-  trigger scenes (ArtTrigger) — standard desk-side behaviour.
+  trigger scenes (ArtTrigger) — standard desk-side behaviour. The live commands of
+  another pixfrog (ArtCommand) are taken once `follow_live` is on, off by default:
+  anyone on the network can then play the box, web password or not. They change
+  what plays, never what is stored.
 - Web mutations (config, OTA, reboot) sit behind optional HTTP Basic auth;
   the password is stored as a salted PBKDF2-HMAC-SHA256 (4096 rounds), never
   in clear, and the UART console is the physical recovery channel. There is
@@ -391,7 +439,8 @@ Read by HOME, the UART console (`stats`) and `/api/config`.
 ## 12. Out of scope (see TODO.md for the live list)
 
 - RDM (over ArtNet or on the wire)
-- Inter-controller frame sync (PTP)
+- Inter-controller frame sync (PTP). Boxes that go along with a Live screen share
+  the clock of the effects (PROTOCOLS §8), not the instant of a frame
 
 Formerly listed here and since shipped: sACN E1.31, the web UI (native on the
 P4 — no co-MCU needed), the scene/FX engine, the FSEQ player from microSD

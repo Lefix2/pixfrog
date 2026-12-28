@@ -2,10 +2,14 @@
 #include <deque>
 #include <mutex>
 // Host implementations of the IDF APIs the portable firmware components use.
-// Single-threaded by design: tests drive every task explicitly, and a blocking
-// call advances the fake clock by its timeout instead of sleeping.
+// The harness drives every task on its one thread, where a blocking call
+// advances the fake clock by its timeout instead of sleeping. The API host runs
+// them on threads of their own, against the real clock: what they share is
+// locked as on the device.
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -143,6 +147,8 @@ void esp_fill_random(void* buf, size_t len) {
 // ── NVS ──────────────────────────────────────────────────────────────────────
 
 namespace {
+std::recursive_mutex g_nvs_mux;
+using NvsLock = std::lock_guard<std::recursive_mutex>;
 std::map<std::string, std::map<std::string, std::vector<uint8_t>>> g_nvs;
 std::map<nvs_handle_t, std::string> g_handles;
 nvs_handle_t g_next_handle = 1;
@@ -193,23 +199,27 @@ esp_err_t nvs_flash_init() {
     return consume(g_fail_init) ? ESP_ERR_NVS_NO_FREE_PAGES : ESP_OK;
 }
 esp_err_t nvs_flash_erase() {
+    NvsLock lock(g_nvs_mux);
     if (consume(g_fail_erase)) return ESP_FAIL;
     g_nvs.clear();
     return ESP_OK;
 }
 esp_err_t nvs_open(const char* ns, nvs_open_mode_t, nvs_handle_t* out) {
+    NvsLock lock(g_nvs_mux);
     if (consume(g_fail_open)) return ESP_FAIL;
     *out            = g_next_handle++;
     g_handles[*out] = ns;
     return ESP_OK;
 }
 void nvs_close(nvs_handle_t h) {
+    NvsLock lock(g_nvs_mux);
     g_handles.erase(h);
 }
 esp_err_t nvs_commit(nvs_handle_t) {
     return ESP_OK;
 }
 esp_err_t nvs_get_blob(nvs_handle_t h, const char* key, void* out, size_t* len) {
+    NvsLock lock(g_nvs_mux);
     auto hs = g_handles.find(h);
     if (hs == g_handles.end()) return ESP_ERR_INVALID_ARG;
     if (!shim::nvs_has(hs->second, key)) return ESP_ERR_NVS_NOT_FOUND;
@@ -224,6 +234,7 @@ esp_err_t nvs_get_blob(nvs_handle_t h, const char* key, void* out, size_t* len) 
     return ESP_OK;
 }
 esp_err_t nvs_set_blob(nvs_handle_t h, const char* key, const void* data, size_t len) {
+    NvsLock lock(g_nvs_mux);
     auto hs = g_handles.find(h);
     if (hs == g_handles.end()) return ESP_ERR_INVALID_ARG;
     shim::nvs_put_raw(hs->second, key, data, len);
@@ -231,6 +242,7 @@ esp_err_t nvs_set_blob(nvs_handle_t h, const char* key, const void* data, size_t
     return ESP_OK;
 }
 esp_err_t nvs_erase_key(nvs_handle_t h, const char* key) {
+    NvsLock lock(g_nvs_mux);
     auto hs = g_handles.find(h);
     if (hs == g_handles.end()) return ESP_ERR_INVALID_ARG;
     shim::nvs_erase_key(hs->second, key);
@@ -240,47 +252,63 @@ esp_err_t nvs_erase_key(nvs_handle_t h, const char* key) {
 // ── FreeRTOS ─────────────────────────────────────────────────────────────────
 
 struct shim_sem {
-    bool mutex;
-    int count;
+    explicit shim_sem(int n) : count(n) {}
+    int count;              // recursive: how deep it is taken; else: 1 = free
+    std::thread::id owner;  // recursive: who took it
+    std::mutex mux;
+    std::condition_variable given;
 };
 struct shim_eg {
-    EventBits_t bits;
+    std::atomic<EventBits_t> bits{ 0 };
 };
 
 SemaphoreHandle_t xSemaphoreCreateMutex() {
     if (shim::should_fail(shim::Fault::Semaphore)) return nullptr;
-    return new shim_sem{ true, 1 };
+    return new shim_sem(1);
 }
-// Single-threaded: a recursive mutex only counts its nesting depth.
 SemaphoreHandle_t xSemaphoreCreateRecursiveMutex() {
     if (shim::should_fail(shim::Fault::Semaphore)) return nullptr;
-    return new shim_sem{ true, 0 };
+    return new shim_sem(0);
 }
 BaseType_t xSemaphoreTakeRecursive(SemaphoreHandle_t s, TickType_t) {
+    const auto me = std::this_thread::get_id();
+    std::unique_lock<std::mutex> lock(s->mux);
+    s->given.wait(lock, [&] { return s->count == 0 || s->owner == me; });
+    s->owner = me;
     ++s->count;
     return pdTRUE;
 }
 BaseType_t xSemaphoreGiveRecursive(SemaphoreHandle_t s) {
-    if (s->count == 0) std::abort();  // given more than taken: an unbalanced lock
-    --s->count;
+    std::lock_guard<std::mutex> lock(s->mux);
+    // Given more than taken, or by another: an unbalanced lock.
+    if (s->count == 0 || s->owner != std::this_thread::get_id()) std::abort();
+    if (--s->count == 0) s->given.notify_one();
     return pdTRUE;
 }
 SemaphoreHandle_t xSemaphoreCreateBinary() {
     if (shim::should_fail(shim::Fault::Semaphore)) return nullptr;
-    return new shim_sem{ false, 0 };
+    return new shim_sem(0);
 }
 BaseType_t xSemaphoreTake(SemaphoreHandle_t s, TickType_t ticks) {
-    if (s->count > 0) {
-        --s->count;
-        return pdTRUE;
+    std::unique_lock<std::mutex> lock(s->mux);
+    const auto free = [&] { return s->count > 0; };
+    if (shim::real_clock()) {
+        if (ticks == portMAX_DELAY)
+            s->given.wait(lock, free);
+        else
+            s->given.wait_for(lock, std::chrono::milliseconds(ticks), free);
+    } else if (!free() && ticks != portMAX_DELAY) {
+        shim::advance_ms(ticks);  // nobody else can give it on a single thread
     }
-    // Nobody else can give it on a single thread: the wait times out.
-    if (ticks != portMAX_DELAY) shim::advance_ms(ticks);
-    return pdFALSE;
+    if (!free()) return pdFALSE;
+    --s->count;
+    return pdTRUE;
 }
 BaseType_t xSemaphoreGive(SemaphoreHandle_t s) {
+    std::lock_guard<std::mutex> lock(s->mux);
     if (s->count == 1) return pdFALSE;  // binary / mutex saturate at 1
     s->count = 1;
+    s->given.notify_one();
     return pdTRUE;
 }
 BaseType_t xSemaphoreGiveFromISR(SemaphoreHandle_t s, BaseType_t* woken) {
@@ -293,16 +321,13 @@ void vSemaphoreDelete(SemaphoreHandle_t s) {
 }
 EventGroupHandle_t xEventGroupCreate() {
     if (shim::should_fail(shim::Fault::EventGroup)) return nullptr;
-    return new shim_eg{ 0 };
+    return new shim_eg;
 }
 EventBits_t xEventGroupSetBits(EventGroupHandle_t g, EventBits_t bits) {
-    g->bits |= bits;
-    return g->bits;
+    return g->bits.fetch_or(bits) | bits;
 }
 EventBits_t xEventGroupClearBits(EventGroupHandle_t g, EventBits_t bits) {
-    const EventBits_t before  = g->bits;
-    g->bits                  &= ~bits;
-    return before;
+    return g->bits.fetch_and(~bits);
 }
 EventBits_t xEventGroupGetBits(EventGroupHandle_t g) {
     return g->bits;

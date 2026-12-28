@@ -211,8 +211,8 @@ enum class NodeId : uint8_t {
     Fixtures,     // the open channel's fixtures
     Fixture,      // one of them
     SceneList,    // scenes to edit (Scenes above plays them)
-    SceneEdit,    // one scene: name, group, parts
-    ScenePart,    // one part: outputs, effect, fixture mode, direction
+    SceneEdit,    // one scene: name, parts
+    ScenePart,    // one part: where, effect, colours, fixture mode, direction
     PartOutputs,  // its outputs, one toggle each
     PatchList,    // the outputs, for their DMX patch
     OutputPatch,  // one output's: pixel map, layout, universe, address, profiles
@@ -241,10 +241,27 @@ uint16_t strip_end(const config::ChannelConfig& cc);
 // Short names of the DMX layouts and the fixture modes (value column).
 const char* packing_label(uint8_t packing);
 const char* fix_mode_label(uint8_t mode);
-// The effect's name ("Effect 3" when it has none, "?" past the bank), and the
-// group picker's ("Outputs" for 0, else group v-1's name).
-void effect_label(size_t index, char* out, size_t cap);
+// How a part crosses the stage: the shape, and the way it goes ("Right", "15
+// deg", ... "Down"), one of kWays a detent apart.
+const char* across_label(uint8_t shape);
+constexpr int32_t kWays   = 24;
+constexpr int32_t kWayDeg = config::kAcrossTurns / kWays;
+void way_label(uint16_t turn, char* out, size_t cap);
+// The effect picker's ("Steady" for kPickSteady, else the bank's name, "Effect 3"
+// when it has none, "?" past the bank), the group picker's ("Outputs" for 0,
+// else group v-1's name) and the palette picker's ("Effect's" for 0: the
+// effect's own colours).
+constexpr int32_t kPickSteady = -1;  // config::kSteadyEffect
+constexpr int32_t kPickScene  = -2;  // live: whatever the scene says
+inline int32_t effect_pick(int index) {
+    return index == config::kSteadyEffect ? kPickSteady : index;
+}
+inline int16_t effect_of_pick(int32_t v) {
+    return static_cast<int16_t>(v == kPickSteady ? config::kSteadyEffect : v);
+}
+void effect_label(int32_t v, char* out, size_t cap);
 void group_label(int32_t v, char* out, size_t cap);
+void palette_label(int32_t v, char* out, size_t cap);
 
 extern uint8_t g_gap_index;  // gap being edited (== gap_count for a new one)
 void preview_gap_edit(uint16_t pos0, uint16_t len);
@@ -258,6 +275,7 @@ enum class Field : uint8_t {
     ArtnetReplyUnicast,
     ArtnetSacn,
     ArtnetFpp,
+    FollowLive,
     ArtnetFailsafeMode,
     ArtnetFailsafeTimeout,
     GlobalRefresh,
@@ -292,15 +310,22 @@ enum class Field : uint8_t {
     FixLen,
     FixReversed,
     FixProfile,
-    FixSplit,    // replace the list with N equal fixtures over the strip
-    SceneGroup,  // scene g_scene_index: 0 = its outputs, g + 1 = a fixture group
-    PartEffect,  // part g_part_index of it
+    FixSplit,   // replace the list with N equal fixtures over the strip
+    PartGroup,  // part g_part_index of scene g_scene_index: 0 = outputs, g + 1 = a group
+    PartEffect,
+    PartPalette,  // 0 = the effect's own colours, p + 1 = a palette
     PartMode,
     PartReverse,
+    PartAcross,
+    PartWay,
+    PartPhaser,  // its phaser alone crosses the stage
     AutoPatch,
     ShowMaster,
     ShowStrobe,
     ShowFade,
+    ShowEffect,   // the live controls', over all that plays
+    ShowPalette,  // 0 = the scene's colours, p + 1 = a palette
+    ShowTempo,
     CtlEnabled,
     CtlUniverse,
     CtlAddress,
@@ -339,8 +364,11 @@ enum class ValueKind : uint8_t {
     IpFallback,  // address without a DHCP server (link-local / Art-Net)
     Packing,     // DMX layout of an output
     FixMode,     // each / strip / chain / mirror
+    Across,      // off / sweep / circles / radar
+    Way,         // one of kWays, wrapping around
     Effect,      // an effect of the bank, by name
     Group,       // "Outputs" or a fixture group, by name
+    Palette,     // "Effect's" or a palette of the bank, by name
     Profile,     // a fixture DMX profile, by name
 };
 
@@ -558,6 +586,8 @@ void enter_edit(Field field, ValueKind kind, int32_t cur, int32_t mn, int32_t mx
                 const char* label, Screen return_screen, uint8_t channel = 0xFF);
 void render_edit_value();
 void dispatch_edit_value(Event e);
+void cancel_edit();        // leaves the value editor without the click: all as it was
+void end_edit_previews();  // what the strips and the screen showed of the pending value
 void enter_edit_string(StringField field, const char* source, uint8_t max_len, const char* label,
                        Screen return_screen);
 void render_edit_string();

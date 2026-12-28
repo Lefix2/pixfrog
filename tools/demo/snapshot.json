@@ -11,7 +11,28 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      60
+     ],
+     [
+      61,
+      60
+     ],
+     [
+      121,
+      60
+     ],
+     [
+      181,
+      60
+     ],
+     [
+      241,
+      60
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -35,7 +56,28 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      60
+     ],
+     [
+      61,
+      60
+     ],
+     [
+      121,
+      60
+     ],
+     [
+      181,
+      60
+     ],
+     [
+      241,
+      60
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -78,7 +120,7 @@
    {
     "brightness": 255,
     "clock_hz": 4000000,
-    "color_order": "GRB",
+    "color_order": "GRBW",
     "dmx_start": 1,
     "fix_dmx_start": 1,
     "fix_universe": 0,
@@ -604,6 +646,7 @@
    "failsafe_mode": 0,
    "failsafe_scene": 0,
    "failsafe_timeout_s": 0,
+   "follow_live": false,
    "fpp_remote": false,
    "fseq_universe": 1,
    "gw": "0.0.0.0",
@@ -626,10 +669,169 @@
    "tft_idle_dim": 60,
    "web_enabled": false
   },
-  "groups": [],
+  "groups": [
+   {
+    "members": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      1
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      0,
+      4
+     ],
+     [
+      1,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      4
+     ]
+    ],
+    "name": "Bars"
+   }
+  ],
   "identify_channel": -1,
   "link": true,
+  "midi": [],
   "ota_partition": "ota_0",
+  "palettes": [
+   {
+    "colors": [
+     "#ff0000"
+    ],
+    "name": "Red"
+   },
+   {
+    "colors": [
+     "#ff5000"
+    ],
+    "name": "Orange"
+   },
+   {
+    "colors": [
+     "#ffbe00"
+    ],
+    "name": "Yellow"
+   },
+   {
+    "colors": [
+     "#00ff00"
+    ],
+    "name": "Green"
+   },
+   {
+    "colors": [
+     "#00dcff"
+    ],
+    "name": "Cyan"
+   },
+   {
+    "colors": [
+     "#001eff"
+    ],
+    "name": "Blue"
+   },
+   {
+    "colors": [
+     "#8200ff"
+    ],
+    "name": "Violet"
+   },
+   {
+    "colors": [
+     "#ff0078"
+    ],
+    "name": "Pink"
+   },
+   {
+    "colors": [
+     "#ffb46e"
+    ],
+    "name": "Warm white"
+   },
+   {
+    "colors": [
+     "#ffffff"
+    ],
+    "name": "White"
+   },
+   {
+    "colors": [
+     "#b41000",
+     "#ff5000",
+     "#ffaa14",
+     "#fff096"
+    ],
+    "name": "Fire"
+   },
+   {
+    "colors": [
+     "#003cff",
+     "#00c8ff",
+     "#ffffff"
+    ],
+    "name": "Ice"
+   },
+   {
+    "colors": [
+     "#0014a0",
+     "#006eff",
+     "#00ffbe"
+    ],
+    "name": "Ocean"
+   },
+   {
+    "colors": [
+     "#ff3c00",
+     "#ff005a",
+     "#6e00ff"
+    ],
+    "name": "Sunset"
+   },
+   {
+    "colors": [
+     "#005a0a",
+     "#28ff00",
+     "#beff00"
+    ],
+    "name": "Forest"
+   },
+   {
+    "colors": [
+     "#ff0000",
+     "#00ff00",
+     "#0000ff",
+     "#ffbe00"
+    ],
+    "name": "Party"
+   }
+  ],
   "patch_clashes": [
    {
     "a": {
@@ -831,115 +1033,338 @@
   ],
   "scenes": [
    {
-    "group": -1,
     "mask": 127,
     "name": "Wash",
     "parts": [
      {
       "effect": 0,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 15,
+      "palette": -1,
       "reverse": false
      },
      {
       "effect": 8,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 112,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Chase",
     "parts": [
      {
       "effect": 1,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Rainbow",
     "parts": [
      {
       "effect": 2,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Blobs",
     "parts": [
      {
       "effect": 3,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Fire",
     "parts": [
      {
       "effect": 4,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Twinkle",
     "parts": [
      {
       "effect": 5,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Scanner",
     "parts": [
      {
       "effect": 6,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
    },
    {
-    "group": -1,
     "mask": 255,
     "name": "Strobe",
     "parts": [
      {
       "effect": 7,
       "fixture_mode": "each",
+      "group": -1,
       "mask": 255,
+      "palette": -1,
       "reverse": false
      }
     ]
+   },
+   {
+    "mask": 127,
+    "name": "Diagonal",
+    "parts": [
+     {
+      "across": "sweep",
+      "effect": 2,
+      "fixture_mode": "each",
+      "group": -1,
+      "mask": 127,
+      "palette": -1,
+      "phaser_only": false,
+      "reverse": false,
+      "turn": 30,
+      "x": 128,
+      "y": 128
+     }
+    ]
    }
+  ],
+  "stage": [
+   [
+    0,
+    0,
+    "path",
+    0,
+    0,
+    60,
+    0,
+    0
+   ],
+   [
+    0,
+    1,
+    "path",
+    0,
+    13,
+    60,
+    13,
+    0
+   ],
+   [
+    0,
+    2,
+    "path",
+    0,
+    26,
+    60,
+    26,
+    0
+   ],
+   [
+    0,
+    3,
+    "path",
+    0,
+    39,
+    60,
+    39,
+    0
+   ],
+   [
+    0,
+    4,
+    "path",
+    0,
+    52,
+    60,
+    52,
+    0
+   ],
+   [
+    1,
+    0,
+    "path",
+    0,
+    188,
+    60,
+    188,
+    0
+   ],
+   [
+    1,
+    1,
+    "path",
+    0,
+    201,
+    60,
+    201,
+    0
+   ],
+   [
+    1,
+    2,
+    "path",
+    0,
+    214,
+    60,
+    214,
+    0
+   ],
+   [
+    1,
+    3,
+    "path",
+    0,
+    227,
+    60,
+    227,
+    0
+   ],
+   [
+    1,
+    4,
+    "path",
+    0,
+    240,
+    60,
+    240,
+    0
+   ],
+   [
+    2,
+    -1,
+    "ring",
+    0,
+    120,
+    34,
+    120,
+    11
+   ],
+   [
+    3,
+    -1,
+    "grid",
+    10,
+    108,
+    24,
+    132,
+    24,
+    108,
+    44
+   ],
+   [
+    4,
+    -1,
+    "path",
+    0,
+    0,
+    -14,
+    240,
+    -14
+   ],
+   [
+    5,
+    -1,
+    "path",
+    0,
+    72,
+    -8,
+    88,
+    2,
+    104,
+    -2,
+    120,
+    4,
+    136,
+    -2,
+    152,
+    2,
+    168,
+    -8
+   ],
+   [
+    6,
+    0,
+    "path",
+    0,
+    57,
+    70,
+    87,
+    70
+   ],
+   [
+    6,
+    1,
+    "path",
+    0,
+    89,
+    70,
+    119,
+    70
+   ],
+   [
+    6,
+    2,
+    "path",
+    0,
+    121,
+    70,
+    151,
+    70
+   ],
+   [
+    6,
+    3,
+    "path",
+    0,
+    153,
+    70,
+    183,
+    70
+   ]
   ],
   "version": "v0.0.0-host"
  },
@@ -1300,6 +1725,14 @@
      {
       "dmxRange": [
        72,
+       79
+      ],
+      "effectName": "Diagonal",
+      "type": "Effect"
+     },
+     {
+      "dmxRange": [
+       80,
        255
       ],
       "type": "NoFunction"
@@ -1428,7 +1861,7 @@
    "loop.fseq"
   ]
  },
- "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\n",
+ "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\nI (1000) ARTNET: listening on UDP 6454\n",
  "playlist": {
   "autostart": false,
   "items": [
@@ -1450,7 +1883,7 @@
  "status": {
   "active_scene": 2,
   "alias": true,
-  "artnet_rx": 375,
+  "artnet_rx": 400,
   "audio": true,
   "bad_rx": 0,
   "channels": [
@@ -1511,8 +1944,20 @@
   "show": {
    "blackout": 0,
    "blackout_local": 0,
+   "bpm": 120,
    "control": "idle",
    "fade_ms": 1500,
+   "follow": false,
+   "freeze": false,
+   "grand": 100,
+   "group_blackout": 0,
+   "group_master": [
+    100
+   ],
+   "group_strobe_hz": [
+    0
+   ],
+   "live": [],
    "master": [
     100,
     100,

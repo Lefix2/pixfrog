@@ -114,6 +114,31 @@
         return DOCS[k] ? k : "architecture";
       }
 
+      // A link to a document, or to a part of one, as the documents write it
+      // ("PROTOCOLS.md", "#the-command"): it opens here, or on GitHub.
+      let part = "";
+      function linkUp(a, key) {
+        const m = /^([\w-]+\.md)?(?:#(.+))?$/.exec(a.getAttribute("href"));
+        if (!m) return;
+        const file = m[1] && "./docs/" + m[1].toLowerCase().replace(/_/g, "-");
+        const to = file ? Object.keys(DOCS).find((k) => DOCS[k].file === file) : key;
+        if (!to) {
+          a.href = "https://github.com/Lefix2/pixfrog/blob/main/docs/" + a.getAttribute("href");
+          return;
+        }
+        a.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          part = m[2] || "";
+          if (to === key) goToPart();
+          else location.hash = to;
+        });
+      }
+      function goToPart() {
+        const h = part && document.getElementById(part);
+        if (h) h.scrollIntoView({ block: "start" });
+        part = "";
+      }
+
       async function render(key) {
         const content = document.getElementById("content");
         const meta = DOCS[key];
@@ -170,9 +195,11 @@
         content.querySelectorAll("img").forEach((img) => {
           img.addEventListener("error", () => (img.style.display = "none"));
         });
+        content.querySelectorAll("a[href]").forEach((a) => linkUp(a, key));
 
         document.title = "pixfrog — " + meta.title;
         window.scrollTo({ top: 0 });
+        goToPart();
       }
 
       window.addEventListener("hashchange", () => render(currentKey()));

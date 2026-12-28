@@ -1,37 +1,29 @@
 #include "web_config.h"
 
+#include "lwip/sockets.h"
+
 #include "web_internal.h"
 
 namespace pixfrog::web::impl {
 
-// ── GET / → SPA ─────────────────────────────────────────────────────────────
+// ── GET / → SPA, GET /engine.wasm → its drawing engine ──────────────────────
 
-// Content hash of the embedded page (FNV-1a), computed once: the ETag must
-// change whenever the page does, including dev builds that keep the version.
+// A gzipped file linked into the firmware. `etag` is its content hash (FNV-1a),
+// computed once: it must change whenever the file does, including dev builds
+// that keep the version. Revalidated on every load ("no-cache"): a 304 costs a
+// few bytes, and a new firmware's page is picked up at once.
 // The two linker symbols bound one blob, but to the compiler they are unrelated
 // objects: comparing pointers across them is undefined and GCC turned a
 // `p < end` walk into an infinite loop. Take the length through integers.
-static size_t web_ui_gz_len() {
-    return reinterpret_cast<uintptr_t>(web_ui_gz_end) -
-           reinterpret_cast<uintptr_t>(web_ui_gz_start);
-}
-
-static const char* web_ui_etag() {
-    static char etag[12] = {};
+static esp_err_t send_embedded(httpd_req_t* req, const uint8_t* start, const uint8_t* end,
+                               const char* type, char (&etag)[12]) {
+    const size_t len = reinterpret_cast<uintptr_t>(end) - reinterpret_cast<uintptr_t>(start);
     if (!etag[0]) {
-        uint32_t h       = 2166136261u;
-        const size_t len = web_ui_gz_len();
+        uint32_t h = 2166136261u;
         for (size_t i = 0; i < len; ++i)
-            h = (h ^ web_ui_gz_start[i]) * 16777619u;
+            h = (h ^ start[i]) * 16777619u;
         snprintf(etag, sizeof(etag), "\"%08lx\"", static_cast<unsigned long>(h));
     }
-    return etag;
-}
-
-// Revalidated on every load ("no-cache"): a 304 costs a few bytes, and a new
-// firmware's page is picked up at once.
-esp_err_t handle_root(httpd_req_t* req) {
-    const char* etag = web_ui_etag();
     httpd_resp_set_hdr(req, "ETag", etag);
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
     char inm[16];
@@ -40,9 +32,19 @@ esp_err_t handle_root(httpd_req_t* req) {
         httpd_resp_set_status(req, "304 Not Modified");
         return httpd_resp_send(req, nullptr, 0);
     }
-    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    httpd_resp_set_type(req, type);
     httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
-    return httpd_resp_send(req, reinterpret_cast<const char*>(web_ui_gz_start), web_ui_gz_len());
+    return httpd_resp_send(req, reinterpret_cast<const char*>(start), static_cast<ssize_t>(len));
+}
+
+esp_err_t handle_root(httpd_req_t* req) {
+    static char etag[12] = {};
+    return send_embedded(req, web_ui_gz_start, web_ui_gz_end, "text/html; charset=utf-8", etag);
+}
+
+esp_err_t handle_engine(httpd_req_t* req) {
+    static char etag[12] = {};
+    return send_embedded(req, engine_gz_start, engine_gz_end, "application/wasm", etag);
 }
 
 }  // namespace pixfrog::web::impl
@@ -61,8 +63,8 @@ void init_log_capture() {
 
 // One route, every other httpd_uri_t field zero (the WebSocket build adds
 // some), so the table below stays clean under -Wmissing-field-initializers.
-static httpd_uri_t route(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*),
-                         bool websocket = false) {
+static constexpr httpd_uri_t route(const char* uri, httpd_method_t method,
+                                   esp_err_t (*handler)(httpd_req_t*), bool websocket = false) {
     httpd_uri_t r{};
     r.uri          = uri;
     r.method       = method;
@@ -71,17 +73,43 @@ static httpd_uri_t route(const char* uri, httpd_method_t method, esp_err_t (*han
     return r;
 }
 
+// Answers leave as they are written. esp_http_server sends one in a dozen small
+// pieces, and Nagle holds all but the first until the browser acknowledges it:
+// up to 200 ms on some systems, for every move of a live fader.
+static esp_err_t no_delay(httpd_handle_t, int fd) {
+    const int on = 1;
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof(on));
+    return ESP_OK;
+}
+
+// A status is a few hundred nodes, a configuration thousands, small blocks that
+// malloc takes from the internal RAM: several times a second under a live fader,
+// next to the display's and the Ethernet's DMA buffers. In PSRAM they are in
+// nobody's way.
+static void json_in_psram() {
+    cJSON_Hooks hooks{};
+    hooks.malloc_fn = [](size_t n) {
+        void* p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+        return p ? p : malloc(n);
+    };
+    hooks.free_fn = [](void* p) { free(p); };
+    cJSON_InitHooks(&hooks);
+}
+
 void start() {
     if (g_server) return;
+    json_in_psram();
     if (!g_server_mux) g_server_mux = xSemaphoreCreateMutex();
     if (!g_server_mux) return;
 
     init_log_capture();  // ensure capture is on even if app_main didn't call it
 
     httpd_config_t cfg   = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 48;  // 40 routes today
+    cfg.max_uri_handlers = 48;  // 46 routes today
+    cfg.max_open_sockets = kMaxClients;
     cfg.uri_match_fn     = httpd_uri_match_wildcard;
     cfg.stack_size       = 8192;  // esp_ota_* calls need headroom over the 4 kB default
+    cfg.open_fn          = no_delay;
 
     if (httpd_start(&g_server, &cfg) != ESP_OK) {
         ESP_LOGE(TAG, "httpd_start failed");
@@ -89,8 +117,10 @@ void start() {
         return;
     }
 
-    const httpd_uri_t routes[] = {
+    // In flash: the device's menu starts the server too, on a small stack.
+    static constexpr httpd_uri_t routes[] = {
         route("/", HTTP_GET, handle_root),
+        route("/engine.wasm", HTTP_GET, handle_engine),
         route("/api/config", HTTP_GET, handle_get_config),
         route("/api/global", HTTP_POST, handle_post_global),
         route("/api/channel/*", HTTP_POST, handle_post_channel),
@@ -102,6 +132,9 @@ void start() {
         route("/api/effect/*", HTTP_POST, handle_post_effect),
         route("/api/effects/add", HTTP_POST, handle_effects_add),
         route("/api/effects/move", HTTP_POST, handle_effects_move),
+        route("/api/palette/*", HTTP_POST, handle_post_palette),
+        route("/api/palettes/add", HTTP_POST, handle_palettes_add),
+        route("/api/palettes/move", HTTP_POST, handle_palettes_move),
         route("/api/scene/*", HTTP_POST, handle_post_scene),
         route("/api/scenes/add", HTTP_POST, handle_scenes_add),
         route("/api/scenes/move", HTTP_POST, handle_scenes_move),
@@ -117,6 +150,8 @@ void start() {
         route("/api/fseq/playlist", HTTP_GET, handle_get_playlist),
         route("/api/fseq/playlist", HTTP_POST, handle_post_playlist),
         route("/api/groups", HTTP_POST, handle_post_groups),
+        route("/api/stage", HTTP_POST, handle_post_stage),
+        route("/api/midi", HTTP_POST, handle_post_midi),
         route("/api/profiles", HTTP_POST, handle_post_profiles),
         route("/api/profile/*", HTTP_GET, handle_profile_fixture),
         route("/api/fseq/play", HTTP_POST, handle_fseq_play),

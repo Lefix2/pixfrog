@@ -84,6 +84,9 @@ CONFIG_LWIP_IPV4=y
 CONFIG_LWIP_IPV6=n
 CONFIG_LWIP_UDP_RECVMBOX_SIZE=32
 CONFIG_LWIP_MAX_UDP_PCBS=8
+# The web server's connections (kMaxClients, web_internal.h) and its own three,
+# next to the Art-Net, sACN and FPP receivers: 10 + 3 + 3.
+CONFIG_LWIP_MAX_SOCKETS=16
 # DHCP mode with no DHCP server (a laptop plugged straight in, a show network
 # without one): self-assign a link-local 169.254.x.x after a few unanswered
 # DHCP probes instead of sitting at 0.0.0.0. The DHCP client keeps probing and
@@ -164,6 +167,9 @@ CONFIG_SOC_SDMMC_HOST_SUPPORTED=y
 CONFIG_SDMMC_ENABLED=y
 CONFIG_FATFS_CODEPAGE_850=y
 CONFIG_FATFS_LFN_HEAP=y
+# File names in UTF-8, as the web page, FPP and the console send them. IDF's
+# default hands them over in the code page: an accent never matched.
+CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FATFS_MAX_LFN=255
 CONFIG_FATFS_VOLUME_COUNT=1
 

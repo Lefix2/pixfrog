@@ -58,6 +58,9 @@ void net_on_idle(uint16_t port, void (*fn)());
 std::vector<Datagram>& net_sent();                // everything sendto() emitted, oldest first
 std::vector<uint32_t> net_groups(uint16_t port);  // joined multicast groups (host order)
 void net_reset();
+// Serve mode (browser tests): what is sent and received on `port` goes over real
+// UDP at that loopback address (host order), so boxes on one machine can talk.
+void net_real(uint16_t port, uint32_t loopback_ip);
 
 // ── Console / system ────────────────────────────────────────────────────────
 // Runs one console line through the registered command table as the REPL
@@ -83,13 +86,15 @@ HttpResponse http_request(const char* method, const std::string& uri,
 void http_recv_chunk(size_t max);
 bool http_running();
 size_t http_routes();  // handlers registered (esp_http_server caps it)
-// Serves the registered handlers on a real TCP port until *stop is set
-// (browser tests); requests are dispatched on the calling thread.
-void http_serve(uint16_t port, volatile bool* stop);
+// Serves the registered handlers on a real TCP port of 127.0.0.1, and of another
+// loopback address when given one (host order), until *stop is set (browser
+// tests); requests are dispatched on the calling thread.
+void http_serve(uint16_t port, volatile bool* stop, uint32_t loopback_ip = 0);
 // WebSocket clients (esp_http_server WS subset): open one on a websocket
 // route (its handler sees the handshake GET), read the frames pushed to it.
 int ws_open(const std::string& uri);  // -1: no websocket route there
 std::vector<std::string> ws_frames(int fd);
+bool ws_send(int fd, const std::string& payload, bool text = true);  // client → server
 void ws_close(int fd);
 // A client that reads no more: sends to it fail (the socket timeout), and it
 // stays connected until the server closes it (ws_is_open tells).

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "dmx_logic.h"
+#include "stage_logic.h"
 
 using namespace pixfrog;
 using namespace pixfrog::dmx::logic;
@@ -1462,6 +1463,9 @@ static void test_fx_clock_bends_on_a_speed_change() {
     EXPECT_EQ(t.ms, 1532u);
     t = clock_tick(c, 1, e, 1532);  // the same instant twice does not move it
     EXPECT_EQ(t.gen, 33520u);
+    t = clock_tick(c, 1, e, 1522);  // a little back, by as much
+    EXPECT_EQ(t.gen, 31520u);
+    EXPECT_EQ(t.ph, 6704u - 10u * 40u);
     t = clock_tick(c, 2, e, 2000);  // another look: the wall clock
     EXPECT_EQ(t.gen, 400000u);
     EXPECT_EQ(t.ph, 80000u);
@@ -1469,7 +1473,7 @@ static void test_fx_clock_bends_on_a_speed_change() {
     clock_tick(c, 2, e, 2016);
     t = clock_tick(c, 2, e, 2016 + kFxClockIdleMs + 1);  // undrawn a while: the wall clock
     EXPECT_EQ(t.gen, wall_time(e, 2016 + kFxClockIdleMs + 1).gen);
-    t = clock_tick(c, 2, e, 100);  // a clock set back: the wall clock
+    t = clock_tick(c, 2, e, 100);  // set far back: the wall clock
     EXPECT_EQ(t.gen, 2000u);
 }
 
@@ -1486,15 +1490,16 @@ static void test_phaser_dimmer_rate_spread_and_floor() {
     EXPECT_EQ(phaser_dimmer(e, 0, 10, 123456), 0);
 
     // Spread 16 = one whole cycle along the run; the wave travels up the run,
-    // so a pixel further on is earlier in the cycle.
+    // so a pixel further on is earlier in the cycle. Each shows the wave at its
+    // centre: pixel 0 of 8 is a sixteenth of a cycle in.
     e.ph_spread = 16;
     e.ph_rate   = 20;
-    EXPECT_EQ(phaser_dimmer(e, 0, 8, 500), 128);
-    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 64);   // a quarter cycle behind
-    EXPECT_EQ(phaser_dimmer(e, 4, 8, 500), 0);    // half a cycle behind
-    EXPECT_EQ(phaser_dimmer(e, 2, 8, 750), 128);  // what pixel 0 showed 250 ms ago
+    EXPECT_EQ(phaser_dimmer(e, 0, 8, 500), 112);
+    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 48);   // a quarter cycle behind
+    EXPECT_EQ(phaser_dimmer(e, 4, 8, 500), 240);  // half a cycle behind: the wave before
+    EXPECT_EQ(phaser_dimmer(e, 2, 8, 750), 112);  // what pixel 0 showed 250 ms ago
     e.flags = kEffectPhaserReverse;
-    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 192);  // ahead instead
+    EXPECT_EQ(phaser_dimmer(e, 2, 8, 500), 208);  // ahead instead
     e.flags = 0;
     EXPECT_EQ(phaser_dimmer(e, 0, 0, 500), 128);  // an empty run is not a division by zero
 
@@ -1509,6 +1514,54 @@ static void test_phaser_dimmer_rate_spread_and_floor() {
     e.ph_low               = 0;
     const uint64_t far_off = 5'000'000'000'000ull;
     EXPECT_EQ(phaser_dimmer(e, 0, 8, far_off + 250), phaser_dimmer(e, 0, 8, far_off + 1250));
+}
+
+// A still wave starts on the first pixel, whichever way it runs: a ramp is one
+// slope from end to end, with no lone pixel of the next cycle before it.
+static void test_a_still_phaser_starts_on_the_first_pixel() {
+    using namespace pixfrog::config;
+    for (const uint32_t n : { 2u, 10u, 144u, 1024u, 4096u }) {
+        for (const uint8_t wave : { kPhaserRampUp, kPhaserRampDown }) {
+            Effect e{};
+            e.ph_wave      = wave;
+            e.ph_spread    = 16;
+            Effect r       = e;
+            r.flags        = kEffectPhaserReverse;
+            const bool up  = wave == kPhaserRampDown;  // the slope along the run, forward
+            bool one_slope = true, mirrored = true;
+            for (uint32_t i = 0; i < n; ++i) {
+                const int here = phaser_dimmer(e, i, n, 0), back = phaser_dimmer(r, i, n, 0);
+                mirrored = mirrored && here == phaser_dimmer(r, n - 1 - i, n, 0);
+                if (i == 0) continue;
+                const int d  = here - phaser_dimmer(e, i - 1, n, 0);
+                const int dr = back - phaser_dimmer(r, i - 1, n, 0);
+                one_slope    = one_slope && (up ? d >= 0 && dr <= 0 : d <= 0 && dr >= 0);
+            }
+            EXPECT_TRUE(one_slope);
+            EXPECT_TRUE(mirrored);
+            EXPECT_TRUE(std::abs(phaser_dimmer(e, 0, n, 0) - (up ? 0 : 255)) <=
+                        static_cast<int>(128 / n) + 1);
+        }
+    }
+
+    // A square cuts the run in two halves, not in "one pixel, then the rest".
+    Effect p{};
+    p.ph_wave   = kPhaserPwm;
+    p.ph_spread = 16;
+    for (uint32_t i = 0; i < 10; ++i)
+        EXPECT_EQ(phaser_dimmer(p, i, 10, 0), i < 5 ? 0 : 255);
+
+    // The smallest spread on the longest strip leaves the start of the cycle
+    // too; with none, every pixel stays on it.
+    Effect s{};
+    s.ph_wave   = kPhaserRampUp;
+    s.ph_spread = 1;
+    EXPECT_EQ(phaser_dimmer(s, 0, 4096, 0), 255);
+    s.ph_spread = 255;  // the most of both still counts in 32 bits: 15.94 cycles back
+    EXPECT_EQ(phaser_dimmer(s, 4095, 4096, 0), 16);
+    s.ph_spread = 0;
+    EXPECT_EQ(phaser_dimmer(s, 0, 4096, 0), 0);
+    EXPECT_EQ(phaser_dimmer(s, 4095, 4096, 0), 0);
 }
 
 static config::Effect solid_effect(uint8_t r, uint8_t g, uint8_t b) {
@@ -1532,19 +1585,21 @@ static void test_effect_dimmer_layers() {
     EXPECT_EQ(std::memcmp(a, b, 24), 0);
 
     // A still ramp spread over the run dims each pixel by its own level and
-    // keeps the hue. Pixel 0 is at the top of the ramp.
+    // keeps the hue. The wave runs up the strip, so a ramp down in time climbs
+    // along it: from the first pixel to the last.
     e.ph_wave   = kPhaserRampDown;
     e.ph_spread = 16;
     fill_effect_run(b, sizeof(b), 8, 3, e, 0);
-    EXPECT_EQ(b[0], 200);                       // level 255
-    EXPECT_EQ(b[4 * 3], 200 * (128 + 1) >> 8);  // half a cycle behind: level 128
-    EXPECT_EQ(b[4 * 3 + 1], 100 * (128 + 1) >> 8);
-    EXPECT_TRUE(b[1 * 3] < 40);  // an eighth behind wraps to the ramp's end
+    for (int i = 0; i < 8; ++i) {
+        const int level = 32 * i + 15;
+        EXPECT_EQ(b[i * 3], 200 * (level + 1) >> 8);
+        EXPECT_EQ(b[i * 3 + 1], 100 * (level + 1) >> 8);
+    }
     // RGBW: the white byte the generators leave at 0 stays there.
     std::memset(b, 0xEE, sizeof(b));
     fill_effect_run(b, sizeof(b), 8, 4, e, 0);
-    EXPECT_EQ(b[0], 200);
-    EXPECT_EQ(b[3], 0);
+    EXPECT_EQ(b[7 * 4], 200 * 240 >> 8);
+    EXPECT_EQ(b[7 * 4 + 3], 0);
 
     // An out-of-range wave is no phaser at all.
     e.ph_wave = 77;
@@ -1567,10 +1622,10 @@ static void test_effect_dimmer_invert() {
     e.ph_wave   = kPhaserRampDown;
     e.ph_spread = 16;
     fill_effect_run(b, sizeof(b), 8, 3, e, 0);
-    EXPECT_EQ(b[0], 0);                              // phaser full → dark
-    EXPECT_EQ(b[4 * 3], 128 - (128 * 129 >> 8));     // phaser half → the other half
-    EXPECT_TRUE(b[1 * 3] > 100 && b[1 * 3] <= 128);  // phaser near 0 → nearly full
-    EXPECT_EQ(b[1 * 3 + 1], 0);                      // the hue is kept
+    EXPECT_TRUE(b[0] > 100 && b[0] <= 128);       // phaser near 0 → nearly full
+    EXPECT_EQ(b[1], 0);                           // the hue is kept
+    EXPECT_EQ(b[4 * 3], 128 - (128 * 144 >> 8));  // phaser half → the other half
+    EXPECT_TRUE(b[7 * 3] < 16);                   // phaser near full → nearly dark
 
     // A chase inverted: a lit strip with a dark gap running through it.
     Effect c{};
@@ -1603,9 +1658,10 @@ static void test_effect_dimmer_invert() {
     rp.ph_wave = kPhaserNone;
     fill_effect_run(plain, sizeof(plain), 16, 3, rp, 0);
     fill_effect_run(b, sizeof(b), 16, 3, r, 0);
-    EXPECT_EQ(b[0] + b[1] + b[2], 0);  // lit by the phaser → dark
+    for (int i = 8; i < 16; ++i)  // lit by the phaser → dark
+        EXPECT_EQ(b[i * 3] + b[i * 3 + 1] + b[i * 3 + 2], 0);
     bool kept = false, dark_side_lit = true;
-    for (int i = 1; i < 8; ++i) {  // the phaser's dark half
+    for (int i = 0; i < 8; ++i) {  // the phaser's dark half
         const uint8_t* p = b + i * 3;
         dark_side_lit    = dark_side_lit && p[0] + p[1] + p[2] > 0;
         kept             = kept || std::memcmp(p, plain + i * 3, 3) == 0;
@@ -2086,16 +2142,17 @@ static void test_control_render_fixture() {
     EXPECT_EQ(b[7 * 3], 255);
     EXPECT_EQ(b[3 * 3], 0);
 
-    // The phaser channels work on a plain colour too: a still PWM, reversed
-    // by the spread, leaves pixel 0 lit and the far half dark.
+    // The phaser channels work on a plain colour too: a still ramp down climbs
+    // along the fixture.
     FixtureFrame k;
     std::memset(k.color[0], 0, sizeof(k.color[0]));
     k.color[0][0]  = 240;
     k.fx.ph_wave   = kPhaserRampDown;
     k.fx.ph_spread = 16;
     render_fixture(b, sizeof(b), 8, 3, k, false, 0, bank);
-    EXPECT_EQ(b[0], 240);
-    EXPECT_TRUE(b[4 * 3] > 110 && b[4 * 3] < 130);
+    EXPECT_EQ(b[0], 240 * 16 >> 8);
+    EXPECT_EQ(b[4 * 3], 240 * 144 >> 8);
+    EXPECT_EQ(b[7 * 3], 240 * 240 >> 8);
 
     // A buffer too small for the fixture is left alone.
     b[0] = 0x5A;
@@ -2817,6 +2874,20 @@ static void test_control_group_slots() {
     EXPECT_EQ(config::scene_mode_of(pm2), config::kFixtureModeMirror);
     EXPECT_TRUE(!config::scene_reverse_of(pm2));
     EXPECT_EQ(apply_mode_override(pm2, EffectOverride{}), pm2);  // nothing asked: untouched
+    // Palettes, on outputs and on a group, in bands of 8 (band 0: none picked).
+    config::ControlConfig pal{};
+    pal.enabled        = 1;
+    pal.address        = 1;
+    pal.count          = 3;
+    pal.slots[0]       = config::control_slot(config::CtlFn::Palette, 0x03);
+    pal.slots[1]       = config::control_slot(config::CtlFn::Palette, 2, 0, config::kCtlFlagGroup);
+    pal.slots[2]       = config::control_slot(config::CtlFn::Palette, 0x80);
+    const uint8_t y[3] = { 8, 250, 7 };
+    evaluate_control(pal, y, sizeof(y), ev);
+    EXPECT_EQ(ev.ovr[1].palette, 0);
+    EXPECT_EQ(ev.ovr[2].palette, -1);
+    EXPECT_EQ(ev.ovr[7].palette, -1);
+    EXPECT_EQ(ev.govr[2].palette, 30);
     // The effect bank, the phaser and the MAtricks on a group.
     config::ControlConfig e{};
     e.enabled                   = 1;
@@ -2845,6 +2916,111 @@ static void test_control_group_slots() {
     c.slots[0] = config::control_slot(config::CtlFn::Strobe, 3, 0, config::kCtlFlagGroup);
     config::sanitize_control(c);
     EXPECT_EQ(config::control_slot_group(c.slots[0]), -1);
+}
+
+// Over the stage: the shape in bands, the phaser alone in the upper half, the way
+// it goes and its point; each on outputs as on a group, 0 leaving it alone.
+static void test_control_across_the_stage() {
+    using config::CtlFn;
+    config::ControlConfig c{};
+    c.enabled = 1;
+    c.address = 1;
+    for (CtlFn fn : { CtlFn::Across, CtlFn::Turn, CtlFn::CentreX, CtlFn::CentreY })
+        c.slots[c.count++] = config::control_slot(fn, 0x01);
+    for (CtlFn fn : { CtlFn::Across, CtlFn::Turn, CtlFn::CentreX, CtlFn::CentreY })
+        c.slots[c.count++] = config::control_slot(fn, 5, 0, config::kCtlFlagGroup);
+    config::sanitize_control(c);
+    EXPECT_EQ(c.count, 8);
+    ControlEval ev;
+    uint8_t u[8]{};
+    evaluate_control(c, u, sizeof(u), ev);
+    EXPECT_TRUE(same_override(ev.ovr[0], EffectOverride{}));
+    EXPECT_TRUE(same_override(ev.govr[5], EffectOverride{}));
+    const struct {
+        int from, to, shape, phaser_only;
+    } kBands[] = {
+        { 1, 31, config::kAcrossOff, -1 },     { 32, 63, config::kAcrossSweep, 0 },
+        { 64, 95, config::kAcrossCircles, 0 }, { 96, 127, config::kAcrossRadar, 0 },
+        { 128, 159, config::kAcrossSweep, 1 }, { 160, 191, config::kAcrossCircles, 1 },
+        { 192, 255, config::kAcrossRadar, 1 },
+    };
+    for (const auto& b : kBands)
+        for (int v = b.from; v <= b.to; ++v) {
+            u[0] = u[4] = static_cast<uint8_t>(v);
+            evaluate_control(c, u, sizeof(u), ev);
+            for (const EffectOverride* o : { &ev.ovr[0], &ev.govr[5] }) {
+                EXPECT_EQ(o->across, b.shape);
+                EXPECT_EQ(o->phaser_only, b.phaser_only);
+            }
+        }
+    const int kTurns[][2] = { { 1, 0 },     { 33, 45 },   { 65, 90 },
+                              { 129, 180 }, { 193, 270 }, { 255, 357 } };
+    for (const auto& t : kTurns) {
+        u[1] = u[5] = static_cast<uint8_t>(t[0]);
+        evaluate_control(c, u, sizeof(u), ev);
+        EXPECT_EQ(ev.ovr[0].turn, t[1]);
+        EXPECT_EQ(ev.govr[5].turn, t[1]);
+    }
+    u[2] = 1;
+    u[7] = 255;
+    evaluate_control(c, u, sizeof(u), ev);
+    EXPECT_EQ(ev.ovr[0].cx, 1);
+    EXPECT_EQ(ev.ovr[0].cy, -1);
+    EXPECT_EQ(ev.govr[5].cy, 255);
+    EXPECT_EQ(ev.ovr[1].across, -1);  // not in the slots' mask
+
+    // On a part: what is asked, over what it does. Its fixture mode asked for
+    // brings it back on its fixtures, unless its phaser crosses alone.
+    const config::Across own = config::make_across(config::kAcrossCircles, 30, 10, 20);
+    EffectOverride o;
+    const auto is = [](const config::Across& a, const config::Across& b) {
+        return std::memcmp(&a, &b, sizeof(a)) == 0;
+    };
+    EXPECT_TRUE(is(apply_across_override(own, o), own));
+    o.turn = 200;
+    o.cy   = 0;
+    EXPECT_TRUE(
+        is(apply_across_override(own, o), config::make_across(config::kAcrossCircles, 200, 10, 0)));
+    o.fix_mode = config::kFixtureModeStrip;
+    EXPECT_TRUE(is(apply_across_override(own, o), config::Across{}));
+    const auto levels = config::make_across(config::kAcrossSweep, 0, 128, 128, true);
+    o                 = EffectOverride{};
+    o.fix_mode        = config::kFixtureModeStrip;
+    EXPECT_TRUE(is(apply_across_override(levels, o), levels));
+    o.phaser_only = 0;
+    EXPECT_TRUE(is(apply_across_override(levels, o), config::Across{}));
+    o.across = config::kAcrossRadar;  // both asked: the shape is the one that shows
+    EXPECT_TRUE(is(apply_across_override(levels, o), config::make_across(config::kAcrossRadar)));
+}
+
+// Colours over colours: a list picked whole replaces what is under it, the
+// desk's single ones each stand for one of the list and may make it longer.
+static void test_colours_over_colours() {
+    const auto colour = [](EffectOverride& o, size_t k, int16_t v) {
+        o.color[k][0] = o.color[k][1] = o.color[k][2] = v;
+    };
+    EffectOverride hand, desk;
+    hand.num_colors = 1;
+    colour(hand, 0, 10);
+    colour(desk, 1, 50);  // color 2
+    EffectOverride r = layered(desk, hand);
+    EXPECT_EQ(r.num_colors, 2);
+    EXPECT_EQ(r.color[0][0], 10);
+    EXPECT_EQ(r.color[1][0], 50);
+    colour(desk, 0, 40);
+    r = layered(desk, hand);
+    EXPECT_EQ(r.num_colors, 2);
+    EXPECT_EQ(r.color[0][0], 40);
+
+    EffectOverride under;
+    under.palette   = 3;
+    under.speed     = 77;
+    hand.num_colors = 1;
+    r               = layered(hand, under);
+    EXPECT_EQ(r.palette, -1);
+    EXPECT_EQ(r.num_colors, 1);
+    EXPECT_EQ(r.color[0][0], 10);
+    EXPECT_EQ(r.speed, 77);
 }
 
 static void test_control_evaluate() {
@@ -3112,6 +3288,134 @@ static void test_white_from_rgb() {
     EXPECT_EQ(rgb[0], 200);
 }
 
+// ── Stage plan geometry ─────────────────────────────────────────────────────
+
+static config::StageItem stage_item(uint8_t output, uint8_t fixture, uint8_t shape, uint8_t arg,
+                                    std::initializer_list<float> xy) {
+    config::StageItem it{ output, fixture, shape, arg, 0, {} };
+    size_t k = 0;
+    for (float v : xy) {
+        it.points[k / 2][k % 2] = static_cast<int16_t>(v * 4);
+        ++k;
+    }
+    it.count = static_cast<uint8_t>(k / 2);
+    return it;
+}
+
+static void expect_at(pixfrog::dmx::stage::Point p, float x, float y) {
+    EXPECT_EQ(std::lround(p.x * 100), std::lround(x * 100));
+    EXPECT_EQ(std::lround(p.y * 100), std::lround(y * 100));
+}
+
+static void test_stage_shapes() {
+    using pixfrog::dmx::stage::Shape;
+    // Two bars of 10 end to end: the pitch is the same across the joint.
+    const auto a = stage_item(0, 0, config::kStagePath, 0, { 0, 0, 10, 0 });
+    const auto b = stage_item(0, 1, config::kStagePath, 0, { 10, 0, 20, 0 });
+    expect_at(Shape(a, 10).led(0), 0.5f, 0);
+    expect_at(Shape(a, 10).led(9), 9.5f, 0);
+    expect_at(Shape(b, 10).led(0), 10.5f, 0);
+    // A bend: half the LEDs along each side.
+    const auto l = stage_item(0, 0, config::kStagePath, 0, { 0, 0, 10, 0, 10, 10 });
+    expect_at(Shape(l, 20).led(9), 9.5f, 0);
+    expect_at(Shape(l, 20).led(10), 10, 0.5f);
+    // Closed: the last side goes back to the first point.
+    const auto sq = stage_item(0, 0, config::kStagePath, 1, { 0, 0, 10, 0, 10, 10, 0, 10 });
+    expect_at(Shape(sq, 40).led(39), 0, 0.5f);
+    // Every point on the same spot: so are the LEDs.
+    expect_at(Shape(stage_item(0, 0, config::kStagePath, 0, { 3, 3, 3, 3 }), 5).led(4), 3, 3);
+    // A ring turns clockwise (y points down), or not.
+    const auto cw  = stage_item(0, 0, config::kStageRing, 0, { 0, 0, 10, 0 });
+    const auto ccw = stage_item(0, 0, config::kStageRing, 1, { 0, 0, 10, 0 });
+    expect_at(Shape(cw, 4).led(0), 10, 0);
+    expect_at(Shape(cw, 4).led(1), 0, 10);
+    expect_at(Shape(ccw, 4).led(1), 0, -10);
+    // A grid of 2 rows, back and forth, then all the same way; 5 LEDs a row.
+    const auto snake = stage_item(0, 0, config::kStageGrid, 2, { 0, 0, 5, 0, 0, 2 });
+    const auto rows  = stage_item(0, 0, config::kStageGrid, 2 | config::kStageSameWay,
+                                  { 0, 0, 5, 0, 0, 2 });
+    expect_at(Shape(snake, 10).led(4), 4.5f, 0.5f);
+    expect_at(Shape(snake, 10).led(5), 4.5f, 1.5f);
+    expect_at(Shape(rows, 10).led(5), 0.5f, 1.5f);
+    // More rows than LEDs: one a row.
+    expect_at(Shape(stage_item(0, 0, config::kStageGrid, 127, { 0, 0, 1, 0, 0, 127 }), 3).led(2),
+              0.5f, 2.5f);
+}
+
+static void test_stage_lay_out() {
+    namespace stage = pixfrog::dmx::stage;
+    static config::ChannelConfig ch[config::kNumChannels];
+    for (config::ChannelConfig& c : ch) {
+        c             = config::ChannelConfig{};
+        c.protocol    = led::Protocol::Off;
+        c.grouping    = 1;
+        c.pixel_count = 100;
+    }
+    // Output 1: a dead LED, two bars of 10 with a dead LED between, 5 LEDs left.
+    ch[0].protocol    = led::Protocol::WS2815;
+    ch[0].pixel_count = 25;
+    ch[0].gaps[0]     = { 0, 1 };
+    ch[0].gaps[1]     = { 11, 1 };
+    ch[0].fixtures[0] = config::make_fixture(1, 10);
+    ch[0].fixtures[1] = config::make_fixture(12, 10);
+    // Output 3: 30 LEDs, one of them dead, no fixture: a strip.
+    ch[2].protocol    = led::Protocol::WS2815;
+    ch[2].pixel_count = 29;
+    ch[2].gaps[0]     = { 5, 1 };
+
+    std::vector<int> seen;
+    stage::each_led(ch[0], [&](uint8_t f, uint16_t i, uint32_t p) {
+        seen.push_back(static_cast<int>(f) * 10000 + i * 100 + static_cast<int>(p));
+    });
+    EXPECT_EQ(seen.size(), 25);  // the dead LEDs hang nowhere
+    EXPECT_EQ(seen[0], 1);
+    EXPECT_EQ(seen[10], 10000 + 12);
+    EXPECT_EQ(seen[24], config::kStageRest * 10000 + 4 * 100 + 26);
+
+    static stage::Unit u[stage::kMaxUnits];
+    static config::StageConfig plan;
+    plan             = config::StageConfig{};
+    const auto chans = [&](size_t o) -> const config::ChannelConfig& { return ch[o]; };
+    size_t n         = stage::lay_out(chans, plan, u, stage::kMaxUnits);
+    EXPECT_EQ(n, 4);
+    EXPECT_EQ(u[2].at.fixture, config::kStageRest);
+    EXPECT_EQ(u[2].leds, 5);
+    EXPECT_EQ(u[3].at.output, 2);
+    EXPECT_EQ(u[3].leds, 30);  // whole, its dead LED included
+    // Nothing placed: a row an output, its fixtures side by side.
+    expect_at(stage::point_of(u[0].at, 1), 10, 0);
+    expect_at(stage::point_of(u[1].at, 0), 12, 0);
+    expect_at(stage::point_of(u[3].at, 0), 0, 6);
+    EXPECT_TRUE(!u[0].placed);
+
+    // Placed ones stay where they are, the others go below them.
+    EXPECT_TRUE(
+        config::stage_add(plan, stage_item(0, 1, config::kStageRing, 0, { 50, 50, 50, 40 })));
+    EXPECT_TRUE(
+        config::stage_add(plan, stage_item(4, 0, config::kStagePath, 0, { 0, 900, 9, 900 })));
+    n = stage::lay_out(chans, plan, u, stage::kMaxUnits);
+    EXPECT_EQ(n, 4);  // output 5 has nothing: its place is ignored
+    EXPECT_TRUE(u[1].placed);
+    EXPECT_EQ(u[1].at.shape, config::kStageRing);
+    expect_at(stage::point_of(u[0].at, 0), 40, 66);
+    expect_at(stage::point_of(u[2].at, 0), 52, 66);
+    expect_at(stage::point_of(u[3].at, 0), 40, 72);
+
+    // An output wholly behind its fixtures' order: the rest comes first on the
+    // strip and stays last in the list.
+    ch[0].gaps[0] = ch[0].gaps[1] = { 0, 0 };
+    ch[0].fixtures[0]             = config::make_fixture(5, 10);
+    ch[0].fixtures[1]             = config::make_fixture(15, 10);
+    n = stage::lay_out(chans, config::StageConfig{}, u, stage::kMaxUnits);
+    EXPECT_EQ(n, 4);
+    EXPECT_EQ(u[0].at.fixture, 0);
+    EXPECT_EQ(u[1].at.fixture, 1);
+    EXPECT_EQ(u[1].leds, 10);
+    EXPECT_EQ(u[2].at.fixture, config::kStageRest);
+    EXPECT_EQ(u[2].leds, 5);
+    EXPECT_EQ(stage::lay_out(chans, config::StageConfig{}, u, 2), 2);  // never past the room
+}
+
 int main() {
     test_white_from_rgb();
     test_scene_clock_has_no_wrap_jump();
@@ -3177,6 +3481,7 @@ int main() {
     test_effect_speed_counts_double();
     test_phaser_waveforms();
     test_phaser_dimmer_rate_spread_and_floor();
+    test_a_still_phaser_starts_on_the_first_pixel();
     test_fx_clock_bends_on_a_speed_change();
     test_effect_dimmer_layers();
     test_effect_dimmer_invert();
@@ -3217,7 +3522,11 @@ int main() {
     test_control_evaluate();
     test_control_effect_functions();
     test_control_group_slots();
+    test_control_across_the_stage();
     test_effect_override_applies();
+    test_colours_over_colours();
+    test_stage_shapes();
+    test_stage_lay_out();
 
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;
