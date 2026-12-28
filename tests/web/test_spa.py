@@ -1756,6 +1756,7 @@ def test_what_is_set_by_hand_shows_on_every_screen(page, device):
 
 @pytest.mark.device_args("--demo")
 def test_the_page_on_a_phone(browser, device):
+    device.post("/api/global", {"lang": 1})  # French: its words are longer
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
     errors = []
     try:
@@ -1783,6 +1784,12 @@ def test_the_page_on_a_phone(browser, device):
             expect(pg.locator(f'[data-sec="{tab}"]')).to_be_visible()
             box = pg.locator("#sh-bo").bounding_box()
             assert box["y"] + box["height"] < 844
+        # What a controller does here, above: the page goes up to it.
+        pg.locator('[data-lv-tab="time"]').tap()
+        pg.locator('#lv-time [data-midi="map"]').tap()
+        expect(pg.locator("#lv-midi .eyebrow").first).to_be_in_viewport()
+        pg.locator('#lv-midi [data-midi="map"]').tap()
+        pg.locator('[data-lv-tab="scenes"]').tap()
         # A finger that scrolls over the pads plays nothing; a tap does.
         act(pg, "scene:4").tap()
         showing(device, scenes=[4] * 8)
@@ -1794,6 +1801,31 @@ def test_the_page_on_a_phone(browser, device):
     finally:
         ctx.close()
     assert not errors, errors
+
+
+@pytest.mark.device_args("--demo")
+def test_labels_stay_inside_their_buttons(page, device):
+    """In French, the longer of the two languages: a laptop, a tablet, a phone."""
+    device.post("/api/global", {"lang": 1})
+    page.reload()
+    screens = page.evaluate("[...document.querySelectorAll('div[data-nav]')].map(e => e.getAttribute('data-nav'))")
+    out = """() => [...document.querySelectorAll('button')].filter(b => b.offsetWidth).flatMap(b => {
+        const box = b.getBoundingClientRect(), found = [], texts = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
+        for (let n; (n = texts.nextNode());) {
+            const r = document.createRange(), p = n.parentElement;
+            r.selectNodeContents(n);
+            const at = r.getBoundingClientRect(), cut = getComputedStyle(p).textOverflow === 'ellipsis';
+            if (at.width && (cut ? p.scrollWidth > p.clientWidth + 1 : at.left < box.left || at.right > box.right))
+                found.push(n.textContent);
+        }
+        return found; })"""
+    for width in (1280, 1024, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        for i, screen in enumerate(screens):
+            page.goto(f"{device.url}/?{i}#{screen}")
+            expect(page.locator(f'[data-screen="{screen}"]')).to_be_visible()
+            page.evaluate("document.fonts.ready.then(() => null)")
+            assert page.evaluate(out) == [], f"{screen} at {width}"
 
 
 def test_control_editor_preset_zone_and_save(page, device):

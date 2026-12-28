@@ -66,8 +66,6 @@
     .hub-wrap{padding:12px}
     .hub-grid,.split-300,.cols{grid-template-columns:minmax(0,1fr)!important}
     .cols>*{grid-column:auto!important}
-    .grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .pads.pads{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
     .m-wrap{display:flex!important;flex-wrap:wrap}
     .wide-row{overflow-x:auto}
     .wide-row>*{min-width:620px}
@@ -125,7 +123,8 @@
   .row-between>:last-child{text-align:right;white-space:nowrap}
   .row-between-c{display:flex;align-items:center;justify-content:space-between}
   .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:13px}
-  .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  /* Three to a row, fewer when that leaves each less than --min. */
+  .grid-3{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(var(--min,0px),(100% - 19px)/3),1fr));gap:9px}
   .stack-16{display:flex;flex-direction:column;gap:16px}
   .card{background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
   /* Repeated looks folded into classes (one rule, many elements). */
@@ -159,8 +158,8 @@
   .val-in:hover{color:var(--fg);border-bottom-color:var(--fg-3)}
   .val-in:focus{color:var(--fg);background:var(--well);border-bottom-style:solid}
   /* Pads: a pool to pick from at a glance — eight to a row, as on a pad
-     controller. */
-  .pads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px}
+     controller, where their names have the room. */
+  .pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(76px,(100% - 50px)/8),1fr));gap:7px}
   .pop .pads{grid-template-columns:repeat(5,minmax(0,1fr))}
   .pop .pad-sw{height:28px}
   .pad{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:6px;background:var(--well);border:1px solid var(--line-2);color:var(--fg-2);text-align:left;cursor:pointer}
@@ -179,7 +178,7 @@
   .seg button:hover{color:var(--fg)}
   .seg button.on{background:rgba(63,212,99,.14);color:var(--accent)}
   .tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-  .tool{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:9px 2px 7px;background:var(--well);border:1px solid var(--line-2);color:var(--fg-2);font:500 10px 'DM Mono';white-space:nowrap;cursor:pointer}
+  .tool{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:9px 2px 7px;background:var(--well);border:1px solid var(--line-2);color:var(--fg-2);font:500 11px 'Figtree';white-space:nowrap;cursor:pointer}
   .tool:hover{border-color:var(--line-hover);color:var(--fg)}
   .tool.on{border-color:var(--accent);background:rgba(63,212,99,.07);color:var(--accent)}
   /* /?view=stage: the outputs on the plan and nothing else. */
@@ -280,6 +279,8 @@
   .lv-shape{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 16px}
   .seg.fill{display:flex}
   .seg.fill button{flex:1;justify-content:center;padding:7px 4px;min-width:0}
+  .seg.words{flex:1 0 auto}
+  .seg.words button{flex:auto;padding:7px 6px;white-space:nowrap}
   .seg button.near{color:var(--fg);background:rgba(237,238,234,.06)}
   .seg svg.wv{width:24px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
   /* Where the fader of a controller is, on the slider that waits for it. */
@@ -332,14 +333,15 @@
     .lv-stages{order:1;position:sticky;top:-12px;z-index:3}
     .lv-stage{height:128px}
     .lv-corner,.lv-plan-h [data-lv-rig^=with]{display:none}
-    .lv-chip.lv-phone{display:inline-flex}
+    .lv-chip.lv-phone{display:inline-flex;align-self:flex-start}
     #lv-midi{order:1;flex-direction:column}
     .lv.map [data-tag]::after{top:-1px}
     #lv-say{position:fixed;left:12px;right:12px;top:66px}
     .lv-where{order:2;gap:9px}
     .lv-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}
-    .lv-tools{width:100%;justify-content:space-between;gap:6px}
+    .lv-tools{width:100%;flex-wrap:wrap;justify-content:space-between;gap:6px}
     .lv-tools .lv-chip{padding:0 9px}
+    .lv-tools .lv-chip svg{display:none}
     .lv-tabs{order:3;display:flex;overflow-x:auto;scrollbar-width:none;flex:none}
     .lv-tabs button{flex:1 0 auto;justify-content:center;padding:11px 6px}
     .lv-sec{order:4;display:none}
@@ -551,7 +553,6 @@
                 <span class="seg" data-i18n-title="Toggle: a pad stays on until it is tapped again. Flash: only while it is held. Shift does the other one." title="Toggle: a pad stays on until it is tapped again. Flash: only while it is held. Shift does the other one."><button data-lv-act="toggle" class="on" data-i18n="Toggle">Toggle</button><button data-lv-act="flash">Flash</button></span>
                 <button class="lv-chip" data-lv-act="clear" data-i18n-title="Let go of the live changes there: the scenes play as they are stored" title="Let go of the live changes there: the scenes play as they are stored"><i data-lucide="eraser" class="ic14"></i><span data-i18n="Release">Release</span></button>
                 <button class="lv-chip" data-lv-act="stop" data-i18n-title="Stop what plays there" title="Stop what plays there"><i data-lucide="square" class="ic14"></i><span data-i18n="Stop">Stop</span></button>
-                <button class="lv-chip lv-phone" data-midi="map" aria-label="MIDI" data-i18n-title="What a MIDI controller and the keys of the keyboard do here" title="What a MIDI controller and the keys of the keyboard do here"><i data-lucide="piano" class="ic14"></i></button>
               </div>
             </div>
             </div>
@@ -2128,7 +2129,7 @@ function partRowHTML(sc,k){
     +'<div style="display:flex;align-items:flex-start;gap:9px">'
     +'<div style="display:flex;gap:5px;flex:1;flex-wrap:wrap">'+chips+'</div>'
     +sqBtn('data-pt-del="'+k+'"','x','Remove this part')+'</div>'
-    +'<div class="grid-3">'
+    +'<div class="grid-3" style="--min:158px">'
     +'<div><div class="eyebrow-sm">'+t('EFFECT')+'</div><select data-pt-fx="'+k+'" style="'+SEL_STYLE+'">'+fxOpts+'</select></div>'
     +'<div><div class="eyebrow-sm">'+t('COLORS')+'</div><button data-pt-colors="'+k+'"'+(own?' disabled':'')+' style="'+SEL_STYLE+';display:flex;align-items:center;gap:9px;padding:6px 11px 6px 7px;text-align:left;cursor:'+(own?'default':'pointer')+'">'
       +'<span style="width:40px;height:21px;background:'+lookSwatch(e,p.pal)+';flex:none;border:1px solid rgba(255,255,255,.12)"></span>'
@@ -4655,7 +4656,7 @@ function renderLive(){
   fill('lv-shape','<div class="lv-shape">'+lvSlider('speed')+lvSlider('param')+'</div>'
     +'<div class="eyebrow-sm" style="margin:12px 0 6px">'+esc(t('DIMMER PHASER'))+'</div><div class="seg fill" style="margin-bottom:10px">'+PH_WAVES.map(function(w){ return '<button data-lv-act="wave:'+w[0]+'" title="'+esc(t(w[1]))+'"><svg class="wv" viewBox="0 0 24 14"><path d="'+WAVES[w[0]]+'"/></svg></button>'; }).join('')+'</div>'
     +'<div class="lv-shape">'+['rate','spread','width','attack','decay','block','groups','wings'].map(lvSlider).join('')+'</div>'
-    +'<div style="display:flex;gap:8px;margin-top:10px"><div class="seg fill" style="flex:1">'+FIX_MODES.map(function(m){ return '<button data-lv-act="mode:'+m[0]+'" title="'+esc(t(m[1])+'. '+t(FIX_HINTS[m[0]]))+'">'+esc(t(MODE_SHORT[m[0]]))+'</button>'; }).join('')+'</div>'
+    +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"><div class="seg fill words">'+FIX_MODES.map(function(m){ return '<button data-lv-act="mode:'+m[0]+'" title="'+esc(t(m[1])+'. '+t(FIX_HINTS[m[0]]))+'">'+esc(t(MODE_SHORT[m[0]]))+'</button>'; }).join('')+'</div>'
     +'<button class="lv-key" data-lv-act="reverse" title="'+esc(t('From the far end (in mirror: from the centre out)'))+'"><i data-lucide="arrow-left-right" class="ic14"></i>'+esc(t('Reverse'))+'</button></div>');
   fill('lv-levels',bitsOf(outsOn()).map(function(o){ return lvFader('o'+o,t('Output')+' '+(o+1),true,o+1); }).join('')+GROUPS.map(function(g,i){ return lvFader('g'+i,groupName(i),true); }).join(''));
   fill('lv-grand',lvFader('all',t('Master')));
@@ -4665,7 +4666,8 @@ function renderLive(){
     +'<button class="lv-key lv-beat grow" data-lv-act="beat" title="'+esc(t('Tap the beat (Space)'))+'">TAP</button><button class="lv-key" data-lv-act="double" title="'+esc(t('Twice the tempo'))+'">×2</button></div>'
     +'<div class="hint" style="margin-top:6px">'+esc(t('120 BPM: the effects at their own speed'))+'</div></div>'
     +lvSlider('strobe')+lvSlider('fade')
-    +'<span id="sh-ctl" class="mono-11"></span>');
+    +'<span id="sh-ctl" class="mono-11"></span>'
+    +'<button class="lv-chip lv-phone" data-midi="map" title="'+esc(t('What a MIDI controller and the keys of the keyboard do here'))+'"><i data-lucide="piano" class="ic14"></i>MIDI</button>');
   LV.now=''; renderCtlState(); lvThink(); renderMidi();
   if(!LV.raf) LV.raf=requestAnimationFrame(lvThumbs);
 }
@@ -5011,6 +5013,7 @@ function midiPick(src){ if(MIDI.arm) midiAssign(src,MIDI.arm); else { MIDI.sel=s
 function midiMap(on){
   if(MIDI.on===on) return;
   MIDI.on=on; MIDI.sel=MIDI.arm=null; MIDI.wait=false; MIDI.from={}; lvLetGoAll(); midiLetGo(); renderMidi(); lvThink();
+  if(on) el('lv-midi').scrollIntoView({block:'nearest'});
 }
 function midiClick(e){
   var b=e.target.closest('[data-midi]'), m=b&&b.getAttribute('data-midi'), s=MIDI.sel, x;

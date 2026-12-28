@@ -320,7 +320,8 @@ the scenes play as they are stored. What a desk asks for over the
 ### A MIDI controller and the keyboard
 
 The Live screen also takes its orders from a MIDI controller plugged into the
-computer, and from the computer's keys. The **MIDI** button shows what does what.
+computer, and from the computer's keys. The **MIDI** button shows what does what
+(on a phone, it is at the end of the *Time* tab).
 
 An **Akai APC mini** (the first one or the mk2) plays without any setup, laid out
 as the screen is:
