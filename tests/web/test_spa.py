@@ -2736,7 +2736,8 @@ def test_a_look_goes_from_the_rig_of_a_box_to_the_next(boxes):
         return out
 
     def shown():
-        return [outs(f)[:3] for f in pg.evaluate("sent")]
+        sent = pg.evaluate("[sent[0], sent[1]]")
+        return [outs(f)[:3] for f in sent] if all(sent) else []
 
     def drawn(**part):
         """One box with both, as they hang: the rig of Rack B on its outputs 4 to 6."""
@@ -2749,8 +2750,9 @@ def test_a_look_goes_from_the_rig_of_a_box_to_the_next(boxes):
 
     def same(want):
         got = shown()
-        return all(len(x) == len(y) and max(abs(p - q) for p, q in zip(x, y)) <= 2
-                   for g, w in zip(got, want) for x, y in zip(g, w))
+        return len(got) == len(want) and all(
+            len(x) == len(y) and max(abs(p - q) for p, q in zip(x, y)) <= 2
+            for g, w in zip(got, want) for x, y in zip(g, w))
 
     act(pg, "scene:0").click()
     until(lambda: len(shown()) == 2 and max(shown()[0][0]) > 100 and shown()[0] == shown()[1], "each on its own rig")
