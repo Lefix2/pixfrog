@@ -41,7 +41,38 @@
   .btn-dng:hover{background:rgba(217,83,79,.12)!important;border-color:rgba(217,83,79,.5)!important}
   [data-nav]{transition:color .15s,background-color .15s}
   [data-nav]:not([data-on]):hover{color:var(--fg)!important;background:rgba(237,238,234,.04)!important}
-  #pf-scroll{background:radial-gradient(70% 55% at 100% 0%,rgba(63,212,99,.06) 0%,transparent 70%),var(--bg)}
+  /* The frame: the side bar, the header, the screens, the footer. */
+  #pf-side{width:236px;flex:none;background:var(--bg);border-right:1px solid var(--rule-2);display:flex;flex-direction:column;padding:18px 14px;overflow-y:auto}
+  #pf-head{flex:none;height:68px;border-bottom:1px solid var(--rule-2);background:var(--bg);display:flex;align-items:center;gap:12px;padding:0 28px}
+  #pf-head h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em}
+  #pf-head [data-screen-sub]{font:500 12px 'DM Mono';color:var(--fg-4);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #pf-menu-btn{display:none;width:40px;height:40px;align-items:center;justify-content:center;padding:0;flex:none}
+  #pf-scroll{flex:1;overflow-y:auto;padding:24px 28px;background:radial-gradient(70% 55% at 100% 0%,rgba(63,212,99,.06) 0%,transparent 70%),var(--bg)}
+  #pf-bar{flex:none;height:58px;border-top:1px solid var(--rule-2);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 28px}
+  #foot-note{display:inline-flex;align-items:center;gap:8px;font:500 12px 'DM Mono';color:var(--fg-4)}
+  /* A narrow page (a phone, a tablet upright): the side bar slides in over it,
+     what stands side by side goes one below the other. */
+  @media (max-width:900px){
+    #pf-side{position:fixed;top:0;bottom:0;left:0;z-index:50;width:264px;transform:translateX(-102%);visibility:hidden;transition:transform .18s,visibility .18s}
+    body.pf-menu #pf-side{transform:none;visibility:visible}
+    body.pf-menu::after{content:'';position:fixed;inset:0;z-index:49;background:rgba(5,6,5,.66)}
+    #pf-side .nav-item{padding:10px 11px}
+    #pf-head{height:56px;padding:0 12px}
+    #pf-head h2{font-size:18px}
+    #pf-head [data-screen-sub],#hdr-chips,#foot-note{display:none!important}
+    #pf-menu-btn{display:inline-flex}
+    #pf-scroll{padding:12px}
+    #pf-bar{height:52px;padding:0 12px;justify-content:flex-end}
+    .hub-wrap{padding:12px}
+    .hub-grid,.split-300,.cols{grid-template-columns:minmax(0,1fr)!important}
+    .cols>*{grid-column:auto!important}
+    .grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .pads.pads{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+    .m-wrap{display:flex!important;flex-wrap:wrap}
+    .wide-row{overflow-x:auto}
+    .wide-row>*{min-width:620px}
+    #st-cv{height:56vh!important;min-height:0!important}
+  }
   .sw{position:relative;width:42px;height:24px;flex:none;display:inline-block}
   .sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:2}
   .sw span{position:absolute;inset:0;border-radius:999px;background:var(--line-3);transition:background .15s}
@@ -157,6 +188,114 @@
   body.pf-stage-only #pf-full{display:block;position:fixed;inset:0;background:#050605}
   #pf-full .stage-cv{height:100vh;border:0}
   #pf-full-name{position:absolute;left:16px;bottom:13px;font:500 11px 'DM Mono',monospace;color:var(--fg-6)}
+  /* Live: the stage, where a hand acts, the pads and the faders; beside them
+     what is of the whole box. On a phone, one section at a time over a bar
+     that stays: the master and the blackout. */
+  .lv{display:flex;gap:13px;align-items:flex-start}
+  .lv-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:13px}
+  .lv-side{width:252px;flex:none;position:sticky;top:0;display:flex;flex-direction:column;gap:13px}
+  .lv-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}
+  .lv-sec{gap:10px}
+  .lv-top{position:relative;display:flex;flex-direction:column;gap:13px}
+  .lv-stage{height:clamp(168px,23vh,320px);cursor:pointer}
+  .lv-full{position:absolute;top:8px;right:8px;display:inline-flex;align-items:center;justify-content:center;opacity:.6;text-decoration:none}
+  .lv-full:hover{opacity:1}
+  .lv-where{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+  .lv-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}
+  .lv-chip{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;background:var(--well);border:1px solid var(--line-3);color:var(--fg-2);font:500 12.5px 'DM Mono';white-space:nowrap;cursor:pointer}
+  .lv-chip:hover{border-color:var(--line-hover);color:var(--fg)}
+  .lv-chip.on{background:rgba(63,212,99,.14);border-color:rgba(63,212,99,.5);color:var(--accent)}
+  .lv-chip.off{opacity:.45}
+  .lv-gap{width:1px;height:20px;background:var(--line-3);margin:0 3px}
+  .lv-tabs{display:none}
+  .lv .pads{grid-template-columns:repeat(auto-fill,minmax(var(--pad,94px),1fr));gap:6px}
+  .lv .pad,.lv-hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+  .lv .pad{padding:5px 5px 6px;gap:5px}
+  .lv .pad-sw{width:100%;height:28px;image-rendering:pixelated}
+  .lv .pad.on{box-shadow:inset 0 0 0 1px var(--accent)}
+  .lv .pad.near{border-color:rgba(63,212,99,.45)}
+  .lv .pad.off{opacity:.4}
+  .lv .pad.held,.lv-hold.held{background:var(--warn);border-color:var(--warn);color:var(--on-accent)}
+  .lv .pad.held .pad-s{color:inherit}
+  .lv.flash .pad{touch-action:none}
+  .pad-s{margin-top:-2px;font:500 10px 'DM Mono';color:var(--fg-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pad.on .pad-s{color:var(--accent)}
+  .pad-new{align-items:center;justify-content:center;border-style:dashed;color:var(--fg-3)}
+  /* A slider of the desk: a cap on a track lit up to it (--p, 0 to 1); upright,
+     it is the same one turned. A value of its own is lit, the scene's dim. */
+  .rng{-webkit-appearance:none;appearance:none;display:block;width:100%;height:30px;margin:0;background:transparent;cursor:pointer;touch-action:pan-y;--lit:linear-gradient(90deg,var(--c,var(--accent)) calc(6px + (100% - 12px)*var(--p,0)),var(--line-2) 0)}
+  .rng::-webkit-slider-runnable-track{height:6px;background:var(--lit)}
+  .rng::-moz-range-track{height:6px;background:var(--lit)}
+  .rng::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:24px;margin-top:-9px;background:var(--fg);border:1px solid #050605;border-radius:2px}
+  .rng::-moz-range-thumb{width:12px;height:24px;background:var(--fg);border:1px solid #050605;border-radius:2px;box-sizing:border-box}
+  .rng:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+  .sl.own .rng{--c:var(--fg-5)}
+  .sl.own .rng::-webkit-slider-thumb{background:var(--fg-3)}
+  .sl.own .rng::-moz-range-thumb{background:var(--fg-3)}
+  .sl.own .val-in{color:var(--fg-3)}
+  .sl .sl-off{visibility:hidden}
+  .sl-reset{display:inline-flex;background:none;border:0;padding:2px 3px;color:var(--accent);cursor:pointer}
+  .sl.own .sl-reset{visibility:hidden}
+  .fads{display:grid;grid-template-columns:repeat(auto-fill,minmax(47px,1fr));gap:12px 4px;justify-items:center}
+  .fad{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;max-width:100%}
+  .fad-t{position:relative;width:46px;height:var(--h,138px)}
+  .fad-t .rng{position:absolute;left:50%;top:50%;width:var(--h,138px);height:46px;transform:translate(-50%,-50%) rotate(-90deg);touch-action:none}
+  .fad-t .rng::-webkit-slider-thumb{height:34px;margin-top:-14px}
+  .fad-t .rng::-moz-range-thumb{height:34px}
+  .fad-t i{position:absolute;left:1px;width:8px;height:2px;margin-bottom:-1px;background:var(--warn);pointer-events:none}
+  .fad .val-in{width:46px;text-align:center}
+  .fad-n{max-width:100%;font:500 11px 'DM Mono';color:var(--fg-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fad-b{width:40px;height:26px;padding:0;background:var(--well);border:1px solid var(--line-3);color:var(--fg-4);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .fad-b:hover{color:var(--fg)}
+  .fad-b.on{background:var(--danger-2);border-color:var(--danger-2);color:#1a0908}
+  .lv-bar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:stretch}
+  .lv-bar .fad{--h:168px}
+  .lv-hold,.lv-key{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;padding:10px 6px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);font:500 12px 'DM Mono';cursor:pointer}
+  .lv-hold:hover,.lv-key:hover{border-color:var(--fg-3)}
+  .lv-key.on{background:rgba(63,212,99,.14);border-color:rgba(63,212,99,.5);color:var(--accent)}
+  .lv-dark{display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);font:700 13px 'DM Mono';letter-spacing:.08em;cursor:pointer}
+  .lv-dark.on{background:var(--danger-2);border-color:var(--danger-2);color:#1a0908}
+  .lv-beat{padding:15px 6px;font-weight:700;letter-spacing:.1em;touch-action:none}
+  .lv-beat.hit{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .lv-shape{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 16px}
+  .seg.fill{display:flex}
+  .seg.fill button{flex:1;justify-content:center;padding:7px 4px;min-width:0}
+  .seg button.own{color:var(--fg);background:rgba(237,238,234,.06)}
+  .seg svg.wv{width:24px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+  #hdr-show{align-items:center;gap:7px;padding:8px 12px;border:1px solid var(--danger-line);background:rgba(217,83,79,.12);color:var(--danger);font:700 12px 'DM Mono';letter-spacing:.04em;white-space:nowrap;cursor:pointer}
+  #hdr-show.warn{border-color:rgba(232,178,58,.4);background:rgba(232,178,58,.1);color:var(--warn)}
+  #hdr-show.live{border-color:rgba(63,212,99,.35);background:rgba(63,212,99,.12);color:var(--accent)}
+  @media (max-width:1240px){ .lv-two{grid-template-columns:minmax(0,1fr)} }
+  @media (min-width:701px) and (min-height:760px){
+    .lv-top{position:sticky;top:-24px;z-index:3;margin:-24px 0 -13px;padding:24px 0 13px;background:var(--bg)}
+    .lv-full{top:32px}
+  }
+  @media (max-width:700px){
+    .lv{flex-direction:column;align-items:stretch;gap:10px;min-height:calc(100vh - 110px);min-height:calc(100dvh - 110px)}
+    .lv-main,.lv-side,.lv-two,.lv-top{display:contents}
+    .lv-stage{order:1;height:128px;position:sticky;top:-12px;z-index:3}
+    .lv-full{display:none}
+    .lv-where{order:2;gap:9px}
+    .lv-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -12px;padding:0 12px;scrollbar-width:none}
+    .lv-tools{width:100%;justify-content:space-between;gap:6px}
+    .lv-tools .lv-chip{padding:0 9px}
+    .lv-tabs{order:3;display:flex;overflow-x:auto;scrollbar-width:none;flex:none}
+    .lv-tabs button{flex:1 0 auto;justify-content:center;padding:11px 6px}
+    .lv-sec{order:4;display:none}
+    .lv[data-tab=scenes] [data-sec=scenes],.lv[data-tab=colors] [data-sec=colors],.lv[data-tab=effects] [data-sec=effects],
+    .lv[data-tab=shape] [data-sec=shape],.lv[data-tab=levels] [data-sec=levels],.lv[data-tab=time] [data-sec=time]{display:flex}
+    .lv .pad-sw{height:34px}
+    .lv-bar{order:9;position:sticky;bottom:-12px;z-index:4;margin:auto -12px -12px;border-width:1px 0 0;display:flex;flex-direction:row;align-items:center;gap:12px}
+    .lv-bar .eyebrow{display:none}
+    .lv-bar .fad{flex:1;flex-direction:row;width:auto}
+    .lv-bar .fad-t{flex:1;width:auto;height:44px}
+    .lv-bar .fad-t .rng{position:static;transform:none;width:100%;height:44px}
+    .lv-bar .lv-dark{padding:14px 15px;font-size:12px}
+    .lv-bar .lv-key{display:none}
+    .lv-shape{grid-template-columns:1fr 1fr}
+    body.pf-live #pf-bar{height:30px;border-top:0}
+    body.pf-live #pf-bar button{display:none!important}
+  }
   .edit-card{background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:17px 18px;display:flex;flex-direction:column;gap:14px}
   /* A panel opened from a control, over the page. */
   .pop-bd{position:fixed;inset:0;z-index:65;display:none;font-family:'Figtree',system-ui,sans-serif;color:var(--fg)}
@@ -190,7 +329,7 @@
 <div id="pf-app" style="display:flex;flex:1;min-height:0;overflow:hidden;font-family:'Figtree',system-ui,-apple-system,sans-serif;color:var(--fg);background:var(--bg)">
 
   <!-- ───────────── SIDEBAR ───────────── -->
-  <aside style="width:236px;flex:none;background:var(--bg);border-right:1px solid var(--rule-2);display:flex;flex-direction:column;padding:18px 14px;overflow-y:auto">
+  <aside id="pf-side">
     <div style="display:flex;align-items:center;gap:11px;padding:4px 6px 20px">
       <span style="width:14px;height:14px;border-radius:50%;border:3px solid var(--accent);box-shadow:0 0 12px rgba(63,212,99,.65);flex:none;margin-left:2px"></span>
       <div style="line-height:1.15">
@@ -200,6 +339,7 @@
     </div>
 
     <div data-nav="dashboard" data-on style="display:flex;align-items:center;gap:11px;padding:7px 11px;border-radius:0;cursor:pointer;color:var(--accent);background:rgba(63,212,99,.12);font-family:'DM Mono';font-size:13px;font-weight:600;border-left:2px solid var(--accent);margin-top:2px"><i data-lucide="layout-dashboard"></i><span data-i18n="Dashboard">Dashboard</span></div>
+    <div class="nav-item" data-nav="live"><i data-lucide="sliders-vertical"></i><span data-i18n="Live">Live</span></div>
 
     <div class="nav-group" data-i18n="RIG">RIG</div>
     <div class="nav-item" data-nav="channels"><i data-lucide="sliders-horizontal"></i><span data-i18n="Outputs">Outputs</span></div>
@@ -235,19 +375,21 @@
 
   <!-- ───────────── MAIN ───────────── -->
   <main style="flex:1;min-width:0;display:flex;flex-direction:column">
-    <header style="flex:none;height:68px;border-bottom:1px solid var(--rule-2);background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:0 28px">
-      <div>
-        <h2 data-screen-title style="margin:0;font-size:22px;font-weight:800;letter-spacing:-.03em">Dashboard</h2>
-        <div data-screen-sub style="font:500 12px 'DM Mono';color:var(--fg-4);margin-top:2px">Live update · every 1 s</div>
+    <header id="pf-head">
+      <button id="pf-menu-btn" class="btn-sec icon-btn" data-action="menu" data-i18n-title="Menu" title="Menu"><i data-lucide="menu" class="ic20"></i></button>
+      <div class="grow">
+        <h2 data-screen-title>Dashboard</h2>
+        <div data-screen-sub>Live update · every 1 s</div>
       </div>
-      <div style="display:flex;gap:9px;align-items:center">
+      <button id="hdr-show" data-nav="live" style="display:none"></button>
+      <div id="hdr-chips" style="display:flex;gap:9px;align-items:center">
         <span data-live="hdr-link" style="display:inline-flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:8px 12px;font:500 12px 'DM Mono';color:var(--accent)"><span style="width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pf-pulse 2.4s infinite"></span>lien</span>
         <span style="display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:8px 12px;font:500 12px 'DM Mono';color:var(--accent)"><span data-live="fps">0</span> fps</span>
         <span style="display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:8px 12px;font:500 12px 'DM Mono';color:var(--fg-2)" data-live="uptime">0:00</span>
       </div>
     </header>
 
-    <div id="pf-scroll" style="flex:1;overflow-y:auto;padding:24px 28px">
+    <div id="pf-scroll">
 
       <!-- ===== DASHBOARD ===== -->
       <div data-screen="dashboard">
@@ -260,7 +402,7 @@
           <i data-lucide="triangle-alert" class="ic20"></i>
           <div class="grow"><div style="font:700 14px 'Figtree';color:var(--fg)" data-i18n="Settings are not being saved">Settings are not being saved</div><div style="font:500 12px 'DM Mono';color:var(--danger);margin-top:3px" data-i18n="The settings memory (NVS) failed at boot: changes apply now but are lost at the next restart.">The settings memory (NVS) failed at boot: changes apply now but are lost at the next restart.</div></div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(12,1fr);gap:13px">
+        <div class="cols" style="display:grid;grid-template-columns:repeat(12,1fr);gap:13px">
           <div class="tile-3">
             <div class="row-between-c"><span class="eyebrow" data-i18n="NETWORK LINK">NETWORK LINK</span><span style="color:var(--fg-5);display:flex"><i data-lucide="network" class="ic16"></i></span></div>
             <div style="display:flex;align-items:flex-end;gap:8px"><span class="big-num" data-live="link-big">—</span><span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--accent);margin-bottom:4px"><span style="width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pf-pulse 2.4s infinite"></span>full-duplex</span></div>
@@ -310,14 +452,6 @@
             <button class="btn-dng" data-reboot style="display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:10px 12px;font:500 13px 'DM Mono';cursor:pointer;margin-top:auto"><i data-lucide="rotate-cw" class="ic16"></i><span data-i18n="Reboot the box">Reboot the box</span></button>
           </div>
 
-          <div id="show-card" style="grid-column:span 12;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:14px 18px;display:grid;grid-template-columns:auto 1fr 1fr auto auto;align-items:center;gap:20px">
-            <span class="eyebrow" data-i18n="SHOW">SHOW</span>
-            <div class="meta-row sl"><label for="sh-master" data-i18n="Master">Master</label><input class="range-grow" id="sh-master" type="range" min="0" max="100" step="1" value="100"/><input id="sh-master-val" class="val-in" data-val inputmode="decimal" autocomplete="off" size="6" value="100%"/></div>
-            <div class="meta-row sl"><label for="sh-strobe" data-i18n="Strobe">Strobe</label><input id="sh-strobe" type="range" min="0" max="25" step="0.1" value="0" style="flex:1;accent-color:var(--warn)"/><input id="sh-strobe-val" class="val-in" data-val inputmode="decimal" autocomplete="off" size="6" value="—"/></div>
-            <span id="sh-ctl" style="display:inline-flex;align-items:center;gap:6px;font:500 11px 'DM Mono';color:var(--fg-4);background:rgba(255,255,255,.04);border:1px solid var(--line-2);padding:5px 9px">DMX ctrl · off</span>
-            <button class="btn-dng" id="sh-bo" data-action="blackout" style="display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:10px 16px;font:700 12.5px 'DM Mono';letter-spacing:.08em;cursor:pointer"><i data-lucide="square" class="ic14"></i><span data-i18n="BLACKOUT">BLACKOUT</span></button>
-          </div>
-
           <div style="grid-column:span 5;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:18px;display:flex;flex-direction:column;gap:14px">
             <div class="row-between-c"><span class="eyebrow" data-i18n="NETWORK TRAFFIC">NETWORK TRAFFIC</span><span style="font:500 11px 'DM Mono';color:var(--fg-4)" data-i18n="packets / s">packets / s</span></div>
             <div>
@@ -340,9 +474,50 @@
         </div>
       </div>
 
+      <!-- ===== LIVE ===== -->
+      <div data-screen="live" style="display:none">
+        <div class="lv" id="lv" data-tab="scenes">
+          <div class="lv-main">
+            <div class="lv-top">
+            <canvas id="lv-stage" class="stage-cv lv-stage" data-i18n-title="What the outputs show now. Click a bar to act on its output or its group." title="What the outputs show now. Click a bar to act on its output or its group."></canvas>
+            <a class="btn-sec icon-btn lv-full" href="?view=stage" target="_blank" rel="noopener" data-i18n-title="The stage in a window of its own" title="The stage in a window of its own"><i data-lucide="external-link" class="ic14"></i></a>
+            <div class="card-xs lv-where">
+              <div class="lv-chips" id="lv-on"></div>
+              <div class="row-8 lv-tools">
+                <span class="seg" data-i18n-title="Toggle: a pad stays on until it is tapped again. Flash: only while it is held. Shift does the other one." title="Toggle: a pad stays on until it is tapped again. Flash: only while it is held. Shift does the other one."><button data-lv-do="toggle" class="on" data-i18n="Toggle">Toggle</button><button data-lv-do="flash">Flash</button></span>
+                <button class="lv-chip" data-lv-do="clear" data-i18n-title="Let go of the live changes there: the scenes play as they are stored" title="Let go of the live changes there: the scenes play as they are stored"><i data-lucide="eraser" class="ic14"></i><span data-i18n="Release">Release</span></button>
+                <button class="lv-chip" data-lv-do="stop" data-i18n-title="Stop what plays there" title="Stop what plays there"><i data-lucide="square" class="ic14"></i><span data-i18n="Stop">Stop</span></button>
+              </div>
+            </div>
+            </div>
+            <div class="seg lv-tabs"><button data-lv-tab="scenes" class="on" data-i18n="Scenes">Scenes</button><button data-lv-tab="colors" data-i18n="Colors">Colors</button><button data-lv-tab="effects" data-i18n="Effects">Effects</button><button data-lv-tab="shape" data-i18n="Shape">Shape</button><button data-lv-tab="levels" data-i18n="Levels">Levels</button><button data-lv-tab="time" data-i18n="Time">Time</button></div>
+            <section class="card-xs lv-sec" data-sec="scenes"><span class="eyebrow" data-i18n="SCENES">SCENES</span><div class="pads" id="lv-scenes"></div></section>
+            <div class="lv-two">
+              <section class="card-xs lv-sec" data-sec="colors"><span class="eyebrow" data-i18n="COLORS">COLORS</span><div class="pads" id="lv-pals" style="--pad:66px"></div><div id="lv-now"></div></section>
+              <section class="card-xs lv-sec" data-sec="effects"><span class="eyebrow" data-i18n="EFFECTS">EFFECTS</span><div class="pads" id="lv-fxs" style="--pad:88px"></div></section>
+            </div>
+            <div class="lv-two">
+              <section class="card-xs lv-sec" data-sec="shape"><div class="row-between-c"><span class="eyebrow" data-i18n="SHAPE">SHAPE</span><span class="mono-11" id="lv-shape-of"></span></div><div id="lv-shape"></div></section>
+              <section class="card-xs lv-sec" data-sec="levels"><span class="eyebrow" data-i18n="LEVELS">LEVELS</span><div class="fads" id="lv-levels"></div></section>
+            </div>
+          </div>
+          <div class="lv-side">
+            <section class="card-xs lv-bar" id="lv-bar">
+              <span class="eyebrow" style="grid-column:1/-1" data-i18n="MASTER">MASTER</span>
+              <div id="lv-grand"></div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <button class="lv-dark" id="sh-bo" data-action="blackout" style="flex:1"><i data-lucide="moon" class="ic16"></i><span data-i18n="BLACKOUT">BLACKOUT</span></button>
+                <button class="lv-key" data-lv-do="freeze" data-i18n-title="Hold every effect where it is" title="Hold every effect where it is"><i data-lucide="snowflake" class="ic14"></i><span data-i18n="Freeze">Freeze</span></button>
+              </div>
+            </section>
+            <section class="card-xs lv-sec" data-sec="time" id="lv-time"></section>
+          </div>
+        </div>
+      </div>
+
       <!-- ===== SCENES ===== -->
       <div data-screen="scenes" style="display:none">
-        <div style="display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start">
+        <div class="cols" style="display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start">
           <div class="card-xs">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 8px">
               <span class="eyebrow"><span data-i18n="SCENES">SCENES</span> <span class="fg-2" id="scene-count">0 / 30</span></span>
@@ -363,7 +538,7 @@
 
       <!-- ===== EFFECTS ===== -->
       <div data-screen="effects" style="display:none">
-        <div style="display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start">
+        <div class="cols" style="display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:start">
           <div class="card-xs">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 8px;flex-wrap:wrap">
               <span class="eyebrow" style="white-space:nowrap"><span data-i18n="EFFECTS">EFFECTS</span> <span class="fg-2" id="fx-count">0 / 31</span></span>
@@ -382,7 +557,7 @@
 
       <!-- ===== PALETTES ===== -->
       <div data-screen="palettes" style="display:none">
-        <div style="display:grid;grid-template-columns:1fr 372px;gap:16px;align-items:start">
+        <div class="cols" style="display:grid;grid-template-columns:1fr 372px;gap:16px;align-items:start">
           <div class="card-xs" style="padding:12px 14px 14px;gap:10px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
               <span class="eyebrow"><span data-i18n="PALETTES">PALETTES</span> <span class="fg-2" id="pal-count">0 / 31</span></span>
@@ -397,7 +572,7 @@
 
       <!-- ===== FSEQ ===== -->
       <div data-screen="fseq" style="display:none">
-        <div style="display:grid;grid-template-columns:1.7fr 1fr;gap:16px;align-items:start">
+        <div class="cols" style="display:grid;grid-template-columns:1.7fr 1fr;gap:16px;align-items:start">
           <div class="panel-flush">
             <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--line)">
               <span style="display:inline-flex;align-items:center;gap:9px;font:600 13px 'Figtree'"><i data-lucide="hard-drive" class="ic16 fg-warn"></i><span data-live="sd-state">microSD</span></span>
@@ -459,7 +634,7 @@
 
       <!-- ===== STAGE PLAN ===== -->
       <div data-screen="stage" style="display:none">
-        <div style="display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:16px;align-items:start">
+        <div class="cols" style="display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:16px;align-items:start">
           <div class="card-xs" style="gap:9px">
             <div class="row-8">
               <button class="btn-sec btn-sm-sec" data-st="fit"><i data-lucide="maximize" class="ic14"></i><span data-i18n="Fit">Fit</span></button>
@@ -562,7 +737,7 @@
 
       <!-- ===== NETWORK ===== -->
       <div data-screen="network" style="display:none">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;max-width:980px">
+        <div class="cols" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;max-width:980px">
           <div class="stack-16">
             <div style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:22px 24px;display:flex;flex-direction:column;gap:18px">
               <span class="eyebrow" data-i18n="IP ADDRESSING">IP ADDRESSING</span>
@@ -614,7 +789,7 @@
       <!-- ===== PATCH ===== -->
       <div data-screen="patch" style="display:none">
         <div style="max-width:920px;display:flex;flex-direction:column;gap:16px">
-          <div style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:18px">
+          <div class="m-wrap" style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:18px">
             <div style="display:flex;align-items:center;gap:13px"><span style="width:42px;height:42px;border-radius:0;background:rgba(63,212,99,.12);border:1px solid rgba(63,212,99,.28);display:flex;align-items:center;justify-content:center;color:var(--accent);flex:none"><i data-lucide="git-fork" class="ic22"></i></span><div><div style="font-size:15px;font-weight:700;letter-spacing:-.02em" data-i18n="Auto-patch">Auto-patch</div><div style="font:500 12px 'DM Mono';color:var(--fg-3);margin-top:3px;max-width:520px" data-i18n="Re-addresses everything in three blocks, each opening a universe, by how often they grow: the control universe, then the fixtures&#39; DMX profiles, then the pixels of every output — no gap, no overlap, from the first universe below. Adding LEDs moves nothing before them.">Re-addresses everything in three blocks, each opening a universe, by how often they grow: the control universe, then the fixtures' DMX profiles, then the pixels of every output — no gap, no overlap, from the first universe below. Adding LEDs moves nothing before them.</div></div></div>
             <button class="btn-pri" data-action="autopatch" style="display:inline-flex;align-items:center;gap:8px;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:0;padding:11px 18px;font:500 13px 'DM Mono';cursor:pointer;flex:none"><i data-lucide="wand-2" class="ic16"></i><span data-i18n="Run auto-patch">Run auto-patch</span></button>
           </div>
@@ -637,7 +812,7 @@
       <!-- ===== DMX CONTROL ===== -->
       <div data-screen="control" style="display:none">
         <div style="max-width:980px;display:flex;flex-direction:column;gap:16px">
-          <div style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:18px 20px;display:grid;grid-template-columns:auto 1fr 1fr auto;align-items:end;gap:18px">
+          <div class="m-wrap" style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:18px 20px;display:grid;grid-template-columns:auto 1fr 1fr auto;align-items:end;gap:18px">
             <label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding-bottom:9px"><span class="sw"><input id="ct-en" type="checkbox"/><span></span></span><span class="h-sm" data-i18n="Enabled">Enabled</span></label>
             <div><label class="f-label" data-i18n="Universe">Universe</label><input class="field" id="ct-uni" type="number" min="0" max="32767" value="100"/></div>
             <div><label class="f-label" data-i18n="Start address">Start address</label><input class="field" id="ct-addr" type="number" min="1" max="512" value="1"/></div>
@@ -645,17 +820,19 @@
           </div>
           <div id="ct-warn" style="display:none;align-items:center;gap:10px;background:rgba(232,178,58,.08);border:1px solid rgba(232,178,58,.35);padding:11px 14px;color:var(--warn);font:500 12px 'DM Mono'"></div>
           <div class="panel-flush">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line)">
+            <div class="m-wrap" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line)">
               <span class="eyebrow"><span data-i18n="CHANNEL MAP">CHANNEL MAP</span> <span class="fg-2" id="ct-foot"></span></span>
-              <span class="flex-8">
+              <span class="flex-8 m-wrap">
                 <button class="btn-sec btn-sm-sec" data-ct-preset="simple" data-i18n="Simple preset">Simple preset</button>
                 <button class="btn-sec btn-sm-sec" data-ct-preset="full" data-i18n="Full preset">Full preset</button>
                 <a id="ct-fixture" href="/api/control/fixture" download="pixfrog-control.json" style="display:inline-flex;align-items:center;gap:6px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:7px 11px;font:500 12px 'DM Mono';cursor:pointer;text-decoration:none"><i data-lucide="download" class="ic14"></i><span data-i18n="Fixture profile">Fixture profile</span></a>
                 <button class="btn-sec btn-sm-sec" id="ct-chart"><i data-lucide="download" class="ic14"></i><span data-i18n="DMX chart">DMX chart</span></button>
               </span>
             </div>
+            <div class="wide-row">
             <div style="display:grid;grid-template-columns:70px 1.3fr 2fr 1fr 70px 70px;gap:10px;font:500 10px 'DM Mono';letter-spacing:.1em;color:var(--fg-4);padding:10px 18px;border-bottom:1px solid var(--line)"><span>DMX</span><span data-i18n="FUNCTION">FUNCTION</span><span data-i18n="OUTPUTS">OUTPUTS</span><span data-i18n="OPTION">OPTION</span><span></span><span></span></div>
             <div id="ct-slots"></div>
+            </div>
             <div style="padding:12px 18px;background:var(--well)"><button class="btn-pri btn-sm-pri" data-ct-add><i data-lucide="plus" class="ic14"></i><span data-i18n="Add a channel">Add a channel</span></button></div>
           </div>
           <div style="font:500 12px 'DM Mono';color:var(--fg-4);line-height:1.6" data-i18n="Scene and show-file channels use bands of 8 values (0-7 = none, 8-15 = item 1…) and act when the value changes. The other channels act on the effect an output's scene plays, and keep its own value at 0: speed, parameter, generator, colours, phaser, Block / Groups / Wings — and the effect itself, picked in the bank by bands of 8. A scene channel with a partial output group plays its scene on those outputs only.">Scene and show-file channels use bands of 8 values (0-7 = none, 8-15 = item 1…) and act when the value changes. The other channels act on the effect an output's scene plays, and keep its own value at 0: speed, parameter, generator, colours, phaser, Block / Groups / Wings — and the effect itself, picked in the bank by bands of 8. A scene channel with a partial output group plays its scene on those outputs only.</div>
@@ -664,7 +841,7 @@
 
       <!-- ===== SYSTEM ===== -->
       <div data-screen="system" style="display:none">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;max-width:1040px">
+        <div class="cols" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;max-width:1040px">
           <div class="stack-16">
             <div class="card">
               <span class="eyebrow" data-i18n="GENERAL">GENERAL</span>
@@ -699,7 +876,7 @@
 
       <!-- ===== AUTOMATIONS ===== -->
       <div data-screen="auto" style="display:none">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;max-width:1040px">
+        <div class="cols" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;max-width:1040px">
           <div class="stack-16">
             <div class="card">
               <span class="eyebrow" data-i18n="AT STARTUP">AT STARTUP</span>
@@ -854,7 +1031,7 @@
           <div class="card">
             <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
               <span class="eyebrow" data-i18n="DEVICE LOGS">DEVICE LOGS</span>
-              <div class="row-8">
+              <div class="row-8 m-wrap">
                 <select id="d-loglevel" style="background:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:6px 9px;font:500 12px 'DM Mono'"><option value="error">error</option><option value="warn">warn</option><option value="info" selected>info</option><option value="debug">debug</option><option value="verbose">verbose</option><option value="none">none</option></select>
                 <label style="display:inline-flex;align-items:center;gap:6px;font:500 12px 'DM Mono';color:var(--fg-2);cursor:pointer"><input id="d-autolog" type="checkbox" checked style="accent-color:var(--accent)"/><span data-i18n="auto">auto</span></label>
                 <button class="btn-sec" data-action="logs-refresh" style="background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:6px 11px;font:500 12px 'DM Mono';cursor:pointer" data-i18n="Refresh">Refresh</button>
@@ -863,7 +1040,7 @@
             </div>
             <pre id="d-logs" style="margin:0;max-height:360px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:0;padding:12px;font:500 11.5px 'DM Mono';color:#c9cbc3;white-space:pre-wrap;word-break:break-word">…</pre>
           </div>
-          <div class="grid-2" style="gap:16px">
+          <div class="grid-2 cols" style="gap:16px">
             <div class="card">
               <span class="eyebrow">FIRMWARE</span>
               <div style="display:flex;align-items:center;gap:13px"><span style="width:42px;height:42px;border-radius:0;background:var(--well);border:1px solid var(--line-3);display:flex;align-items:center;justify-content:center;color:var(--warn);flex:none"><i data-lucide="cpu" class="ic22"></i></span><div style="flex:1"><div style="font-size:14px;font-weight:700" data-live="fw-name">pixfrog</div><div style="font:500 11.5px 'DM Mono';color:var(--fg-4);margin-top:2px" data-live="fw-sub">esp32-p4</div></div></div>
@@ -890,8 +1067,8 @@
 
     </div>
 
-    <footer style="flex:none;height:58px;border-top:1px solid var(--rule-2);background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:0 28px">
-      <span style="display:inline-flex;align-items:center;gap:8px;font:500 12px 'DM Mono';color:var(--fg-4)"><i data-lucide="hard-drive" class="ic14 fg-6"></i><span data-i18n="Settings persisted in NVS · applied at once">Settings persisted in NVS · applied at once</span></span>
+    <footer id="pf-bar">
+      <span id="foot-note"><i data-lucide="hard-drive" class="ic14 fg-6"></i><span data-i18n="Settings persisted in NVS · applied at once">Settings persisted in NVS · applied at once</span></span>
       <div style="display:flex;gap:10px;align-items:center">
         <span data-live="save-state" style="font:500 12px 'DM Mono';color:var(--accent)">✓ saved</span>
         <button class="btn-sec" data-action="cancel" style="display:inline-flex;align-items:center;gap:7px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg-2);border-radius:0;padding:9px 16px;font:500 12.5px 'DM Mono';cursor:pointer" data-i18n="Cancel">Cancel</button>
@@ -1009,6 +1186,14 @@ var PF_ICONS = {
   'zoom-out':'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',
   'maximize':'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
   'minus':'<path d="M5 12h14"/>',
+  'sliders-vertical':'<path d="M10 8h4"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M17 16h4"/><path d="M19 12V3"/><path d="M19 21v-5"/><path d="M3 14h4"/><path d="M5 10V3"/><path d="M5 21v-7"/>',
+  'eraser':'<path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/>',
+  'snowflake':'<path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/>',
+  'moon':'<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  'sun':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  'rotate-ccw':'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  'bookmark-plus':'<path d="M12 7v6"/><path d="M15 10H9"/><path d="M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z"/>',
+  'menu':'<path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/>',
   'spline':'<circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/>',
   'circle':'<circle cx="12" cy="12" r="10"/>',
   'grid-3x3':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>',
@@ -1062,7 +1247,7 @@ var ST={
   failsafe:{dot:'var(--danger-2)',txt:'var(--danger)',label:'Failsafe', chip:'rgba(217,83,79,.14)',  bd:'rgba(217,83,79,.4)'},
   off:     {dot:'#3b3c3a',txt:'var(--fg-4)',label:'Off',      chip:'rgba(255,255,255,.03)',bd:'var(--line-2)'}
 };
-var REFRESH=60, CHANS=[], SCENES=[], EFFECTS=[], curScene=0, curEffect=0, curChan=0, chanLive=[], netDhcp=true, prevStatus=null, heapMax=0;
+var REFRESH=60, FADE_MS=0, CHANS=[], SCENES=[], EFFECTS=[], curScene=0, curEffect=0, curChan=0, chanLive=[], netDhcp=true, prevStatus=null, heapMax=0;
 var DEVICES=[], EMBED=/[?&]embed=/.test(location.search);
 var dirty=new Set(), langDirty=false;
 function el(id){ return document.getElementById(id); }
@@ -1074,7 +1259,22 @@ var LANG='en';
 var FR={
   'Play':'Lire','Playing':'En lecture','Output':'Sortie','Select at least one output':'Choisissez au moins une sortie',
   'DMX control':'Contrôle DMX','DMX layout':'Répartition DMX','DMX LAYOUT':'RÉPARTITION DMX','PLACEMENT':'PLACEMENT','FIRST UNIVERSE':'PREMIER UNIVERS','Continuous (a pixel may straddle two universes)':'Continue (un pixel peut chevaucher deux univers)','Whole pixels (170 RGB / 128 RGBW per universe)':'Pixels entiers (170 RGB / 128 RGBW par univers)','One fixture per universe':'Une fixture par univers','Each output opens a universe':'Chaque sortie ouvre un univers','Compact: outputs follow each other inside a universe':'Compacte : les sorties se suivent dans un univers',"Keep each output's own":'Garder celle de chaque sortie','whole px':'px entiers','per fixture':'par fixture','universes':'univers','more than the box can map':'plus que le boîtier ne peut en recevoir','No universe left for the control universe: the outputs use all {n} — the desk is not heard. Shorten an output.':'Plus d’univers libre pour l’univers de contrôle : les sorties utilisent les {n} — la console n’est pas entendue. Raccourcis une sortie.',
-  'SHOW':'SHOW',
+  'Live':'Live','The show by hand · nothing here is saved, but what you store as a scene':'Le show à la main · rien n’est enregistré, sauf ce que vous gardez en scène',
+  'Everything':'Tout','Toggle':'Bascule','Release':'Relâcher','Colors':'Couleurs','Shape':'Forme','Levels':'Niveaux','LEVELS':'NIVEAUX','Time':'Temps','MASTER':'MASTER','Blackout':'Blackout','Menu':'Menu',
+  'Toggle: a pad stays on until it is tapped again. Flash: only while it is held. Shift does the other one.':'Bascule : un pad reste actif jusqu’au prochain appui. Flash : seulement tant qu’il est tenu. Maj fait l’inverse.',
+  'What the outputs show now. Click a bar to act on its output or its group.':'Ce que montrent les sorties. Cliquez sur une barre pour agir sur sa sortie ou son groupe.',
+  'The stage in a window of its own':'Le plan de scène dans sa propre fenêtre',
+  'Let go of the live changes there: the scenes play as they are stored':'Relâche les réglages du live à cet endroit : les scènes reprennent telles qu’enregistrées',
+  'Stop what plays there':'Arrête ce qui joue à cet endroit','Let go of it':'Relâcher','Nothing plays there':'Rien ne joue ici',
+  'Freeze':'Figer','Frozen':'Figé','Hold every effect where it is':'Arrête tous les effets là où ils en sont','WHILE HELD':'TANT QU’ON APPUIE','Black':'Noir',
+  'TEMPO':'TEMPO','Half the tempo':'Tempo moitié','Twice the tempo':'Tempo double','Tap the beat (Space)':'Tapez les temps (Espace)','120 BPM: the effects at their own speed':'120 BPM : les effets à leur vitesse propre',
+  'FADE BETWEEN LOOKS':'FONDU ENTRE LES LOOKS','cut':'cut',
+  'The scene’s':'De la scène','Now':'En cours','Save as a palette':'Garder en palette','This effect makes its own colors.':'Cet effet fait ses propres couleurs.',
+  'Each':'Chacune','In a row':'À la suite','Mirror':'Miroir',
+  'Steady':'Fixe','Steady: the colors alone':'Fixe : les couleurs seules','Several colors blend along the run.':'Plusieurs couleurs se fondent le long de la bande.',
+  'Store':'Garder','Store what plays as a new scene':'Garder ce qui joue comme nouvelle scène','STORE WHAT PLAYS':'GARDER CE QUI JOUE','Scene stored':'Scène enregistrée',
+  'A new scene, as all the outputs are now. An effect or colors changed by hand join their banks with it.':'Une nouvelle scène, telle que sont toutes les sorties. Un effet ou des couleurs modifiés à la main rejoignent leur banque avec elle.',
+  'Stored. A group was partly covered by another: the scene plays it whole.':'Enregistrée. Un groupe était en partie couvert par un autre : la scène le joue en entier.',
   'Master':'Master',
   'Strobe':'Stroboscope',
   'BLACKOUT':'BLACKOUT',
@@ -1552,8 +1752,6 @@ function fxSlide(kind,r){
 }
 /* The page's other sliders, by id. */
 var SLS={
-  'sh-master':{txt:function(v){ return v+'%'; }},
-  'sh-strobe':{txt:function(v){ return v?v+' Hz':'—'; }},
   'spk-vol':{txt:function(v){ return v?v+'%':t('Off'); }},
   'a-fsdelay':{txt:function(v){ return v>0?v+' s':t('disabled'); },steps:function(n,u){ return u==='min'?n*60:n; }}
 };
@@ -1571,7 +1769,7 @@ function slSet(id,v){
    and "%" is a share of the range. It may pass the end of the track, up to
    data-hard. Anything else puts the value back. */
 function slTyped(f){
-  var r=f.closest('.sl').querySelector('input[type=range]'), d=SLS[r.id], e=null, was=f.getAttribute('data-was');
+  var r=f.closest('.sl').querySelector('input[type=range]'), d=r.hasAttribute('data-lv')?lvDef(r.getAttribute('data-lv')):SLS[r.id], e=null, was=f.getAttribute('data-was');
   if(!d) for(var k in FXS) if(r.hasAttribute('data-fx-'+k)){ d=FXS[k]; e=EFFECTS[+r.getAttribute('data-fx-'+k)-1]; }
   if(f.value===was) return;
   var m=/^\s*(\d*[.,]?\d+)\s*([^\d\s·]*)/.exec(f.value), v;
@@ -1627,8 +1825,9 @@ function phaserHTML(e){
     +'</div>';
 }
 /* The one to four colours of an effect or of a palette. `key` says whose —
-   "fx3", "pal3" — and is the mark their changes are saved under. */
-function colorOwner(key){ return key.indexOf('pal')===0?PALETTES[+key.slice(3)]:EFFECTS[+key.slice(2)]; }
+   "fx3", "pal3" — and is the mark their changes are saved under. Those of
+   "live" are on the lights at once (lvHand). */
+function colorOwner(key){ return key==='live'?LV.hand:key.indexOf('pal')===0?PALETTES[+key.slice(3)]:EFFECTS[+key.slice(2)]; }
 function colorChip(key,k,c,many){
   return '<div data-col="'+k+'" class="sc-color" style="display:flex;align-items:center;gap:6px;background:var(--well);border:1px solid var(--line);border-radius:0;padding:6px 7px;cursor:pointer;transition:border-color .12s,background .12s">'
     +(many?'<span data-col-grip title="'+esc(t('Drag to reorder'))+'" style="display:flex;color:var(--fg-6);cursor:grab;touch-action:none;margin:-6px 0 -6px -3px;padding:6px 0 6px 3px"><i data-lucide="grip-vertical" class="ic14"></i></span>':'')
@@ -1643,6 +1842,7 @@ function colorChips(key){
     +(cols.length<MAX_COLORS?sqBtn('data-col-add','plus','Add a color'):'')+'</div>';
 }
 function colorsEdited(key){
+  if(key==='live'){ lvHand(); return; }
   markDirty(key);
   if(key.indexOf('pal')===0) palettesChanged(); else renderEffect(+key.slice(2)+1);
 }
@@ -2355,8 +2555,8 @@ function buildPatch(){
 }
 
 /* ─────────── navigation ─────────── */
-var TITLES={dashboard:'Dashboard',fseq:'Sequences',auto:'Automations',effects:'Effects',palettes:'Palettes',scenes:'Scenes',channels:'Outputs',stage:'Stage plan',groups:'Groups',profiles:'DMX profiles',fixpatch:'Fixture patch',pixpatch:'Pixel patch',control:'Control universe',patch:'Auto-patch',network:'Network',system:'System',maint:'Maintenance'};
-var SUBS={dashboard:'Live update · every 1 s',fseq:'Play .fseq sequences from the microSD card',auto:'What the box does on its own: at startup, between scenes, when the signal is lost',effects:'Up to 31 effects · 11 generators · up to 4 colors',palettes:'Up to 31 palettes · the colors the scenes and the desk play the effects in',scenes:'Up to 30 scenes · each part plays an effect, in its colors, on outputs or a group',channels:'8 outputs · the LED hardware and the fixtures of each strip',stage:'Where the strips and the fixtures hang, seen from the front',groups:'Ordered sets of fixtures, on any outputs',profiles:'Up to 8 profiles · the DMX channels a fixture answers to',fixpatch:'The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address',pixpatch:'The media server\'s patch: every LED its DMX channels — layout, universe, address',control:'Drive the box from any desk: compose its DMX channels',patch:'Last: the patch sheet, and the re-addressing of everything in blocks',network:'IP addressing and DMX reception — applied at once, the page reconnects',system:'Language · screen · speaker · security',maint:'Firmware · configuration backup · telemetry & device logs · restart'};
+var TITLES={dashboard:'Dashboard',live:'Live',fseq:'Sequences',auto:'Automations',effects:'Effects',palettes:'Palettes',scenes:'Scenes',channels:'Outputs',stage:'Stage plan',groups:'Groups',profiles:'DMX profiles',fixpatch:'Fixture patch',pixpatch:'Pixel patch',control:'Control universe',patch:'Auto-patch',network:'Network',system:'System',maint:'Maintenance'};
+var SUBS={dashboard:'Live update · every 1 s',live:'The show by hand · nothing here is saved, but what you store as a scene',fseq:'Play .fseq sequences from the microSD card',auto:'What the box does on its own: at startup, between scenes, when the signal is lost',effects:'Up to 31 effects · 11 generators · up to 4 colors',palettes:'Up to 31 palettes · the colors the scenes and the desk play the effects in',scenes:'Up to 30 scenes · each part plays an effect, in its colors, on outputs or a group',channels:'8 outputs · the LED hardware and the fixtures of each strip',stage:'Where the strips and the fixtures hang, seen from the front',groups:'Ordered sets of fixtures, on any outputs',profiles:'Up to 8 profiles · the DMX channels a fixture answers to',fixpatch:'The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address',pixpatch:'The media server\'s patch: every LED its DMX channels — layout, universe, address',control:'Drive the box from any desk: compose its DMX channels',patch:'Last: the patch sheet, and the re-addressing of everything in blocks',network:'IP addressing and DMX reception — applied at once, the page reconnects',system:'Language · screen · speaker · security',maint:'Firmware · configuration backup · telemetry & device logs · restart'};
 var curScreen='dashboard';
 function go(name){
   curScreen=name;
@@ -2370,6 +2570,9 @@ function go(name){
   if(diagTimer){ clearInterval(diagTimer); diagTimer=null; }
   if(name==='maint'){ pollDiag(); diagTimer=setInterval(pollDiag,1500); }
   if(name==='effects') fxpRun();
+  document.body.classList.toggle('pf-live',name==='live');
+  if(name==='live') renderLive(); else lvLetGoAll();
+  showChip();
   rigChanged(); if(name==='stage') renderStagePanel();  // the outputs may have been edited since
 }
 function navStyle(el,active){
@@ -3074,7 +3277,7 @@ function reloadConfig(){
     if(el('s-dim')) el('s-dim').value=g.tft_idle_dim||0;
     if(el('s-dimdelay')) el('s-dimdelay').value=g.tft_dim_delay_s||0;
     if(el('s-boot')) el('s-boot').value=String(g.boot_scene||0);
-    if(el('s-fade')) el('s-fade').value=((g.scene_fade_ms||0)/1000).toFixed(1);
+    FADE_MS=g.scene_fade_ms||0; if(el('s-fade')) el('s-fade').value=(FADE_MS/1000).toFixed(1);
     slSet('spk-vol',g.speaker_volume||0); spkButtons();
     if(d.profiles && !dirty.has('profiles')){ PROFILES=d.profiles.map(function(p){ return {name:p.name||'',slots:(p.slots||[]).map(function(sl){ return {fn:sl.fn,index:sl.index||0,fine:!!sl.fine}; })}; }); }
     if(d.groups && !dirty.has('groups')){ GROUPS=d.groups.map(function(g){ return {name:g.name,members:g.members.map(function(m){ return [m[0],m[1]]; })}; }); if(curGroup>=GROUPS.length) curGroup=GROUPS.length-1; }
@@ -3098,7 +3301,7 @@ function reloadConfig(){
     applyChanStates(); renderLists(); renderGroups(); renderProfiles();
     if(curChan>=CHANS.length) curChan=0;
     selectChan(curChan);
-    rigChanged(); renderStagePanel();
+    rigChanged(); renderStagePanel(); renderLive();
   });
 }
 
@@ -3205,7 +3408,7 @@ function renderProfileEditor(){
     +'<input id="pf-name" value="'+esc(p.name)+'" maxlength="15" placeholder="'+esc(t('Unnamed'))+'" style="'+NAME_STYLE+'"/></div>'
     +'<span id="pf-foot" style="font:500 13px \'DM Mono\';color:var(--fg-2)">'+pfFootprint(p)+' ch</span></div>'
     +'<div><div class="eyebrow-sm">'+t('START FROM')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+presets+'</div></div>'
-    +'<div><div class="eyebrow-sm">'+t('CHANNELS')+'</div><div>'+rows+'</div>'
+    +'<div><div class="eyebrow-sm">'+t('CHANNELS')+'</div><div class="wide-row">'+rows+'</div>'
     +'<button class="btn-sec" data-pf-add style="margin-top:10px;'+btn+(p.slots.length>=MAX_PF_SLOTS?';opacity:.4':'')+'"'+(p.slots.length>=MAX_PF_SLOTS?' disabled':'')+'><i data-lucide="plus" class="ic14"></i>'+t('Add a channel')+'</button></div>'
     +'<div class="hint">'+esc(t('Effect, speed, parameter, phaser and Block / Groups / Wings channels at 0 keep the effect\'s own value. With the effect channel at 0 the fixture shows its colour, steady. Without a dimmer channel the fixture is at full.'))+'</div>'
     +'<div style="display:flex;gap:9px;padding-top:14px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap">'
@@ -3848,18 +4051,381 @@ function renderCtlState(){
 }
 function ctlBody(){ return {enabled:!!CTL.enabled,universe:CTL.universe,address:CTL.address,slots:CTL.slots.map(function(sl){ var g=CTL_GROUP_FNS.indexOf(sl.fn)>=0&&sl.group>=0?sl.group:-1; return {fn:sl.fn,mask:g>=0?255:sl.mask,index:sl.index,fine:!!sl.fine,group:g}; })}; }
 
-/* ─────────── show (master / blackout / strobe) ─────────── */
-var SHOW={master:100,blackout:0,strobe:0}, PLAYING={}, PLAYING_G={};
+/* ─────────── live: the show by hand ───────────
+   Every control here is one command, POST /api/show, sent as the hand moves.
+   The box says what it plays in its status ("show"), and the controls show
+   that — their own value only while a hand is on them. Nothing is saved, but
+   what "Store" makes a scene of. */
+var PLAYING={}, PLAYING_G={};  // scene → the outputs, the groups it plays on
+var LV={sh:{scenes:[],plays:[],live:[]},outs:0,groups:0,  // what the box says; where the hand acts (none = everywhere)
+  flash:false,shift:false,press:{},id:Math.floor(Math.random()*65000),down:null,  // pads held down
+  at:{},sent:{},hand:{colors:['#ffffff']},now:'',lit:{},taps:[],lead:null,thumbs:[],clock:0,drawn:0,raf:0};
+
+// One request at a time, in order. The next value of a control takes the place
+// of the one still waiting (`key`).
+var showQ=[], showBusy=false;
+function show(cmd,key){
+  var w=key&&showQ.filter(function(q){ return q.key===key; })[0];
+  if(w) w.cmd=cmd; else showQ.push({key:key,cmd:cmd});
+  showNext();
+}
+function showNext(){
+  if(showBusy||!showQ.length) return;
+  showBusy=true;
+  api('POST','/api/show',showQ.shift().cmd).then(applyShow).catch(function(e){ toast(t('Error: ')+e.message,true); })
+    .then(function(){ setTimeout(function(){ showBusy=false; showNext(); },20); });
+}
 function applyShow(sh){
   if(!sh) return;
-  slSet('sh-master',sh.grand!=null?Math.round(sh.grand):100); slSet('sh-strobe',(sh.strobe_hz&&sh.strobe_hz[0])||0);
-  SHOW.blackout=sh.blackout||0;
-  var bo=el('sh-bo'); if(bo){ var on=!!SHOW.blackout; bo.style.background=on?'var(--danger-2)':'transparent'; bo.style.color=on?'#1a0908':'var(--danger)'; bo.style.borderColor=on?'var(--danger-2)':'var(--danger-line)'; bo.classList.toggle('btn-dng',!on); }
-  CTL_STATE=sh.control||'off'; renderCtlState();
-  var pl={}; (sh.scenes||[]).forEach(function(sc,o){ if(sc>=0){ pl[sc]=(pl[sc]||0)|(1<<o); } }); PLAYING=pl;
-  var pg={}; (sh.plays||[]).forEach(function(p){ (pg[p[0]]=pg[p[0]]||[]).push(p[1]); }); PLAYING_G=pg;
+  LV.sh=sh; CTL_STATE=sh.control||'off'; renderCtlState();
+  var pl={}, pg={};
+  (sh.scenes||[]).forEach(function(sc,o){ if(sc>=0) pl[sc]=(pl[sc]||0)|(1<<o); });
+  (sh.plays||[]).forEach(function(p){ (pg[p[0]]=pg[p[0]]||[]).push(p[1]); });
+  PLAYING=pl; PLAYING_G=pg;
+  var bo=el('sh-bo'); if(bo) bo.classList.toggle('on',!!sh.blackout);
+  showChip(); lvDraw();
 }
 function outsText(mask){ var a=[]; for(var o=0;o<8;o++) if((mask>>o)&1) a.push(o+1); return a.length===8?t('all outputs'):(t('out')+' '+a.join(',')); }
+function outsOn(){ return CHANS.reduce(function(m,c,o){ return c.protoRaw==='Off'?m:m|(1<<o); },0); }
+function bitsOf(m){ var a=[]; for(var i=0;i<16;i++) if((m>>i)&1) a.push(i); return a; }
+// On the other screens, in the header: what is set by hand and would surprise.
+function showChip(){
+  var b=el('hdr-show'), sh=LV.sh, on=outsOn(), dark=(sh.blackout||0)&on, m=Math.round(sh.grand==null?100:sh.grand);
+  var txt=dark?t('BLACKOUT')+(dark===on?'':' · '+outsText(dark)):sh.freeze?t('Frozen'):m<100?t('Master')+' '+m+' %':(sh.live||[]).length?t('Live'):'';
+  b.style.display=txt&&curScreen!=='live'?'inline-flex':'none'; b.textContent=txt;
+  b.className=dark?'':sh.freeze||m<100?'warn':'live';
+}
+
+/* ── where, and what is there ── */
+// The command, where the hand points.
+function lvOn(cmd){ if(LV.outs||LV.groups){ cmd.outputs=LV.outs; cmd.groups=LV.groups; } return cmd; }
+function lvPicked(p){ return !(LV.outs||LV.groups)||!!((p.g==null?LV.outs>>p.o:LV.groups>>p.g)&1); }
+// The places it acts on that can show something: [{o: output} or {g: group}, …].
+function lvPlaces(){
+  var on=(LV.sh.plays||[]).map(function(p){ return p[1]; });
+  return bitsOf(outsOn()).map(function(o){ return {o:o}; })
+    .concat(GROUPS.map(function(_,g){ return {g:g}; }).filter(function(p){ return on.indexOf(p.g)>=0; })).filter(lvPicked);
+}
+// What a place shows: the scene's part there, or a look of the hand's, as it is
+// ridden. null = the live input, or nothing.
+function lvLook(p){
+  var sh=LV.sh, set={}, sc=-1, part=null;
+  if(p.g==null) sc=sh.scenes[p.o]; else (sh.plays||[]).forEach(function(q){ if(q[1]===p.g) sc=q[0]; });
+  if(sc==null||sc===-1) return null;
+  (sh.live||[]).forEach(function(r){ if((p.g==null?r.outputs>>p.o:r.groups>>p.g)&1) set=r.set; });
+  if(SCENES[sc]) part=SCENES[sc].parts.filter(function(q){ return p.g==null?q.group<0&&(q.mask>>p.o)&1:q.group===p.g; })[0]||(p.g==null?null:SCENES[sc].parts[0]);
+  part=part||{effect:STEADY,pal:-1,mode:'each',rev:false};
+  var pal=set.colors||(PALETTES[set.palette!=null?set.palette:part.pal]||{}).colors||null, fx=EFFECTS[set.effect!=null?set.effect:part.effect];
+  return {scene:sc,part:part,set:set,pal:pal,fx:fx||steadyIn(pal||['#ffffff'])};
+}
+// A value of the look as nobody rides it.
+function lvOwn(l,k){ return k==='speed'?128:k==='param'?l.fx.param:k==='reverse'?l.part.rev:k==='mode'?l.part.mode:l.fx.mx[k]!=null?l.fx.mx[k]:l.fx.ph[k]; }
+// An output or a group more, or less; with neither, everywhere again.
+function lvPick(o,g){
+  if(g!=null) LV.groups^=1<<g; else if(o!=null) LV.outs^=1<<o; else LV.outs=LV.groups=0;
+  lvDraw(); touchViews();
+}
+// On the stage: the group that plays on this fixture, or else its output.
+function lvPickUnit(u){
+  var g=-1; (LV.sh.plays||[]).forEach(function(p){ if(u.f>=0&&GROUPS[p[1]]&&memberAt(GROUPS[p[1]],u)>=0) g=p[1]; });
+  if(g>=0) lvPick(null,g); else lvPick(u.o);
+}
+
+/* ── the sliders ──
+   txt: the text of a value; steps: what a typed number is worth (slTyped);
+   cmd: the command. The rides are fields of the "set" of the API; `as` names
+   the effect editor's slider that reads the same. */
+function lvRide(k){ return function(v){ var s={}; s[k]=v; return lvOn({set:s}); }; }
+var LVS={
+  grand:{txt:function(v){ return v+' %'; },cmd:function(v){ return {master:v}; }},
+  bpm:{txt:function(v){ return v?v+' BPM':t('still'); },steps:function(n,u){ return u==='hz'?n*60:n; },cmd:function(v){ return {bpm:v}; }},
+  strobe:{txt:function(v){ return v?v+' Hz':t('off'); },cmd:function(v){ return {strobe_hz:v}; }},
+  fade:{txt:function(v){ return v?v+' s':t('cut'); },steps:function(n,u){ return u==='ms'?n/1000:n; },cmd:function(v){ return {fade_ms:Math.round(v*1000)}; }},
+  // 128 is the speed as stored, the ends a tenth and ten times that.
+  speed:{txt:function(v){ return '× '+(+Math.pow(10,(v-128)/127).toPrecision(v<128?2:3)); },steps:function(n){ return 128+127*Math.log10(Math.max(.1,n)); },cmd:lvRide('speed')}
+};
+[['param','param'],['rate','phrate'],['spread','phspread'],['width','phwidth'],['attack','phattack'],['decay','phdecay'],['block','mxblock'],['groups','mxgroups'],['wings','mxwings']]
+  .forEach(function(k){ var d=FXS[k[1]]; LVS[k[0]]={txt:d.txt,steps:d.steps,cmd:lvRide(k[0])}; });
+function lvDef(k){  // "o3", "g0": the level of an output, of a group
+  var m=/^([og])(\d+)$/.exec(k); if(!m) return LVS[k];
+  return {txt:LVS.grand.txt,cmd:function(v){ var c={master:v}; c[m[1]==='o'?'outputs':'groups']=1<<m[2]; return c; }};
+}
+function lvRange(k,label,min,max,step,hard){ return '<input type="range" class="rng" data-lv="'+k+'" min="'+min+'" max="'+max+'" step="'+(step||1)+'"'+(hard?' data-hard="'+hard+'"':'')+' value="'+min+'" aria-label="'+esc(t(label))+'"/>'; }
+function lvSlider(k,label,min,max,step,hard){
+  return '<div class="sl own"><div class="sl-top"><span class="eyebrow-sm" style="margin:0" data-lv-name="'+k+'">'+esc(t(label))+'</span><span style="display:inline-flex;align-items:center">'
+    +'<button class="sl-reset" data-lv-reset="'+k+'" title="'+esc(t('Let go of it'))+'"><i data-lucide="rotate-ccw" class="ic14"></i></button>'+valField('',lvDef(k).txt(min),t(label))+'</span></div>'
+    +lvRange(k,label,min,max,step,hard)+'</div>';
+}
+function lvFader(k,name,dark,short){
+  return '<div class="fad sl"><div class="fad-t"><i style="display:none"></i>'+lvRange(k,name,0,100)+'</div>'+valField('','100 %',name)
+    +'<span class="fad-n" title="'+esc(name)+'">'+esc(short||name)+'</span>'
+    +(dark?'<button class="fad-b" data-lv-dark="'+k+'" title="'+esc(t('Blackout'))+'"><i data-lucide="moon" class="ic14"></i></button>':'')+'</div>';
+}
+function lvShown(r,txt){ r.style.setProperty('--p',(r.value-r.min)/(r.max-r.min)); slText(r,txt); }
+// What the box says a control is at; `own`: nobody set it. Left alone while a
+// hand is on it.
+function lvSet(k,v,own){
+  var r=document.querySelector('[data-lv="'+k+'"]'); if(!r) return;
+  r.closest('.sl').classList.toggle('own',!!own);
+  if(performance.now()-(LV.at[k]||-1e9)<600||slField(r)===document.activeElement) return;
+  if(v>+r.max) r.max=v;
+  r.value=v; LV.sent[k]=null; lvShown(r,lvDef(k).txt(v));
+}
+function lvSlide(r){
+  var k=r.getAttribute('data-lv'), v=+r.value; LV.at[k]=performance.now();
+  lvShown(r,lvDef(k).txt(v)); r.closest('.sl').classList.remove('own');
+  if(LV.sent[k]!==v){ LV.sent[k]=v; show(lvDef(k).cmd(v),k); }  // `change` says again what `input` said
+}
+function lvReset(k){ LV.at[k]=0; show(k==='bpm'?{bpm:120}:k==='fade'?{fade_ms:null}:k==='strobe'?{strobe_hz:0}:lvRide(k)(null)); }
+
+/* ── the pads ──
+   A tap plays, or lets go of what is lit; with "Flash" — or Shift, which does
+   the other one — only while the pad is held. */
+function lvPadCmd(kind,i,held){
+  if(kind==='scene'){ var at=!held&&lvSceneAt(i); return at?{scene:null,outputs:at[0]||undefined,groups:at[1]||undefined}:lvOn({scene:+i}); }
+  return lvRide(kind)(i==='own'||!held&&LV.lit[kind+':'+i]?null:+i);
+}
+// Where the hand acts and scene `i` plays: [outputs, groups], null = nowhere.
+function lvSceneAt(i){
+  var o=(PLAYING[i]||0)&(LV.outs||LV.groups?LV.outs:255), g=(PLAYING_G[i]||[]).reduce(function(m,k){ return lvPicked({g:k})?m|(1<<k):m; },0);
+  return o||g?[o,g]:null;
+}
+var BUMPS={
+  white:function(){ return {outputs:255,groups:(LV.sh.plays||[]).reduce(function(m,p){ return m|(1<<p[1]); },0)||undefined,set:{effect:-1,colors:['#ffffff']}}; },
+  strobe:function(){ return {strobe_hz:(LV.sh.strobe_hz||[0])[0]||12}; },
+  dark:function(){ return {blackout:true}; }
+};
+// Held down: said again as long as it is, for the box lets go of what it no
+// longer hears about (dmx::kHoldMs).
+function lvHold(key,cmd,at){
+  lvLetGo(key);
+  cmd.hold=LV.id=LV.id%65535+1; LV.press[key]={cmd:cmd,at:at}; at.classList.add('held'); show(cmd);
+}
+function lvLetGo(key){ var h=LV.press[key]; if(!h) return; delete LV.press[key]; h.at.classList.remove('held'); show({release:h.cmd.hold}); }
+function lvLetGoAll(){ Object.keys(LV.press).forEach(lvLetGo); }
+function lvPad(e){ var p=e.target.closest('[data-lv-pad]'); return p&&p.getAttribute('data-lv-pad').split(':').concat(p); }
+function lvDown(e){
+  if(e.button||!e.target.closest('#lv')) return;
+  var p=lvPad(e), b=e.target.closest('[data-lv-bump]'), flash=LV.flash!==e.shiftKey; LV.down=null;
+  if(b) lvHold(e.pointerId,BUMPS[b.getAttribute('data-lv-bump')](),b);
+  else if(e.target.closest('[data-lv-do="beat"]')) lvBeat();
+  else if(p&&flash) lvHold(e.pointerId,lvPadCmd(p[0],p[1],true),p[2]);
+  else if(p&&e.pointerType!=='touch') show(lvPadCmd(p[0],p[1]));  // a finger may be about to scroll: on its click
+  else return;
+  LV.down=e.target.closest('button');
+}
+function lvClick(e){
+  var b=e.target.closest('button');
+  if(LV.down&&LV.down===b){ LV.down=null; return true; }  // done as it went down
+  var p=lvPad(e); if(p){ show(lvPadCmd(p[0],p[1])); return true; }
+  var c=e.target.closest('[data-lv-at]'); if(c){ var a=c.getAttribute('data-lv-at'); lvPick(a[0]==='o'?+a.slice(1):null,a[0]==='g'?+a.slice(1):null); return true; }
+  var tab=e.target.closest('[data-lv-tab]'); if(tab){ el('lv').setAttribute('data-tab',tab.getAttribute('data-lv-tab')); lvDraw(); return true; }
+  var s=e.target.closest('[data-lv-set]'); if(s){ lvSwitch(s); return true; }
+  var r=e.target.closest('[data-lv-reset]'); if(r){ lvReset(r.getAttribute('data-lv-reset')); return true; }
+  var d=e.target.closest('[data-lv-dark]'); if(d){ var k=d.getAttribute('data-lv-dark'), dc={blackout:'toggle'}; dc[k[0]==='o'?'outputs':'groups']=1<<k.slice(1); show(dc); return true; }
+  var x=e.target.closest('[data-lv-do]'); if(!x) return false;
+  var what=x.getAttribute('data-lv-do');
+  if(what==='toggle'||what==='flash'){ LV.flash=what==='flash'; lvDraw(); }
+  else if(what==='clear') show(lvOn({clear:true}));
+  else if(what==='stop') show(lvOn({scene:null,clear:true}));
+  else if(what==='freeze') show({freeze:'toggle'});
+  else if(what==='beat') lvBeat();
+  else if(what==='half'||what==='double') show({bpm:Math.min(480,Math.round(LV.sh.bpm*(what==='half'?5:20))/10)});
+  else if(what==='store') openPop(x,lvStoreHTML);
+  else if(what==='store-ok') lvStore();
+  else if(what==='keep') lvKeepColors();
+  return true;
+}
+// One of a few: the one lit again lets go of it.
+function lvSwitch(b){
+  var a=b.getAttribute('data-lv-set').split(':'), k=a[0], l=LV.lead, v=a[1];
+  if(k==='reverse') v=l&&l.set.reverse!=null?null:!(l&&l.part.rev);
+  else if(l&&l.set[k]===v) v=null;
+  show(lvRide(k)(v));
+}
+// The beat: the effects line up on every tap, the tempo follows from the third.
+function lvBeat(){
+  var now=performance.now(), a=LV.taps, b=document.querySelector('[data-lv-do="beat"]');
+  if(a.length&&now-a[a.length-1]>2000) a.length=0;
+  a.push(now); if(a.length>8) a.shift();
+  show(a.length>2?{bpm:Math.min(480,Math.round(6e5*(a.length-1)/(now-a[0]))/10),beat:true}:{beat:true});
+  b.classList.add('hit'); setTimeout(function(){ b.classList.remove('hit'); },90);
+}
+// From the keyboard: Shift, Space for the beat, B for the blackout.
+function lvKey(e){
+  if(curScreen!=='live') return;
+  if(e.key==='Shift'){ LV.shift=e.type==='keydown'; lvPressed(); return; }
+  if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range') return;
+  if(e.key===' '){ e.preventDefault(); if(e.type==='keydown'&&!e.repeat) lvBeat(); }
+  else if(e.key.toLowerCase()==='b'&&e.type==='keydown'&&!e.repeat) doAction('blackout');
+}
+function lvPressed(){
+  var f=LV.flash!==LV.shift; el('lv').classList.toggle('flash',f);
+  document.querySelectorAll('[data-lv-do="toggle"],[data-lv-do="flash"]').forEach(function(b){ b.classList.toggle('on',(b.getAttribute('data-lv-do')==='flash')===f); });
+}
+
+/* ── the colours by hand ──
+   The ones the lights are in, to pull at: any change makes them the hand's own
+   (1 to 4 colours), until "Save as a palette" adds them to the pool. */
+function lvHand(drag){ LV.at.hand=performance.now(); show(lvOn({set:{colors:LV.hand.colors.slice()},now:drag||undefined}),'hand'); if(!drag) lvNow(); }
+function lvNow(){
+  var m=el('lv-now'), l=LV.lead, own=l&&l.set.colors;
+  m.innerHTML='<div class="row-8" style="flex-wrap:wrap"><span class="mono-11">'+esc(t('Now'))+'</span>'+colorChips('live')
+    +(own?'<button class="btn-sec btn-sm-sec" data-lv-do="keep"><i data-lucide="bookmark-plus" class="ic14"></i>'+esc(t('Save as a palette'))+'</button>':'')+'</div>'
+    +(l&&fxOf(l.fx).nocol?'<div class="hint" style="margin-top:7px">'+esc(t('This effect makes its own colors.'))+'</div>':'');
+  createIcons(m);
+}
+function lvKeepColors(){
+  if(PALETTES.length>=MAX_PALETTES){ toast(t('Palette pool full (31)'),true); return; }
+  var cols=LV.hand.colors.slice();
+  listEdit(function(){ return api('POST','/api/palettes/add',{name:t('Live')+' '+(PALETTES.length+1),colors:cols}); },'Palette added',function(r){ if(r&&r.index!=null) show(lvRide('palette')(r.index)); });
+}
+
+/* ── what plays, as a scene ── */
+function lvStoreHTML(){
+  return '<span class="eyebrow">'+esc(t('STORE WHAT PLAYS'))+'</span><div class="row-8"><input id="lv-name" class="field-text" maxlength="15" value="'+esc(t('Live')+' '+(SCENES.length+1))+'" aria-label="'+esc(t('NAME'))+'"/>'
+    +'<button class="btn-pri btn-sm-pri" data-lv-do="store-ok" style="padding:11px 14px"><i data-lucide="check" class="ic14"></i>'+esc(t('Store'))+'</button></div>'
+    +'<div class="hint">'+esc(t('A new scene, as all the outputs are now. An effect or colors changed by hand join their banks with it.'))+'</div>';
+}
+function lvStore(){
+  var name=el('lv-name').value.trim()||t('Live'); closePop();
+  listEdit(function(){ return api('POST','/api/scenes/add',{name:name,from:'live'}); },'Scene stored',function(r){
+    if(r&&r.wider) toast(t('Stored. A group was partly covered by another: the scene plays it whole.')); });
+}
+
+/* ── drawing it ── */
+var WAVES={none:'M1 7h22',sin:'M1 7c3.7-8 7.3-8 11 0s7.3 8 11 0',cos:'M1 1c5.5 0 5.5 12 11 12S17.5 1 23 1',ramp_up:'M1 13 12 1v12L23 1v12',ramp_down:'M1 13V1l11 12V1l11 12',triangle:'M1 13 6.5 1 12 13 17.5 1 23 13',pwm:'M1 13V1h6v12h5V1h6v12h5',bump:'M1 13h4c4 0 3-12 7-12s3 12 7 12h4'};
+var MODE_SHORT={each:'Each',strip:'Strip',chain:'In a row',mirror:'Mirror'};
+function lvPadHTML(kind,i,name,rows,bg,sub){
+  return '<button class="pad" data-lv-pad="'+kind+':'+i+'" title="'+esc(name)+'">'+(rows?'<canvas class="pad-sw" width="28" height="'+rows+'"></canvas>':'<span class="pad-sw"'+(bg?' style="background:'+bg+'"':'')+'></span>')
+    +'<span class="pad-n">'+esc(name||'—')+'</span>'+(sub==null?'':'<span class="pad-s">'+esc(sub)+'</span>')+'</button>';
+}
+function renderLive(){
+  if(curScreen!=='live'||!CHANS.length) return;
+  function fill(id,html){ var m=el(id); m.innerHTML=html; createIcons(m); return m; }
+  LV.outs&=outsOn(); LV.groups&=(1<<GROUPS.length)-1;
+  fill('lv-on','<button class="lv-chip" data-lv-at="all">'+esc(t('Everything'))+'</button><span class="lv-gap"></span>'
+    +bitsOf(outsOn()).map(function(o){ return '<button class="lv-chip" data-lv-at="o'+o+'" title="'+esc(t('Output')+' '+(o+1))+'">'+(o+1)+'</button>'; }).join('')
+    +(GROUPS.length?'<span class="lv-gap"></span>':'')+GROUPS.map(function(g,i){ return '<button class="lv-chip" data-lv-at="g'+i+'"><i data-lucide="layers" class="ic14"></i>'+esc(groupName(i))+'</button>'; }).join(''));
+  fill('lv-scenes',SCENES.map(function(sc,i){ return lvPadHTML('scene',i,sc.name,Math.max(1,sc.parts.length),'',''); }).join('')
+    +(SCENES.length<MAX_SCENES?'<button class="pad pad-new" data-lv-do="store" title="'+esc(t('Store what plays as a new scene'))+'"><i data-lucide="bookmark-plus" class="ic20"></i><span class="pad-n">'+esc(t('Store'))+'</span></button>':''));
+  fill('lv-pals',lvPadHTML('palette','own',t('The scene’s'))+PALETTES.map(function(p,i){ return lvPadHTML('palette',i,p.name,0,swatchBg(p.colors)); }).join(''));
+  fill('lv-fxs',lvPadHTML('effect','own',t('The scene’s'),1)+lvPadHTML('effect',STEADY,t('Steady'),1)+EFFECTS.map(function(e,i){ return lvPadHTML('effect',i,e.name,1); }).join(''));
+  // What the pads show moving: the effect of each part, as the box draws it.
+  LV.thumbs=[].map.call(document.querySelectorAll('#lv canvas.pad-sw'),function(cv){
+    var a=cv.parentNode.getAttribute('data-lv-pad').split(':'), sc=a[0]==='scene'&&SCENES[a[1]];
+    return {cv:cv,own:a[1]==='own',rows:sc?sc.parts.map(function(p){ var e=partFx(p); return e&&[e,lookColors(e,p.pal)]; }):[[+a[1]===STEADY?null:EFFECTS[a[1]]]]};
+  });
+  fill('lv-shape','<div class="lv-shape">'+lvSlider('speed','SPEED',1,255)+lvSlider('param','SIZE',0,64,1,255)+'</div>'
+    +'<div class="eyebrow-sm" style="margin:12px 0 6px">'+esc(t('DIMMER PHASER'))+'</div><div class="seg fill" style="margin-bottom:10px">'+PH_WAVES.map(function(w){ return '<button data-lv-set="wave:'+w[0]+'" title="'+esc(t(w[1]))+'"><svg class="wv" viewBox="0 0 24 14"><path d="'+WAVES[w[0]]+'"/></svg></button>'; }).join('')+'</div>'
+    +'<div class="lv-shape">'+lvSlider('rate','RATE',0,255)+lvSlider('spread','SPREAD',0,64,1,255)+lvSlider('width','WAVE WIDTH',0,255)+lvSlider('attack','ATTACK',0,255)+lvSlider('decay','DECAY',0,255)
+    +lvSlider('block','BLOCK',0,32,1,255)+lvSlider('groups','GROUPS',0,32,1,255)+lvSlider('wings','WINGS',0,32,1,255)+'</div>'
+    +'<div style="display:flex;gap:8px;margin-top:10px"><div class="seg fill" style="flex:1">'+FIX_MODES.map(function(m){ return '<button data-lv-set="mode:'+m[0]+'" title="'+esc(t(m[1])+'. '+t(FIX_HINTS[m[0]]))+'">'+esc(t(MODE_SHORT[m[0]]))+'</button>'; }).join('')+'</div>'
+    +'<button class="lv-key" data-lv-set="reverse" title="'+esc(t('From the far end (in mirror: from the centre out)'))+'"><i data-lucide="arrow-left-right" class="ic14"></i>'+esc(t('Reverse'))+'</button></div>');
+  fill('lv-levels',bitsOf(outsOn()).map(function(o){ return lvFader('o'+o,t('Output')+' '+(o+1),true,o+1); }).join('')+GROUPS.map(function(g,i){ return lvFader('g'+i,groupName(i),true); }).join(''));
+  fill('lv-grand',lvFader('grand',t('Master')));
+  fill('lv-time','<div><div class="eyebrow-sm">'+esc(t('WHILE HELD'))+'</div><div style="display:grid;grid-template-columns:repeat(3,auto);gap:8px">'
+    +[['white','sun','White'],['strobe','zap','Strobe'],['dark','moon','Black']].map(function(b){ return '<button class="lv-hold" data-lv-bump="'+b[0]+'" style="flex-direction:column;gap:6px"><i data-lucide="'+b[1]+'" class="ic16"></i>'+esc(t(b[2]))+'</button>'; }).join('')+'</div></div>'
+    +'<div>'+lvSlider('bpm','TEMPO',0,240,.1,480)+'<div class="row-8" style="margin-top:7px"><button class="lv-key" data-lv-do="half" title="'+esc(t('Half the tempo'))+'">÷2</button>'
+    +'<button class="lv-key lv-beat grow" data-lv-do="beat" title="'+esc(t('Tap the beat (Space)'))+'">TAP</button><button class="lv-key" data-lv-do="double" title="'+esc(t('Twice the tempo'))+'">×2</button></div>'
+    +'<div class="hint" style="margin-top:6px">'+esc(t('120 BPM: the effects at their own speed'))+'</div></div>'
+    +lvSlider('strobe','STROBE',0,25,.1)+lvSlider('fade','FADE BETWEEN LOOKS',0,10,.05,60)
+    +'<span id="sh-ctl" class="mono-11"></span>');
+  LV.now=''; renderCtlState(); lvPressed(); lvDraw();
+  if(!LV.raf) LV.raf=requestAnimationFrame(lvThumbs);
+}
+// The controls as the box says they are.
+function lvDraw(){
+  if(curScreen!=='live'||!el('lv-on').children.length) return;
+  var sh=LV.sh, any=!(LV.outs||LV.groups), looks=lvPlaces().map(lvLook).filter(Boolean), l=LV.lead=looks[0]||null, lit=LV.lit={}, own={};
+  looks.forEach(function(k){
+    if(k.set.palette!=null) lit['palette:'+k.set.palette]=1; else if(!k.set.colors) own['palette:'+k.part.pal]=1;
+    if(k.set.effect!=null) lit['effect:'+k.set.effect]=1; else if(k.scene>=0) own['effect:'+k.part.effect]=1;
+  });
+  if(looks.length&&looks.every(function(k){ return k.set.palette==null&&!k.set.colors; })) lit['palette:own']=1;
+  if(looks.length&&looks.every(function(k){ return k.set.effect==null; })) lit['effect:own']=1;
+  var part=l&&l.scene>=0?l.part:null, fx=part&&partFx(part);
+  document.querySelector('[data-lv-pad="palette:own"] .pad-sw').style.background=fx?lookSwatch(fx,part.pal):'';
+  LV.thumbs.forEach(function(h){ if(h.own) h.rows=[fx?[fx]:null]; });
+  document.querySelectorAll('[data-lv-pad]').forEach(function(b){
+    var key=b.getAttribute('data-lv-pad'), i=+key.slice(6), sc=key.indexOf('scene:')===0&&SCENES[i];
+    b.classList.toggle('on',sc?!!lvSceneAt(i):!!lit[key]);
+    b.classList.toggle('near',sc?!lvSceneAt(i)&&!!playsText(i):!!own[key]);
+    if(!sc) return;
+    b.classList.toggle('off',!any&&!LV.groups&&!(sceneMask(sc)&LV.outs));  // it has nothing there
+    b.querySelector('.pad-s').textContent=playsText(i)||sceneSummary(sc);
+  });
+  document.querySelectorAll('[data-lv-at]').forEach(function(b){ var a=b.getAttribute('data-lv-at'); b.classList.toggle('on',a==='all'?any:!!((a[0]==='o'?LV.outs:LV.groups)>>a.slice(1)&1)); });
+  document.querySelectorAll('[data-lv-tab]').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-lv-tab')===el('lv').getAttribute('data-tab')); });
+  function idle(what,on){ document.querySelector('[data-lv-do="'+what+'"]').classList.toggle('off',!on); }
+  idle('clear',(sh.live||[]).some(function(r){ return any||r.outputs&LV.outs||r.groups&LV.groups; })); idle('stop',looks.length);
+  lvDrawShape(l);
+  // The levels: what they are set to, and beside it what the desk and the master make of it.
+  bitsOf(outsOn()).forEach(function(o){
+    lvSet('o'+o,Math.round((sh.master_local||[])[o]));
+    var r=document.querySelector('[data-lv="o'+o+'"]'), i=r.parentNode.querySelector('i'), v=(sh.master||[])[o], h=r.parentNode.clientHeight;
+    i.style.display=Math.abs(v-r.value)>1?'':'none'; i.style.bottom=6+(h-12)*v/100+'px';
+    el('lv').querySelector('[data-lv-dark="o'+o+'"]').classList.toggle('on',!!((sh.blackout>>o)&1));
+  });
+  GROUPS.forEach(function(_,g){ lvSet('g'+g,Math.round((sh.group_master||[])[g])); el('lv').querySelector('[data-lv-dark="g'+g+'"]').classList.toggle('on',!!((sh.group_blackout>>g)&1)); });
+  lvSet('grand',Math.round(sh.grand)); lvSet('bpm',sh.bpm,sh.bpm===120); lvSet('strobe',(sh.strobe_hz||[0])[0],!(sh.strobe_hz||[0])[0]); lvSet('fade',(sh.fade_ms||0)/1000,sh.fade_ms===FADE_MS);
+  document.querySelector('[data-lv-do="freeze"]').classList.toggle('on',!!sh.freeze);
+  // The colours: left alone while they are pulled at.
+  var picking=cpKey==='live'&&cp.bd&&cp.bd.style.display==='block';
+  if(!picking&&performance.now()-(LV.at.hand||-1e9)>600) LV.hand.colors=(l?l.pal||l.fx.colors:['#ffffff']).slice();
+  var now=[LV.hand.colors,!!(l&&l.set.colors),!!(l&&fxOf(l.fx).nocol)].join();
+  if(!picking&&now!==LV.now){ LV.now=now; lvNow(); }
+}
+function lvDrawShape(l){
+  el('lv-shape-of').textContent=l?l.fx.name||t(fxOf(l.fx).n):t('Nothing plays there');
+  var box=el('lv-shape'), wave=l?l.set.wave||l.fx.ph.wave:'none', fx=l?fxOf(l.fx):FX[0];
+  box.style.opacity=l?'':'.4'; box.style.pointerEvents=l?'':'none';
+  if(!l) return;
+  ['speed','param','rate','spread','width','attack','decay','block','groups','wings'].forEach(function(k){ lvSet(k,l.set[k]!=null?l.set[k]:lvOwn(l,k),l.set[k]==null); });
+  function shown(ks,on){ ks.forEach(function(k){ var b=document.querySelector('[data-lv="'+k+'"]').closest('.sl'); b.style.opacity=on?'':'.35'; b.style.pointerEvents=on?'':'none'; }); }
+  shown(['param'],!!fx.pr); shown(['rate','spread','width'],wave!=='none'); shown(['attack','decay'],wave==='pwm');
+  box.querySelector('[data-lv-name="param"]').textContent=t(fx.pr||'SIZE');
+  box.querySelectorAll('[data-lv-set]').forEach(function(b){
+    var a=b.getAttribute('data-lv-set').split(':'), k=a[0];
+    if(k==='reverse'){ b.classList.toggle('on',!!(l.set.reverse!=null?l.set.reverse:l.part.rev)); return; }
+    b.classList.toggle('on',l.set[k]===a[1]); b.classList.toggle('own',l.set[k]==null&&lvOwn(l,k)===a[1]);
+  });
+}
+// The effects on the pads, at the tempo they are played at; in the colours of
+// the look they would go on. A flashing one is shown still.
+var CALM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function lvThumbs(now){
+  LV.raf=0; if(curScreen!=='live') return;
+  LV.raf=requestAnimationFrame(lvThumbs);
+  var dt=now-LV.drawn; if(dt<45||!ENGINE2.on()||CALM&&LV.clock) return;
+  LV.drawn=now; LV.clock+=LV.sh.freeze?0:CALM?1500:Math.min(dt,200)*(LV.sh.bpm==null?1:LV.sh.bpm/120);
+  var pal=LV.lead&&LV.lead.pal;
+  LV.thumbs.forEach(function(h){
+    if(!h.cv.offsetParent) return;
+    var n=h.cv.width, rows=h.rows.length||1, cx=h.cv.getContext('2d'), img=cx.createImageData(n,rows);  // clear where a part is missing
+    h.rows.forEach(function(r,y){
+      var e=r&&(r[0]||steadyIn(pal||['#ffffff'])); if(!e) return;
+      ENGINE2.effect(Object.assign(effectBody(e),e.gen?{}:{speed:0}),r[1]||(pal&&!fxOf(e).nocol?pal.slice(0,e.colors.length):e.colors));
+      var rgb=ENGINE2.run(n,LV.clock,0);
+      for(var p=0;p<n;p++) for(var j=0;j<4;j++) img.data[(y*n+p)*4+j]=j<3?rgb[p*3+j]:255;
+    });
+    cx.putImageData(img,0,0);
+  });
+}
+function initLive(){
+  var cv=el('lv-stage'), v=new StageView(cv,{get labels(){ return cv.clientWidth>500; },live:true,frame:liveFrame,mark:function(u){
+    var on=!!((LV.outs>>u.o)&1)||bitsOf(LV.groups).some(function(g){ return u.f>=0&&GROUPS[g]&&memberAt(GROUPS[g],u)>=0; }); return on?{on:true}:null; }});
+  cv.addEventListener('click',function(e){ var u=v.unitAt(e); if(u) lvPickUnit(u); else lvPick(); });
+  el('lv').addEventListener('contextmenu',function(e){ if(e.target.closest('[data-lv-pad],[data-lv-bump]')) e.preventDefault(); });
+  ['pointerup','pointercancel'].forEach(function(n){ document.addEventListener(n,function(e){ lvLetGo(e.pointerId); }); });
+  document.addEventListener('click',function(e){ if(e.target.closest('[data-nav]')||!e.target.closest('#pf-side,#pf-menu-btn')) document.body.classList.remove('pf-menu'); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') document.body.classList.remove('pf-menu'); });
+  document.addEventListener('keydown',lvKey); document.addEventListener('keyup',lvKey);
+  window.addEventListener('blur',function(){ LV.shift=false; lvPressed(); lvLetGoAll(); });
+  window.addEventListener('pagehide',function(){  // nobody is left to let go
+    Object.keys(LV.press).forEach(function(k){ fetch('/api/show',{method:'POST',keepalive:true,headers:Object.assign({'Content-Type':'application/json'},authHdr?{Authorization:authHdr}:{}),body:JSON.stringify({release:LV.press[k].cmd.hold})}); }); });
+  setInterval(function(){ for(var k in LV.press) show(LV.press[k].cmd,'hold'+k); },2500);
+}
 
 /* ─────────── a panel opened from a control ─────────── */
 // `draw` gives what it holds, called again after a change; it closes on a
@@ -3965,7 +4531,7 @@ function drag(el,fn){
 function openPicker(key,k,anchor){
   cpKey=key; cpK=k; cpSet(colorOwner(key).colors[k]);
   var pal=key.indexOf('pal')===0;
-  document.querySelector('[data-cp-title]').textContent=t(pal?'PALETTE':'EFFECT')+' '+(+key.slice(pal?3:2)+1)+' · '+t('COLOR')+' '+(k+1);
+  document.querySelector('[data-cp-title]').textContent=(key==='live'?t('Live'):t(pal?'PALETTE':'EFFECT')+' '+(+key.slice(pal?3:2)+1))+' · '+t('COLOR')+' '+(k+1);
   cpPresets(); cp.bd.style.display='block';
   var r=anchor.getBoundingClientRect(), pw=cp.panel.offsetWidth, ph=cp.panel.offsetHeight;
   var left=r.left, top=r.bottom+8;
@@ -3995,7 +4561,7 @@ function cpDraw(){
 // A colour picked: `hex` as given, or what the dots make.
 function cpApply(hex){
   var drawn=cpDraw(), o=colorOwner(cpKey); if(!o) return;
-  o.colors[cpK]=hex=hex||drawn; markDirty(cpKey);
+  o.colors[cpK]=hex=hex||drawn; if(cpKey==='live') lvHand(true); else markDirty(cpKey);
   document.querySelectorAll('[data-cols="'+cpKey+'"]').forEach(function(box){
     var c=box.querySelector('[data-col="'+cpK+'"]'); if(!c) return;
     c.querySelector('[data-role="sw"]').style.background=hex; c.querySelector('[data-role="hex"]').textContent=hex;
@@ -4094,7 +4660,8 @@ function doAction(a){
   else if(a==='cancel'){ discardAll(); }
   else if(a==='identify'){ api('POST','/api/identify',{}).then(function(r){ var n=[]; for(var i=0;i<8;i++) if((r.outputs>>i)&1) n.push(i+1); toast(n.length?t('Identifying outputs ')+n.join(', '):t('No output configured')); }).catch(function(e){ toast(t('Error: ')+e.message,true); }); }
   else if(a==='identify-chan'){ api('POST','/api/channel/'+curChan+'/identify',{}).then(function(){ toast(t('Identifying channel ')+(curChan+1)); }).catch(function(e){ toast(t('Error: ')+e.message,true); }); }
-  else if(a==='blackout'){ api('POST','/api/show',{blackout:'toggle'}).then(applyShow); }
+  else if(a==='blackout'){ show({blackout:'toggle'}); }
+  else if(a==='menu'){ document.body.classList.toggle('pf-menu'); }
   else if(a==='stop-all'){ Promise.all([api('POST','/api/scenes/stop',{}),api('POST','/api/fseq/stop',{})]).then(function(){ toast(t('Outputs stopped')); pollStatus(); }).catch(function(e){ toast(t('Error: ')+e.message,true); }); }
   else if(a==='autopatch'){ var pb={base:readUni('ap-'),compact:(el('ap-place')||{}).value==='compact',packing:(el('ap-pack')||{}).value||'keep',fix_base:(el('ap-fix')||{}).value==='base'?Math.max(0,Math.min(32767,parseInt(el('ap-fixbase').value,10)||0)):-1};
     // An unsaved DMX control change goes first: the patch then places it, and
@@ -4145,6 +4712,7 @@ function fseqUpload(){
 /* ─────────── click & input delegation ─────────── */
 function onClick(e){
   var act=e.target.closest('[data-action]'); if(act){ doAction(act.getAttribute('data-action')); return; }
+  if(lvClick(e)) return;
   var cpr=e.target.closest('[data-ct-preset]'); if(cpr){ ctlPreset(cpr.getAttribute('data-ct-preset')); markDirty('control'); renderControl(); return; }
   if(e.target.closest('[data-ct-add]')){ if(CTL.slots.length<32){ CTL.slots.push({fn:'master',mask:255,index:0,fine:false,group:-1}); markDirty('control'); renderControl(); } return; }
   var cto=e.target.closest('[data-ct-out]'); if(cto){ var si=+cto.getAttribute('data-ct-out'), nm=CTL.slots[si].mask^(1<<+cto.getAttribute('data-o')); if(nm){ CTL.slots[si].mask=nm; markDirty('control'); renderControl(); } return; }
@@ -4226,6 +4794,7 @@ function onClick(e){
 function onInput(e){
   var t=e.target;
   if(t.hasAttribute&&t.hasAttribute('data-val')){ if(e.type==='change') slTyped(t); return; }
+  if(t.hasAttribute&&t.hasAttribute('data-lv')){ lvSlide(t); return; }
   if(t.hasAttribute&&t.hasAttribute('data-st-num')){ if(e.type==='change') stageNumber(t); return; }
   if(t.hasAttribute&&t.hasAttribute('data-sc-name')){ var n=+t.getAttribute('data-sc-name'); SCENES[n-1].name=t.value; markDirty('scene'+(n-1)); renderSceneList(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-fx')){ SCENES[curScene].parts[+t.getAttribute('data-pt-fx')].effect=parseInt(t.value,10)||0; markDirty('scene'+curScene); renderScene(curScene+1); return; }
@@ -4258,8 +4827,6 @@ function onInput(e){
   if(['s-refresh','s-home','s-boot','s-bright','s-dim','s-dimdelay','s-fade'].indexOf(t.id)>=0){ markDirty('sysgen'); return; }
   if(t.id==='spk-vol'){ spkButtons(); if(e.type==='change') api('POST','/api/global',{speaker_volume:+t.value}).then(function(){ toast(tr('✓ saved')); }).catch(function(er){ toast(er.message,true); }); return; }
   if(t.id==='fseq-uni'){ var fu=parseInt(t.value,10); if(e.type==='change' && fu>=1 && fu<=32767) api('POST','/api/global',{fseq_universe:fu}).then(function(){ toast(tr('✓ saved')); }).catch(function(er){ toast(er.message,true); }); return; }
-  if(t.id==='sh-master'){ if(e.type==='change') api('POST','/api/show',{master:+t.value}).then(applyShow); return; }
-  if(t.id==='sh-strobe'){ if(e.type==='change') api('POST','/api/show',{strobe_hz:+t.value}).then(applyShow); return; }
   if(t.id==='ct-en'){ CTL.enabled=t.checked; markDirty('control'); renderControl(); return; }
   if(t.id==='ct-uni'){ CTL.universe=Math.max(0,Math.min(32767,parseInt(t.value,10)||0)); markDirty('control'); renderControl(); return; }
   if(t.id==='ct-addr'){ CTL.address=Math.max(1,Math.min(512,parseInt(t.value,10)||1)); markDirty('control'); renderControl(); return; }
@@ -4276,7 +4843,7 @@ function onInput(e){
 function init(){
   document.body.classList.toggle('pf-stage-only',STAGE_ONLY);
   createIcons(document);
-  buildChrome(); initStages();
+  buildChrome(); initStages(); initLive();
   ENGINE.ready(function(){ rigChanged(); renderStagePanel(); });
   [ENGINE,ENGINE2].forEach(function load(e){ e.load().catch(function(){ setTimeout(function(){ load(e); },3000); }); });
   go(curScreen);
@@ -4289,6 +4856,7 @@ function init(){
     app.addEventListener('pointerdown',srDragStart);
     app.addEventListener('pointerdown',lyDragStart);
     app.addEventListener('pointerdown',gmDragStart);
+    app.addEventListener('pointerdown',lvDown);
     app.addEventListener('input',onInput);
     app.addEventListener('change',onInput);
     app.addEventListener('focusin',slFocus);
