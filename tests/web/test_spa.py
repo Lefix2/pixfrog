@@ -2011,9 +2011,11 @@ def test_the_page_on_a_phone(browser, device):
 
         for screen in pg.evaluate("[...document.querySelectorAll('div[data-nav]')].map(e => e.getAttribute('data-nav'))"):
             open_screen(screen)
-            wide = pg.evaluate("""() => { const s = document.getElementById('pf-scroll');
-                return [document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth]; }""")
-            assert max(wide) <= 1, f"{screen} is wider than the phone: {wide}"
+            for width in (320, 360, 390):
+                pg.set_viewport_size({"width": width, "height": 844})
+                wide = pg.evaluate("""() => { const s = document.getElementById('pf-scroll');
+                    return [document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth]; }""")
+                assert max(wide) <= 1, f"{screen} is wider than a phone of {width}: {wide}"
 
         # Live: one section at a time, the master and the blackout always there.
         open_screen("live")
@@ -2058,7 +2060,7 @@ def test_labels_stay_inside_their_buttons(page, device):
                 found.push(n.textContent);
         }
         return found; })"""
-    for width in (1280, 1024, 390):
+    for width in (1280, 1024, 390, 320):
         page.set_viewport_size({"width": width, "height": 900})
         for i, screen in enumerate(screens):
             page.goto(f"{device.url}/?{i}#{screen}")

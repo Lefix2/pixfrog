@@ -71,6 +71,10 @@
     .wide-row>*{min-width:620px}
     #st-cv{height:56vh!important;min-height:0!important}
   }
+  @media (max-width:380px){
+    #dash-chan-mount{grid-template-columns:repeat(2,1fr)!important}
+    [data-st=fit] span{display:none}
+  }
   .sw{position:relative;width:42px;height:24px;flex:none;display:inline-block}
   .sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:2}
   .sw span{position:absolute;inset:0;border-radius:999px;background:var(--line-3);transition:background .15s}
@@ -718,7 +722,7 @@
         <div class="cols" style="display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:16px;align-items:start">
           <div class="card-xs" style="gap:9px">
             <div class="row-8">
-              <button class="btn-sec btn-sm-sec" data-st="fit"><i data-lucide="maximize" class="ic14"></i><span data-i18n="Fit">Fit</span></button>
+              <button class="btn-sec btn-sm-sec" data-st="fit" data-i18n-title="Fit"><i data-lucide="maximize" class="ic14"></i><span data-i18n="Fit">Fit</span></button>
               <button class="btn-sec btn-sm-sec" data-st="out" data-i18n-title="Zoom out"><i data-lucide="zoom-out" class="ic14"></i></button>
               <button class="btn-sec btn-sm-sec" data-st="in" data-i18n-title="Zoom in"><i data-lucide="zoom-in" class="ic14"></i></button>
               <button class="btn-sec btn-sm-sec" data-st="undo" data-i18n-title="Undo (Ctrl+Z)"><i data-lucide="undo-2" class="ic14"></i></button>
@@ -1142,7 +1146,7 @@
           </div>
           <div class="card" style="border-color:var(--danger-line)">
               <span style="font:500 11px 'DM Mono';letter-spacing:.14em;color:var(--danger)" data-i18n="DANGER ZONE">DANGER ZONE</span>
-              <div style="display:flex;gap:11px"><button class="btn-dng" data-reboot style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:11px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="rotate-cw" class="ic16"></i><span data-i18n="Reboot">Reboot</span></button><button class="btn-dng" data-reset style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:11px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="trash-2" class="ic16"></i><span data-i18n="Factory reset">Factory reset</span></button></div>
+              <div style="display:flex;flex-wrap:wrap;gap:11px"><button class="btn-dng" data-reboot style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:11px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="rotate-cw" class="ic16"></i><span data-i18n="Reboot">Reboot</span></button><button class="btn-dng" data-reset style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:11px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="trash-2" class="ic16"></i><span data-i18n="Factory reset">Factory reset</span></button></div>
             </div>
         </div>
       </div>
@@ -1949,7 +1953,7 @@ function slFocus(e){ var f=e.target; if(f.hasAttribute&&f.hasAttribute('data-val
 function matricksHTML(e){
   return '<div style="display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--line)">'
     +'<div class="eyebrow-sm" style="margin:0">'+t('BLOCK / GROUPS / WINGS')+'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px">'+slider('mxblock',e,'BLOCK',32)+slider('mxgroups',e,'GROUPS',32)+slider('mxwings',e,'WINGS',32)+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:11px">'+slider('mxblock',e,'BLOCK',32)+slider('mxgroups',e,'GROUPS',32)+slider('mxwings',e,'WINGS',32)+'</div>'
     +'<div class="hint">'+esc(t('Block: neighbouring pixels share a value. Groups: the pattern repeats every N. Wings: the run splits in N mirrored parts.'))+'</div>'
     +'</div>';
 }
@@ -2043,7 +2047,7 @@ function sqBtn(attr,icon,title){ return '<button class="btn-sec" '+attr+' title=
 var SEL_STYLE='width:100%;background-color:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:9px 30px 9px 12px;font:500 13px \'Figtree\'';
 var NAME_STYLE='width:100%;background:transparent;border:none;color:var(--fg);font:700 16px \'Figtree\';padding:2px 0;outline:none';
 function cardFooter(dup,del,exp){
-  return '<div style="display:flex;gap:9px;padding-top:14px;border-top:1px solid var(--line)">'
+  return '<div style="display:flex;flex-wrap:wrap;gap:9px;padding-top:14px;border-top:1px solid var(--line)">'
     +(exp?'<button class="btn-sec" data-action="'+exp+'" style="display:inline-flex;align-items:center;gap:7px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:8px 13px;font:500 12.5px \'DM Mono\';cursor:pointer"><i data-lucide="download" class="ic14"></i>'+t('Export')+'</button>':'')
     +'<button class="btn-sec" data-action="'+dup+'" style="display:inline-flex;align-items:center;gap:7px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:8px 13px;font:500 12.5px \'DM Mono\';cursor:pointer"><i data-lucide="copy" class="ic14"></i>'+t('Duplicate')+'</button>'
     +'<button class="btn-dng" data-action="'+del+'" style="display:inline-flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:8px 13px;font:500 12.5px \'DM Mono\';cursor:pointer;margin-left:auto"><i data-lucide="trash-2" class="ic14"></i>'+t('Delete')+'</button>'
@@ -2059,7 +2063,7 @@ function fxPreviewHTML(){
   var opts=FXP_SIZES.map(function(n){ return '<option value="'+n+'"'+(n===FXP.px?' selected':'')+'>'+n+' LED</option>'; }).join('');
   var pals='<option value="-1">'+esc(t('In its own colors'))+'</option>'+PALETTES.map(function(p,i){ return '<option value="'+i+'"'+(i===FXP.pal?' selected':'')+'>'+esc(p.name||'—')+'</option>'; }).join('');
   var sel='background-color:var(--well);border:1px solid var(--line-3);color:var(--fg-2);border-radius:0;padding:3px 26px 3px 7px;font:500 11px \'DM Mono\'';
-  return '<div><div class="row-8"><div class="eyebrow-sm" style="flex:1;margin:0">'+t('PREVIEW')+'</div>'
+  return '<div><div class="row-8" style="flex-wrap:wrap;justify-content:flex-end"><div class="eyebrow-sm" style="flex:1;margin:0">'+t('PREVIEW')+'</div>'
     +'<select data-fx-pvpal title="'+esc(t('The palette it is tried in'))+'" style="'+sel+'">'+pals+'</select>'
     +'<select data-fx-pvsize title="'+esc(t('LEDs in the preview'))+'" style="'+sel+'">'+opts+'</select></div>'
     +'<canvas data-fx-preview width="'+FXP.px+'" height="1" style="display:block;width:100%;height:30px;margin-top:6px;background:#050605;border:1px solid var(--line);image-rendering:pixelated"></canvas>'
