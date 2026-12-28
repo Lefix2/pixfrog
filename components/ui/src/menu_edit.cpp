@@ -25,6 +25,15 @@ void enter_edit(Field field, ValueKind kind, int32_t cur, int32_t mn, int32_t mx
     accel_reset();
 }
 
+namespace {
+// The pick `off` detents away; false past an end of the list. A way has none.
+[[maybe_unused]] bool pick_at(int off, int32_t& v) {
+    v = s.edit.current + off;
+    if (s.edit.kind == ValueKind::Way) v = (v + kWays) % kWays;
+    return v >= s.edit.min && v <= s.edit.max;
+}
+}  // namespace
+
 void render_edit_value() {
 #ifdef CONFIG_PIXFROG_DISPLAY_NV3007
     // ── NV3007 design: EDIT · <label> with a Mega cyan value ──────────────────
@@ -56,8 +65,8 @@ void render_edit_value() {
         int nc     = 0;
         int center = -1;  // index of the off==0 (Mega, selected) cell within cells[]
         for (int off = -2; off <= 2; ++off) {
-            const int32_t v = s.edit.current + off;
-            if (v < s.edit.min || v > s.edit.max) continue;
+            int32_t v;
+            if (!pick_at(off, v)) continue;
             Cell& c = cells[nc];
             format_value(s.edit, v, c.txt, sizeof(c.txt));
             c.f = (off == 0)              ? FontId::Mega
@@ -189,8 +198,8 @@ void render_edit_value() {
             return midY + (off < 0 ? -d : d);
         };
         for (int off = -3; off <= 3; ++off) {
-            const int32_t v = s.edit.current + off;
-            if (v < s.edit.min || v > s.edit.max) continue;
+            int32_t v;
+            if (!pick_at(off, v)) continue;
             char buf[24];
             format_value(s.edit, v, buf, sizeof(buf));
             const int len = static_cast<int>(std::strlen(buf));
@@ -665,7 +674,10 @@ void commit_edit() {
     case Field::PartEffect:
     case Field::PartPalette:
     case Field::PartMode:
-    case Field::PartReverse: {
+    case Field::PartReverse:
+    case Field::PartAcross:
+    case Field::PartWay:
+    case Field::PartPhaser: {
         if (g_scene_index >= config::num_scenes()) break;
         auto sc = config::get_scene(g_scene_index);
         if (g_part_index >= sc.num_parts) break;
@@ -682,7 +694,21 @@ void commit_edit() {
         case Field::PartEffect: p.effect = static_cast<uint8_t>(effect_of_pick(v)); break;
         case Field::PartPalette: p.palette = static_cast<uint8_t>(v); break;
         case Field::PartMode: mode = static_cast<uint8_t>(v); break;
-        default: rev = v != 0; break;
+        case Field::PartReverse: rev = v != 0; break;
+        default: {
+            const config::Across& a = p.across;
+            uint8_t shape           = config::across_shape(a);
+            uint16_t turn           = config::across_turn(a);
+            bool phaser_only        = config::across_phaser_only(a);
+            if (s.edit.field == Field::PartAcross)
+                shape = static_cast<uint8_t>(v);
+            else if (s.edit.field == Field::PartPhaser)
+                phaser_only = v != 0;
+            else if (v != s.edit.original)  // a click alone keeps a way between two detents
+                turn = static_cast<uint16_t>(v * kWayDeg);
+            p.across = config::make_across(shape, turn, config::across_x(a), config::across_y(a),
+                                           phaser_only);
+        }
         }
         p.fixture_mode = config::pack_scene_mode(mode, rev, group);
         // Follow the part: one that held the same group is gone.
@@ -752,6 +778,7 @@ void dispatch_edit_value(Event e) {
         const int32_t mult  = (s.edit.kind == ValueKind::Int) ? accel_note_rotation(e) : 1;
         const int32_t step  = s.edit.step * mult;
         s.edit.current     += (e == Event::RotateRight) ? step : -step;
+        if (s.edit.kind == ValueKind::Way) s.edit.current = (s.edit.current + kWays) % kWays;
         if (s.edit.current < s.edit.min) s.edit.current = s.edit.min;
         if (s.edit.current > s.edit.max) s.edit.current = s.edit.max;
         // Live strip preview while the pixel count moves.

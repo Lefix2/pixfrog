@@ -67,6 +67,7 @@ starts at HOME for deterministic runs.
 | `set patch <i> <pixel_map> <fixture_ctl> [<uni> [<dmx>]]` | what drives channel `i` from the network (0/1 each), and its fixtures' address |
 | `set fixtures <i> [<pos0>:<len>[:r][:p<n>] …]` | replace channel `i`'s fixtures (`r` = mounted the other way round, `p<n>` = DMX profile n) |
 | `set scenes <n>` | cut the scene list down to n |
+| `set across <scene> <part> <shape> <turn>` | a scene part across the stage: shape 0–3 (off, sweep, circles, radar), 0–359° |
 | `dump chan <i>` / `dump scene <i>` | one JSON line of what the menu stored: a channel's pixels, layout and fixtures; a scene's name and parts |
 | `dump show` | one JSON line of what the SHOW menu drives: levels, tempo, the live effect and colours |
 | `set sd <n>`       | fake a microSD with n `.fseq` files (0 = none)     |

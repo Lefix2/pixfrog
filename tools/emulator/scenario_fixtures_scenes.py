@@ -4,8 +4,8 @@ they stored (the emulator's `dump chan` / `dump scene`): the first fixture
 taking the strip, a split, a fixture kept clear of its neighbours, the strip
 growing under a new fixture, the DMX layout and a fixture's profile; a
 scene's parts, their outputs handed from one part to the other, the effect, its
-colours, fixture mode and direction, a part on a group, the name, a new scene
-and its removal.
+colours, fixture mode and direction, its way across the stage, a part on a
+group, the name, a new scene and its removal.
 
     tools/emulator/scenario_fixtures_scenes.py [build/pixfrog_emu]
 """
@@ -178,7 +178,8 @@ def fixtures(emu):
 def scenes(emu):
     # Scene 1: Name, its part, [Add part] (a group is free), [Play], [Stop],
     # [Delete]. A part: Plays on, Outputs (when on outputs), Effect, Colours,
-    # Fixtures, Reverse, [Delete].
+    # Across (then Way and Phaser only when it crosses the stage), Fixtures (for
+    # what stays on them), Reverse, [Delete].
     sc = SCENES + [0]
     expect(dump(emu, "scene 0")["parts"] == [[255, 0, 0, 0, -1, -1]], "scene 1 starts on every output")
     # Its part lets outputs 1 and 4 go...
@@ -195,10 +196,37 @@ def scenes(emu):
     expect(st["screen"] == "ScenePartMenu", f"[Add part] opens the new part ({st})")
     pick(emu, sc + [2, 2], 2)
     pick(emu, sc + [2, 3], 2)
-    pick(emu, sc + [2, 4], 3)
-    pick(emu, sc + [2, 5], 1)
+    pick(emu, sc + [2, 5], 3)
+    pick(emu, sc + [2, 6], 1)
     expect(dump(emu, "scene 0")["parts"] == [[0xF6, 0, 0, 0, -1, -1], [0x09, 2, 3, 1, -1, 1]],
            "part 2 as edited")
+    # Part 2 across the stage: a sweep, upwards — a quarter turn back from the
+    # right, past the end of the list — then its phaser alone, the pattern back on
+    # its fixtures; circles have no way to go; and off again.
+    def across():
+        return dump(emu, "scene 0")["across"][1]
+    pick(emu, sc + [2, 4], 1)
+    expect(across() == [1, 0, 0], f"a sweep to the right ({across()})")
+    pick(emu, sc + [2, 5], -6)
+    expect(across() == [1, 270, 0], f"upwards ({across()})")
+    pick(emu, sc + [2, 5], 7)
+    expect(across() == [1, 15, 0], f"and round again ({across()})")
+    pick(emu, sc + [2, 6], 1)
+    pick(emu, sc + [2, 7], -1)
+    expect(across() == [1, 15, 1] and dump(emu, "scene 0")["parts"][1][2] == 2,
+           f"its phaser alone, the pattern chained ({across()})")
+    pick(emu, sc + [2, 7], 1)
+    pick(emu, sc + [2, 4], 1)
+    expect(across() == [2, 15, 1], f"circles ({across()})")
+    pick(emu, sc + [2, 5], -1)  # Phaser only: a row up, circles go every way
+    expect(across() == [2, 15, 0], f"the whole effect in circles ({across()})")
+    emu.cmd("set across 0 1 3 37")  # a way the web screen set, between two detents
+    pick(emu, sc + [2, 5], 0)
+    expect(across() == [3, 37, 0], f"a click alone keeps it ({across()})")
+    pick(emu, sc + [2, 5], 1)
+    expect(across() == [3, 45, 0], f"a detent leaves it ({across()})")
+    pick(emu, sc + [2, 4], -3)
+    expect(across() == [0, 0, 0], f"off the stage ({across()})")
     # Output 2 moves over to part 2; a part's last output stays.
     goto(emu, sc + [2, 1])
     emu.cmd("right")
@@ -233,10 +261,10 @@ def scenes(emu):
     goto(emu, sc + [2])  # every output is taken: [Add part] opens on the first group
     p = dump(emu, "scene 0")["parts"]
     expect(p == [[0xFF, 2, 3, 1, -1, 1], [0, 0, 0, 0, 0, -1]], f"a new part on a group ({p})")
-    goto(emu, sc + [1, 6])  # part 1 → [Delete]: part 2 closes up
+    goto(emu, sc + [1, 7])  # part 1 → [Delete]: part 2 closes up
     p = dump(emu, "scene 0")["parts"]
     expect(p == [[0, 0, 0, 0, 0, -1]], f"part 1 deleted, part 2 takes its place ({p})")
-    pick(emu, sc + [1, 4], 1)  # its Reverse row, one up: no Outputs row on a group
+    pick(emu, sc + [1, 5], 1)  # its Reverse row, one up: no Outputs row on a group
     pick(emu, sc + [1, 0], -1)
     expect(dump(emu, "scene 0")["parts"] == [[0xFF, 0, 0, 1, -1, -1]], "on every output, reversed")
     # [New] appends a scene and opens it; [Delete] removes it again.
@@ -262,7 +290,7 @@ def scenes(emu):
     expect(dump(emu, "scene 7")["parts"][0][4:] == [2, 2], "scene 8 on the third group, in the third palette")
     # Back rows, from the innermost menu out (a group is free: an [Add part]
     # row sits before Play / Stop / Delete / Back).
-    for back, where in ((SCENES + [0, 1, 1, 8], "ScenePartMenu"), (SCENES + [0, 1, 7], "SceneEditMenu"),
+    for back, where in ((SCENES + [0, 1, 1, 8], "ScenePartMenu"), (SCENES + [0, 1, 8], "SceneEditMenu"),
                         (SCENES + [0, 6], "SceneListMenu"), (SCENES + [9], "LooksMenu"),
                         (CH1 + [2, 1], "ChannelMenu")):  # and the dead-pixel list's
         st = goto(emu, back)

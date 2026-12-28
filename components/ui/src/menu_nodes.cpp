@@ -1313,7 +1313,7 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
 // ── PART NODE ────────────────────────────────────────────────────────────────
 // One part of the open scene: the outputs or the fixture group it plays on, the
 // effect of the bank it plays there and in which colours, how the effect
-// spreads over the fixtures, and its direction.
+// spreads: across the stage plan or over the fixtures, and its direction.
 
 uint8_t build_scene_part(ListItem* items, OnClick* fns) {
     uint8_t n = 0;
@@ -1364,12 +1364,43 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
         if (cur > hi) cur = 0;
         enter_edit(Field::PartPalette, ValueKind::Palette, cur, 0, hi, 1, "Colours", Screen::Menu);
     };
-    items[n] = { "Fixtures", fix_mode_label(config::scene_mode_of(p.fixture_mode)) };
+    const uint8_t shape    = config::across_shape(p.across);
+    const bool phaser_only = config::across_phaser_only(p.across);
+
+    items[n] = { "Across", across_label(shape) };
     fns[n++] = [](uint8_t) {
         const auto& part = config::get_scene(g_scene_index).parts[g_part_index];
-        enter_edit(Field::PartMode, ValueKind::FixMode, config::scene_mode_of(part.fixture_mode), 0,
-                   config::kFixtureModeCount - 1, 1, "Fixtures", Screen::Menu);
+        enter_edit(Field::PartAcross, ValueKind::Across, config::across_shape(part.across), 0,
+                   config::kAcrossCount - 1, 1, "Across", Screen::Menu);
     };
+    if (shape == config::kAcrossSweep || shape == config::kAcrossRadar) {
+        static char vway[10];
+        way_label(config::across_turn(p.across), vway, sizeof(vway));
+        items[n] = { "Way", vway };
+        fns[n++] = [](uint8_t) {
+            const auto& part  = config::get_scene(g_scene_index).parts[g_part_index];
+            const int32_t way = (config::across_turn(part.across) + kWayDeg / 2) / kWayDeg % kWays;
+            enter_edit(Field::PartWay, ValueKind::Way, way, 0, kWays - 1, 1, "Way", Screen::Menu);
+        };
+    }
+    if (shape != config::kAcrossOff) {
+        items[n] = { "Phaser only", phaser_only ? "ON" : "OFF" };
+        fns[n++] = [](uint8_t) {
+            const auto& part = config::get_scene(g_scene_index).parts[g_part_index];
+            enter_edit(Field::PartPhaser, ValueKind::Bool,
+                       config::across_phaser_only(part.across) ? 1 : 0, 0, 1, 1, "Phaser only",
+                       Screen::Menu);
+        };
+    }
+    if (shape == config::kAcrossOff || phaser_only) {  // the pattern stays on the fixtures
+        items[n] = { "Fixtures", fix_mode_label(config::scene_mode_of(p.fixture_mode)) };
+        fns[n++] = [](uint8_t) {
+            const auto& part = config::get_scene(g_scene_index).parts[g_part_index];
+            enter_edit(Field::PartMode, ValueKind::FixMode,
+                       config::scene_mode_of(part.fixture_mode), 0, config::kFixtureModeCount - 1,
+                       1, "Fixtures", Screen::Menu);
+        };
+    }
     items[n] = { "Reverse", config::scene_reverse_of(p.fixture_mode) ? "ON" : "OFF" };
     fns[n++] = [](uint8_t) {
         const auto& part = config::get_scene(g_scene_index).parts[g_part_index];

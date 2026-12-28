@@ -10,16 +10,16 @@ namespace pixfrog::web::impl {
 //   note:<channel>:<n>  cc:<channel>:<n>  bend:<channel>  apc:<n>  key:<usage>
 // The action is its name on the Live screen, and what it acts on if anything:
 //   scene:3  palette:own  effect:-1  level:all  pick:o2  dark:g0  bump:white
-//   wave:sin  mode:chain  speed  beat  none ...
+//   wave:sin  mode:chain  across:sweep  speed  beat  none ...
 
 static constexpr const char* kFrom[] = { "note", "cc", "bend", "apc", "key" };
 static_assert(sizeof(kFrom) / sizeof(kFrom[0]) == static_cast<size_t>(config::MidiFrom::Count),
               "one name per kind of control");
 static constexpr const char* kDo[] = {
-    "none",  "scene", "palette", "effect", "level", "pick",   "dark",  "bump",
-    "wave",  "mode",  "speed",   "param",  "rate",  "spread", "width", "attack",
-    "decay", "block", "groups",  "wings",  "bpm",   "strobe", "fade",  "reverse",
-    "beat",  "half",  "double",  "freeze", "clear", "stop",   "flash",
+    "none",   "scene", "palette", "effect", "level",  "pick",    "dark",   "bump",  "wave",
+    "mode",   "speed", "param",   "rate",   "spread", "width",   "attack", "decay", "block",
+    "groups", "wings", "bpm",     "strobe", "fade",   "reverse", "beat",   "half",  "double",
+    "freeze", "clear", "stop",    "flash",  "across", "turn",    "x",      "y",     "phaser_only",
 };
 static_assert(sizeof(kDo) / sizeof(kDo[0]) == static_cast<size_t>(config::MidiDo::Count),
               "one name per action");
@@ -52,6 +52,9 @@ static const char* action_text(config::MidiDo d, uint8_t arg, char* out, size_t 
         return out;
     case config::MidiDo::Mode:
         std::snprintf(out, cap, "%s:%s", id, config::fixture_mode_id(arg));
+        return out;
+    case config::MidiDo::Across:
+        std::snprintf(out, cap, "%s:%s", id, config::across_id(arg));
         return out;
     default: return id;
     }

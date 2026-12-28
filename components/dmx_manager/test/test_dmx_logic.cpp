@@ -2918,6 +2918,81 @@ static void test_control_group_slots() {
     EXPECT_EQ(config::control_slot_group(c.slots[0]), -1);
 }
 
+// Over the stage: the shape in bands, the phaser alone in the upper half, the way
+// it goes and its point; each on outputs as on a group, 0 leaving it alone.
+static void test_control_across_the_stage() {
+    using config::CtlFn;
+    config::ControlConfig c{};
+    c.enabled = 1;
+    c.address = 1;
+    for (CtlFn fn : { CtlFn::Across, CtlFn::Turn, CtlFn::CentreX, CtlFn::CentreY })
+        c.slots[c.count++] = config::control_slot(fn, 0x01);
+    for (CtlFn fn : { CtlFn::Across, CtlFn::Turn, CtlFn::CentreX, CtlFn::CentreY })
+        c.slots[c.count++] = config::control_slot(fn, 5, 0, config::kCtlFlagGroup);
+    config::sanitize_control(c);
+    EXPECT_EQ(c.count, 8);
+    ControlEval ev;
+    uint8_t u[8]{};
+    evaluate_control(c, u, sizeof(u), ev);
+    EXPECT_TRUE(same_override(ev.ovr[0], EffectOverride{}));
+    EXPECT_TRUE(same_override(ev.govr[5], EffectOverride{}));
+    const struct {
+        int from, to, shape, phaser_only;
+    } kBands[] = {
+        { 1, 31, config::kAcrossOff, -1 },     { 32, 63, config::kAcrossSweep, 0 },
+        { 64, 95, config::kAcrossCircles, 0 }, { 96, 127, config::kAcrossRadar, 0 },
+        { 128, 159, config::kAcrossSweep, 1 }, { 160, 191, config::kAcrossCircles, 1 },
+        { 192, 255, config::kAcrossRadar, 1 },
+    };
+    for (const auto& b : kBands)
+        for (int v = b.from; v <= b.to; ++v) {
+            u[0] = u[4] = static_cast<uint8_t>(v);
+            evaluate_control(c, u, sizeof(u), ev);
+            for (const EffectOverride* o : { &ev.ovr[0], &ev.govr[5] }) {
+                EXPECT_EQ(o->across, b.shape);
+                EXPECT_EQ(o->phaser_only, b.phaser_only);
+            }
+        }
+    const int kTurns[][2] = { { 1, 0 },     { 33, 45 },   { 65, 90 },
+                              { 129, 180 }, { 193, 270 }, { 255, 357 } };
+    for (const auto& t : kTurns) {
+        u[1] = u[5] = static_cast<uint8_t>(t[0]);
+        evaluate_control(c, u, sizeof(u), ev);
+        EXPECT_EQ(ev.ovr[0].turn, t[1]);
+        EXPECT_EQ(ev.govr[5].turn, t[1]);
+    }
+    u[2] = 1;
+    u[7] = 255;
+    evaluate_control(c, u, sizeof(u), ev);
+    EXPECT_EQ(ev.ovr[0].cx, 1);
+    EXPECT_EQ(ev.ovr[0].cy, -1);
+    EXPECT_EQ(ev.govr[5].cy, 255);
+    EXPECT_EQ(ev.ovr[1].across, -1);  // not in the slots' mask
+
+    // On a part: what is asked, over what it does. Its fixture mode asked for
+    // brings it back on its fixtures, unless its phaser crosses alone.
+    const config::Across own = config::make_across(config::kAcrossCircles, 30, 10, 20);
+    EffectOverride o;
+    const auto is = [](const config::Across& a, const config::Across& b) {
+        return std::memcmp(&a, &b, sizeof(a)) == 0;
+    };
+    EXPECT_TRUE(is(apply_across_override(own, o), own));
+    o.turn = 200;
+    o.cy   = 0;
+    EXPECT_TRUE(
+        is(apply_across_override(own, o), config::make_across(config::kAcrossCircles, 200, 10, 0)));
+    o.fix_mode = config::kFixtureModeStrip;
+    EXPECT_TRUE(is(apply_across_override(own, o), config::Across{}));
+    const auto levels = config::make_across(config::kAcrossSweep, 0, 128, 128, true);
+    o                 = EffectOverride{};
+    o.fix_mode        = config::kFixtureModeStrip;
+    EXPECT_TRUE(is(apply_across_override(levels, o), levels));
+    o.phaser_only = 0;
+    EXPECT_TRUE(is(apply_across_override(levels, o), config::Across{}));
+    o.across = config::kAcrossRadar;  // both asked: the shape is the one that shows
+    EXPECT_TRUE(is(apply_across_override(levels, o), config::make_across(config::kAcrossRadar)));
+}
+
 static void test_control_evaluate() {
     config::ControlConfig c{};
     c.enabled  = 1;
@@ -3417,6 +3492,7 @@ int main() {
     test_control_evaluate();
     test_control_effect_functions();
     test_control_group_slots();
+    test_control_across_the_stage();
     test_effect_override_applies();
     test_stage_shapes();
     test_stage_lay_out();

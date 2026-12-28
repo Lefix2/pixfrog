@@ -323,6 +323,20 @@ bool exec_cmd(const std::string& line) {
         const size_t keep = static_cast<size_t>(std::atoi(line.c_str() + 11));
         while (pixfrog::config::num_scenes() > keep)
             pixfrog::config::delete_scene(pixfrog::config::num_scenes() - 1);
+    } else if (line.rfind("set across ", 0) == 0) {
+        // set across <scene> <part> <shape> <turn> — as the web screen would.
+        unsigned scene = 0, part = 0, shape = 0, turn = 0;
+        if (std::sscanf(line.c_str(), "set across %u %u %u %u", &scene, &part, &shape, &turn) ==
+            4) {
+            auto sc = pixfrog::config::get_scene(scene);
+            if (part < sc.num_parts)
+                sc.parts[part].across = pixfrog::config::make_across(static_cast<uint8_t>(shape),
+                                                                     static_cast<int>(turn));
+            pixfrog::config::set_scene(scene, sc);
+        } else {
+            std::printf("error: usage: set across <scene> <part> <shape> <turn>\n");
+        }
+        std::fflush(stdout);
     } else if (line.rfind("dump chan ", 0) == 0) {
         // dump chan <idx> — what the menu stored: pixels, universe, layout,
         // the two switches, the fixtures' address and the fixtures as
@@ -347,7 +361,8 @@ bool exec_cmd(const std::string& line) {
     } else if (line.rfind("dump scene ", 0) == 0) {
         // dump scene <idx> — the list's length, then that scene: name, parts as
         // [mask, effect, mode, reversed, group, palette] (-1 = steady, its
-        // outputs, the effect's colours).
+        // outputs, the effect's colours), and what each does over the stage,
+        // [shape, turn, phaser alone].
         const auto& sc = pixfrog::config::get_scene(
             static_cast<size_t>(std::atoi(line.c_str() + 11)));
         std::printf("{\"count\":%u,\"name\":\"%s\",\"parts\":[",
@@ -360,6 +375,13 @@ bool exec_cmd(const std::string& line) {
                         pixfrog::config::scene_reverse_of(sc.parts[k].fixture_mode) ? 1 : 0,
                         pixfrog::config::part_group(sc.parts[k]),
                         pixfrog::config::part_palette(sc.parts[k]));
+        std::printf("],\"across\":[");
+        for (size_t k = 0; k < sc.num_parts; ++k) {
+            const auto& a = sc.parts[k].across;
+            std::printf("%s[%u,%u,%d]", k ? "," : "", pixfrog::config::across_shape(a),
+                        pixfrog::config::across_turn(a),
+                        pixfrog::config::across_phaser_only(a) ? 1 : 0);
+        }
         std::printf("]}\n");
         std::fflush(stdout);
     } else if (line == "dump show") {

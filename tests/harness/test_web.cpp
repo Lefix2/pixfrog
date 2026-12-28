@@ -428,7 +428,9 @@ TEST(midi_map_round_trips_and_bad_maps_are_refused) {
         "\"apc:116 effect:-1\",\"apc:117 effect:own\",\"apc:0 effect:30 held\","
         "\"key:44 beat\",\"key:5 dark:all\",\"key:4 bump:strobe\",\"key:6 wave:ramp_up\","
         "\"key:7 mode:mirror\",\"key:8 pick:g0\",\"key:9 pick:all\",\"key:10 none\","
-        "\"key:11 flash\",\"key:12 reverse\",\"key:13 fade\",\"key:14 speed\"]";
+        "\"key:11 flash\",\"key:12 reverse\",\"key:13 fade\",\"key:14 speed\","
+        "\"key:15 across:off\",\"key:16 across:radar held\",\"cc:0:1 turn\",\"cc:0:2 x\","
+        "\"cc:0:3 y\",\"key:17 phaser_only\"]";
     const auto r = post("/api/midi", "{\"midi\":" + map + "}");
     EXPECT_EQ(r.status, 200);
     EXPECT_STREQ(r.body.c_str(), ("{\"midi\":" + map + "}").c_str());
@@ -460,6 +462,9 @@ TEST(midi_map_round_trips_and_bad_maps_are_refused) {
                              "key:4 level:own",
                              "key:4 bump:blue",
                              "key:4 bump:all",
+                             "key:4 across",
+                             "key:4 across:spiral",
+                             "key:4 turn:90",
                              "key:4 beat:1",
                              "key:4 beats",
                              "key:4 bea",
@@ -489,7 +494,7 @@ TEST(midi_map_round_trips_and_bad_maps_are_refused) {
     EXPECT_EQ(post("/api/restore", backup).status, 200);
     EXPECT_TRUE(get("/api/config").body.find("\"midi\":" + map) != std::string::npos);
     EXPECT_EQ(post("/api/restore", "{\"midi\":[\"key:4 nonsense\"]}").status, 200);
-    EXPECT_EQ(config::get_midi().count, 22);  // a map that says nothing is skipped
+    EXPECT_EQ(config::get_midi().count, 28);  // a map that says nothing is skipped
     config::set_web_password("pa55");
     EXPECT_EQ(post("/api/midi", "{\"midi\":[]}").status, 401);
     config::set_web_password("");
@@ -2062,7 +2067,8 @@ TEST(fixture_profile_covers_every_control_function) {
                    "{\"fn\":\"ph_rate\"},{\"fn\":\"ph_spread\"},{\"fn\":\"ph_width\"},"
                    "{\"fn\":\"ph_attack\"},{\"fn\":\"ph_decay\"},"
                    "{\"fn\":\"block\"},{\"fn\":\"groups\"},{\"fn\":\"wings\"},{\"fn\":\"effect\"},"
-                   "{\"fn\":\"palette\"}]}")
+                   "{\"fn\":\"palette\"},{\"fn\":\"across\"},{\"fn\":\"turn\"},"
+                   "{\"fn\":\"centre_x\"},{\"fn\":\"centre_y\"}]}")
                   .status,
               200);
     Json fx(get("/api/control/fixture").body);
@@ -2078,7 +2084,13 @@ TEST(fixture_profile_covers_every_control_function) {
         EXPECT_EQ(next, 256);
         ++listed;
     }
-    EXPECT_EQ(listed, 12);
+    EXPECT_EQ(listed, 16);
+    const cJSON* across = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Across the stage"),
+        "capabilities");
+    EXPECT_EQ(cJSON_GetArraySize(across), 8);
+    EXPECT_STREQ(cJSON_GetObjectItem(cJSON_GetArrayItem(across, 7), "comment")->valuestring,
+                 "Phaser across the stage: radar");
     EXPECT_TRUE(cJSON_GetObjectItemCaseSensitive(fx["availableChannels"], "Phaser decay") !=
                 nullptr);
     // The palette channel gives the desk the names and the colours.

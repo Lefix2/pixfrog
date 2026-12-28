@@ -354,6 +354,31 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
         }
         break;
     }
+    case config::CtlFn::Across: {
+        ofl_range(caps, 0, 0, ofl_cap("NoFunction"));
+        const char* const kShapes[7] = { "Along the fixtures",
+                                         "Across the stage: sweep",
+                                         "Across the stage: circles",
+                                         "Across the stage: radar",
+                                         "Phaser across the stage: sweep",
+                                         "Phaser across the stage: circles",
+                                         "Phaser across the stage: radar" };
+        for (int b = 0; b < 7; ++b) {
+            cJSON* c = ofl_cap("EffectParameter");
+            cJSON_AddStringToObject(c, "comment", kShapes[b]);
+            ofl_range(caps, b ? b * 32 : 1, b == 6 ? 255 : b * 32 + 31, c);
+        }
+        break;
+    }
+    case config::CtlFn::Turn:
+        ofl_override(caps, ofl_generic("Way across the stage: 1 right, 65 down, 129 left, 193 up"));
+        break;
+    case config::CtlFn::CentreX:
+        ofl_override(caps, ofl_generic("Point on the stage, left (1) to right (255)"));
+        break;
+    case config::CtlFn::CentreY:
+        ofl_override(caps, ofl_generic("Point on the stage, top (1) to bottom (255)"));
+        break;
     case config::CtlFn::Fseq: {
         cJSON* c = ofl_cap("Generic");
         cJSON_AddStringToObject(c, "comment", "Stop the show file");
@@ -404,6 +429,10 @@ static const char* ofl_base_name(const config::ControlSlot& sl, char* buf, size_
     case config::CtlFn::Block: return "Block";
     case config::CtlFn::Groups: return "Groups";
     case config::CtlFn::Wings: return "Wings";
+    case config::CtlFn::Across: return "Across the stage";
+    case config::CtlFn::Turn: return "Way across";
+    case config::CtlFn::CentreX: return "Centre X";
+    case config::CtlFn::CentreY: return "Centre Y";
     default: return nullptr;
     }
 }

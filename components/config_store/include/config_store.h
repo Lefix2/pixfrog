@@ -1323,6 +1323,12 @@ enum class CtlFn : uint8_t {
     PhAttack = 23,  // 0 = the effect's own, 1 = none, 2..255 = override
     PhDecay  = 24,
     Palette  = 25,  // bands of 8: 0-7 = the scene's own colours, 8-15 = palette 1, ...
+    // Over the stage (Across), 0 = the part's own each.
+    Across = 26,   // 1-31 along its fixtures, 32-63 sweep, 64-95 circles, 96-127 radar;
+                   // 128-159, 160-191 and 192-255 the same, only the phaser crossing
+    Turn    = 27,  // 1 = to the right, 65 down, 129 left, 193 up, and between
+    CentreX = 28,  // 1 = the left edge, 128 the middle, 255 the right edge
+    CentreY = 29,  // 1 = the top, 255 the bottom
     Count,
 };
 constexpr uint8_t kCtlFlagFine = 0x01;  // Master only: coarse + fine channel
@@ -1332,12 +1338,12 @@ constexpr uint8_t kCtlFlagGroup = 0x02;
 
 // Lower-case ids (console, REST, backup) — indexed by CtlFn.
 inline const char* ctl_fn_id(uint8_t fn) {
-    static const char* const kIds[] = { "none",   "master",  "blackout", "strobe",    "scene",
-                                        "speed",  "param",   "red",      "green",     "blue",
-                                        "effect", "fade",    "fseq",     "direction", "fixmode",
-                                        "bank",   "ph_wave", "ph_rate",  "ph_spread", "ph_width",
-                                        "block",  "groups",  "wings",    "ph_attack", "ph_decay",
-                                        "palette" };
+    static const char* const kIds[] = { "none",    "master",  "blackout", "strobe",    "scene",
+                                        "speed",   "param",   "red",      "green",     "blue",
+                                        "effect",  "fade",    "fseq",     "direction", "fixmode",
+                                        "bank",    "ph_wave", "ph_rate",  "ph_spread", "ph_width",
+                                        "block",   "groups",  "wings",    "ph_attack", "ph_decay",
+                                        "palette", "across",  "turn",     "centre_x",  "centre_y" };
     static_assert(sizeof(kIds) / sizeof(kIds[0]) == static_cast<size_t>(CtlFn::Count),
                   "one id per control function");
     return fn < static_cast<uint8_t>(CtlFn::Count) ? kIds[fn] : "none";
@@ -1926,6 +1932,12 @@ enum class MidiDo : uint8_t {
     Clear,
     Stop,
     Flash,
+    // Over the stage: one of its shapes, three sliders, a button
+    Across,
+    Turn,
+    CentreX,
+    CentreY,
+    PhaserOnly,
     Count
 };
 constexpr uint8_t kMidiAll     = 0xFF;  // MidiLink::arg
@@ -1957,6 +1969,7 @@ inline uint8_t midi_args(MidiDo d) {
     case MidiDo::Bump: return kMidiBumps;
     case MidiDo::Wave: return kPhaserWaveCount;
     case MidiDo::Mode: return kFixtureModeCount;
+    case MidiDo::Across: return kAcrossCount;
     default: return 0;
     }
 }

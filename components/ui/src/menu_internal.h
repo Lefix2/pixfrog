@@ -241,6 +241,12 @@ uint16_t strip_end(const config::ChannelConfig& cc);
 // Short names of the DMX layouts and the fixture modes (value column).
 const char* packing_label(uint8_t packing);
 const char* fix_mode_label(uint8_t mode);
+// How a part crosses the stage: the shape, and the way it goes ("Right", "15
+// deg", ... "Down"), one of kWays a detent apart.
+const char* across_label(uint8_t shape);
+constexpr int32_t kWays   = 24;
+constexpr int32_t kWayDeg = config::kAcrossTurns / kWays;
+void way_label(uint16_t turn, char* out, size_t cap);
 // The effect picker's ("Steady" for kPickSteady, else the bank's name, "Effect 3"
 // when it has none, "?" past the bank), the group picker's ("Outputs" for 0,
 // else group v-1's name) and the palette picker's ("Effect's" for 0: the
@@ -310,6 +316,9 @@ enum class Field : uint8_t {
     PartPalette,  // 0 = the effect's own colours, p + 1 = a palette
     PartMode,
     PartReverse,
+    PartAcross,
+    PartWay,
+    PartPhaser,  // its phaser alone crosses the stage
     AutoPatch,
     ShowMaster,
     ShowStrobe,
@@ -355,6 +364,8 @@ enum class ValueKind : uint8_t {
     IpFallback,  // address without a DHCP server (link-local / Art-Net)
     Packing,     // DMX layout of an output
     FixMode,     // each / strip / chain / mirror
+    Across,      // off / sweep / circles / radar
+    Way,         // one of kWays, wrapping around
     Effect,      // an effect of the bank, by name
     Group,       // "Outputs" or a fixture group, by name
     Palette,     // "Effect's" or a palette of the bank, by name

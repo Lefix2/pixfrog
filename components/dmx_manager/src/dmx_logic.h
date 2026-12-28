@@ -2375,13 +2375,61 @@ inline int fix_mode_from_dmx(uint8_t v) {
     return config::kFixtureModeStrip;
 }
 
+// An Across channel's value on `o`: 0 = the scene's own, then along the fixtures,
+// the three shapes, and from 128 the same with the phaser alone to cross.
+inline void across_from_dmx(uint8_t v, EffectOverride& o) {
+    if (v == 0) return;
+    const uint8_t band = v / 32 % 4;
+    o.across = static_cast<int16_t>(v >= 224 ? config::kAcrossRadar : v >= 128 ? band + 1 : band);
+    if (o.across != config::kAcrossOff) o.phaser_only = v >= 128 ? 1 : 0;
+}
+
+// A Turn channel's: the whole circle in 256 steps from 1 (rightwards): 65 is
+// down, 129 left, 193 up.
+inline int16_t turn_from_dmx(uint8_t v) {
+    return static_cast<int16_t>((v - 1) * config::kAcrossTurns / 256);
+}
+
+// The slots that act on the look a place shows: 0 leaves it as it is. Nothing
+// for the other functions.
+inline void apply_look_slot(EffectOverride& o, config::CtlFn fn, uint8_t v) {
+    if (v == 0) return;
+    const auto n = static_cast<int16_t>(v);
+    switch (fn) {
+    case config::CtlFn::Speed: o.speed = n; break;
+    case config::CtlFn::Param: o.param = n; break;
+    case config::CtlFn::Effect: o.generator = static_cast<int16_t>(effect_from_dmx(v)); break;
+    case config::CtlFn::Bank:
+        if (dmx_band(v)) o.bank = static_cast<int16_t>(dmx_band(v) - 1);
+        break;
+    case config::CtlFn::Palette:
+        if (dmx_band(v)) o.palette = static_cast<int16_t>(dmx_band(v) - 1);
+        break;
+    case config::CtlFn::PhWave: o.ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v)); break;
+    case config::CtlFn::PhRate: o.ph_rate = n; break;
+    case config::CtlFn::PhSpread: o.ph_spread = n; break;
+    case config::CtlFn::PhWidth: o.ph_width = n; break;
+    case config::CtlFn::PhAttack: o.ph_attack = envelope_from_dmx(v); break;
+    case config::CtlFn::PhDecay: o.ph_decay = envelope_from_dmx(v); break;
+    case config::CtlFn::Block: o.block = n; break;
+    case config::CtlFn::Groups: o.groups = n; break;
+    case config::CtlFn::Wings: o.wings = n; break;
+    case config::CtlFn::Direction: o.reverse = v >= 128 ? 1 : 0; break;
+    case config::CtlFn::FixMode: o.fix_mode = static_cast<int16_t>(fix_mode_from_dmx(v)); break;
+    case config::CtlFn::Across: across_from_dmx(v, o); break;
+    case config::CtlFn::Turn: o.turn = turn_from_dmx(v); break;
+    case config::CtlFn::CentreX: o.cx = n; break;
+    case config::CtlFn::CentreY: o.cy = n; break;
+    default: break;
+    }
+}
+
 // One group-targeted slot (its value `v`, `v2` the next channel for a fine
 // Master) into the group's fields of `out`; colours gathered in `gcol`.
 inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneColorsMax][3],
                              int group, config::CtlFn fn, const config::ControlSlot& s, uint8_t v,
                              uint8_t v2) {
     if (group < 0 || group >= static_cast<int>(config::kMaxGroups)) return;
-    EffectOverride& o = out.govr[group];
     switch (fn) {
     case config::CtlFn::Master: {
         const uint32_t lvl = (s.flags & config::kCtlFlagFine) ? (static_cast<uint32_t>(v) << 8) | v2
@@ -2392,59 +2440,13 @@ inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneCol
     case config::CtlFn::Blackout:
         if (v >= 128) out.gblackout |= 1u << group;
         break;
-    case config::CtlFn::Speed:
-        if (v) o.speed = v;
-        break;
-    case config::CtlFn::Param:
-        if (v) o.param = v;
-        break;
-    case config::CtlFn::Effect:
-        if (v) o.generator = static_cast<int16_t>(effect_from_dmx(v));
-        break;
-    case config::CtlFn::Bank:
-        if (dmx_band(v)) o.bank = static_cast<int16_t>(dmx_band(v) - 1);
-        break;
-    case config::CtlFn::Palette:
-        if (dmx_band(v)) o.palette = static_cast<int16_t>(dmx_band(v) - 1);
-        break;
-    case config::CtlFn::PhWave: o.ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v)); break;
-    case config::CtlFn::PhRate:
-        if (v) o.ph_rate = v;
-        break;
-    case config::CtlFn::PhSpread:
-        if (v) o.ph_spread = v;
-        break;
-    case config::CtlFn::PhWidth:
-        if (v) o.ph_width = v;
-        break;
-    case config::CtlFn::PhAttack:
-        if (v) o.ph_attack = envelope_from_dmx(v);
-        break;
-    case config::CtlFn::PhDecay:
-        if (v) o.ph_decay = envelope_from_dmx(v);
-        break;
-    case config::CtlFn::Block:
-        if (v) o.block = v;
-        break;
-    case config::CtlFn::Groups:
-        if (v) o.groups = v;
-        break;
-    case config::CtlFn::Wings:
-        if (v) o.wings = v;
-        break;
-    case config::CtlFn::Direction:
-        if (v) o.reverse = v >= 128 ? 1 : 0;
-        break;
-    case config::CtlFn::FixMode:
-        if (v) o.fix_mode = static_cast<int16_t>(fix_mode_from_dmx(v));
-        break;
     case config::CtlFn::Red:
     case config::CtlFn::Green:
     case config::CtlFn::Blue:
         gcol[group][s.index % config::kSceneColorsMax]
             [static_cast<size_t>(fn) - static_cast<size_t>(config::CtlFn::Red)] = v;
         break;
-    default: break;
+    default: apply_look_slot(out.govr[group], fn, v); break;
     }
 }
 
@@ -2486,54 +2488,6 @@ inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx,
                 if (hz > out.strobe_hz10[o]) out.strobe_hz10[o] = hz;
                 break;
             }
-            case config::CtlFn::Speed:
-                if (v) out.ovr[o].speed = v;
-                break;
-            case config::CtlFn::Param:
-                if (v) out.ovr[o].param = v;
-                break;
-            case config::CtlFn::Effect:
-                if (v) out.ovr[o].generator = static_cast<int16_t>(effect_from_dmx(v));
-                break;
-            case config::CtlFn::Bank:
-                if (dmx_band(v)) out.ovr[o].bank = static_cast<int16_t>(dmx_band(v) - 1);
-                break;
-            case config::CtlFn::Palette:
-                if (dmx_band(v)) out.ovr[o].palette = static_cast<int16_t>(dmx_band(v) - 1);
-                break;
-            case config::CtlFn::PhWave:
-                out.ovr[o].ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v));
-                break;
-            case config::CtlFn::PhRate:
-                if (v) out.ovr[o].ph_rate = v;
-                break;
-            case config::CtlFn::PhSpread:
-                if (v) out.ovr[o].ph_spread = v;
-                break;
-            case config::CtlFn::PhWidth:
-                if (v) out.ovr[o].ph_width = v;
-                break;
-            case config::CtlFn::PhAttack:
-                if (v) out.ovr[o].ph_attack = envelope_from_dmx(v);
-                break;
-            case config::CtlFn::PhDecay:
-                if (v) out.ovr[o].ph_decay = envelope_from_dmx(v);
-                break;
-            case config::CtlFn::Block:
-                if (v) out.ovr[o].block = v;
-                break;
-            case config::CtlFn::Groups:
-                if (v) out.ovr[o].groups = v;
-                break;
-            case config::CtlFn::Wings:
-                if (v) out.ovr[o].wings = v;
-                break;
-            case config::CtlFn::Direction:
-                if (v) out.ovr[o].reverse = v >= 128 ? 1 : 0;
-                break;
-            case config::CtlFn::FixMode:
-                if (v) out.ovr[o].fix_mode = static_cast<int16_t>(fix_mode_from_dmx(v));
-                break;
             case config::CtlFn::Red:
             case config::CtlFn::Green:
             case config::CtlFn::Blue: {
@@ -2542,7 +2496,7 @@ inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx,
                 col[o][s.index % config::kSceneColorsMax][comp] = v;
                 break;
             }
-            default: break;
+            default: apply_look_slot(out.ovr[o], fn, v); break;
             }
         }
         if (fn == config::CtlFn::Scene) {

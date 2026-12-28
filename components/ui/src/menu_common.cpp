@@ -239,6 +239,21 @@ const char* fix_mode_label(uint8_t mode) {
     return kLabels[mode < config::kFixtureModeCount ? mode : 0];
 }
 
+const char* across_label(uint8_t shape) {
+    static const char* const kLabels[] = { "Off", "Sweep", "Circles", "Radar" };
+    static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == config::kAcrossCount,
+                  "one label per shape");
+    return kLabels[shape < config::kAcrossCount ? shape : 0];
+}
+
+void way_label(uint16_t turn, char* out, size_t cap) {
+    static const char* const kSides[] = { "Right", "Down", "Left", "Up" };
+    if (turn % 90 == 0)
+        std::snprintf(out, cap, "%s", kSides[turn / 90 % 4]);
+    else
+        std::snprintf(out, cap, "%u deg", turn);
+}
+
 void effect_label(int32_t v, char* out, size_t cap) {
     if (v < 0)
         std::snprintf(out, cap, "%s", v == kPickSteady ? "Steady" : "Scene's");
@@ -275,7 +290,7 @@ bool is_enum_kind(ValueKind k) {
            k == ValueKind::CtlFn || k == ValueKind::Preset || k == ValueKind::IpFallback ||
            k == ValueKind::Packing || k == ValueKind::FixMode || k == ValueKind::Effect ||
            k == ValueKind::Group || k == ValueKind::Palette || k == ValueKind::Profile ||
-           k == ValueKind::WhiteMode;
+           k == ValueKind::WhiteMode || k == ValueKind::Across || k == ValueKind::Way;
 }
 
 bool is_gauge_kind(ValueKind k) {
@@ -286,10 +301,11 @@ bool is_gauge_kind(ValueKind k) {
 // TFT labels of the control functions, indexed by config::CtlFn.
 const char* ctl_fn_label(uint8_t fn) {
     static const char* const kLabels[] = {
-        "Spare",    "Master", "Blackout", "Strobe",   "Scene",   "Speed",    "Param",
-        "Red",      "Green",  "Blue",     "Generat",  "Fade",    "FSEQ",     "Direction",
-        "Fix mode", "Effect", "Ph wave",  "Ph rate",  "Ph sprd", "Ph width", "Block",
-        "Groups",   "Wings",  "Ph attck", "Ph decay", "Palette"
+        "Spare",    "Master",    "Blackout", "Strobe", "Scene",    "Speed",
+        "Param",    "Red",       "Green",    "Blue",   "Generat",  "Fade",
+        "FSEQ",     "Direction", "Fix mode", "Effect", "Ph wave",  "Ph rate",
+        "Ph sprd",  "Ph width",  "Block",    "Groups", "Wings",    "Ph attck",
+        "Ph decay", "Palette",   "Across",   "Way",    "Centre X", "Centre Y"
     };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == static_cast<size_t>(config::CtlFn::Count),
                   "one label per control function");
@@ -431,6 +447,10 @@ void format_value(const EditCtx& e, int32_t v, char* out, size_t cap) {
     case ValueKind::FixMode:
         std::snprintf(out, cap, "%s", fix_mode_label(static_cast<uint8_t>(v)));
         return;
+    case ValueKind::Across:
+        std::snprintf(out, cap, "%s", across_label(static_cast<uint8_t>(v)));
+        return;
+    case ValueKind::Way: way_label(static_cast<uint16_t>(v * kWayDeg), out, cap); return;
     case ValueKind::Effect: effect_label(v, out, cap); return;
     case ValueKind::Group: group_label(v, out, cap); return;
     case ValueKind::Palette:
