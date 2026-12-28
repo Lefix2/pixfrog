@@ -861,10 +861,7 @@ void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
 void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms, const Outline& within) {
     if (scene_index >= config::num_scenes()) return;
     const logic::Fade f = fade_of(fade_ms);
-    if (OnBoard b; b) {
-        b->within = within;
-        warn_no_slot(b->start_scene(scene_index, on, f));
-    }
+    if (OnBoard b; b) warn_no_slot(b->start_scene(scene_index, on, f, &within));
     note_show_change();
 }
 

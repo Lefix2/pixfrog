@@ -810,6 +810,11 @@ TEST(a_rig_shows_its_part_of_a_larger_stage) {
     dmx::scene_start_at(kSceneChase, kAll, 0, o);
     frame();
     EXPECT_TRUE(px(1, 30) == middle);
+    // On a group, one leaves what the outputs show as it is.
+    dmx::group_play(kSceneRed, 0);
+    frame();
+    EXPECT_EQ(dmx::outline().count, 4);
+    dmx::scene_stop_at(Targets{ 0, 1 });
     dmx::outline_set(dmx::Outline{});
     frame();
     EXPECT_EQ(red(0), 250);

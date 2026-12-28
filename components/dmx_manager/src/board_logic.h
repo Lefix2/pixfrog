@@ -222,13 +222,15 @@ struct Board {
 
     // `scene` on the outputs of its parts, then on their groups, a later part
     // over an earlier one; or on `on` alone: its parts on those outputs, and
-    // each of those groups. False when no play slot was left for a group.
-    bool start_scene(size_t scene, Targets on, Fade f) {
+    // each of those groups. `stage`: the one its looks on outputs cross, nullptr
+    // = the same as before. False when no play slot was left for a group.
+    bool start_scene(size_t scene, Targets on, Fade f, const Outline* stage = nullptr) {
         config::Scene sc;
         if (!config::copy_scene(scene, sc)) return true;
         const auto id      = static_cast<int8_t>(scene);
         const bool all     = on.everywhere();
         const uint8_t mask = config::scene_mask(sc) & (all ? kAllOutputs : on.outputs);
+        if (mask && stage) within = *stage;
         release([&](size_t o, const Play&) { return ((mask >> o) & 1) != 0; }, f.ms);
         for (size_t o = 0; o < config::kNumChannels; ++o)
             if ((mask >> o) & 1)

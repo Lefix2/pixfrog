@@ -327,8 +327,8 @@ struct Outline {
     uint16_t count                = 0;  // 0 = this box's rig alone
 };
 
-// The same two on both at once. A scene is started with the stage it crosses:
-// whoever starts one without saying so has it on this box's rig alone.
+// The same two on both at once. A scene is started on outputs with the stage it
+// crosses: whoever does so without a word of it has it on this box's rig alone.
 void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms = kDefaultFade,
                     const Outline& within = {});
 void scene_stop_at(Targets on, int32_t fade_ms = kDefaultFade);
