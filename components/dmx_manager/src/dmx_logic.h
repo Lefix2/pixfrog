@@ -654,27 +654,41 @@ inline void rainbow(uint8_t* d, uint16_t n, uint8_t bpp, uint8_t param, const Fx
     }
 }
 
-// On a line over the stage (`line`), whose length may change as it plays, blobs
-// and scanner go by the pass, not by the pixel: they stay where they are of it.
+constexpr uint32_t kMaxBlobs = 16;
+inline uint32_t blob_count(uint8_t param) {
+    return param ? (param > kMaxBlobs ? kMaxBlobs : param) : 3;
+}
+// What is random of blob `k`.
+inline uint32_t blob_hash(uint32_t k) {
+    return hash32(k * 0x9E3779B9u + 1);
+}
+// 0.6×..1.4× the nominal speed, so blobs overtake and cross each other.
+inline uint64_t blob_ran256(uint32_t h, const FxTime& t, uint32_t n) {
+    return ref_travel(t.gen * (96 + (h & 127)) / 160 * 256, n);
+}
+// On a line over the stage, whose length may change as it plays, blobs and
+// scanner go by the pass, not by the pixel: they stay where they are of it. In
+// 1/256 of a pixel, from 0 to `span`.
+inline uint32_t blob_on_line256(uint32_t h, const FxTime& t, uint32_t span) {
+    const uint64_t from = static_cast<uint64_t>(h >> 16) * span >> 7;
+    return bounce256(blob_ran256(h, t, span) + from, span);
+}
 inline void blobs(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8_t param,
                   const FxTime& t, bool line) {
     std::memset(d, 0, static_cast<size_t>(n) * bpp);
-    const uint32_t count = param ? (param > 16 ? 16 : param) : 3;
+    const uint32_t count = blob_count(param);
     const uint32_t span  = n > 1 ? n - 1u : 1u;
     uint32_t radius      = n / ((count + 1) * 2);
     if (radius < 2) radius = 2;
     const uint32_t r256 = radius * 256;
     for (uint32_t k = 0; k < count; ++k) {
-        const uint32_t h = hash32(k * 0x9E3779B9u + 1);
-        // 0.6×..1.4× the nominal speed, so blobs overtake and cross each other.
-        const uint32_t vel    = 96 + (h & 127);
-        const uint64_t travel = ref_travel(t.gen * vel / 160 * 256, line ? span : n);  // 1/256 px
-        const uint64_t from   = line ? static_cast<uint64_t>(h >> 16) * span >> 7
-                                     : (h >> 8) % (2 * span * 256);
-        const uint32_t pos    = bounce256(travel + from, span);
-        const Rgb c           = p.c[k % p.n];
-        const uint32_t lo     = pos > r256 ? (pos - r256) / 256 : 0;
-        const uint32_t hi     = (pos + r256) / 256;
+        const uint32_t h   = blob_hash(k);
+        const uint32_t pos = line ? blob_on_line256(h, t, span)
+                                  : bounce256(blob_ran256(h, t, n) + (h >> 8) % (2 * span * 256),
+                                              span);
+        const Rgb c        = p.c[k % p.n];
+        const uint32_t lo  = pos > r256 ? (pos - r256) / 256 : 0;
+        const uint32_t hi  = (pos + r256) / 256;
         for (uint32_t i = lo; i <= hi && i < n; ++i) {
             const uint32_t x    = i * 256;
             const uint32_t dist = x > pos ? x - pos : pos - x;
@@ -723,20 +737,30 @@ inline void twinkle(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, uint8
         set_px(d, bpp, i, twinkle_at(i, p, param, ticks));
 }
 
+// The noise coordinate wraps at 2^32 (every ~6 days at full speed): one reseed of
+// a chaotic field, invisible in flames.
+inline uint32_t fire_ticks(const FxTime& t) {
+    return static_cast<uint32_t>((t.gen + 8u * t.ms) / 32);
+}
+// Where the noise is read at the base of the flames: further down as time runs,
+// which makes it rise.
+inline uint32_t fire_base(uint32_t ticks) {
+    return 0x40000000u - ticks / 4;
+}
+// `u` from the base, 0, to the tip, 65535. Coarse tongues, plus a finer and faster
+// octave for the flicker.
+inline uint32_t fire_heat(uint32_t u, uint32_t tongues, uint32_t flicker) {
+    const uint32_t fall = 255 - (u >> 8), nv = (2u * tongues + flicker) / 3;
+    const uint32_t heat = nv * fall / 255 * 5 / 4 + fall / 5;
+    return heat > 255 ? 255 : heat;
+}
 inline void fire(uint8_t* d, uint16_t n, uint8_t bpp, const Palette& p, const FxTime& t) {
-    // The noise coordinate wraps at 2^32 (every ~6 days at full speed): one
-    // reseed of a chaotic field, invisible in flames.
-    const uint32_t y    = static_cast<uint32_t>((t.gen + 8u * t.ms) / 32);
+    const uint32_t y    = fire_ticks(t);
     const uint32_t span = n > 1 ? n - 1u : 1u;
     for (uint16_t i = 0; i < n; ++i) {
-        const uint32_t u    = static_cast<uint32_t>(i) * 65535u / span;  // 0 at the base
-        const uint32_t fall = 255 - (u >> 8);
-        // Sampling further down the strip as time runs makes the noise rise.
-        const uint32_t base = u * 8 / 256 + 0x40000000u - y / 4;
-        // Coarse tongues plus a finer, faster octave for the flicker.
-        const uint32_t nv = (2u * noise8(base, y / 4) + noise8(base * 3, y / 2)) / 3;
-        uint32_t heat     = nv * fall / 255 * 5 / 4 + fall / 5;
-        if (heat > 255) heat = 255;
+        const uint32_t u    = static_cast<uint32_t>(i) * 65535u / span;
+        const uint32_t base = u * 8 / 256 + fire_base(y);
+        const uint32_t heat = fire_heat(u, noise8(base, y / 4), noise8(base * 3, y / 2));
         set_px(d, bpp, i, palette_ramp(p, heat));
     }
 }
@@ -1182,6 +1206,13 @@ inline Matricks matricks_for(const config::Effect& e, uint32_t n) {
     m.virt               = e.groups >= 2 && e.groups < cells ? e.groups : cells;
     m.active             = n > 0 && m.virt < n;
     return m;
+}
+
+// The value pixel `i` of the run shows.
+inline uint32_t matricks_value(uint32_t i, const Matricks& m) {
+    if (!m.active) return i;
+    const uint32_t at = i % m.wing;
+    return ((i / m.wing) & 1 ? m.wing - 1 - at : at) / m.block % m.virt;
 }
 
 // Spreads the `m.virt` values at the head of `d` over the `n` pixels of the

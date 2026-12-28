@@ -209,6 +209,28 @@ static void six_bars(Rig& r) {
     r.ready();
 }
 
+// A wall of LEDs, one pitch apart: 32 upright bars of 32, two outputs.
+static void wall(Rig& r) {
+    for (int k = 0; k < 32; ++k) {
+        if (k % 16 == 0) r.strip(k / 16, 512);
+        r.fixture(k / 16, k % 16 * 32, 32);
+        const auto x = static_cast<float>(k);
+        r.bar(k / 16, k % 16, x, 0, x, 31);
+    }
+    r.ready();
+}
+// LED `x`, `y` of what it plays.
+static int on_wall(const std::vector<Led>& leds, int x, int y) {
+    return leds[static_cast<size_t>(x * 32 + y)].rgb;
+}
+// The most a colour of an LED differs from another's.
+static int apart(int a, int b) {
+    int most = 0;
+    for (int s : { 0, 8, 16 })
+        most = std::max(most, std::abs((a >> s & 255) - (b >> s & 255)));
+    return most;
+}
+
 // ── Geometry ────────────────────────────────────────────────────────────────
 
 static void test_the_angle_is_close_enough() {
@@ -626,6 +648,186 @@ static void test_the_dimmers_cross_with_the_pattern() {
     EXPECT_EQ(leds[0].rgb, leds[179].rgb);  // the wings meet in the middle of the stage
 }
 
+// ── Fire and blobs ──────────────────────────────────────────────────────────
+
+// Flames stand on one end of the line and die at the other, each its own way
+// from side to side: a neighbour burns much alike, not so one further away.
+static void test_flames_have_a_width() {
+    Rig r;
+    wall(r);
+    const cfg::Effect e = effect(cfg::kSceneFxFire, 60, 0, { 0xFFFFFF });
+    const auto up       = cfg::make_across(cfg::kAcrossSweep, 270);
+    long low = 0, middle = 0, top = 0, near = 0, far = 0;
+    int later = 0;
+    std::vector<Led> before;
+    for (uint64_t ms = 100'000; ms < 104'000; ms += 16) {
+        auto leds = r.play_all(e, up, at(e, ms));
+        for (int x = 0; x < 32; ++x) {
+            low    += on_wall(leds, x, 31) & 255;
+            middle += on_wall(leds, x, 16) & 255;
+            top    += on_wall(leds, x, 0) & 255;
+            for (int y = 0; y < 32; ++y) {
+                const int here  = on_wall(leds, x, y);
+                near           += apart(here, on_wall(leds, x ? x - 1 : 1, y));
+                far            += apart(here, on_wall(leds, x ^ 16, y));
+                if (!before.empty()) later = std::max(later, apart(here, on_wall(before, x, y)));
+            }
+        }
+        before = std::move(leds);
+    }
+    const long frames = 250, all = frames * 32 * 32;
+    EXPECT_TRUE(low > middle * 5 / 4);
+    EXPECT_TRUE(middle > top * 8);
+    EXPECT_TRUE(far > all * 20);
+    EXPECT_TRUE(near < far * 2 / 3);
+    EXPECT_TRUE(later < 60);
+
+    // Reversed they burn from the other end, the same.
+    const auto a = r.play_all(e, up, at(e, 5000)),
+               b = r.play_all(e, up, at(e, 5000), cfg::kSceneReverseBit);
+    for (int x = 0; x < 32; ++x)
+        for (int y = 0; y < 32; ++y)
+            EXPECT_EQ(on_wall(a, x, y), on_wall(b, x, 31 - y));
+}
+
+// Out from a point they burn all around it, without a seam; around it, they
+// change on the way out.
+static void test_flames_around_a_point() {
+    Rig r;
+    r.strip(0, 720);
+    r.fixture(0, 0, 360);
+    r.fixture(0, 360, 360);
+    r.hang(0, 0, cfg::kStageRing, 0, { 0, 0, 60, 0 });
+    r.hang(0, 1, cfg::kStageRing, 0, { 0, 0, 20, 0 });
+    r.ready();
+    const cfg::Effect e = effect(cfg::kSceneFxFire, 60, 0, { 0xFFFFFF });
+    int seam = 0, step = 0, differ = 0, out = 0;
+    for (uint64_t ms = 100'000; ms < 104'000; ms += 50) {
+        const auto leds = r.play_all(e, cfg::make_across(cfg::kAcrossCircles, 0), at(e, ms));
+        EXPECT_TRUE(count_lit(leds) > 300);
+        for (size_t k = 361; k < 720; ++k) {
+            step   = std::max(step, apart(leds[k].rgb, leds[k - 1].rgb));
+            differ = std::max(differ, apart(leds[k].rgb, leds[360].rgb));
+        }
+        seam             = std::max(seam, apart(leds[719].rgb, leds[360].rgb));
+        const auto radar = r.play_all(e, cfg::make_across(cfg::kAcrossRadar, 0), at(e, ms));
+        for (size_t k = 0; k < 360; ++k)
+            out = std::max(out, apart(radar[k].rgb, radar[k + 360].rgb));
+    }
+    EXPECT_TRUE(seam <= step);
+    EXPECT_TRUE(step < 60);
+    EXPECT_TRUE(differ > 100);
+    EXPECT_TRUE(out > 60);
+}
+
+// A blob of a sweep is round and wanders over all of the stage.
+static void test_a_blob_is_a_spot() {
+    Rig r;
+    wall(r);
+    const cfg::Effect e = effect(cfg::kSceneFxBlobs, 60, 1);
+    float x[2] = { 99, 0 }, y[2] = { 99, 0 }, was_x = -1, was_y = -1, step = 0;
+    for (uint64_t ms = 0; ms < 12'000; ms += 16) {
+        const auto leds = r.play_all(e, cfg::make_across(cfg::kAcrossSweep), at(e, ms));
+        // Where it is brightest, and how far it reaches there each way.
+        float sum = 0, mx = 0, my = 0;
+        for (const Led& l : leds)
+            if ((l.rgb >> 16) > 200) ++sum, mx += l.at.x, my += l.at.y;
+        EXPECT_TRUE(sum > 0);
+        mx /= sum, my /= sum;
+        x[0] = std::min(x[0], mx), x[1] = std::max(x[1], mx);
+        y[0] = std::min(y[0], my), y[1] = std::max(y[1], my);
+        if (was_x >= 0) step = std::max(step, std::hypot(mx - was_x, my - was_y));
+        was_x = mx, was_y = my;
+        if (mx < 13 || mx > 18 || my < 13 || my > 18) continue;
+        float w[2] = { 99, 0 }, h[2] = { 99, 0 };
+        for (const Led& l : leds)
+            if (lit(l)) {
+                w[0] = std::min(w[0], l.at.x), w[1] = std::max(w[1], l.at.x);
+                h[0] = std::min(h[0], l.at.y), h[1] = std::max(h[1], l.at.y);
+            }
+        EXPECT_TRUE(w[1] - w[0] > 16 && w[1] - w[0] < 28);
+        EXPECT_TRUE(std::fabs(w[1] - w[0] - h[1] + h[0]) <= 2);
+    }
+    EXPECT_TRUE(x[1] - x[0] > 20 && y[1] - y[0] > 20);
+    EXPECT_TRUE(step < 2);
+    // Around a point they are the ones of a strip.
+    const auto rings = r.play_all(e, cfg::make_across(cfg::kAcrossCircles), at(e, 700));
+    for (int k = 0; k < 16; ++k)
+        EXPECT_EQ(on_wall(rings, k, 5), on_wall(rings, 31 - k, 26));
+}
+
+// Wings, Block and Groups go along the line, and the dimmers with them.
+static void test_flames_and_blobs_take_the_rest_of_the_effect() {
+    Rig r;
+    wall(r);
+    for (uint8_t g : { cfg::kSceneFxFire, cfg::kSceneFxBlobs }) {
+        cfg::Effect e = effect(g, 60, 4, { 0xFF8000, 0x4000FF });
+        const auto to = cfg::make_across(cfg::kAcrossSweep);
+        const auto t  = at(e, 4321);
+        e.wings       = 2;
+        auto leds     = r.play_all(e, to, t);
+        for (int x = 0; x < 16; ++x)
+            for (int y = 0; y < 32; ++y)
+                EXPECT_EQ(on_wall(leds, x, y), on_wall(leds, 31 - x, y));
+        e.wings  = 0;
+        e.block  = 4;
+        leds     = r.play_all(e, to, t);
+        bool own = false;
+        for (int x = 0; x < 32; ++x)
+            for (int y = 0; y < 32; ++y) {
+                EXPECT_EQ(on_wall(leds, x, y), on_wall(leds, x / 4 * 4, y));
+                own = own || on_wall(leds, x, y) != on_wall(leds, x, y / 4 * 4);
+            }
+        EXPECT_TRUE(own);
+        e.block  = 0;
+        e.groups = 8;
+        leds     = r.play_all(e, to, t);
+        for (int x = 8; x < 32; ++x)
+            for (int y = 0; y < 32; ++y)
+                EXPECT_EQ(on_wall(leds, x, y), on_wall(leds, x - 8, y));
+        e.groups         = 0;
+        const auto plain = r.play_all(e, to, t);
+        e.ph_wave        = cfg::kPhaserSin;
+        e.ph_rate        = 10;
+        e.ph_spread      = 16;
+        e.flags          = cfg::kEffectDimmerInvert;
+        leds             = r.play_all(e, to, t);
+        const dmx::logic::EffectDimmer dimmer(e);
+        for (int x = 0; x < 32; ++x)
+            for (int y = 0; y < 32; ++y) {
+                const int p   = on_wall(plain, x, y);
+                uint8_t px[3] = { static_cast<uint8_t>(p >> 16), static_cast<uint8_t>(p >> 8),
+                                  static_cast<uint8_t>(p) };
+                dimmer.apply(px, dmx::logic::phaser_dimmer(e, static_cast<uint32_t>(x), 32, t));
+                EXPECT_EQ(on_wall(leds, x, y), px[0] << 16 | px[1] << 8 | px[2]);
+            }
+    }
+}
+
+// A row of LEDs has no width, or no length: it is a strip, or its end.
+static void test_flames_and_blobs_on_a_row() {
+    Rig r;
+    r.strip(0, 60);
+    r.bar(0, -1, 0, 0, 59, 0);
+    r.ready();
+    for (int turn : { 0, 90, 180, 270 })
+        for (uint8_t g : { cfg::kSceneFxFire, cfg::kSceneFxBlobs }) {
+            const cfg::Effect e = effect(g, 60, 3);
+            const auto leds = r.play(0, e, cfg::make_across(cfg::kAcrossSweep, turn), at(e, 900));
+            EXPECT_TRUE(count_lit(leds) > 20);
+            for (size_t k = 1; k < leds.size() && turn % 180 == 0; ++k)
+                EXPECT_TRUE(apart(leds[k].rgb, leds[k - 1].rgb) < 90);
+            if (g != cfg::kSceneFxBlobs || turn) continue;
+            uint8_t line[180];
+            dmx::logic::fill_effect_run(line, sizeof(line), 60, 3, e, at(e, 900),
+                                        dmx::logic::Run::Line);
+            int most = 0;
+            for (size_t k = 0; k < 60; ++k)
+                most = std::max(most, std::abs((leds[k].rgb >> 16) - line[k * 3]));
+            EXPECT_TRUE(most < 48);  // but for a radius of half a pixel more
+        }
+}
+
 // ── As it plays ─────────────────────────────────────────────────────────────
 
 // A thin, fast head lights every bar it passes, however far it jumps between
@@ -673,15 +875,11 @@ static void test_a_pattern_follows_the_arrow() {
     } const all[]      = { { cfg::kSceneFxGradient, 1 }, { cfg::kSceneFxRainbow, 1 },
                            { cfg::kSceneFxWave, 1 },     { cfg::kSceneFxBlobs, 2 },
                            { cfg::kSceneFxScanner, 20 }, { cfg::kSceneFxStripes, 20 },
-                           { cfg::kSceneFxChase, 20 } };
+                           { cfg::kSceneFxChase, 20 },   { cfg::kSceneFxFire, 0 } };
     const auto changed = [](const std::vector<Led>& a, const std::vector<Led>& b) {
         int n = 0;
-        for (size_t k = 0; k < a.size(); ++k) {
-            int step = 0;
-            for (int s : { 0, 8, 16 })
-                step = std::max(step, std::abs((a[k].rgb >> s & 255) - (b[k].rgb >> s & 255)));
-            if (step > 110) ++n;
-        }
+        for (size_t k = 0; k < a.size(); ++k)
+            if (apart(a[k].rgb, b[k].rgb) > 110) ++n;
         return n;
     };
     for (const auto& g : all)
@@ -819,6 +1017,14 @@ static void test_the_extremes_of_a_stage() {
             wide.ready();
             const auto leds = wide.play(0, e, cfg::make_across(shape, turn, 255, 0), at(e, 9));
             EXPECT_EQ(count_lit(leds), 1024);
+            for (uint8_t g : { cfg::kSceneFxFire, cfg::kSceneFxBlobs })
+                for (uint8_t v : { 0, 255 }) {
+                    cfg::Effect x = effect(g, 255, 16);
+                    x.wings = x.block = v;
+                    const auto to     = cfg::make_across(shape, turn, 255, 0);
+                    EXPECT_EQ(one.play(0, x, to, at(x, 12'345'678'901)).size(), 1);
+                    EXPECT_TRUE(count_lit(wide.play(0, x, to, at(x, 12'345'678'901))) > 0);
+                }
         }
     const dmx::stage::Course nothing(cfg::make_across(cfg::kAcrossCircles), false, Reach{});
     EXPECT_EQ(nothing.cells, 1);
@@ -851,6 +1057,11 @@ int main() {
     test_a_group_goes_by_place_too();
     test_a_phaser_crosses_alone();
     test_the_dimmers_cross_with_the_pattern();
+    test_flames_have_a_width();
+    test_flames_around_a_point();
+    test_a_blob_is_a_spot();
+    test_flames_and_blobs_take_the_rest_of_the_effect();
+    test_flames_and_blobs_on_a_row();
     test_a_fast_head_skips_no_bar();
     test_a_pattern_follows_the_arrow();
     test_twinkle_is_each_leds_own();

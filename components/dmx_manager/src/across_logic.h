@@ -2,7 +2,9 @@
 // a line laid over the stage — straight, out from a point, or around it — and
 // every LED takes the colour of the place of that line where it hangs. The
 // generators, their sizes and their speeds are the ones of a strip, a cell of
-// the line being an LED pitch of the plan.
+// the line being an LED pitch of the plan. Three of them are no line: sparks
+// (twinkle) are each LED's own, flames (fire) also differ from one side of the
+// line to the other, and so do the blobs of a sweep, which drift both ways.
 //
 // Header-only and free of ESP-IDF headers, like stage_logic.h.
 #pragma once
@@ -206,12 +208,19 @@ class Course {
         point_ = on.inside(to(a.cx), to(a.cy));
         float length, low = 0;
         if (shape == config::kAcrossSweep) {
-            low    = -on.along(Point{ -way_.x, -way_.y });
-            length = on.along(way_) - low;
+            low     = -on.along(Point{ -way_.x, -way_.y });
+            length  = on.along(way_) - low;
+            side_   = -on.along(Point{ way_.y, -way_.x });
+            wide    = on.along(Point{ -way_.y, way_.x }) - side_;
+            breadth = wide / std::fmax(length, 1.0f);
         } else {
-            length = on.from(point_);
-            if (loop()) length *= 6.2831853f;  // a turn, where it is the longest
+            constexpr float kPi = 3.1415927f;
+            const float out     = on.from(point_);
+            length              = loop() ? 2 * kPi * out : out;  // a turn, where it is the longest
+            wide                = loop() ? out : kPi * out;
+            breadth             = loop() ? 1 / kPi : kPi;
         }
+        aside_        = wide > 0 ? 1 / wide : 0;
         const float n = length + 1.5f;
         cells         = static_cast<uint16_t>(n < kMaxCells ? n : kMaxCells);
         // The LEDs at both ends sit in the middle of the first and last cells.
@@ -223,47 +232,182 @@ class Course {
 
     const uint8_t shape;
     uint16_t cells;
+    // From one side of the line to the other, in LED pitches, and against its
+    // length. Circles have a turn for a width and a radar the way out from its
+    // point: halfway out, where they turn.
+    float wide, breadth;
 
     // Calls put(i, cell) for each of `on`; cell -1 for one that hangs nowhere.
     template <typename Put> void each(const Stage& stage, const Pixels& on, Put put) const {
+        walk(stage, on, [&](uint32_t i, int32_t cell, Point) { put(i, cell); });
+    }
+    // put(i, cell, side): and where it hangs from one side to the other, 0 to 1.
+    template <typename Put> void each_aside(const Stage& stage, const Pixels& on, Put put) const {
+        walk(stage, on, [&](uint32_t i, int32_t cell, Point p) {
+            const float side = cell < 0 ? 0 : aside(p);
+            put(i, cell, side < 0 ? 0 : side < 1 ? side : 1);
+        });
+    }
+
+  private:
+    float from_point(Point p) const {
+        const float x = p.x - point_.x, y = p.y - point_.y;
+        return std::sqrt(x * x + y * y);
+    }
+    float around_point(Point p) const {  // in turns, from the way
+        const float x = p.x - point_.x, y = p.y - point_.y;
+        return turns_of(x * way_.x + y * way_.y, y * way_.x - x * way_.y);
+    }
+    float aside(Point p) const {
+        switch (shape) {
+        case config::kAcrossSweep: return (p.y * way_.x - p.x * way_.y - side_) * aside_;
+        case config::kAcrossCircles: return around_point(p);
+        default: return from_point(p) * aside_;
+        }
+    }
+
+    template <typename Put> void walk(const Stage& stage, const Pixels& on, Put put) const {
         switch (shape) {
         case config::kAcrossSweep:
             walk(stage, on, put, [this](Point p) { return p.x * way_.x + p.y * way_.y; });
             break;
         case config::kAcrossCircles:
-            walk(stage, on, put, [this](Point p) {
-                const float x = p.x - point_.x, y = p.y - point_.y;
-                return std::sqrt(x * x + y * y);
-            });
+            walk(stage, on, put, [this](Point p) { return from_point(p); });
             break;
-        default:
-            walk(stage, on, put, [this](Point p) {
-                const float x = p.x - point_.x, y = p.y - point_.y;
-                return turns_of(x * way_.x + y * way_.y, y * way_.x - x * way_.y);
-            });
+        default: walk(stage, on, put, [this](Point p) { return around_point(p); });
         }
     }
-
-  private:
     template <typename Put, typename Along>
     void walk(const Stage& stage, const Pixels& on, Put put, Along along) const {
         const int32_t last = cells - 1;
         const Point* at    = stage.at[on.output] + on.first;
         for (uint32_t i = 0; i < on.count; ++i, at += on.step) {
             if (at->x == Stage::kNowhere.x) {
-                put(i, -1);
+                put(i, -1, *at);
                 continue;
             }
             auto cell = static_cast<int32_t>(along(*at) * scale_ + zero_);
             if (cell > last) cell = loop() ? cell - cells : last;
             if (cell < 0) cell = 0;
-            put(i, back_ ? last - cell : cell);
+            put(i, back_ ? last - cell : cell, *at);
         }
     }
 
     bool back_;
     Point way_, point_;
-    float scale_, zero_;
+    float scale_, zero_, side_ = 0, aside_;
+};
+
+// Fire with a width to it: logic::fx::fire, whose noise also changes from one side
+// of the line to the other. The noise at the corners of its cells is worked out
+// once a frame, and an LED finds its own between the four around it.
+struct Flames {
+    static constexpr uint32_t kRows    = 8;  // cells along the line, as on a strip
+    static constexpr uint32_t kColumns = 64;
+
+    // `breadth` is Course::breadth; `closed`: the two sides are one.
+    void draw(const logic::Palette& p, const logic::FxTime& t, float breadth, bool closed) {
+        // Tongues are higher than they are wide.
+        columns = std::fmin(kRows * 1.5f * breadth, static_cast<float>(kColumns));
+        if (closed) columns = std::floor(columns + 0.5f);
+        const auto around = closed ? static_cast<uint32_t>(columns) : 0;
+        const uint32_t y = logic::fx::fire_ticks(t), base = logic::fx::fire_base(y);
+        from[0] = static_cast<uint8_t>(base);
+        from[1] = static_cast<uint8_t>(base * 3);
+        corners(tongues[0], kRows + 2, kColumns + 2, base >> 8, columns, around, y / 4);
+        corners(flicker[0], kRows * 3 + 2, kColumns * 3 + 2, base * 3 >> 8, columns * 3, around * 3,
+                y / 2);
+        for (uint32_t v = 0; v < 256; ++v)
+            ramp[v] = logic::palette_ramp(p, v);
+    }
+
+    // `u` from the base, 0, to the tip, 65535; `side` 0 to 1.
+    logic::Rgb at(uint32_t u, float side) const {
+        const uint32_t up = u * kRows / 256, over = static_cast<uint32_t>(side * columns * 256);
+        return ramp[logic::fx::fire_heat(
+            u, between(tongues[0], kColumns + 2, from[0] + up, over),
+            between(flicker[0], kColumns * 3 + 2, from[1] + up * 3, over * 3))];
+    }
+
+  private:
+    static void corners(uint8_t* to, uint32_t rows, uint32_t stride, uint32_t first, float columns,
+                        uint32_t around, uint32_t time) {
+        const auto n    = static_cast<uint32_t>(columns) + 2;
+        const auto soft = static_cast<int32_t>(logic::ease8(time & 255));
+        for (uint32_t c = 0; c < n; ++c) {
+            const uint32_t at   = (around ? c % around : c) * 0x85EBCA77u;
+            const uint32_t now  = logic::hash32(at + (time >> 8) * 0xC2B2AE3Du),
+                           next = logic::hash32(at + ((time >> 8) + 1) * 0xC2B2AE3Du);
+            for (uint32_t r = 0; r < rows; ++r) {
+                const uint32_t row = (first + r) * 0x9E3779B1u;
+                const auto a       = static_cast<int32_t>(logic::hash32(row ^ now) & 255),
+                           b       = static_cast<int32_t>(logic::hash32(row ^ next) & 255);
+                to[r * stride + c] = static_cast<uint8_t>(a + (b - a) * soft / 255);
+            }
+        }
+    }
+    static uint32_t between(const uint8_t* of, uint32_t stride, uint32_t up, uint32_t over) {
+        const uint8_t* c  = of + (up >> 8) * stride + (over >> 8);
+        const auto fu     = static_cast<int32_t>(logic::ease8(up & 255)),
+                   fo     = static_cast<int32_t>(logic::ease8(over & 255));
+        const int32_t one = c[0] + (c[stride] - c[0]) * fu / 255,
+                      two = c[1] + (c[stride + 1] - c[1]) * fu / 255;
+        return static_cast<uint32_t>(one + (two - one) * fo / 255);
+    }
+
+    uint8_t tongues[kRows + 2][kColumns + 2];
+    uint8_t flicker[kRows * 3 + 2][kColumns * 3 + 2];
+    logic::Rgb ramp[256];
+    float columns;
+    uint8_t from[2];  // where the base is in the first row
+};
+
+// The blobs of a sweep: spots that bounce off the four sides of what it crosses.
+struct Spots {
+    // On `length` by `wide` LED pitches.
+    void draw(const logic::Palette& p, uint8_t param, const logic::FxTime& t, uint32_t length,
+              float wide) {
+        count = logic::fx::blob_count(param);
+        // Together they light as much of the stage as they do of a strip, and
+        // where it is but a row they are the ones of a strip.
+        const auto high = static_cast<float>(length), parts = static_cast<float>(count + 1);
+        const float round = std::sqrt(high * wide / (3.1415927f * parts)),
+                    row   = std::fmax(high, wide) / (2 * parts);
+        radius            = std::fmax(2.0f, std::fmax(round, row));
+        const auto place  = [&](uint32_t h, uint32_t span) {
+            return span ? static_cast<float>(logic::fx::blob_on_line256(h, t, span)) / 256 : 0.0f;
+        };
+        for (uint32_t k = 0; k < count; ++k) {
+            const uint32_t h = logic::fx::blob_hash(k);
+            spot[k]          = Spot{ place(h, length - 1),
+                            place(logic::hash32(h), static_cast<uint32_t>(wide + 0.5f)),
+                            p.c[k % p.n] };
+        }
+    }
+
+    logic::Rgb at(float x, float y) const {
+        const auto add = [](uint32_t a, uint32_t b) {
+            return static_cast<uint8_t>(a + b < 255 ? a + b : 255);
+        };
+        logic::Rgb sum{ 0, 0, 0 };
+        for (uint32_t k = 0; k < count; ++k) {
+            const float dx = x - spot[k].x, dy = y - spot[k].y, off = dx * dx + dy * dy;
+            if (off >= radius * radius) continue;
+            const auto level   = static_cast<uint32_t>(255 - 255 * std::sqrt(off) / radius);
+            const logic::Rgb c = logic::scale_rgb(spot[k].color, logic::ease8(level));
+            sum                = logic::Rgb{ add(sum.r, c.r), add(sum.g, c.g), add(sum.b, c.b) };
+        }
+        return sum;
+    }
+
+  private:
+    struct Spot {
+        float x, y;
+        logic::Rgb color;
+    };
+    uint32_t count = 0;
+    float radius   = 0;
+    Spot spot[logic::fx::kMaxBlobs];
 };
 
 // The lines of the last few effects drawn, as outputs in the same scene share
@@ -272,50 +416,66 @@ class Lines {
   public:
     // RGB of each cell: the effect with all it does to its pixels.
     const uint8_t* colors(const config::Effect& e, const logic::FxTime& t, const Course& c) {
-        return line(e, t, c, false, [&](uint8_t* px) {
-            logic::fill_effect_run(px, sizeof(Line::px), c.cells, 3, e, t,
+        const auto draw = [&](Line& l) {
+            logic::fill_effect_run(l.px, sizeof(l.px), c.cells, 3, e, t,
                                    c.loop() ? logic::Run::Loop : logic::Run::Line);
-        });
+        };
+        return line(e, t, Of{ Of::Colors, c.loop(), c.cells, 0 }, draw).px;
     }
     // The phaser's level of each cell.
     const uint8_t* levels(const config::Effect& e, const logic::FxTime& t, const Course& c) {
-        return line(e, t, c, true, [&](uint8_t* px) {
+        const auto draw = [&](Line& l) {
             const logic::Matricks m = logic::matricks_for(e, c.cells);
             const uint32_t n        = m.active ? m.virt : c.cells;
             for (uint32_t i = 0; i < n; ++i)
-                px[i] = logic::phaser_dimmer(e, i, n, t);
-            logic::expand_matricks(px, c.cells, 1, m);
-        });
+                l.px[i] = logic::phaser_dimmer(e, i, n, t);
+            logic::expand_matricks(l.px, c.cells, 1, m);
+        };
+        return line(e, t, Of{ Of::Levels, false, c.cells, 0 }, draw).px;
+    }
+    const Flames& flames(const config::Effect& e, const logic::FxTime& t, const Course& c) {
+        const bool around = c.shape == config::kAcrossCircles;
+        const auto draw   = [&](Line& l) {
+            l.flames.draw(logic::effect_palette(e), t, c.breadth, around);
+        };
+        return line(e, t, Of{ Of::Flames, around, 0, c.breadth }, draw).flames;
     }
 
   private:
+    struct Of {  // what was drawn, for which line
+        enum : uint8_t { Colors, Levels, Flames } what;
+        bool closed;
+        uint16_t cells;
+        float breadth;
+        bool operator==(const Of& o) const {
+            return what == o.what && closed == o.closed && cells == o.cells && breadth == o.breadth;
+        }
+    };
     struct Line {
         config::Effect effect;
         logic::FxTime at;
-        uint16_t cells;
-        bool loop, levels;
+        Of of;
         bool drawn = false;
-        uint8_t px[Course::kMaxCells * 3];
+        union {
+            uint8_t px[Course::kMaxCells * 3];
+            Flames flames;
+        };
     };
 
     template <typename Draw>
-    const uint8_t* line(const config::Effect& e, const logic::FxTime& t, const Course& c,
-                        bool levels, Draw draw) {
+    const Line& line(const config::Effect& e, const logic::FxTime& t, const Of& of, Draw draw) {
         for (const Line& l : line_)
-            if (l.drawn && l.cells == c.cells && l.loop == c.loop() && l.levels == levels &&
-                l.at.ms == t.ms && l.at.gen == t.gen && l.at.ph == t.ph && l.at.step == t.step &&
-                std::memcmp(&l.effect, &e, sizeof(e)) == 0)
-                return l.px;
+            if (l.drawn && l.of == of && l.at.ms == t.ms && l.at.gen == t.gen && l.at.ph == t.ph &&
+                l.at.step == t.step && std::memcmp(&l.effect, &e, sizeof(e)) == 0)
+                return l;
         Line& l  = line_[next_];
         next_    = static_cast<uint8_t>((next_ + 1) % kLines);
         l.effect = e;
         l.at     = t;
-        l.cells  = c.cells;
-        l.loop   = c.loop();
-        l.levels = levels;
+        l.of     = of;
         l.drawn  = true;
-        draw(l.px);
-        return l.px;
+        draw(l);
+        return l;
     }
 
     static constexpr size_t kLines = 4;
@@ -341,8 +501,10 @@ inline config::Effect undimmed(config::Effect e) {
 // phaser alone to cross, they hold undimmed(e) already.
 inline void cross(uint8_t* dst, uint8_t bpp, const Stage& stage, const Pixels& on, const Course& c,
                   bool phaser_only, const config::Effect& e, const logic::FxTime& t, Lines& lines) {
-    const bool each_its_own = e.generator == config::kSceneFxTwinkle;
-    if (!phaser_only && !each_its_own) {
+    const bool sparks = e.generator == config::kSceneFxTwinkle,
+               flames = e.generator == config::kSceneFxFire,
+               spots  = e.generator == config::kSceneFxBlobs && c.shape == config::kAcrossSweep;
+    if (!phaser_only && !sparks && !flames && !spots) {
         const uint8_t* line = lines.colors(e, t, c);
         c.each(stage, on, [&](uint32_t i, int32_t cell) {
             static constexpr uint8_t kDark[3] = {};
@@ -351,19 +513,34 @@ inline void cross(uint8_t* dst, uint8_t bpp, const Stage& stage, const Pixels& o
         });
         return;
     }
+    // Every LED has a colour of its own, that the dimmers are laid over. Block,
+    // Groups and Wings go along the line as ever; from side to side there are none.
     const logic::EffectDimmer dimmer(e);
     const uint8_t* levels    = dimmer.phaser ? lines.levels(e, t, c) : nullptr;
     const logic::Palette pal = logic::effect_palette(e);
+    const logic::Matricks m  = logic::matricks_for(e, c.cells);
+    const uint32_t values    = m.active ? m.virt : c.cells;
+    const uint32_t climb     = (65535u << 8) / (values > 1 ? values - 1 : 1);
     const uint64_t ticks     = logic::fx::twinkle_ticks(t);
-    const uint32_t block     = e.block > 1 ? e.block : 1;
-    c.each(stage, on, [&](uint32_t i, int32_t cell) {
+    const Flames* fire       = flames && !phaser_only ? &lines.flames(e, t, c) : nullptr;
+    Spots blobs;
+    if (spots && !phaser_only) blobs.draw(pal, e.param, t, values * m.block, c.wide);
+    c.each_aside(stage, on, [&](uint32_t i, int32_t cell, float side) {
         const auto k = static_cast<uint16_t>(i);
         if (cell < 0) return logic::set_px(dst, bpp, k, 0, 0, 0);
         if (!phaser_only) {
-            const uint32_t px = on.first + i * static_cast<uint32_t>(on.step);
-            logic::set_px(dst, bpp, k,
-                          logic::fx::twinkle_at(static_cast<uint32_t>(on.output) << 16 | px / block,
-                                                pal, e.param, ticks));
+            const uint32_t v = logic::matricks_value(static_cast<uint32_t>(cell), m);
+            logic::Rgb own;
+            if (fire) {
+                own = fire->at(v * climb >> 8, side);
+            } else if (spots) {
+                own = blobs.at(static_cast<float>(v * m.block), side * c.wide);
+            } else {
+                const uint32_t px = on.first + i * static_cast<uint32_t>(on.step);
+                own = logic::fx::twinkle_at(static_cast<uint32_t>(on.output) << 16 | px / m.block,
+                                            pal, e.param, ticks);
+            }
+            logic::set_px(dst, bpp, k, own);
         }
         dimmer.apply(dst + i * bpp, levels ? levels[cell] : uint8_t{ 255 });
     });

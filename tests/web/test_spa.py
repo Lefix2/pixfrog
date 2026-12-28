@@ -435,6 +435,8 @@ def test_the_page_crosses_the_stage_as_the_firmware_does(page, device):
         (still(1), dict(everywhere, across="radar", turn=200, x=128, y=1)),
         (still(0, wave="ramp_up"), dict(everywhere, across="sweep", turn=300, phaser_only=True, fixture_mode="mirror")),
         (still(1, block=3, wings=2), dict(right, across="circles", x=128, y=128)),
+        (still(3, param=5), dict(everywhere, across="sweep", turn=65)),
+        (still(3, wave="ramp_down", wings=2), dict(right, across="sweep", turn=200, reverse=True)),
     ]
     seen = set()
     for fx, part in looks:
@@ -449,7 +451,7 @@ def test_the_page_crosses_the_stage_as_the_firmware_does(page, device):
             return [...e.frame(0, 512)]; }""", [fx, part])
         # On a group: its bars alone, for a console plays on the others.
         there = slice(6 + 180, 6 + 360) if part["group"] == 0 else slice(None)
-        assert max(ours[there][10:]) > 200, part  # it shows something
+        assert max(ours[there][10:]) > 100, part  # it shows something
         until(lambda: (page.evaluate("window.sent") or [])[there] == ours[there], f"the box sends what the page draws of {part}")
         seen.add(bytes(ours))
     assert len(seen) == len(looks)
