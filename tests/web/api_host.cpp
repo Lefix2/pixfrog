@@ -13,25 +13,87 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <thread>
+#include <vector>
 
+#include "cJSON.h"
 #include "config_store.h"
+#include "dmx_logic.h"
 #include "dmx_manager.h"
 #include "fakes/fseq_fake.h"
 #include "fseq_player.h"
 #include "hub_election.h"
 #include "shim_control.h"
 #include "web_config.h"
+#include "web_internal.h"
 
 namespace {
+using namespace pixfrog;
+
+// Beside the box's own routes, for the browser tests: an effect as this
+// firmware draws it, to hold the page's compiled copy (engine.wasm) against.
+// {"effect": …, "pixels": n, "t": ms} → n RGB triplets.
+esp_err_t handle_reference(httpd_req_t* req) {
+    char body[1024];
+    web::impl::read_body(req, body, sizeof(body) - 1);
+    cJSON* j = cJSON_Parse(body);
+    config::Effect fx{};
+    web::impl::apply_effect_json(cJSON_GetObjectItem(j, "effect"), fx);
+    const auto n = static_cast<uint16_t>(cJSON_GetObjectItem(j, "pixels")->valueint);
+    const auto t = static_cast<uint64_t>(cJSON_GetObjectItem(j, "t")->valuedouble);
+    cJSON_Delete(j);
+    std::vector<uint8_t> rgb(n * 3u);
+    dmx::logic::fill_effect_run(rgb.data(), rgb.size(), n, 3, fx, t);
+    return httpd_resp_send(req, reinterpret_cast<const char*>(rgb.data()), rgb.size());
+}
+
 volatile bool g_stop = false;
 
 using pixfrog::led::Protocol;
 
-// A front-of-house rig: seven lines of mixed fixtures — the seventh in DMX
-// control mode, four bars on their profiles — the factory effects plus one
-// with a phaser and wings, a two-part scene, the full control preset on
-// universe 100, a three-item playlist.
+// A stage on seven lines: five bars standing on each side, a ring around a
+// matrix, a truss across the top, a festoon, and on the floor four bars on
+// their DMX profiles — hung on the plan, the bars in a group. The factory
+// effects plus one with a phaser and wings, a two-part scene, the full control
+// preset on universe 100, a three-item playlist.
+void seed_stage() {
+    namespace cfg = pixfrog::config;
+    cfg::StageConfig plan{};
+    const auto hang = [&](size_t output, int fixture, uint8_t shape, uint8_t arg,
+                          std::initializer_list<int> xy) {  // in LED pitches
+        cfg::StageItem it{};
+        it.output  = static_cast<uint8_t>(output);
+        it.fixture = fixture < 0 ? cfg::kStageRest : static_cast<uint8_t>(fixture);
+        it.shape   = shape;
+        it.arg     = arg;
+        for (int v : xy) {
+            it.points[it.count / 2][it.count % 2] = static_cast<int16_t>(v * 4);
+            ++it.count;
+        }
+        it.count /= 2;
+        cfg::stage_add(plan, it);
+    };
+    cfg::FixtureGroup bars{};
+    std::strcpy(bars.name, "Bars");
+    for (int k = 0; k < 10; ++k) {
+        const int out = k / 5, x = k < 5 ? k * 13 : 188 + (k - 5) * 13;
+        hang(static_cast<size_t>(out), k % 5, cfg::kStagePath, 0, { x, 60, x, 0 });
+        bars.members[bars.count++] = { static_cast<uint8_t>(out), static_cast<uint8_t>(k % 5) };
+    }
+    hang(2, -1, cfg::kStageRing, 0, { 120, 34, 120, 11 });
+    hang(3, -1, cfg::kStageGrid, 10, { 108, 24, 132, 24, 108, 44 });
+    hang(4, -1, cfg::kStagePath, 0, { 0, -14, 240, -14 });
+    hang(5, -1, cfg::kStagePath, 0, { 72, -8, 88, 2, 104, -2, 120, 4, 136, -2, 152, 2, 168, -8 });
+    for (int k = 0; k < 4; ++k)
+        hang(6, k, cfg::kStagePath, 0, { 57 + 32 * k, 70, 87 + 32 * k, 70 });
+    cfg::set_stage(plan);
+    cfg::GroupsConfig groups{};
+    groups.count     = 1;
+    groups.groups[0] = bars;
+    cfg::set_groups(groups);
+}
+
 void seed_demo() {
     namespace cfg = pixfrog::config;
     struct Line {
@@ -47,6 +109,9 @@ void seed_demo() {
         auto c        = cfg::get_channel(ch);
         c.protocol    = lines[ch].p;
         c.pixel_count = lines[ch].px ? lines[ch].px : c.pixel_count;
+        if (ch < 2)  // five 60-LED bars
+            for (uint16_t k = 0; k < 5; ++k)
+                c.fixtures[k] = cfg::make_fixture(static_cast<uint16_t>(60 * k), 60);
         if (ch == 6) {  // four 30-LED bars: RGB FX ×2, Full, RGB
             const uint8_t profiles[] = { 2, 2, 3, 0 };
             for (uint16_t k = 0; k < 4; ++k)
@@ -60,6 +125,7 @@ void seed_demo() {
         cfg::set_channel(ch, c);
         pixfrog::dmx::mark_channel_dirty(ch);
     }
+    seed_stage();
     auto g = cfg::get_global();
     std::strcpy(g.short_name, "pixfrog-stage");
     std::strcpy(g.long_name, "pixfrog · stage left");
@@ -183,6 +249,11 @@ int main(int argc, char** argv) {
         std::thread(keep_demo_alive).detach();
     }
     pixfrog::web::start();
+    httpd_uri_t reference{};
+    reference.uri     = "/test/effect";
+    reference.method  = HTTP_POST;
+    reference.handler = handle_reference;
+    httpd_register_uri_handler(nullptr, &reference);
     // The status push and mDNS election tasks, on their own threads as on the
     // device.
     std::thread([] { shim::run_task("web_push"); }).detach();

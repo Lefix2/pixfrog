@@ -6,10 +6,11 @@
 //                   autopatch
 //   api_show.cpp    DMX control universe + OFL fixture, /api/control,
 //                   /api/show, scenes
+//   api_stage.cpp   /api/stage: where the strips and the fixtures hang
 //   api_status.cpp  /api/status, /api/diag, logs, log level, core dump
 //   api_fseq.cpp    FSEQ files, play/stop, upload, playlist
 //   api_system.cpp  OTA, rollback acknowledge, reboot, factory reset
-//   web_push.cpp    /api/ws: status + output preview pushed over a WebSocket
+//   web_push.cpp    /api/ws: status + live outputs pushed over a WebSocket
 //   web_mdns.cpp    unique mDNS name, elected pixfrog.local alias, /api/peers
 #pragma once
 
@@ -52,6 +53,13 @@ constexpr const char* TAG = "WEB";
 
 // ── Shared state ─────────────────────────────────────────────────────────────
 
+// Connections the server holds: every page keeps one WebSocket plus the HTTP
+// connections its browser reuses, and the stage view, the live view and the
+// other boxes' overview are made to be open side by side. Within
+// CONFIG_LWIP_MAX_SOCKETS less httpd's own three and the Art-Net, sACN and FPP
+// receivers.
+constexpr size_t kMaxClients = 10;
+
 extern httpd_handle_t g_server;
 extern SemaphoreHandle_t g_server_mux;    // g_server vs the push task's use of it
 extern std::atomic<uint32_t> g_ws_seen;   // a WebSocket client connected since start
@@ -60,6 +68,9 @@ extern std::atomic<uint32_t> g_push_run;  // web_push_task keeps going while 1
 // Embedded SPA (web_ui.html baked in at link time).
 extern const uint8_t web_ui_gz_start[] asm("_binary_web_ui_html_gz_start");
 extern const uint8_t web_ui_gz_end[] asm("_binary_web_ui_html_gz_end");
+// Its drawing engine: the effects' code as WebAssembly (../engine).
+extern const uint8_t engine_gz_start[] asm("_binary_engine_wasm_gz_start");
+extern const uint8_t engine_gz_end[] asm("_binary_engine_wasm_gz_end");
 
 // Log capture ring (web_util.cpp): a vprintf tee on esp_log, read by
 // GET /api/logs.
@@ -120,12 +131,15 @@ bool apply_profiles_json(const cJSON* j, config::ProfileBank& b, const char** wh
 constexpr size_t kBigBodyMax = 12288;
 char* big_body_buffer();
 bool apply_groups_json(const cJSON* j, config::GroupsConfig& g, const char** why);
+cJSON* build_stage_json();  // api_stage.cpp
+bool set_stage_json(const cJSON* j, const char** why);
 bool apply_playlist_json(const cJSON* j, config::FseqPlaylist& p, const char** why);
 cJSON* build_status_json();  // api_status.cpp
 
 // ── Handlers (registered in web_config.cpp) ─────────────────────────────────
 
 esp_err_t handle_root(httpd_req_t* req);
+esp_err_t handle_engine(httpd_req_t* req);
 esp_err_t handle_get_config(httpd_req_t* req);
 esp_err_t handle_post_global(httpd_req_t* req);
 esp_err_t handle_post_channel(httpd_req_t* req);
@@ -161,6 +175,7 @@ esp_err_t handle_fseq_upload(httpd_req_t* req);
 esp_err_t handle_get_playlist(httpd_req_t* req);
 esp_err_t handle_post_playlist(httpd_req_t* req);
 esp_err_t handle_post_groups(httpd_req_t* req);
+esp_err_t handle_post_stage(httpd_req_t* req);
 esp_err_t handle_ota(httpd_req_t* req);
 esp_err_t handle_rollback_ack(httpd_req_t* req);
 esp_err_t handle_reboot(httpd_req_t* req);

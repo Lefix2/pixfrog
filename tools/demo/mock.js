@@ -6,8 +6,8 @@
 // captured from the host build) and lives in this browser: every change is
 // kept in localStorage, so a show prepared here survives a reload and leaves
 // as a configuration or show file (Maintenance) to import on a box. Nothing
-// leaves the browser. The effects are drawn by the firmware's own engine,
-// compiled to WebAssembly (preview.wasm, tools/demo/preview_wasm.cpp).
+// leaves the browser. What the outputs show is drawn by the firmware's own
+// code, the page's drawing engine (engine.wasm, components/web_config/engine).
 (function () {
   'use strict';
   var SNAP = window.PF_SNAPSHOT;
@@ -21,11 +21,12 @@
   })();
   var T0 = Date.now();
   var FX_SOLID = 0;
-  var saveTimer = null;
+  var saveTimer = null, writes = 0;
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify({ config: S.config, playlist: S.playlist, fseq_files: S.fseq_files, status: S.status, logs: S.logs, fixture: S.fixture, diag: S.diag })); } catch (e) {}
   }
   function persist() {  // after a write: soon, once, and never in the way
+    writes += 1;
     if (saveTimer) return;
     saveTimer = setTimeout(function () { saveTimer = null; save(); }, 300);
   }
@@ -50,6 +51,7 @@
   // first part, along it.
   function upgradeLooks(c) {
     if (!c.palettes) c.palettes = clone(SNAP.config.palettes);
+    if (!c.stage) c.stage = [];
     c.scenes.forEach(function (sc) {
       if (sc.group >= 0 && sc.parts.length) sc.parts = [Object.assign(sc.parts[0], { group: sc.group })];
       delete sc.group;
@@ -71,7 +73,7 @@
              channels: clone(c.channels), effects: clone(c.effects), palettes: clone(c.palettes),
              scenes: clone(c.scenes),
              control: clone(c.control), playlist: clone(S.playlist), groups: clone(c.groups || []),
-             profiles: clone(c.profiles || []) };
+             profiles: clone(c.profiles || []), stage: clone(c.stage) };
   }
   // A profile as the box exports it (OFL JSON, GET /api/profile/<n>/fixture):
   // the channels in order, each with its value ranges — the sketch the DMX
@@ -210,7 +212,7 @@
     S.status.show.plays = plays().filter(function (pl) { return !pred(pl[0], -1); });
     S.status.active_scene = activeScene();
   }
-  var identify = { mask: 0, t0: 0 };
+  var identify = { mask: 0, t0: 0 }, flash = { on: [], t0: 0 };  // outputs in turn; fixtures together
   function bpp(proto) { return proto === 'Off' ? 0 : (proto === 'SK6812' ? 4 : 3); }
 
   function route(method, path, body) {
@@ -257,6 +259,7 @@
       Object.keys(body).forEach(function (k) { if (k in ch) ch[k] = body[k]; });
       return ok();
     }
+    if (p === '/api/identify' && body.fixtures) { flash = { on: body.fixtures, t0: Date.now() }; return ok(); }
     if (p === '/api/identify') {
       var mask = body.outputs;
       if (mask === undefined) {
@@ -296,7 +299,7 @@
       });
       return ok({ next_free: uni, universes: used, pool: 72 });
     }
-    if (p === '/api/effect/preview') return { __bytes: previewClip(body) };
+    if (p === '/api/stage') { S.config.stage = clone(body.stage || []); return ok({ stage: S.config.stage }); }
     if ((m = p.match(/^\/api\/effects?\/(.+)$/))) return bankRoute(m[1], body, S.config.effects, 'effect', { name: 'New effect', generator: FX_SOLID, colors: ['#ffffff'], speed: 0, param: 0 }, 31);
     if ((m = p.match(/^\/api\/palettes?\/(.+)$/))) return bankRoute(m[1], body, S.config.palettes, 'palette', { name: 'New palette', colors: ['#ffffff'] }, 31);
     if ((m = p.match(/^\/api\/scene\/(\d+)(\/(play|stop|delete))?$/))) {
@@ -364,7 +367,7 @@
       return ok();
     }
     if (p === '/api/restore') {
-      ['global', 'channels', 'effects', 'palettes', 'scenes', 'control', 'groups', 'profiles'].forEach(function (k) {
+      ['global', 'channels', 'effects', 'palettes', 'scenes', 'control', 'groups', 'profiles', 'stage'].forEach(function (k) {
         if (body[k]) S.config[k] = clone(body[k]);
       });
       upgradeLooks(S.config);
@@ -407,125 +410,69 @@
     identify.mask = 0;
     return -1;
   }
-  function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
-  function hsv(h) {
-    var i = Math.floor(h * 6) % 6, f = h * 6 - Math.floor(h * 6), q = 1 - f;
-    return [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][i].map(function (x) { return x * 255; });
+  // What the outputs show, drawn by the firmware's own engine, which the page
+  // brings for its previews (Engine in web_ui.html): the box has one of its
+  // own. Dark until it has loaded.
+  var E = null, rigAt = -1;
+  function engine() {
+    if (!E && window.pfEngine) {
+      E = window.pfEngine();
+      E.load().catch(function () { E = null; });
+    }
+    if (!E || !E.on()) return null;
+    if (rigAt !== writes) { E.rig(S.config.channels, S.config.groups); rigAt = writes; }
+    return E;
   }
-  // The firmware's effect engine (preview.wasm, next to the page). Until it
-  // has loaded, or without WebAssembly, the rough drawing below stands in.
-  var W = null;
-  (function loadEngine() {
-    if (typeof WebAssembly === 'undefined' || typeof fetch === 'undefined') return;
-    var src = (document.currentScript && document.currentScript.src) || 'mock.js';
-    fetch(src.replace(/[^\/]*$/, 'preview.wasm')).then(function (r) {
-      if (!r.ok) throw new Error('no engine');
-      return r.arrayBuffer();
-    }).then(function (buf) { return WebAssembly.instantiate(buf, {}); })
-      .then(function (res) { W = res.instance.exports; })
-      .catch(function () { W = null; });
-  })();
-  function wStr(s) {
-    var bytes = new TextEncoder().encode(String(s).slice(0, 30) + '\0');
-    new Uint8Array(W.memory.buffer).set(bytes, W.pf_str());
-  }
-  // The API's effect JSON into the engine, as apply_effect_json reads it.
-  function wEffect(fx) {
-    fx = fx || {};
-    W.pf_effect_begin(fx.generator | 0, fx.speed | 0, fx.param | 0);
-    (fx.colors || ['#ffffff']).slice(0, 4).forEach(function (c, i) { W.pf_effect_color(i, parseInt(String(c).replace('#', ''), 16) || 0); });
-    var ph = fx.phaser || {}, mx = fx.matricks || {};
-    var wave = 0;
-    if (ph.wave) { wStr(ph.wave); wave = Math.max(0, W.pf_wave_from_id()); }
-    W.pf_effect_phaser(wave, ph.rate | 0, ph.spread | 0, ph.width | 0, ph.low | 0, ph.attack | 0, ph.decay | 0, ph.reverse ? 1 : 0);
-    W.pf_effect_matricks(fx.invert ? 1 : 0, mx.block | 0, mx.groups | 0, mx.wings | 0);
-  }
-  function wOut(n) { return new Uint8Array(W.memory.buffer, W.pf_out(), n * 3); }
-  // `n` pixels of an effect at `t` ms, as the box draws them (null without the engine).
-  function renderEffect(fx, n, t) {
-    if (!W) return null;
-    wEffect(fx);
-    return wOut(W.pf_render(n, t));
-  }
-  // Output `o` playing effect `fx` in `mode` (each / strip / chain / mirror),
-  // over its fixtures, as the box draws it.
-  function renderStrip(c, fx, mode, reverse, t) {
-    if (!W) return null;
-    wEffect(fx);
-    W.pf_strip_begin(c.pixel_count);
-    (c.fixtures || []).forEach(function (f, i) { W.pf_strip_fixture(i, f[0], f[1], f[2] ? 1 : 0); });
-    wStr(mode || 'each');
-    var m = W.pf_fixture_mode_from_id();
-    return wOut(W.pf_render_strip(m < 0 ? 0 : m, reverse ? 1 : 0, t));
-  }
-  window.pfDemoRender = function (fx, n, t) { var px = renderEffect(fx, n, t); return px ? Array.from(px) : null; };
-  // One pixel of an effect, roughly: the stand-in while the engine loads.
-  function fxPixel(fx, k, n, now) {
-    var cols = (fx && fx.colors && fx.colors.length ? fx.colors : ['#000000']).map(hex);
-    if (!fx || fx.generator === FX_SOLID) return cols[0];
-    if (fx.generator === 2) return hsv(((k / n) + now / 4000) % 1);
-    return cols[Math.floor(k / 6 + now / 300) % cols.length];
-  }
-  // The effect editor's preview (POST /api/effect/preview): frames × pixels RGB.
-  function previewClip(body) {
-    body = body || {};
-    var fx = Object.assign({}, S.config.effects[body.index] || { generator: FX_SOLID, colors: ['#ffffff'] }, body.effect || {});
-    var n = Math.min(144, Math.max(1, body.pixels || 60)), frames = Math.min(60, Math.max(1, body.frames || 30));
-    var fps = body.fps || 30, t0 = body.t || 0, out = new Uint8Array(frames * n * 3), at = 0;
-    for (var f = 0; f < frames; ++f) {
-      var t = t0 + Math.floor(f * 1000 / fps), px = renderEffect(fx, n, t);
-      if (px) { out.set(px, at); at += n * 3; continue; }
-      for (var k = 0; k < n; ++k) {
-        var rgb = fxPixel(fx, k, n, t);
-        out[at++] = rgb[0]; out[at++] = rgb[1]; out[at++] = rgb[2];
-      }
+  // As if a desk were sending, on an output no scene plays on.
+  var DESK = { generator: 2, colors: ['#ffffff'], speed: 60, param: 0 };
+  // The 'L' frame of the firmware's /api/ws, at most `max` samples an output:
+  // the scenes on the outputs, those on the groups over them, the master, then
+  // the identify blinks.
+  function ledFrame(max) {
+    var e = engine(), now = Date.now(), t = now - T0, sh = S.status.show, o;
+    if (!e) return new Uint8Array(2 + 8 * 4).fill(0).map(function (_, i) { return i === 0 ? 76 : i === 1 ? 8 : 0; });
+    function play(place, part, key) {
+      var fx = partLook(part);
+      if (!fx) return;
+      e.effect(fx);
+      e.play(place, part.fixture_mode, part.reverse, key);
+    }
+    e.stop();
+    for (o = 0; o < 8; ++o) {
+      var sc = S.config.scenes[sh.scenes[o]];
+      if (!sc) { e.effect(DESK); e.play(o, 'strip', false, 1000 + o); continue; }
+      sc.parts.forEach(function (p, k) { if (p.mask & (1 << o)) play(o, p, sh.scenes[o] * 8 + k); });
+    }
+    plays().forEach(function (pl) {
+      var parts = (S.config.scenes[pl[0]] || { parts: [] }).parts;
+      play(8 + pl[1], parts.filter(function (p) { return p.group === pl[1]; })[0] || parts[0], pl[0]);
+    });
+    var out = e.frame(t, max).slice(), at = 2, seq = identifyChannel();
+    var lit = function (since) { return (now - since) % 500 < 250 ? 255 : 0; };
+    for (o = 0; o < 8; ++o) {
+      var leds = out[at] | out[at + 1] << 8, n = out[at + 2] | out[at + 3] << 8, px = at + 4;
+      var dim = (sh.blackout >> o) & 1 ? 0 : sh.master[o] / 100;
+      if (dim < 1) for (var b = px; b < px + n * 3; ++b) out[b] *= dim;
+      if (seq === o) out.fill(lit(identify.t0), px, px + n * 3);
+      if (now - flash.t0 < 1500) flash.on.forEach(function (f) {  // whole fixtures, or the output
+        if (f[0] !== o) return;
+        var fx = f[1] < 0 ? [1, leds] : S.config.channels[o].fixtures[f[1]];
+        if (fx) out.fill(lit(flash.t0), px + Math.floor((fx[0] - 1) * n / leds) * 3, px + Math.floor((fx[0] - 1 + fx[1]) * n / leds) * 3);
+      });
+      at = px + n * 3;
     }
     return out;
   }
-  // What output `o` shows now, as up to 64 RGB samples (the firmware's
-  // /api/ws preview): identify blink, its scene, else a moving rainbow as if a
-  // desk were sending.
-  function previewOf(o, now) {
-    var c = S.config.channels[o];
-    if (!c || c.protocol === 'Off') return [];
-    var n = Math.min(64, c.pixel_count), px = [], k;
-    var sh = S.status.show, dim = (sh.blackout & (1 << o)) || sh.blackout === 255 ? 0 : sh.master[o] / 100;
-    if (identifyChannel() === o) {
-      var lit = ((now - identify.t0) % 500) < 250;
-      for (k = 0; k < n; ++k) px.push(lit ? [255, 255, 255] : [0, 0, 0]);
-      return px;
-    }
-    // The scene's part for this output, then the effect that part plays.
-    var si = sh.scenes[o], sc = si >= 0 ? S.config.scenes[si] : null;
-    var part = sc ? sc.parts.filter(function (pt) { return pt.mask & (1 << o); })[0] : null;
-    var fx = partLook(part);
-    // The scene as the box draws it over the output's fixtures, downsampled
-    // to the samples the box sends (an average a sample); the stand-in while
-    // the engine loads.
-    var strip = sc ? renderStrip(c, fx, part && part.fixture_mode, part && part.reverse, now - T0) : null;
-    for (k = 0; k < n; ++k) {
-      var rgb;
-      if (strip) {
-        var a = Math.floor(k * c.pixel_count / n), b = Math.floor((k + 1) * c.pixel_count / n), sum = [0, 0, 0];
-        for (var q = a; q < b; ++q) { sum[0] += strip[q * 3]; sum[1] += strip[q * 3 + 1]; sum[2] += strip[q * 3 + 2]; }
-        rgb = sum.map(function (x) { return x / (b - a); });
-      } else if (sc) {
-        rgb = fxPixel(fx, k, n, now);
-      } else {
-        rgb = hsv(((k / n) * 0.6 + o / 8 + now / 9000) % 1);
-      }
-      px.push(rgb.map(function (x) { return Math.round(x * dim); }));
-    }
-    return px;
-  }
+  // The dashboard's small preview: the same, as its 'P' frame.
   function previewFrame() {
-    var now = Date.now(), parts = [80, 8];
+    var f = ledFrame(64), out = [80, 8], at = 2;
     for (var o = 0; o < 8; ++o) {
-      var px = previewOf(o, now);
-      parts.push(px.length);
-      px.forEach(function (rgb) { parts.push(rgb[0], rgb[1], rgb[2]); });
+      var n = f[at + 2] | f[at + 3] << 8;
+      out.push(n);
+      for (var k = 0; k < n * 3; ++k) out.push(f[at + 4 + k]);
+      at += 4 + n * 3;
     }
-    return new Uint8Array(parts).buffer;
+    return new Uint8Array(out);
   }
   setInterval(tickStatus, 1000);
 
@@ -538,7 +485,6 @@
     var status = r && r.__status ? r.__status : 200;
     var text = r && r.__text !== undefined ? r.__text : JSON.stringify(r);
     var type = r && r.__type ? r.__type : (r && r.__status ? 'text/plain' : 'application/json');
-    if (r && r.__bytes) return { status: 200, text: r.__bytes, type: 'application/octet-stream' };
     return { status: status, text: text, type: type };
   }
   var realFetch = window.fetch.bind(window);
@@ -580,22 +526,21 @@
   };
 
   window.WebSocket = function (url) {
-    var ws = this, timers = [];
+    var ws = this, timers = [], leds = false;
     this.readyState = 0;
     this.binaryType = 'blob';
     setTimeout(function () {
       ws.readyState = 1;
       if (ws.onopen) ws.onopen({});
-      timers.push(setInterval(function () {
-        if (ws.onmessage) ws.onmessage({ data: previewFrame() });
-      }, 200));
+      timers.push(setInterval(function () { if (ws.onmessage && !leds) ws.onmessage({ data: previewFrame().buffer }); }, 200));
+      timers.push(setInterval(function () { if (ws.onmessage && leds) ws.onmessage({ data: ledFrame(512).buffer }); }, 40));
       timers.push(setInterval(function () {
         var st = clone(S.status);
         st.type = 'status';
         if (ws.onmessage) ws.onmessage({ data: JSON.stringify(st) });
       }, 1000));
     }, 50);
-    this.send = function () {};
+    this.send = function (msg) { if (/^leds /.test(msg)) leds = msg[5] === '1'; };
     this.close = function () {
       timers.forEach(clearInterval);
       ws.readyState = 3;

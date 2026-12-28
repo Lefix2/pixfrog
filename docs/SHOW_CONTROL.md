@@ -72,11 +72,12 @@ Pink, Warm white, White, then Fire, Ice, Ocean, Sunset, Forest and Party.
 
 ![The effect editor in the web UI: preview, generator, colours, dimmer phaser, Block / Groups / Wings](img/web-effects.png)
 
-The editor's **preview** strip is drawn by the box itself, with the renderer
-of the outputs, on 30, 60 or 144 LEDs: what it shows is what a strip of that
-length plays, unsaved changes included (`POST /api/effect/preview`), in the
-effect's own colours or in a palette of the pool. It needs no output and no
-scene, so a look can be built without touching the rig.
+The editor's **preview** strip is drawn with the renderer of the outputs — the
+firmware's own code, which the page loads from the box as WebAssembly
+(`GET /engine.wasm`) — on 30, 60 or 144 LEDs: what it shows is what a strip of
+that length plays, unsaved changes included, in the effect's own colours or in a
+palette of the pool. It needs no output and no scene, so a look can be built
+without touching the rig.
 
 The eleven generators, each over six seconds on a 144-pixel line (time going
 right, pixel 0 at the top), rendered by the firmware's own `fill_effect_run`
@@ -194,10 +195,42 @@ for a box whose rig is already set up as the show expects. **Import** on the
 Effects screen also takes a show or a backup, and adds their effects.
 
 The online demo (`tools/demo`, the site's *Try the interface*) is a box in
-the browser that keeps everything set in it and draws the effects with the
-firmware's own engine (`preview.wasm`, built from `dmx_logic.h` by
-`tools/demo/build_wasm.sh`): a show prepared there exports as above and
-imports on the box.
+the browser that keeps everything set in it and draws its outputs with the
+firmware's own engine: a show prepared there exports as above and imports on
+the box.
+
+## The stage plan
+
+**Stage plan** (web UI, under RIG) is where the strips and the fixtures hang,
+seen from the front. It shows the outputs live, every LED at its place, and it is
+the picture the rest of the interface uses: a scene is tried on it while it is
+edited, the members of a group are picked on it, and every box of the network
+shows its own on the *All pixfrogs* page.
+
+There is nothing to draw first: the rig is laid out in rows, one per output, from
+the LED counts and the fixtures. From there:
+
+- Drag a fixture; click with Shift or draw a frame to take several. The round
+  handle turns them, the arrow keys move them by one LED (ten with Shift).
+- **Upright, Stacked, In line, Rays, Around** hang the selection — or the whole
+  rig — the usual ways.
+- **Line, Bend, Ring, Matrix** give a strip its shape. A bend goes through up to
+  eight points; a matrix has its rows and whether it is wired back and forth.
+- The square handle is the first LED, on the data side; **Swap** says that the
+  data comes in from the other end. **Flash** makes the selection blink on the
+  real rig, over what plays, to know which one it is.
+
+Lengths are in LED pitches, so a bar of 60 is 60 long. The plan belongs to the
+rig: it is saved with the outputs, goes with the backup, and stays out of show
+files. The box keeps 2 KB of it, about 150 bars; past that, the last ones go back
+to automatic rows.
+
+*Full window* opens the outputs alone (`/?view=stage`), for a second screen.
+
+On the Scenes screen the plan answers two questions: **Preview** draws the scene
+as it is being edited, unsaved changes included, without touching the LEDs;
+**Outputs** shows what they really play. Pointing at a part outlines where it
+plays.
 
 ## Scene zones and crossfades
 

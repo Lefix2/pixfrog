@@ -52,7 +52,7 @@ const Route kRoutes[] = {
     { "POST", "/api/groups", false },
     { "POST", "/api/profiles", false },
     { "GET", "/api/profile/2/fixture", false },
-    { "POST", "/api/effect/preview", false },
+    { "POST", "/api/stage", false },
     { "POST", "/api/palette", true },
     { "POST", "/api/palettes/add", false },
     { "POST", "/api/palettes/move", false },

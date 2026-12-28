@@ -43,7 +43,7 @@ Layout follows IDF conventions: `main/`, `components/`, `sdkconfig.defaults`, ro
 | `fseq_play`          | 0    | 5    | 8 kB  | `vTaskDelayUntil` (step_time) | Per-playback: read/decompress FSEQ frames, inject into `universe_pool[back]` |
 | `sd_mon`             | 0    | 2    | 4 kB  | 1 s tick                      | microSD hot-plug mount/unmount |
 | `httpd`              | 0    | 5    | 8 kB  | TCP accept                    | **Opt-in.** Web SPA + REST API + OTA + backup/restore + live status (esp_http_server); mDNS `pixfrog-<mac4>.local` while running |
-| `web_push`           | 0    | 3    | 4 kB  | 200 ms tick                   | **Opt-in** (web). `/api/ws` frames: 5 Hz output preview, 1 Hz status |
+| `web_push`           | 0    | 3    | 4 kB  | 40 ms tick                    | **Opt-in** (web). `/api/ws` frames: 5 Hz output preview or 25 Hz LEDs, 1 Hz status |
 | `web_hub`            | 0    | 2    | 4 kB  | 1 s tick, browse every 15 s   | **Opt-in** (web). Sibling browse + election of the shared `pixfrog.local` alias |
 | `compose_task`       | 0    | 9    | 4 kB  | refresh timer + `ArtSync`     | Frame N+1: apply remaps, swap universes, control universe, decode/generate every output's pixels, publish them |
 | `render_task`        | 1    | 20   | 4.5 kB | a composed frame             | Frame N: encode the published pixels, kick DMA, FPS |

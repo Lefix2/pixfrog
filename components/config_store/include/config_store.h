@@ -4,9 +4,13 @@
 //   GlobalConfig   : network, Art-Net identity, refresh, services, display…
 //   ChannelConfig  : per-LED-channel settings (×8)
 //   EffectBank     : the looks (generator, palette, phaser, MAtricks)
+//   PaletteBank    : the colours the scenes and the desk play them in
 //   SceneBank      : the standalone scenes — which effect plays where
 //   ControlConfig  : the DMX control universe
 //   FseqPlaylist   : the FSEQ playlist
+//   GroupsConfig   : ordered sets of fixtures, on any outputs
+//   ProfileBank    : the DMX channels a fixture answers to
+//   StageConfig    : where the strips and the fixtures hang
 //
 // init() loads everything into a RAM cache. get_*() return references into
 // that cache (no NVS access, safe from the render path); set_*() update the
@@ -1596,6 +1600,106 @@ inline void sanitize_groups(GroupsConfig& g) {
 
 const GroupsConfig& get_groups();
 bool set_groups(const GroupsConfig& g);
+
+// ── Stage plan ──────────────────────────────────────────────────────────────
+// Where the strips and the fixtures hang, seen from the front of the stage:
+// what the web UI draws the rig on. The box only keeps it — nothing it plays
+// depends on it. An item puts one fixture, or the LEDs an output has outside
+// its fixtures (all of them when it has none), on a shape:
+//   Path  2..8 points, the LEDs evenly along the line through them.
+//         arg 1 = closed, back to the first point
+//   Ring  the centre, then the first LED. arg 1 = counter-clockwise
+//   Grid  the first LED's corner, the end of the first row, the start of the
+//         last one. arg = rows, plus kStageSameWay when they all run the same
+//         way (default: back and forth)
+// Points are in quarters of an LED pitch, x to the right and y down. What has
+// no item is laid out in rows (stage::lay_out). Packed, so a plan of bars costs 13 bytes a
+// bar; own NVS blob, absent on an upgrade (= nothing placed).
+enum StageShape : uint8_t { kStagePath = 0, kStageRing = 1, kStageGrid = 2 };
+constexpr uint8_t kStageShapeCount = 3;
+constexpr uint8_t kStageRest       = 0xFF;  // StageItem::fixture: the LEDs of no fixture
+constexpr uint8_t kStageSameWay    = 0x80;
+constexpr size_t kStagePointsMax   = 8;
+constexpr size_t kStageBytesMax    = 2044;
+struct StageItem {
+    uint8_t output;   // 0..kNumChannels-1
+    uint8_t fixture;  // 0..kMaxFixtures-1 in the output's strip order, or kStageRest
+    uint8_t shape;    // kStage*
+    uint8_t arg;
+    uint8_t count;  // points in use
+    int16_t points[kStagePointsMax][2];
+};
+struct StageConfig {
+    uint16_t bytes;  // of data in use
+    uint8_t reserved[2];
+    uint8_t data[kStageBytesMax];
+};
+
+inline const char* stage_shape_id(uint8_t shape) {
+    static const char* const kIds[kStageShapeCount] = { "path", "ring", "grid" };
+    return shape < kStageShapeCount ? kIds[shape] : "?";
+}
+constexpr size_t kStageItemHead = 5;
+inline size_t stage_item_bytes(uint8_t count) {
+    return kStageItemHead + count * 2 * sizeof(int16_t);
+}
+
+inline bool stage_item_valid(const StageItem& it) {
+    if (it.output >= kNumChannels || it.shape >= kStageShapeCount) return false;
+    if (it.fixture >= kMaxFixtures && it.fixture != kStageRest) return false;
+    if (it.shape == kStageRing) return it.count == 2;
+    if (it.shape == kStageGrid) return it.count == 3 && (it.arg & ~kStageSameWay) != 0;
+    return it.count >= 2 && it.count <= kStagePointsMax;
+}
+
+// The item at `at` in the packed plan; returns where the next one starts, 0
+// past the last one or on anything that is not an item.
+inline size_t stage_read(const StageConfig& s, size_t at, StageItem& out) {
+    const size_t end = s.bytes < kStageBytesMax ? s.bytes : kStageBytesMax;
+    if (at + kStageItemHead > end) return 0;
+    const uint8_t* p = s.data + at;
+    out              = StageItem{ p[0], p[1], p[2], p[3], p[4], {} };
+    if (!stage_item_valid(out)) return 0;
+    const size_t next = at + stage_item_bytes(out.count);
+    if (next > end) return 0;
+    std::memcpy(out.points, p + kStageItemHead, next - at - kStageItemHead);
+    return next;
+}
+
+// Adds an item. False, the plan unchanged, when it is not valid, does not fit
+// or places something the plan has already.
+inline bool stage_add(StageConfig& s, const StageItem& it) {
+    if (!stage_item_valid(it) || s.bytes + stage_item_bytes(it.count) > kStageBytesMax)
+        return false;
+    StageItem other;
+    for (size_t at = 0; (at = stage_read(s, at, other)) != 0;)
+        if (other.output == it.output && other.fixture == it.fixture) return false;
+    uint8_t* p = s.data + s.bytes;
+    p[0]       = it.output;
+    p[1]       = it.fixture;
+    p[2]       = it.shape;
+    p[3]       = it.arg;
+    p[4]       = it.count;
+    std::memcpy(p + kStageItemHead, it.points, it.count * 2 * sizeof(int16_t));
+    s.bytes = static_cast<uint16_t>(s.bytes + stage_item_bytes(it.count));
+    return true;
+}
+
+// Keeps the items up to the first that is not one, zeroes the rest.
+inline void sanitize_stage(StageConfig& s) {
+    StageItem it;
+    size_t end = 0;
+    for (size_t at = 0; (at = stage_read(s, at, it)) != 0;)
+        end = at;
+    s.bytes = static_cast<uint16_t>(end);
+    std::memset(s.reserved, 0, sizeof(s.reserved));
+    std::memset(s.data + end, 0, kStageBytesMax - end);
+}
+
+// The plan (empty until set). A reader holds the config lock: a set replaces
+// it in place.
+const StageConfig& get_stage();
+bool set_stage(const StageConfig& s);
 
 // Restore defaults (factory reset). Does NOT reboot.
 void reset_to_defaults();

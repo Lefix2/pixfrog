@@ -274,7 +274,7 @@ ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/sc
           "GET /api/fseq/files", "GET /api/logs", "/api/show", "/api/control",
           "GET /api/control/fixture", "/api/effect", "/api/effects/add", "/api/effects/move",
           "/api/groups", "/api/profiles", "GET /api/profile/2/fixture",
-          "/api/effect/preview", "/api/palette", "/api/palettes/add", "/api/palettes/move"]
+          "/api/stage", "/api/palette", "/api/palettes/add", "/api/palettes/move"]
 R = {r: i for i, r in enumerate(ROUTES)}
 WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
@@ -337,9 +337,8 @@ WEB = [
     (R["/api/restore"], 0, '{"backup_version":3,"palettes":[{"name":"One","colors":["#112233"]}],'
                            '"scenes":[{"name":"P","parts":[{"mask":255,"effect":0,"palette":0}]}]}'),
     (R["/api/effect"], 1, '{"phaser":{"wave":"pwm","width":100,"attack":64,"decay":255}}'),
-    (R["/api/effect/preview"], 0, '{"index":1,"effect":{"generator":8,"colors":["#ff0000","#0000ff"],'
-                                  '"speed":40,"phaser":{"wave":"sin","rate":20,"spread":16},'
-                                  '"matricks":{"wings":2}},"pixels":48,"frames":12,"fps":24,"t":90000}'),
+    (R["/api/stage"], 0, '{"stage":[[0,0,"path",0,0,60,0,0],[0,-1,"path",1,0,0,12.5,-3,40,0],'
+                         '[2,3,"ring",1,120,34,120,11.25],[7,31,"grid",138,-8,0,8,0,-8,12]]}'),
 ]
 
 

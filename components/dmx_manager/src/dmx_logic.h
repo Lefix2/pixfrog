@@ -333,11 +333,16 @@ inline void fill_failsafe_pattern(uint8_t* dst, size_t dst_capacity, uint16_t pi
 
 // ── Live preview ────────────────────────────────────────────────────────────
 //
-// Shrink `count` pixels of `bpp` bytes (canonical RGB(W)) to at most `max_out`
-// RGB triplets for the web dashboard: each output sample averages its bucket,
-// W is folded into all three colours (clipped). Returns triplets written.
-inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uint8_t* out,
-                             size_t max_out) {
+// The strip `d` describes as it hangs, LED by LED, shrunk to at most `max_out`
+// RGB triplets for the web UI: the encoder's own mapping (led::source_pixel) of
+// the canonical RGB(W) buffer `px` — dead LEDs dark, direction and grouping
+// applied — before brightness and gamma. Each output sample averages its
+// bucket, W is folded into all three colours (clipped). Returns triplets
+// written.
+inline size_t downsample_strip(const led::ChannelDesc& d, const uint8_t* px, uint8_t* out,
+                               size_t max_out) {
+    const size_t bpp     = led::bytes_per_pixel(d.protocol);
+    const uint32_t count = d.pixel_count;
     if (!px || bpp < 3 || count == 0 || max_out == 0) return 0;
     const size_t n = count < max_out ? count : max_out;
     for (size_t i = 0; i < n; ++i) {
@@ -345,7 +350,8 @@ inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uin
         const uint32_t b = static_cast<uint32_t>((i + 1) * count / n);
         uint32_t sum[3]  = { 0, 0, 0 };
         for (uint32_t p = a; p < b; ++p) {
-            const uint8_t* q = px + static_cast<size_t>(p) * bpp;
+            const uint8_t* q = led::source_pixel(d, px, static_cast<uint16_t>(p), bpp);
+            if (!q) continue;
             const uint32_t w = bpp > 3 ? q[3] : 0;
             for (int k = 0; k < 3; ++k)
                 sum[k] += q[k] + w > 255 ? 255 : q[k] + w;
@@ -354,6 +360,21 @@ inline size_t downsample_rgb(const uint8_t* px, uint32_t count, uint8_t bpp, uin
             out[i * 3 + k] = static_cast<uint8_t>(sum[k] / (b - a));
     }
     return n;
+}
+
+// One output of a live frame (web_push.cpp's 'L' and the page's engine): the
+// strip's LED count and the sample count n (uint16, little-endian), then n RGB
+// triplets — 0 and 0 for an output that is off. Returns the bytes written, at
+// most 4 + 3 * max_samples.
+inline size_t put_leds(const led::ChannelDesc& d, const uint8_t* px, uint8_t* out,
+                       size_t max_samples) {
+    const size_t n      = downsample_strip(d, px, out + 4, max_samples);
+    const uint16_t leds = n ? d.pixel_count : uint16_t{ 0 };
+    out[0]              = static_cast<uint8_t>(leds);
+    out[1]              = static_cast<uint8_t>(leds >> 8);
+    out[2]              = static_cast<uint8_t>(n);
+    out[3]              = static_cast<uint8_t>(n >> 8);
+    return 4 + n * 3;
 }
 
 // ── Standalone scene generators ─────────────────────────────────────────────

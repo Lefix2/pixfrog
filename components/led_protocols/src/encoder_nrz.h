@@ -54,25 +54,6 @@ inline uint8_t apply_brightness(uint8_t component, uint8_t brightness) {
     return static_cast<uint8_t>((static_cast<uint16_t>(component) * (brightness + 1)) >> 8);
 }
 
-// Source byte pointer for output pixel `out_pi`, honouring direction inversion
-// and grouping. `bytes_per_px` is the SOURCE stride (3 for RGB, 4 for RGBW).
-// Returns null for a dead physical position (see ChannelDesc::gaps): invert and
-// grouping act on the live pixels only, gaps stay where they are wired.
-inline const uint8_t* source_pixel(const ChannelDesc& desc, const uint8_t* pixels, uint16_t out_pi,
-                                   size_t bytes_per_px) {
-    uint32_t live_pi = out_pi;
-    uint32_t live_n  = desc.pixel_count;
-    if (desc.gap_count) {
-        const int32_t li = live_index(out_pi, desc.gaps, desc.gap_count);
-        if (li < 0) return nullptr;
-        live_pi = static_cast<uint32_t>(li);
-        live_n  = live_within(desc.pixel_count, desc.gaps, desc.gap_count);
-    }
-    const uint32_t src_pi = desc.invert_direction ? live_n - 1 - live_pi : live_pi;
-    const uint16_t group  = desc.grouping ? desc.grouping : 1;
-    return pixels + static_cast<size_t>(src_pi / group) * bytes_per_px;
-}
-
 // One source component through its gamma/white-balance LUT (when present) then
 // the brightness gain. `lut_table` is the per-component table or null.
 inline uint8_t corrected(const ChannelDesc& desc, const uint8_t* lut_table, uint8_t v) {

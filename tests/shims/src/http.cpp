@@ -4,6 +4,7 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -34,7 +35,10 @@ struct Route {
 struct WsClient {
     int sock = -1;
     std::vector<std::string> frames;
-    bool stalled = false;  // shim::ws_stall: every send to it fails
+    bool stalled            = false;  // shim::ws_stall: every send to it fails
+    void* sess_ctx          = nullptr;
+    void (*free_ctx)(void*) = nullptr;
+    esp_err_t (*handler)(httpd_req_t*);
 };
 bool g_hold_work = false;
 std::vector<std::pair<httpd_work_fn_t, void*>> g_held_work;
@@ -46,7 +50,8 @@ std::recursive_mutex g_serve_mux;
 
 struct Ctx {  // per-request state behind httpd_req_t::aux
     std::string body;
-    size_t read = 0;
+    size_t read             = 0;
+    httpd_ws_type_t ws_type = HTTPD_WS_TYPE_TEXT;    // of a frame, its payload in body
     std::map<std::string, std::string> req_headers;  // lower-cased names
     shim::HttpResponse resp;
 };
@@ -57,6 +62,8 @@ size_t g_max_routes            = 8;
 httpd_uri_match_func_t g_match = nullptr;
 size_t g_chunk                 = 0;
 
+esp_err_t (*g_open_fn)(httpd_handle_t, int) = nullptr;
+
 std::string lower(std::string s) {
     for (auto& c : s)
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -65,6 +72,14 @@ std::string lower(std::string s) {
 
 Ctx& ctx(httpd_req_t* r) {
     return *static_cast<Ctx*>(r->aux);
+}
+
+// The connection goes: its socket, and its context as esp_http_server frees it.
+void ws_drop(std::map<int, WsClient>::iterator it) {
+    WsClient& c = it->second;
+    if (c.sock >= 0) ::close(c.sock);
+    if (c.sess_ctx) (c.free_ctx ? c.free_ctx : ::free)(c.sess_ctx);
+    g_ws.erase(it);
 }
 
 httpd_method_t method_of(const char* m) {
@@ -87,6 +102,7 @@ esp_err_t httpd_start(httpd_handle_t* handle, const httpd_config_t* cfg) {
     if (shim::should_fail(shim::Fault::HttpdStart)) return ESP_FAIL;
     static int h;
     g_routes.clear();
+    g_open_fn    = cfg->open_fn;
     g_match      = cfg->uri_match_fn;
     g_max_routes = cfg->max_uri_handlers;
     g_running    = true;
@@ -96,9 +112,8 @@ esp_err_t httpd_start(httpd_handle_t* handle, const httpd_config_t* cfg) {
 esp_err_t httpd_stop(httpd_handle_t) {
     {
         std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
-        for (auto& [fd, c] : g_ws)
-            if (c.sock >= 0) ::close(c.sock);
-        g_ws.clear();
+        while (!g_ws.empty())
+            ws_drop(g_ws.begin());
     }
     g_routes.clear();
     g_running = false;
@@ -203,7 +218,8 @@ std::string ws_frame(uint8_t opcode, const std::string& payload) {
     return f + payload;
 }
 
-const Route* ws_route(const std::string& path) {
+const Route* ws_route(const std::string& uri) {
+    const std::string path = uri.substr(0, uri.find('?'));
     for (const auto& r : g_routes)
         if (r.websocket && r.method == HTTP_GET &&
             (g_match ? g_match(r.uri.c_str(), path.c_str(), path.size()) : r.uri == path))
@@ -212,17 +228,62 @@ const Route* ws_route(const std::string& path) {
 }
 
 // The handshake reaches the handler as a GET, as in esp_http_server.
-int ws_register(const Route& route, const std::string& path, int sock) {
+int ws_register(const Route& route, const std::string& uri, int sock) {
     Ctx c;
     httpd_req_t r{};
     r.method = HTTP_GET;
-    std::snprintf(r.uri, sizeof(r.uri), "%s", path.c_str());
-    r.aux      = &c;
-    r.user_ctx = route.user_ctx;
+    std::snprintf(r.uri, sizeof(r.uri), "%s", uri.c_str());
+    r.aux        = &c;
+    r.user_ctx   = route.user_ctx;
+    const int fd = g_next_ws_fd++;
+    if (sock < 0 && g_open_fn) g_open_fn(nullptr, fd);
     route.handler(&r);
-    const int fd  = g_next_ws_fd++;
-    g_ws[fd].sock = sock;
+    WsClient& cl = g_ws[fd];
+    cl.sock      = sock;
+    cl.handler   = route.handler;
+    cl.sess_ctx  = r.sess_ctx;
+    cl.free_ctx  = r.free_ctx;
     return fd;
+}
+
+// A frame from the client reaches the same handler, with another method.
+void ws_receive(std::map<int, WsClient>::iterator it, httpd_ws_type_t type,
+                const std::string& payload) {
+    WsClient& cl = it->second;
+    Ctx c;
+    c.body    = payload;
+    c.ws_type = type;
+    httpd_req_t r{};
+    r.method      = HTTP_DELETE;  // 0, what the server leaves there
+    r.aux         = &c;
+    r.sess_ctx    = cl.sess_ctx;
+    r.free_ctx    = cl.free_ctx;
+    const bool ok = cl.handler(&r) == ESP_OK;
+    if (cl.sess_ctx && cl.sess_ctx != r.sess_ctx) (cl.free_ctx ? cl.free_ctx : ::free)(cl.sess_ctx);
+    cl.sess_ctx = r.sess_ctx;
+    cl.free_ctx = r.free_ctx;
+    if (!ok) ws_drop(it);
+}
+
+// One frame off a browser's socket: masked, and short — the page only sends
+// commands (RFC 6455 §5.2). False when the connection is over.
+bool ws_read(std::map<int, WsClient>::iterator it) {
+    const int sock = it->second.sock;
+    auto read      = [&](char* to, size_t n) {
+        return ::recv(sock, to, n, MSG_WAITALL) == static_cast<ssize_t>(n);
+    };
+    char head[2], mask[4];
+    if (!read(head, 2)) return false;
+    const size_t n    = static_cast<uint8_t>(head[1]) & 0x7F;
+    const auto opcode = static_cast<httpd_ws_type_t>(head[0] & 0x0F);
+    std::string body(n, '\0');
+    if (n > 125 || !read(mask, 4) || (n && !read(&body[0], n))) return false;
+    for (size_t i = 0; i < n; ++i)
+        body[i] = static_cast<char>(body[i] ^ mask[i % 4]);
+    if (opcode == HTTPD_WS_TYPE_CLOSE) return false;
+    if (opcode == HTTPD_WS_TYPE_TEXT || opcode == HTTPD_WS_TYPE_BINARY)
+        ws_receive(it, opcode, body);
+    return true;
 }
 
 // SHA-1 (FIPS 180-1), only for the WebSocket handshake of the test server.
@@ -306,9 +367,20 @@ std::string base64(const std::string& in) {
 
 }  // namespace
 
-esp_err_t httpd_ws_recv_frame(httpd_req_t*, httpd_ws_frame_t* pkt, size_t) {
-    pkt->len = 0;  // clients send nothing the firmware reads
+// First without room, for the length, then with it, for the payload.
+esp_err_t httpd_ws_recv_frame(httpd_req_t* r, httpd_ws_frame_t* pkt, size_t max_len) {
+    const Ctx& c = ctx(r);
+    pkt->type    = c.ws_type;
+    pkt->len     = c.body.size();
+    if (max_len == 0) return ESP_OK;
+    if (c.body.size() > max_len) return ESP_ERR_INVALID_SIZE;
+    std::memcpy(pkt->payload, c.body.data(), c.body.size());
     return ESP_OK;
+}
+void* httpd_sess_get_ctx(httpd_handle_t, int fd) {
+    std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+    auto it = g_ws.find(fd);
+    return it == g_ws.end() ? nullptr : it->second.sess_ctx;
 }
 esp_err_t httpd_ws_send_frame_async(httpd_handle_t, int fd, httpd_ws_frame_t* frame) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
@@ -321,8 +393,7 @@ esp_err_t httpd_ws_send_frame_async(httpd_handle_t, int fd, httpd_ws_frame_t* fr
     }
     const std::string f = ws_frame(static_cast<uint8_t>(frame->type), payload);
     if (::send(it->second.sock, f.data(), f.size(), MSG_NOSIGNAL) != ssize_t(f.size())) {
-        ::close(it->second.sock);  // the browser went away
-        g_ws.erase(it);
+        ws_drop(it);  // the browser went away
         return ESP_FAIL;
     }
     return ESP_OK;
@@ -352,8 +423,7 @@ esp_err_t httpd_sess_trigger_close(httpd_handle_t, int sockfd) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
     auto it = g_ws.find(sockfd);
     if (it == g_ws.end()) return ESP_FAIL;
-    if (it->second.sock >= 0) ::close(it->second.sock);
-    g_ws.erase(it);
+    ws_drop(it);
     return ESP_OK;
 }
 
@@ -369,9 +439,17 @@ std::vector<std::string> ws_frames(int fd) {
     auto it = g_ws.find(fd);
     return it == g_ws.end() ? std::vector<std::string>{} : it->second.frames;
 }
+bool ws_send(int fd, const std::string& payload, bool text) {
+    std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+    auto it = g_ws.find(fd);
+    if (it == g_ws.end()) return false;
+    ws_receive(it, text ? HTTPD_WS_TYPE_TEXT : HTTPD_WS_TYPE_BINARY, payload);
+    return true;
+}
 void ws_close(int fd) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
-    g_ws.erase(fd);
+    auto it = g_ws.find(fd);
+    if (it != g_ws.end()) ws_drop(it);
 }
 void ws_stall(int fd) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
@@ -445,11 +523,31 @@ void http_serve(uint16_t port, volatile bool* stop) {
         std::perror("http_serve");
         return;
     }
-    timeval tv{ 0, 200000 };
-    ::setsockopt(ls, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     while (!*stop) {
+        // The next connection, or what an open WebSocket sends.
+        std::vector<pollfd> wait{ { ls, POLLIN, 0 } };
+        std::vector<int> clients;
+        {
+            std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+            for (auto& [fd, c] : g_ws)
+                if (c.sock >= 0) {
+                    wait.push_back({ c.sock, POLLIN, 0 });
+                    clients.push_back(fd);
+                }
+        }
+        if (::poll(wait.data(), wait.size(), 100) <= 0) continue;
+        for (size_t i = 0; i < clients.size(); ++i) {
+            if (!wait[i + 1].revents) continue;
+            std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+            auto it = g_ws.find(clients[i]);
+            if (it != g_ws.end() && it->second.sock == wait[i + 1].fd && !ws_read(it)) ws_drop(it);
+        }
+        if (!(wait[0].revents & POLLIN)) continue;
         const int cs = ::accept(ls, nullptr, nullptr);
         if (cs < 0) continue;
+        if (g_open_fn) g_open_fn(nullptr, cs);
+        timeval tv{ 0, 200000 };  // a browser opens connections it does not use yet
+        ::setsockopt(cs, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         std::string in;
         char buf[4096];
         size_t hdr_end = std::string::npos;

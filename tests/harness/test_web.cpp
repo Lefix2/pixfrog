@@ -84,7 +84,7 @@ TEST(every_route_fits_the_handler_table) {
     // esp_http_server refuses handlers past max_uri_handlers and start()
     // ignores the result: an overflow would silently lose the last routes.
     EXPECT_TRUE(shim::http_running());
-    EXPECT_EQ(shim::http_routes(), 43);
+    EXPECT_EQ(shim::http_routes(), 45);
     EXPECT_TRUE(post("/api/loglevel", "{\"level\":\"info\"}").handled);  // the last one
 }
 
@@ -92,7 +92,7 @@ TEST(root_page_is_gzipped_with_etag_revalidation) {
     const auto r = get("/");
     EXPECT_EQ(r.status, 200);
     EXPECT_STREQ(r.headers.at("Content-Encoding").c_str(), "gzip");
-    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 150000);
+    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 200000);
     EXPECT_EQ(static_cast<uint8_t>(r.body[0]), 0x1f);  // gzip magic
     const std::string etag = r.headers.at("ETag");
     const auto again       = shim::http_request("GET", "/", "", { { "If-None-Match", etag } });
@@ -100,6 +100,19 @@ TEST(root_page_is_gzipped_with_etag_revalidation) {
     EXPECT_EQ(again.body.size(), 0);
     EXPECT_EQ(shim::http_request("GET", "/", "", { { "If-None-Match", "\"stale\"" } }).status, 200);
     EXPECT_EQ(get("/?embed=1").status, 200);
+}
+
+// The page's drawing engine: the effects' code as WebAssembly, next to it.
+TEST(the_drawing_engine_is_served_like_the_page) {
+    const auto r = get("/engine.wasm");
+    EXPECT_EQ(r.status, 200);
+    EXPECT_STREQ(r.content_type.c_str(), "application/wasm");
+    EXPECT_STREQ(r.headers.at("Content-Encoding").c_str(), "gzip");
+    EXPECT_EQ(static_cast<uint8_t>(r.body[0]), 0x1f);
+    const std::string etag = r.headers.at("ETag");
+    EXPECT_TRUE(etag != get("/").headers.at("ETag"));
+    EXPECT_EQ(shim::http_request("GET", "/engine.wasm", "", { { "If-None-Match", etag } }).status,
+              304);
 }
 
 TEST(config_json_shape_and_cors) {
@@ -355,6 +368,56 @@ TEST(fixture_groups_round_trip_and_bad_lists_are_refused) {
     EXPECT_EQ(config::get_groups().count, 0);
 }
 
+// The stage plan: replaced whole, in the config and the backup; a malformed
+// one is refused and the stored one kept.
+TEST(stage_plan_round_trips_and_bad_plans_are_refused) {
+    const std::string plan = "[[0,3,\"path\",0,-1.25,0,58.75,0.5],"
+                             "[0,-1,\"path\",1,0,0,10,0,10,10,0,10],"
+                             "[1,0,\"ring\",1,40,20,40,12.75],"
+                             "[2,-1,\"grid\",136,0,30,16,30,0,38]]";
+    const auto r           = post("/api/stage", "{\"stage\":" + plan + "}");
+    EXPECT_EQ(r.status, 200);
+    EXPECT_STREQ(r.body.c_str(), ("{\"stage\":" + plan + "}").c_str());  // the same, both ways
+    EXPECT_TRUE(get("/api/config").body.find("\"stage\":" + plan) != std::string::npos);
+    const std::string backup = get("/api/backup").body;
+
+    // Rounded to a quarter of a pitch, and kept within what the store holds.
+    EXPECT_STREQ(
+        post("/api/stage", "{\"stage\":[[0,0,\"path\",0,0.3,-0.3,1e9,-1e9]]}").body.c_str(),
+        "{\"stage\":[[0,0,\"path\",0,0.25,-0.25,8191.75,-8192]]}");
+    const std::string one = get("/api/config").body;
+    for (const char* bad :
+         { "{}", "{\"stage\":{}}", "{\"stage\":[1]}", "{\"stage\":[[0,0,\"path\",0]]}",
+           "{\"stage\":[[8,0,\"path\",0,0,0,1,1]]}", "{\"stage\":[[0,32,\"path\",0,0,0,1,1]]}",
+           "{\"stage\":[[0,0,\"blob\",0,0,0,1,1]]}", "{\"stage\":[[0,0,3,0,0,0,1,1]]}",
+           "{\"stage\":[[0,0,\"path\",256,0,0,1,1]]}", "{\"stage\":[[0,0,\"path\",0,0,0,1]]}",
+           "{\"stage\":[[0,0,\"path\",0,0,0,1,\"1\"]]}",
+           "{\"stage\":[[0,0,\"ring\",0,0,0,1,1,2,2]]}",
+           "{\"stage\":[[0,0,\"grid\",0,0,0,1,1,2,2]]}",
+           "{\"stage\":[[0,0,\"path\",0,0,0,1,1],[0,0,\"path\",0,0,0,2,2]]}",
+           "{\"stage\":[[0,0,\"path\",0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8]]}", "{oops" }) {
+        EXPECT_EQ(post("/api/stage", bad).status, 400);
+    }
+    EXPECT_TRUE(get("/api/config").body == one);
+
+    // Every bar of the rig fits several times over; what does not is refused.
+    std::string many = "{\"stage\":[";
+    for (int o = 0; o < 8; ++o)
+        for (int f = 0; f < 32; ++f)
+            many += (o + f ? ",[" : "[") + std::to_string(o) + "," + std::to_string(f) +
+                    ",\"path\",0,0,0,60,0]";
+    EXPECT_EQ(post("/api/stage", many + "]}").status, 400);
+
+    config::reset_to_defaults();
+    EXPECT_EQ(config::get_stage().bytes, 0);
+    EXPECT_EQ(post("/api/restore", backup).status, 200);
+    EXPECT_TRUE(get("/api/config").body.find("\"stage\":" + plan) != std::string::npos);
+    config::set_web_password("pa55");
+    EXPECT_EQ(post("/api/stage", "{\"stage\":[]}").status, 401);
+    config::set_web_password("");
+    EXPECT_STREQ(post("/api/stage", "{\"stage\":[]}").body.c_str(), "{\"stage\":[]}");
+}
+
 // A scene on a group: {"group": g} plays it there, the status lists it.
 TEST(scene_play_on_a_group_and_the_status_lists_it) {
     post("/api/groups", "{\"groups\":[{\"name\":\"A\",\"members\":[[0,0]]}]}");
@@ -424,6 +487,13 @@ TEST(identify_endpoint_runs_the_configured_outputs_in_turn) {
     EXPECT_EQ(dmx::identify_channel(), 0);
     EXPECT_EQ(post("/api/identify", "{nope").status, 400);
     dmx::identify_stop();
+    // Fixtures picked on the stage plan: together, and no output in turn.
+    Json picked(post("/api/identify", "{\"fixtures\":[[0,1],[2,-1],[0,3]]}").body);
+    EXPECT_EQ(cJSON_GetObjectItem(picked.j, "outputs")->valueint, 5);
+    EXPECT_EQ(dmx::identify_channel(), -1);
+    for (const char* bad : { "[[8,0]]", "[[0,32]]", "[[0,-2]]", "[[0]]", "[0]", "3" })
+        EXPECT_EQ(post("/api/identify", std::string("{\"fixtures\":") + bad + "}").status, 400);
+    dmx::identify_stop();
 }
 
 TEST(fragmented_request_bodies_are_reassembled) {
@@ -444,47 +514,6 @@ TEST(out_of_range_numbers_are_ignored_not_wrapped) {
     const auto g = config::get_global();
     post("/api/global", "{\"refresh_hz\":-60}");
     EXPECT_EQ(config::get_global().refresh_rate_hz, g.refresh_rate_hz);
-}
-
-// The effect editor's preview: frames of RGB drawn by the outputs' renderer,
-// the unsaved fields of "effect" over the bank's own, without a password.
-TEST(effect_preview_renders_frames_with_unsaved_edits) {
-    const auto def = post("/api/effect/preview", "{}");
-    EXPECT_EQ(def.status, 200);
-    EXPECT_EQ(def.body.size(), 30u * 60u * 3u);         // a second at 30 fps on 60 LEDs
-    EXPECT_EQ(static_cast<uint8_t>(def.body[0]), 255);  // no look given: plain white
-
-    // A solid with a colour of its own, on 8 LEDs, 2 frames.
-    const auto solid = post("/api/effect/preview",
-                            "{\"effect\":{\"generator\":0,\"colors\":[\"#102030\"],\"speed\":0},"
-                            "\"pixels\":8,\"frames\":2,\"fps\":10}");
-    EXPECT_EQ(solid.body.size(), 2u * 8u * 3u);
-    for (size_t px = 0; px < 16; ++px) {
-        EXPECT_EQ(static_cast<uint8_t>(solid.body[px * 3]), 0x10);
-        EXPECT_EQ(static_cast<uint8_t>(solid.body[px * 3 + 2]), 0x30);
-    }
-    // The bank's chase with an edited colour: it moves from a frame to the next.
-    const auto chase = post("/api/effect/preview",
-                            "{\"index\":1,\"effect\":{\"colors\":[\"#00ff00\"],\"speed\":100},"
-                            "\"pixels\":40,\"frames\":10,\"fps\":10,\"t\":5000}");
-    EXPECT_EQ(chase.body.size(), 10u * 40u * 3u);
-    EXPECT_TRUE(chase.body.find('\xff') != std::string::npos);  // the edited green is there
-    EXPECT_TRUE(chase.body.substr(0, 120) != chase.body.substr(120, 120));
-    EXPECT_STREQ(config::get_effect(1).name, "Chase");  // and the bank is untouched
-    EXPECT_EQ(config::get_effect(1).colors[0][0], 255);
-    // Out of range sizes fall back to the defaults; a broken body is refused.
-    EXPECT_EQ(post("/api/effect/preview", "{\"pixels\":5000,\"frames\":0}").body.size(),
-              30u * 60u * 3u);
-    EXPECT_EQ(post("/api/effect/preview", "{nope").status, 400);
-    EXPECT_EQ(post("/api/effect/preview", "").status, 400);
-    // Read-only: a password does not gate it.
-    config::set_web_password("pa55");
-    EXPECT_EQ(post("/api/effect/preview", "{\"pixels\":4,\"frames\":1}").body.size(), 12u);
-    EXPECT_EQ(post("/api/effect/0", "{\"speed\":3}").status, 401);
-    config::set_web_password("");
-    uint8_t rgb[9];
-    EXPECT_EQ(dmx::render_effect_preview(config::get_effect(0), 3, 0, rgb, sizeof(rgb)), 3u);
-    EXPECT_EQ(dmx::render_effect_preview(config::get_effect(0), 4, 0, rgb, sizeof(rgb)), 0u);
 }
 
 TEST(effect_endpoints_manage_the_bank) {
@@ -1201,37 +1230,98 @@ TEST(turning_the_web_ui_off_from_it_stops_the_server) {
     EXPECT_TRUE(shim::http_running());
 }
 
+// Runs the push task for `ticks` of its 40 ms ticks (kept for the next cases).
+void push_ticks(int ticks) {
+    shim::run_task_for("web_push", ticks + 1, [] {}, true);
+}
+
+size_t frames_of(int fd, char kind) {
+    size_t n = 0;
+    for (const auto& f : shim::ws_frames(fd))
+        n += f[0] == kind;
+    return n;
+}
+
 // The SPA's live status: once a WebSocket client is on /api/ws, the push task
-// sends the /api/status JSON (typed "status") to it every second.
+// sends the /api/status JSON (typed "status") to it every second, and the
+// outputs' small preview five times a second.
 TEST(status_is_pushed_to_websocket_clients) {
     EXPECT_EQ(shim::ws_open("/api/nope"), -1);
     const int fd = shim::ws_open("/api/ws");
     EXPECT_TRUE(fd >= 0);
     EXPECT_TRUE(shim::ws_frames(fd).empty());
-    shim::run_task_for("web_push", 11, [] {}, true);  // ten 200 ms ticks; kept for the next cases
-    std::vector<std::string> status, preview;
+    push_ticks(50);  // two seconds
+    EXPECT_EQ(frames_of(fd, '{'), 2u);
+    EXPECT_EQ(frames_of(fd, 'P'), 10u);
+    EXPECT_EQ(shim::ws_frames(fd).size(), 12u);
+    std::string status, preview;
     for (const auto& f : shim::ws_frames(fd))
-        (f[0] == '{' ? status : preview).push_back(f);
-    EXPECT_EQ(status.size(), 2u);    // 1 Hz
-    EXPECT_EQ(preview.size(), 10u);  // 5 Hz
-    if (!status.empty()) {
-        Json j(status.back());
-        EXPECT_STREQ(j["type"]->valuestring, "status");
-        EXPECT_TRUE(cJSON_IsNumber(j["fps"]));
-        EXPECT_TRUE(cJSON_IsArray(j["channels"]));
-        EXPECT_TRUE(cJSON_IsObject(j["fseq"]));
-    }
-    if (!preview.empty()) {
-        // 'P', the output count, then per output n + n RGB triplets.
-        const std::string& p = preview.back();
-        EXPECT_EQ(p[0], 'P');
-        EXPECT_EQ(static_cast<size_t>(p[1]), config::kNumChannels);
-        size_t len = 2;
-        for (size_t ch = 0; ch < config::kNumChannels && len < p.size(); ++ch)
-            len += 1 + static_cast<uint8_t>(p[len]) * 3;
-        EXPECT_EQ(len, p.size());
-    }
+        (f[0] == '{' ? status : preview) = f;
+    Json j(status);
+    EXPECT_STREQ(j["type"]->valuestring, "status");
+    EXPECT_TRUE(cJSON_IsNumber(j["fps"]));
+    EXPECT_TRUE(cJSON_IsArray(j["channels"]));
+    EXPECT_TRUE(cJSON_IsObject(j["fseq"]));
+    // 'P', the output count, then per output n + n RGB triplets.
+    EXPECT_EQ(static_cast<size_t>(preview[1]), config::kNumChannels);
+    size_t len = 2;
+    for (size_t ch = 0; ch < config::kNumChannels && len < preview.size(); ++ch)
+        len += 1 + static_cast<uint8_t>(preview[len]) * 3;
+    EXPECT_EQ(len, preview.size());
     shim::ws_close(fd);
+}
+
+// The stage view asks for every LED on its connection and gets them 25 times a
+// second instead of the small preview; the other pages see no difference.
+TEST(a_page_gets_every_led_when_it_asks) {
+    const auto saved = config::get_channel(0);
+    auto c           = saved;
+    c.protocol       = led::Protocol::WS2815;
+    c.pixel_count    = 600;
+    config::set_channel(0, c);
+    const auto g         = config::get_global();
+    auto slow            = g;
+    slow.refresh_rate_hz = 30;  // 600 LEDs take 18 ms on the wire
+    config::set_global(slow);
+    const int stage = shim::ws_open("/api/ws"), other = shim::ws_open("/api/ws");
+    EXPECT_TRUE(shim::ws_send(stage, "leds 1"));
+    push_ticks(25);
+    EXPECT_EQ(frames_of(stage, 'L'), 25u);
+    EXPECT_EQ(frames_of(stage, 'P'), 0u);
+    EXPECT_EQ(frames_of(stage, '{'), 1u);
+    EXPECT_EQ(frames_of(other, 'L'), 0u);
+    EXPECT_EQ(frames_of(other, 'P'), 5u);
+    const std::string f = shim::ws_frames(stage).back();
+    const auto u16      = [&](size_t at) {
+        return static_cast<uint8_t>(f[at]) | static_cast<uint8_t>(f[at + 1]) << 8;
+    };
+    EXPECT_EQ(static_cast<size_t>(f[1]), config::kNumChannels);
+    EXPECT_EQ(u16(2), 600);  // the strip's LEDs
+    EXPECT_EQ(u16(4), 512);  // the samples: a long strip is shrunk
+    size_t len = 2;
+    for (size_t ch = 0; ch < config::kNumChannels && len + 4 <= f.size(); ++ch)
+        len += 4 + static_cast<size_t>(u16(len + 2)) * 3;
+    EXPECT_EQ(len, f.size());
+
+    // Done with them; anything else a page says is ignored.
+    EXPECT_TRUE(shim::ws_send(stage, "leds 0"));
+    EXPECT_TRUE(shim::ws_send(stage, "hello"));
+    EXPECT_TRUE(shim::ws_send(stage, ""));
+    EXPECT_TRUE(shim::ws_send(stage, "leds 1", false));  // not a text frame
+    push_ticks(5);
+    EXPECT_EQ(frames_of(stage, 'L'), 25u);
+    EXPECT_EQ(frames_of(stage, 'P'), 1u);
+    // A page that leaves without a word stops the stream too.
+    EXPECT_TRUE(shim::ws_send(stage, "leds 1"));
+    shim::ws_close(stage);
+    push_ticks(5);
+    EXPECT_EQ(frames_of(other, 'L'), 0u);
+    EXPECT_EQ(frames_of(other, 'P'), 7u);
+    // One that sends more than a command is cut off.
+    EXPECT_TRUE(shim::ws_send(other, std::string(500, 'x')));
+    EXPECT_FALSE(shim::ws_is_open(other));
+    config::set_channel(0, saved);
+    config::set_global(g);
 }
 
 // Bench, 2026-10-05: a browser that stopped reading held the httpd task in
@@ -1240,12 +1330,12 @@ TEST(status_is_pushed_to_websocket_clients) {
 TEST(a_websocket_client_that_reads_no_more_is_closed) {
     const int good = shim::ws_open("/api/ws"), dead = shim::ws_open("/api/ws");
     shim::ws_stall(dead);
-    shim::run_task_for("web_push", 2, [] {}, true);  // one tick
+    push_ticks(5);
     EXPECT_FALSE(shim::ws_is_open(dead));
     EXPECT_TRUE(shim::ws_is_open(good));
     EXPECT_EQ(shim::ws_frames(good).size(), 1u);
-    shim::run_task_for("web_push", 6, [] {}, true);  // five more
-    EXPECT_EQ(shim::ws_frames(good).size(), 7u);     // 6 previews + a status
+    push_ticks(25);
+    EXPECT_EQ(shim::ws_frames(good).size(), 7u);  // 6 previews + a status
     shim::ws_close(good);
 }
 
@@ -1254,12 +1344,12 @@ TEST(a_websocket_client_that_reads_no_more_is_closed) {
 TEST(the_websocket_backlog_is_bounded) {
     const int fd = shim::ws_open("/api/ws");
     shim::http_hold_work(true);
-    shim::run_task_for("web_push", 51, [] {}, true);  // ten seconds of ticks
+    push_ticks(250);  // ten seconds
     EXPECT_EQ(shim::http_pending_work(), 2u);
     EXPECT_TRUE(shim::ws_frames(fd).empty());
     shim::http_hold_work(false);  // the task is back: the two held frames go out
     EXPECT_EQ(shim::ws_frames(fd).size(), 2u);
-    shim::run_task_for("web_push", 6, [] {}, true);
+    push_ticks(25);
     EXPECT_EQ(shim::ws_frames(fd).size(), 8u);  // and the push runs again: 5 previews, a status
     shim::ws_close(fd);
 }

@@ -74,7 +74,7 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
 ## Web configuration UI
 
 `components/web_config`: optional HTTP server (port 80) with an embedded SPA + REST API,
-one source per API area (`api_config/show/status/fseq/system.cpp`, `web_push.cpp`,
+one source per API area (`api_config/show/stage/status/fseq/system.cpp`, `web_push.cpp`,
 `web_mdns.cpp`; the map is at the top of `web_internal.h`).
 Controlled by `GlobalConfig::web_enabled` (NVS-backed, default **off**). No TCP socket is
 opened while the flag is off — opt-in only. Toggle from the Network submenu, via
@@ -84,22 +84,23 @@ REST endpoints (all JSON; every POST/DELETE, plus `GET /api/logs` and `GET /api/
 behind the optional password):
 - config: `GET /api/config`, `POST /api/global`, `POST /api/channel/{0..7}[/identify]`
   (3 blinks), `POST /api/identify` (`{outputs:mask}`, default every configured
-  output, blinked one after the other),
+  output, blinked one after the other; `{fixtures:[[output, fixture],…]}` blinks those
+  together, over what plays, fixture -1 = the whole output),
   `POST /api/autopatch`, `GET /api/backup`, `POST /api/restore`; `GET /api/config`
   carries `patch_clashes`, the saved ranges that share DMX channels (PROTOCOLS
   §Auto-patch, overlap check)
 - effect bank: `POST /api/effect/{n}[/delete]` (`{name, generator, colors, speed, param}`;
   delete answers 409 while a scene plays the effect; `colors` are its own, played when
-  neither the scene nor the desk gives a palette), `POST /api/effects/add|move`,
-  `POST /api/effect/preview` (`{effect, index, pixels, frames, fps, t}` → frames × pixels × 3
-  bytes of RGB drawn by `fill_effect_run`; read-only, no password)
+  neither the scene nor the desk gives a palette), `POST /api/effects/add|move`
 - palettes: `POST /api/palette/{n}[/delete]` (`{name, colors}`, 1–4 colours; delete answers
   409 while a scene uses it), `POST /api/palettes/add|move`
 - scenes: `POST /api/scene/{n}[/play|/stop|/delete]` (`{name, parts:[{mask | group, effect,
   palette, fixture_mode, reverse}]}`; `group` and `palette` are indices, -1 = none; play takes
   `{}` = everywhere its parts are, `{"outputs":mask}` or `{"group":g}`),
   `POST /api/scenes/add|move|stop`
-- groups: `POST /api/groups`
+- groups: `POST /api/groups`; stage plan: `POST /api/stage` (`{stage:[[output, fixture,
+  "path"|"ring"|"grid", arg, x1, y1, …],…]}`, whole or not at all; `StageItem` in
+  `config_store.h`: fixture -1 = the LEDs of no fixture, lengths in LED pitches, y down)
 - fixture DMX profiles: `POST /api/profiles`, `GET /api/profile/{n}/fixture` (OFL profile)
 - show control: `POST /api/show`, `POST /api/control`, `GET /api/control/fixture` (OFL profile)
 - FSEQ: `GET /api/fseq/files`, `POST /api/fseq/play` (`{filename, loop?}` or
@@ -107,11 +108,21 @@ behind the optional password):
   (`{loop, autostart, items:[{name, repeat}]}`, 16 items, own NVS blob, in the backup)
 - system: `GET /api/status`, `GET /api/ws` (WebSocket: the status JSON at 1 Hz
   as `{"type":"status",…}` text frames + a 5 Hz binary output preview — `'P'`,
-  output count, per output n + n RGB triplets, n ≤ 64), `GET /api/diag`, `GET /api/logs`, `POST /api/loglevel`,
+  output count, per output n + n RGB triplets, n ≤ 64; a client that sends the text
+  `leds 1` gets every LED at 25 Hz instead, until `leds 0` — `'L'`, output count, per
+  output its LED count and n, 16-bit little-endian, + n RGB triplets, n ≤ 512),
+  `GET /api/diag`, `GET /api/logs`, `POST /api/loglevel`,
   `GET|DELETE /api/coredump`, `POST /api/rollback/ack`, `POST /api/ota` (raw .bin body),
   `POST /api/reboot`, `POST /api/factory-reset`, `GET /api/peers`,
   `POST /api/audio/test` (the speaker chime; 409 without a speaker or at volume 0),
-  `GET /` (SPA)
+  `GET /` (SPA), `GET /engine.wasm` (what the SPA draws its previews with)
+
+**The page draws with the firmware's code**: `components/web_config/engine/engine.cpp`
+compiles `dmx_logic.h` and `stage_logic.h` to `engine.wasm`, committed like the other
+generated sources. The effect preview, a scene tried on the stage plan and the online
+demo all come out of it, never out of a JavaScript copy. After a change in either header,
+rebuild it (`docker run --rm -v "$PWD":/src -w /src -u "$(id -u):$(id -g)" emscripten/emsdk
+components/web_config/engine/build.sh`); `tests/web` compares it with the host firmware.
 
 Multi-node: every box is `pixfrog-<last 4 hex of MAC>.local`; the alias
 `pixfrog.local` is published (delegated hostname) by one box at a time —
@@ -125,7 +136,8 @@ record, self listed first, each with `host`/`mac`/`hub`, `alias:true` on the
 holder). With several boxes the SPA puts a tab bar at the very top of the page,
 `[All pixfrogs] [box A] [box B] …` in name order. No box is shown as the master:
 the alias only decides which box serves the page. "All" is the overview, one
-card per box (status, playback, alerts) from cross-origin `GET /api/status`. A
+card per box (its outputs live on its stage plan, status, playback, alerts) from
+cross-origin `GET /api/status`, `GET /api/config` and its WebSocket. A
 box tab shows that box's UI full page: the native one for the box that served
 the page, a sibling in a full-page `iframe` (`/?embed=1`: no tab bar of its
 own, so menus never nest). Opened as `pixfrog.local` the page starts on "All";

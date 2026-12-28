@@ -274,6 +274,7 @@ esp_err_t handle_get_config(httpd_req_t* req) {
     cJSON_AddItemToObject(root, "playlist", build_playlist_json());
     cJSON_AddItemToObject(root, "groups", build_groups_json());
     cJSON_AddItemToObject(root, "profiles", build_profiles_json());
+    cJSON_AddItemToObject(root, "stage", build_stage_json());
     cJSON_AddItemToObject(root, "patch_clashes", build_patch_clashes_json());
     return send_json(req, root);
 }
@@ -326,6 +327,7 @@ esp_err_t handle_backup(httpd_req_t* req) {
     cJSON_AddItemToObject(root, "playlist", build_playlist_json());
     cJSON_AddItemToObject(root, "groups", build_groups_json());
     cJSON_AddItemToObject(root, "profiles", build_profiles_json());
+    cJSON_AddItemToObject(root, "stage", build_stage_json());
     static char disposition[96];  // httpd keeps the pointer until the send
     backup_filename(req, disposition, sizeof(disposition));
     httpd_resp_set_hdr(req, "Content-Disposition", disposition);
@@ -851,7 +853,8 @@ esp_err_t handle_restore(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // Full backup ≈ 3 kB + ~300 B per effect and ~70 B per palette (31 max) +
     // up to ~750 B per scene (30 max, 8 parts each) + up to ~400 B of fixtures
-    // per channel + the groups. In PSRAM, once: that much internal RAM is dear.
+    // per channel + the groups + the stage plan (9 kB max). In PSRAM, once:
+    // that much internal RAM is dear.
     constexpr size_t kRestoreMax = 65536;
     static char* buf             = nullptr;
     if (!buf) buf = static_cast<char*>(heap_caps_malloc(kRestoreMax, MALLOC_CAP_SPIRAM));
@@ -899,6 +902,12 @@ esp_err_t handle_restore(httpd_req_t* req) {
         const cJSON* jv   = cJSON_GetObjectItemCaseSensitive(j, "backup_version");
         const bool legacy = !cJSON_IsNumber(jv) || jv->valuedouble < 3;
         if (apply_profiles_json(jpr, pb, &why, legacy)) config::set_profiles(pb);
+    }
+    // The stage plan: likewise.
+    cJSON* jst = cJSON_GetObjectItemCaseSensitive(j, "stage");
+    if (cJSON_IsArray(jst)) {
+        const char* why = nullptr;
+        set_stage_json(jst, &why);
     }
     cJSON* jchs = cJSON_GetObjectItemCaseSensitive(j, "channels");
     if (cJSON_IsArray(jchs)) {
@@ -1048,21 +1057,42 @@ esp_err_t handle_post_channel(httpd_req_t* req) {
 
 // ── POST /api/identify ───────────────────────────────────────────────────────
 // Blink outputs one after the other (dmx::identify_outputs), each 3 times.
-// Body {"outputs": mask} or empty / {} = every configured output. Replies
-// the mask actually run.
+// Body {"outputs": mask} or empty / {} = every configured output, or
+// {"fixtures": [[output, fixture], ...]} to blink those together, over what
+// plays (fixture -1 = the whole output). Replies the outputs that blink.
 esp_err_t handle_identify(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
-    char buf[64] = "";
-    uint8_t mask = dmx::identify_configured_outputs();
+    uint32_t mask = dmx::identify_configured_outputs();
+    uint32_t fixtures[config::kNumChannels]{};
+    bool by_fixture = false;
     if (req->content_len) {
-        if (!read_body(req, buf, sizeof(buf) - 1)) return send_err(req, 400, "body too large");
+        char* buf = big_body_buffer();
+        if (!buf) return send_err(req, 500, "out of memory");
+        if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large");
         cJSON* j = cJSON_Parse(buf);
         if (!j) return send_err(req, 400, "invalid JSON");
-        uint32_t u = 0;
-        if (json_u32(j, "outputs", 0, 255, u)) mask = static_cast<uint8_t>(u);
+        json_u32(j, "outputs", 0, 255, mask);
+        const cJSON* jf = cJSON_GetObjectItemCaseSensitive(j, "fixtures");
+        by_fixture      = jf != nullptr;
+        if (by_fixture) mask = 0;
+        bool ok = !jf || cJSON_IsArray(jf);
+        for (const cJSON* p = jf ? jf->child : nullptr; p && ok; p = p->next) {
+            const cJSON* o = cJSON_IsArray(p) ? p->child : nullptr;
+            const cJSON* f = o ? o->next : nullptr;
+            ok             = cJSON_IsNumber(o) && cJSON_IsNumber(f) && o->valueint >= 0 &&
+                 o->valueint < static_cast<int>(config::kNumChannels) && f->valueint >= -1 &&
+                 f->valueint < static_cast<int>(config::kMaxFixtures);
+            if (!ok) break;
+            fixtures[o->valueint] |= f->valueint < 0 ? dmx::kWholeOutput : 1u << f->valueint;
+            mask                  |= 1u << o->valueint;
+        }
         cJSON_Delete(j);
+        if (!ok) return send_err(req, 400, "fixtures: [[output 0..7, fixture -1..31], ...]");
     }
-    dmx::identify_outputs(mask);
+    if (by_fixture)
+        dmx::identify_fixtures(fixtures);
+    else
+        dmx::identify_outputs(static_cast<uint8_t>(mask));
     cJSON* root = cJSON_CreateObject();
     cJSON_AddBoolToObject(root, "ok", true);
     cJSON_AddNumberToObject(root, "outputs", mask);

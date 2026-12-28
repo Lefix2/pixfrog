@@ -855,6 +855,51 @@ TEST(scene_fade_is_a_zero_filled_global_tail) {
     EXPECT_EQ(get_global().scene_fade_ms, kMaxSceneFadeMs);
 }
 
+// The lists that rarely fill up take the flash of what they hold.
+TEST(groups_and_the_stage_plan_are_stored_to_their_last_item) {
+    fresh_boot();
+    static GroupsConfig g;
+    g       = GroupsConfig{};
+    g.count = 2;
+    std::strcpy(g.groups[1].name, "Bars");
+    g.groups[1].count      = 1;
+    g.groups[1].members[0] = { 3, 4 };
+    EXPECT_TRUE(set_groups(g));
+    EXPECT_EQ(shim::nvs_raw(kNs, "groups").size(),
+              offsetof(GroupsConfig, groups) + 2 * sizeof(FixtureGroup));
+    static StageConfig s;
+    s = StageConfig{};
+    StageItem it{};
+    it.output       = 3;
+    it.fixture      = 4;
+    it.shape        = kStageRing;
+    it.count        = 2;
+    it.points[1][1] = -48;
+    EXPECT_TRUE(stage_add(s, it));
+    EXPECT_TRUE(set_stage(s));
+    EXPECT_EQ(shim::nvs_raw(kNs, "stage").size(), offsetof(StageConfig, data) + 13);
+    init();  // reboot
+    EXPECT_EQ(get_groups().count, 2);
+    EXPECT_STREQ(get_groups().groups[1].name, "Bars");
+    EXPECT_EQ(get_groups().groups[1].members[0].fixture, 4);
+    EXPECT_EQ(get_groups().groups[2].count, 0);
+    EXPECT_EQ(get_stage().bytes, 13);
+    EXPECT_EQ(stage_read(get_stage(), 0, it), 13u);
+    EXPECT_EQ(it.points[1][1], -48);
+
+    // A whole blob, as before, reads the same; a damaged plan is an empty one.
+    shim::nvs_put_raw(kNs, "groups", &g, sizeof(g));
+    std::memset(s.data, 0xFF, 13);
+    shim::nvs_put_raw(kNs, "stage", &s, offsetof(StageConfig, data) + 13);
+    init();
+    EXPECT_EQ(get_groups().count, 2);
+    EXPECT_EQ(get_stage().bytes, 0);
+
+    reset_to_defaults();
+    EXPECT_EQ(get_groups().count, 0);
+    EXPECT_EQ(shim::nvs_raw(kNs, "stage").size(), offsetof(StageConfig, data));
+}
+
 TEST(factory_reset_restores_the_control_default) {
     fresh_boot();
     ControlConfig c = get_control();

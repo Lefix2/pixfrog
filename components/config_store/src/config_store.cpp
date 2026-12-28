@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "freertos/FreeRTOS.h"
@@ -30,7 +31,10 @@ ControlConfig g_control{};
 FseqPlaylist g_playlist{};
 GroupsConfig g_groups{};
 ProfileBank g_profiles{};
-bool g_nvs_ok = false;
+// In PSRAM, unlike the rest: only the web UI reads it. Null when there was no
+// memory for it — the plan then reads empty and refuses to be set.
+StageConfig* g_stage = nullptr;
+bool g_nvs_ok        = false;
 
 // The config lock (see ScopedLock). Created by init(); before that (and if
 // creation failed) locking is a no-op — boot is single-threaded until then.
@@ -56,6 +60,7 @@ constexpr const char* kKeyControl  = "control";
 constexpr const char* kKeyPlaylist = "playlist";
 constexpr const char* kKeyGroups   = "groups";
 constexpr const char* kKeyProfiles = "profiles";
+constexpr const char* kKeyStage    = "stage";
 
 GlobalConfig make_default_global() {
     GlobalConfig g{};
@@ -241,6 +246,27 @@ void save_scenes(nvs_handle_t h) {
     nvs_save_blob(h, kKeyScenes, &g_bank, scene_bank_bytes(g_bank.count));
 }
 
+// One blob, already up to date in RAM; false = not persisted.
+bool save_one(const char* key, const void* src, size_t size) {
+    if (!g_nvs_ok) return false;
+    nvs_handle_t h;
+    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
+    nvs_save_blob(h, key, src, size);
+    nvs_commit(h);
+    nvs_close(h);
+    return true;
+}
+
+// The lists that rarely fill up are stored to their last item in use: the NVS
+// partition is small, and the loader zero-fills the rest.
+bool save_groups() {
+    return save_one(kKeyGroups, &g_groups,
+                    offsetof(GroupsConfig, groups) + g_groups.count * sizeof(FixtureGroup));
+}
+bool save_stage() {
+    return save_one(kKeyStage, g_stage, offsetof(StageConfig, data) + g_stage->bytes);
+}
+
 // Persists what an edit touched: a bank, and what refers to it when the edit
 // moved those references (the scenes' parts, the global config's scenes). RAM
 // is already updated; false = not persisted.
@@ -380,6 +406,7 @@ void fill_ram_defaults() {
         g_channels[i] = make_default_channel(i);
     fill_default_scenes();
     fill_default_palettes();
+    if (g_stage) *g_stage = StageConfig{};
 }
 
 }  // namespace
@@ -387,6 +414,9 @@ void fill_ram_defaults() {
 void init() {
     if (!g_mux) g_mux = xSemaphoreCreateRecursiveMutex();
     ScopedLock lock;
+    if (!g_stage)
+        g_stage = static_cast<StageConfig*>(
+            heap_caps_calloc(1, sizeof(StageConfig), MALLOC_CAP_SPIRAM));
     esp_err_t err = nvs_flash_init();
     if (err != ESP_OK) {
         // Any first-init error → erase + retry (covers NO_FREE_PAGES,
@@ -520,6 +550,12 @@ void init() {
         g_profiles = ProfileBank{};
     sanitize_profiles(g_profiles);
 
+    // Stage plan: absent before it existed — nothing placed.
+    if (g_stage) {
+        if (!nvs_load_blob(h, kKeyStage, g_stage, sizeof(*g_stage))) *g_stage = StageConfig{};
+        sanitize_stage(*g_stage);
+    }
+
     nvs_commit(h);
     nvs_close(h);
     g_nvs_ok = true;
@@ -548,13 +584,7 @@ bool get_rollback(RollbackRecord& out) {
 
 bool set_rollback(const RollbackRecord& rec) {
     ScopedLock lock;
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    nvs_save_blob(h, kKeyRollback, &rec, sizeof(rec));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_one(kKeyRollback, &rec, sizeof(rec));
 }
 
 ScopedLock::ScopedLock() {
@@ -574,13 +604,7 @@ const ChannelConfig& get_channel(size_t i) {
 bool set_global(const GlobalConfig& cfg) {
     ScopedLock lock;
     g_global = cfg;
-    if (!g_nvs_ok) return false;  // RAM-only: cache updated, no persistence
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    nvs_save_blob(h, kKeyGlobal, &g_global, sizeof(g_global));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_one(kKeyGlobal, &g_global, sizeof(g_global));
 }
 
 bool set_channel(size_t i, const ChannelConfig& cfg) {
@@ -588,15 +612,9 @@ bool set_channel(size_t i, const ChannelConfig& cfg) {
     if (i >= kNumChannels) return false;
     g_channels[i] = cfg;
     sanitize_channel(g_channels[i]);
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
     char key[8];
     channel_key(i, key);
-    nvs_save_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_one(key, &g_channels[i], sizeof(ChannelConfig));
 }
 
 namespace {
@@ -1074,10 +1092,11 @@ void reset_to_defaults() {
     nvs_erase_key(h, "v_scenes");
     nvs_save_blob(h, kKeyControl, &g_control, sizeof(g_control));
     nvs_save_blob(h, kKeyPlaylist, &g_playlist, sizeof(g_playlist));
-    nvs_save_blob(h, kKeyGroups, &g_groups, sizeof(g_groups));
     nvs_save_blob(h, kKeyProfiles, &g_profiles, sizeof(g_profiles));
     nvs_commit(h);
     nvs_close(h);
+    save_groups();
+    if (g_stage) save_stage();
 }
 
 const ControlConfig& get_control() {
@@ -1088,13 +1107,7 @@ bool set_control(const ControlConfig& cfg) {
     ScopedLock lock;
     g_control = cfg;
     sanitize_control(g_control);
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    nvs_save_blob(h, kKeyControl, &g_control, sizeof(g_control));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_one(kKeyControl, &g_control, sizeof(g_control));
 }
 
 const ProfileBank& get_profiles() {
@@ -1105,13 +1118,7 @@ bool set_profiles(const ProfileBank& b) {
     ScopedLock lock;
     g_profiles = b;
     sanitize_profiles(g_profiles);
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    nvs_save_blob(h, kKeyProfiles, &g_profiles, sizeof(g_profiles));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_one(kKeyProfiles, &g_profiles, sizeof(g_profiles));
 }
 
 const GroupsConfig& get_groups() {
@@ -1122,13 +1129,20 @@ bool set_groups(const GroupsConfig& g) {
     ScopedLock lock;
     g_groups = g;
     sanitize_groups(g_groups);
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    nvs_save_blob(h, kKeyGroups, &g_groups, sizeof(g_groups));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_groups();
+}
+
+const StageConfig& get_stage() {
+    static const StageConfig kEmpty{};
+    return g_stage ? *g_stage : kEmpty;
+}
+
+bool set_stage(const StageConfig& s) {
+    ScopedLock lock;
+    if (!g_stage) return false;
+    *g_stage = s;
+    sanitize_stage(*g_stage);
+    return save_stage();
 }
 
 const FseqPlaylist& get_playlist() {
@@ -1139,13 +1153,7 @@ bool set_playlist(const FseqPlaylist& p) {
     ScopedLock lock;
     g_playlist = p;
     sanitize_playlist(g_playlist);
-    if (!g_nvs_ok) return false;
-    nvs_handle_t h;
-    if (nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) return false;
-    nvs_save_blob(h, kKeyPlaylist, &g_playlist, sizeof(g_playlist));
-    nvs_commit(h);
-    nvs_close(h);
-    return true;
+    return save_one(kKeyPlaylist, &g_playlist, sizeof(g_playlist));
 }
 
 }  // namespace pixfrog::config

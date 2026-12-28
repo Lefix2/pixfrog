@@ -337,6 +337,40 @@ TEST(identify_runs_the_outputs_one_after_the_other) {
     one_channel();
 }
 
+// Fixtures picked on the stage plan blink together, over a show that goes on
+// around them — a blackout included.
+TEST(identified_fixtures_blink_over_the_show) {
+    one_channel(6);
+    auto c        = config::get_channel(0);
+    c.fixtures[0] = config::make_fixture(0, 2);
+    c.fixtures[1] = config::make_fixture(2, 2);
+    config::set_channel(0, c);
+    solid_scene(0, 10, 0, 0);
+    dmx::scene_start(0);
+    shim::advance_ms(3000);
+    decode0();
+
+    dmx::identify_fixtures({ 1u << 1 });
+    std::string seen, beside;
+    for (int i = 0; i < 7; ++i, shim::advance_ms(250)) {
+        const uint8_t* px  = decode0();
+        seen              += px[2 * 3 + 1] == 255 ? '#' : px[2 * 3] == 0 ? '.' : '-';
+        beside            += px[0] == 10 ? '-' : '?';
+    }
+    EXPECT_STREQ(seen.c_str(), "#.#.#.-");  // then back to the scene
+    EXPECT_STREQ(beside.c_str(), "-------");
+
+    dmx::blackout_set(dmx::kAllOutputs, true);
+    dmx::identify_fixtures({ dmx::kWholeOutput });
+    EXPECT_EQ(decode0()[5 * 3], 255);  // also what is outside every fixture
+    dmx::identify_stop();
+    EXPECT_EQ(decode0()[5 * 3], 0);
+    dmx::blackout_set(dmx::kAllOutputs, false);
+    dmx::scene_stop();
+    c.fixtures[0] = c.fixtures[1] = config::Fixture{};
+    config::set_channel(0, c);
+}
+
 TEST(htp_merge_of_two_sources_and_third_rejected) {
     const uint8_t a[3] = { 100, 0, 50 }, b[3] = { 20, 90, 60 }, c[3] = { 255, 255, 255 };
     dmx::write_universe_from_source(1, a, 3, kSrcA, dmx::kArtnetMergeTimeoutUs);
@@ -1505,9 +1539,9 @@ TEST(accessors_report_the_current_state) {
     auto c    = config::get_channel(0);
     c.gaps[0] = { 1, 2 };
     config::set_channel(0, c);
-    EXPECT_EQ(dmx::channel_gap_count(0), 1u);
-    EXPECT_EQ(dmx::channel_gap_count(99), 0u);
-    EXPECT_EQ(dmx::physical_pixels(config::get_channel(0)), 6u);  // 4 live + 2 dead
+    EXPECT_EQ(dmx::wire_desc(0).gap_count, 1);
+    EXPECT_EQ(dmx::wire_desc(0).pixel_count, 6);  // 4 live + 2 dead
+    EXPECT_TRUE(led::is_off(dmx::wire_desc(1).protocol));
     one_channel();
     dmx::fseq_set_active(true);
     EXPECT_TRUE(dmx::fseq_is_active());
@@ -1542,8 +1576,8 @@ TEST(an_exhausted_pool_is_reported_not_overrun) {
     one_channel();
 }
 
-// The dashboard preview reads the front buffer: averaged buckets, W folded
-// into every colour, nothing for an Off output.
+// The live preview reads the front buffer: averaged buckets, W folded into
+// every colour, nothing for an Off output.
 TEST(output_preview_shrinks_the_front_buffer_to_rgb) {
     one_channel(4);
     const uint8_t d[12] = { 10, 20, 30, 30, 40, 50, 200, 0, 0, 100, 0, 0 };
@@ -1556,13 +1590,64 @@ TEST(output_preview_shrinks_the_front_buffer_to_rgb) {
     const uint8_t halves[6] = { 20, 30, 40, 150, 0, 0 };
     EXPECT_TRUE(std::memcmp(rgb, halves, 6) == 0);
     EXPECT_EQ(dmx::output_preview(1, rgb, 4), 0u);  // Off
+    EXPECT_EQ(dmx::output_preview(config::kNumChannels, rgb, 4), 0u);
 
     const uint8_t rgbw[8] = { 10, 250, 0, 20, 0, 0, 0, 0 };
+    led::ChannelDesc w{};
+    w.protocol    = led::Protocol::SK6812;
+    w.pixel_count = 1;
     uint8_t out[3];
-    EXPECT_EQ(dmx::logic::downsample_rgb(rgbw, 1, 4, out, 1), 1u);
+    EXPECT_EQ(dmx::logic::downsample_strip(w, rgbw, out, 1), 1u);
     EXPECT_EQ(out[0], 30);
     EXPECT_EQ(out[1], 255);  // clipped
     EXPECT_EQ(out[2], 20);
+}
+
+// ... LED by LED as the strip hangs: dead LEDs dark, the direction and the
+// grouping applied — what the encoder clocks out, not the buffer it reads.
+TEST(output_preview_follows_the_strip) {
+    one_channel(4);
+    auto c             = config::get_channel(0);
+    c.gaps[0]          = { 1, 2 };  // LEDs 2 and 3 are dead
+    c.invert_direction = true;
+    config::set_channel(0, c);
+    apply_channels();
+    const uint8_t d[12] = { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4 };
+    frame(1, d, sizeof(d));
+    dmx::swap_pixels(0);
+    uint8_t rgb[18]{};
+    EXPECT_EQ(dmx::output_preview(0, rgb, 6), 6u);
+    const uint8_t want[6] = { 4, 0, 0, 3, 2, 1 };
+    for (size_t i = 0; i < 6; ++i)
+        EXPECT_EQ(rgb[i * 3], want[i]);
+
+    // With its size in front, as the stage view gets it; Off: 0 and 0.
+    uint8_t led_frame[4 + 18]{};
+    EXPECT_EQ(dmx::output_leds(0, led_frame, 6), 22u);
+    EXPECT_EQ(led_frame[0] | led_frame[1] << 8, 6);
+    EXPECT_EQ(led_frame[2] | led_frame[3] << 8, 6);
+    EXPECT_TRUE(std::memcmp(led_frame + 4, rgb, sizeof(rgb)) == 0);
+    EXPECT_EQ(dmx::output_leds(0, led_frame, 3), 13u);  // fewer samples, the same strip
+    EXPECT_EQ(led_frame[0], 6);
+    EXPECT_EQ(led_frame[2], 3);
+    EXPECT_EQ(dmx::output_leds(1, led_frame, 6), 4u);
+    EXPECT_EQ(led_frame[0] | led_frame[2], 0);
+    EXPECT_EQ(dmx::output_leds(config::kNumChannels, led_frame, 6), 0u);
+
+    c.gaps[0]          = {};
+    c.invert_direction = false;
+    c.grouping         = 2;
+    config::set_channel(0, c);
+    apply_channels();
+    frame(1, d, sizeof(d));
+    dmx::swap_pixels(0);
+    EXPECT_EQ(dmx::output_preview(0, rgb, 6), 4u);
+    EXPECT_EQ(rgb[0], 1);
+    EXPECT_EQ(rgb[3], 1);
+    EXPECT_EQ(rgb[6], 2);
+    c.grouping = 1;
+    config::set_channel(0, c);
+    one_channel();
 }
 
 // An RGBW output: the box's own colours put their shared white on W

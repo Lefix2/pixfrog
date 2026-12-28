@@ -929,6 +929,98 @@ static void test_scene_index_remap() {
     EXPECT_EQ(remap_scene_index(2, SceneEdit::Move, 2, 2), 2);
 }
 
+static StageItem stage_bar(uint8_t output, uint8_t fixture, int16_t y) {
+    StageItem it{};
+    it.output       = output;
+    it.fixture      = fixture;
+    it.shape        = kStagePath;
+    it.count        = 2;
+    it.points[0][0] = -5;
+    it.points[0][1] = y;
+    it.points[1][0] = 235;
+    it.points[1][1] = y;
+    return it;
+}
+
+static void test_stage_plan() {
+    // What an item can be.
+    StageItem it = stage_bar(7, 31, 0);
+    EXPECT_TRUE(stage_item_valid(it));
+    it.fixture = kStageRest;
+    EXPECT_TRUE(stage_item_valid(it));
+    it.fixture = kMaxFixtures;
+    EXPECT_TRUE(!stage_item_valid(it));
+    it = stage_bar(8, 0, 0);
+    EXPECT_TRUE(!stage_item_valid(it));
+    it       = stage_bar(0, 0, 0);
+    it.count = 1;
+    EXPECT_TRUE(!stage_item_valid(it));
+    it.count = kStagePointsMax + 1;
+    EXPECT_TRUE(!stage_item_valid(it));
+    it.count = 3;
+    it.shape = kStageRing;  // a centre and a first LED, no more
+    EXPECT_TRUE(!stage_item_valid(it));
+    it.shape = kStageGrid;  // no rows
+    EXPECT_TRUE(!stage_item_valid(it));
+    it.arg = kStageSameWay;
+    EXPECT_TRUE(!stage_item_valid(it));
+    it.arg = kStageSameWay | 8;
+    EXPECT_TRUE(stage_item_valid(it));
+    it.shape = kStageShapeCount;
+    EXPECT_TRUE(!stage_item_valid(it));
+    EXPECT_TRUE(!std::strcmp(stage_shape_id(kStageGrid), "grid"));
+    EXPECT_TRUE(!std::strcmp(stage_shape_id(kStageShapeCount), "?"));
+
+    // A plan reads back as it was written, and holds a thing once.
+    static StageConfig s;
+    s = StageConfig{};
+    EXPECT_EQ(stage_read(s, 0, it), 0u);
+    EXPECT_TRUE(stage_add(s, stage_bar(1, 4, -8)));
+    EXPECT_TRUE(!stage_add(s, stage_bar(1, 4, 100)));
+    EXPECT_EQ(s.bytes, 13);
+    StageItem ring{};
+    ring.output  = 1;
+    ring.fixture = kStageRest;
+    ring.shape   = kStageRing;
+    ring.arg     = 1;
+    ring.count   = 2;
+    EXPECT_TRUE(stage_add(s, ring));
+    const size_t second = stage_read(s, 0, it);
+    EXPECT_EQ(second, 13u);
+    EXPECT_EQ(it.fixture, 4);
+    EXPECT_EQ(it.points[0][0], -5);
+    EXPECT_EQ(it.points[1][0], 235);
+    EXPECT_EQ(it.points[1][1], -8);
+    EXPECT_EQ(stage_read(s, second, it), 26u);
+    EXPECT_EQ(it.shape, kStageRing);
+    EXPECT_EQ(it.arg, 1);
+    EXPECT_EQ(stage_read(s, 26, it), 0u);
+
+    // Full: the next one is refused, the plan as it was.
+    s        = StageConfig{};
+    size_t n = 0;
+    for (uint8_t o = 0; o < kNumChannels; ++o)
+        for (uint8_t f = 0; f < kMaxFixtures; ++f)
+            n += stage_add(s, stage_bar(o, f, 0));
+    EXPECT_EQ(n, kStageBytesMax / 13);
+    EXPECT_EQ(s.bytes, n * 13);
+
+    // Damaged flash: what comes before the damage stays.
+    s = StageConfig{};
+    stage_add(s, stage_bar(0, 0, 0));
+    stage_add(s, stage_bar(0, 1, 40));
+    s.data[13] = 200;  // no such output
+    sanitize_stage(s);
+    EXPECT_EQ(s.bytes, 13);
+    EXPECT_EQ(s.data[13], 0);
+    s.bytes = 0xFFFF;  // longer than the blob: read to its end at most
+    sanitize_stage(s);
+    EXPECT_TRUE(s.bytes >= 13 && s.bytes <= kStageBytesMax);
+    s.bytes = 12;  // an item cut short
+    sanitize_stage(s);
+    EXPECT_EQ(s.bytes, 0);
+}
+
 int main() {
     test_migrate_from_pre_web_fields_preserved();
     test_migrate_from_pre_web_new_field_is_false();
@@ -953,6 +1045,7 @@ int main() {
     test_profile_presets_and_sanitize();
     test_scene_index_remap();
     test_groups_sanitize();
+    test_stage_plan();
 
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

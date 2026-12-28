@@ -16,6 +16,7 @@ on:
       - 'docs/**'
       - '.github/workflows/pages.yml'
       - 'components/web_config/src/web_ui.html'
+      - 'components/web_config/engine/**'
       - 'tools/demo/**'
   # Chained off the Release workflow rather than `on: release`, because events
   # raised by GITHUB_TOKEN (which is how release.yml publishes) do not trigger

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "dmx_logic.h"
+#include "stage_logic.h"
 
 using namespace pixfrog;
 using namespace pixfrog::dmx::logic;
@@ -3179,6 +3180,134 @@ static void test_white_from_rgb() {
     EXPECT_EQ(rgb[0], 200);
 }
 
+// ── Stage plan geometry ─────────────────────────────────────────────────────
+
+static config::StageItem stage_item(uint8_t output, uint8_t fixture, uint8_t shape, uint8_t arg,
+                                    std::initializer_list<float> xy) {
+    config::StageItem it{ output, fixture, shape, arg, 0, {} };
+    size_t k = 0;
+    for (float v : xy) {
+        it.points[k / 2][k % 2] = static_cast<int16_t>(v * 4);
+        ++k;
+    }
+    it.count = static_cast<uint8_t>(k / 2);
+    return it;
+}
+
+static void expect_at(pixfrog::dmx::stage::Point p, float x, float y) {
+    EXPECT_EQ(std::lround(p.x * 100), std::lround(x * 100));
+    EXPECT_EQ(std::lround(p.y * 100), std::lround(y * 100));
+}
+
+static void test_stage_shapes() {
+    using pixfrog::dmx::stage::Shape;
+    // Two bars of 10 end to end: the pitch is the same across the joint.
+    const auto a = stage_item(0, 0, config::kStagePath, 0, { 0, 0, 10, 0 });
+    const auto b = stage_item(0, 1, config::kStagePath, 0, { 10, 0, 20, 0 });
+    expect_at(Shape(a, 10).led(0), 0.5f, 0);
+    expect_at(Shape(a, 10).led(9), 9.5f, 0);
+    expect_at(Shape(b, 10).led(0), 10.5f, 0);
+    // A bend: half the LEDs along each side.
+    const auto l = stage_item(0, 0, config::kStagePath, 0, { 0, 0, 10, 0, 10, 10 });
+    expect_at(Shape(l, 20).led(9), 9.5f, 0);
+    expect_at(Shape(l, 20).led(10), 10, 0.5f);
+    // Closed: the last side goes back to the first point.
+    const auto sq = stage_item(0, 0, config::kStagePath, 1, { 0, 0, 10, 0, 10, 10, 0, 10 });
+    expect_at(Shape(sq, 40).led(39), 0, 0.5f);
+    // Every point on the same spot: so are the LEDs.
+    expect_at(Shape(stage_item(0, 0, config::kStagePath, 0, { 3, 3, 3, 3 }), 5).led(4), 3, 3);
+    // A ring turns clockwise (y points down), or not.
+    const auto cw  = stage_item(0, 0, config::kStageRing, 0, { 0, 0, 10, 0 });
+    const auto ccw = stage_item(0, 0, config::kStageRing, 1, { 0, 0, 10, 0 });
+    expect_at(Shape(cw, 4).led(0), 10, 0);
+    expect_at(Shape(cw, 4).led(1), 0, 10);
+    expect_at(Shape(ccw, 4).led(1), 0, -10);
+    // A grid of 2 rows, back and forth, then all the same way; 5 LEDs a row.
+    const auto snake = stage_item(0, 0, config::kStageGrid, 2, { 0, 0, 5, 0, 0, 2 });
+    const auto rows  = stage_item(0, 0, config::kStageGrid, 2 | config::kStageSameWay,
+                                  { 0, 0, 5, 0, 0, 2 });
+    expect_at(Shape(snake, 10).led(4), 4.5f, 0.5f);
+    expect_at(Shape(snake, 10).led(5), 4.5f, 1.5f);
+    expect_at(Shape(rows, 10).led(5), 0.5f, 1.5f);
+    // More rows than LEDs: one a row.
+    expect_at(Shape(stage_item(0, 0, config::kStageGrid, 127, { 0, 0, 1, 0, 0, 127 }), 3).led(2),
+              0.5f, 2.5f);
+}
+
+static void test_stage_lay_out() {
+    namespace stage = pixfrog::dmx::stage;
+    static config::ChannelConfig ch[config::kNumChannels];
+    for (config::ChannelConfig& c : ch) {
+        c             = config::ChannelConfig{};
+        c.protocol    = led::Protocol::Off;
+        c.grouping    = 1;
+        c.pixel_count = 100;
+    }
+    // Output 1: a dead LED, two bars of 10 with a dead LED between, 5 LEDs left.
+    ch[0].protocol    = led::Protocol::WS2815;
+    ch[0].pixel_count = 25;
+    ch[0].gaps[0]     = { 0, 1 };
+    ch[0].gaps[1]     = { 11, 1 };
+    ch[0].fixtures[0] = config::make_fixture(1, 10);
+    ch[0].fixtures[1] = config::make_fixture(12, 10);
+    // Output 3: 30 LEDs, one of them dead, no fixture: a strip.
+    ch[2].protocol    = led::Protocol::WS2815;
+    ch[2].pixel_count = 29;
+    ch[2].gaps[0]     = { 5, 1 };
+
+    std::vector<int> seen;
+    stage::each_led(ch[0], [&](uint8_t f, uint16_t i, uint32_t p) {
+        seen.push_back(static_cast<int>(f) * 10000 + i * 100 + static_cast<int>(p));
+    });
+    EXPECT_EQ(seen.size(), 25);  // the dead LEDs hang nowhere
+    EXPECT_EQ(seen[0], 1);
+    EXPECT_EQ(seen[10], 10000 + 12);
+    EXPECT_EQ(seen[24], config::kStageRest * 10000 + 4 * 100 + 26);
+
+    static stage::Unit u[stage::kMaxUnits];
+    static config::StageConfig plan;
+    plan             = config::StageConfig{};
+    const auto chans = [&](size_t o) -> const config::ChannelConfig& { return ch[o]; };
+    size_t n         = stage::lay_out(chans, plan, u, stage::kMaxUnits);
+    EXPECT_EQ(n, 4);
+    EXPECT_EQ(u[2].at.fixture, config::kStageRest);
+    EXPECT_EQ(u[2].leds, 5);
+    EXPECT_EQ(u[3].at.output, 2);
+    EXPECT_EQ(u[3].leds, 30);  // whole, its dead LED included
+    // Nothing placed: a row an output, its fixtures side by side.
+    expect_at(stage::point_of(u[0].at, 1), 10, 0);
+    expect_at(stage::point_of(u[1].at, 0), 12, 0);
+    expect_at(stage::point_of(u[3].at, 0), 0, 6);
+    EXPECT_TRUE(!u[0].placed);
+
+    // Placed ones stay where they are, the others go below them.
+    EXPECT_TRUE(
+        config::stage_add(plan, stage_item(0, 1, config::kStageRing, 0, { 50, 50, 50, 40 })));
+    EXPECT_TRUE(
+        config::stage_add(plan, stage_item(4, 0, config::kStagePath, 0, { 0, 900, 9, 900 })));
+    n = stage::lay_out(chans, plan, u, stage::kMaxUnits);
+    EXPECT_EQ(n, 4);  // output 5 has nothing: its place is ignored
+    EXPECT_TRUE(u[1].placed);
+    EXPECT_EQ(u[1].at.shape, config::kStageRing);
+    expect_at(stage::point_of(u[0].at, 0), 40, 66);
+    expect_at(stage::point_of(u[2].at, 0), 52, 66);
+    expect_at(stage::point_of(u[3].at, 0), 40, 72);
+
+    // An output wholly behind its fixtures' order: the rest comes first on the
+    // strip and stays last in the list.
+    ch[0].gaps[0] = ch[0].gaps[1] = { 0, 0 };
+    ch[0].fixtures[0]             = config::make_fixture(5, 10);
+    ch[0].fixtures[1]             = config::make_fixture(15, 10);
+    n = stage::lay_out(chans, config::StageConfig{}, u, stage::kMaxUnits);
+    EXPECT_EQ(n, 4);
+    EXPECT_EQ(u[0].at.fixture, 0);
+    EXPECT_EQ(u[1].at.fixture, 1);
+    EXPECT_EQ(u[1].leds, 10);
+    EXPECT_EQ(u[2].at.fixture, config::kStageRest);
+    EXPECT_EQ(u[2].leds, 5);
+    EXPECT_EQ(stage::lay_out(chans, config::StageConfig{}, u, 2), 2);  // never past the room
+}
+
 int main() {
     test_white_from_rgb();
     test_scene_clock_has_no_wrap_jump();
@@ -3286,6 +3415,8 @@ int main() {
     test_control_effect_functions();
     test_control_group_slots();
     test_effect_override_applies();
+    test_stage_shapes();
+    test_stage_lay_out();
 
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);
     return g_fail == 0 ? 0 : 1;

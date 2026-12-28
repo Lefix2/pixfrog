@@ -67,7 +67,8 @@
   .pf-tab.on{background:rgba(63,212,99,.14);color:var(--accent);border-color:rgba(63,212,99,.35)}
   #pf-iframe{flex:1;width:100%;min-height:0;border:0;background:var(--bg)}
   .hub-wrap{flex:1;overflow:auto;padding:26px 28px}
-  .hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+  .hub-stage .stage-cv{height:180px}
   .hub-card{background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:16px 18px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s}
   .hub-card:hover{border-color:var(--line-hover)}
   .hub-card.off{opacity:.55}
@@ -138,6 +139,24 @@
   .pad-n{font:500 11px 'DM Mono';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pad-grip{position:absolute;top:6px;right:6px;display:flex;padding:3px 1px;background:rgba(5,6,5,.55);color:var(--fg-3);cursor:grab;touch-action:none;opacity:0;transition:opacity .15s}
   .pad:hover .pad-grip,.pad.on .pad-grip{opacity:1}
+  /* The rig on its plan (StageView), a switch between a few, square tools. */
+  .stage-cv{display:block;width:100%;min-width:0;background:#050605;border:1px solid var(--line);touch-action:none;outline:none}
+  .stage-cv:focus-visible{border-color:var(--line-hover)}
+  .seg{display:inline-flex;border:1px solid var(--line-3)}
+  .seg button{display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-right:1px solid var(--line-3);color:var(--fg-3);padding:5px 11px;font:500 11.5px 'DM Mono';cursor:pointer}
+  .seg button:last-child{border-right:0}
+  .seg button:hover{color:var(--fg)}
+  .seg button.on{background:rgba(63,212,99,.14);color:var(--accent)}
+  .tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .tool{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;padding:9px 2px 7px;background:var(--well);border:1px solid var(--line-2);color:var(--fg-2);font:500 10px 'DM Mono';white-space:nowrap;cursor:pointer}
+  .tool:hover{border-color:var(--line-hover);color:var(--fg)}
+  .tool.on{border-color:var(--accent);background:rgba(63,212,99,.07);color:var(--accent)}
+  /* /?view=stage: the outputs on the plan and nothing else. */
+  #pf-full{display:none}
+  body.pf-stage-only #pf-app,body.pf-stage-only #pf-fleet{display:none!important}
+  body.pf-stage-only #pf-full{display:block;position:fixed;inset:0;background:#050605}
+  #pf-full .stage-cv{height:100vh;border:0}
+  #pf-full-name{position:absolute;left:16px;bottom:13px;font:500 11px 'DM Mono',monospace;color:var(--fg-6)}
   .edit-card{background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:17px 18px;display:flex;flex-direction:column;gap:14px}
   /* A panel opened from a control, over the page. */
   .pop-bd{position:fixed;inset:0;z-index:65;display:none;font-family:'Figtree',system-ui,sans-serif;color:var(--fg)}
@@ -184,6 +203,7 @@
 
     <div class="nav-group" data-i18n="RIG">RIG</div>
     <div class="nav-item" data-nav="channels"><i data-lucide="sliders-horizontal"></i><span data-i18n="Outputs">Outputs</span></div>
+    <div class="nav-item" data-nav="stage"><i data-lucide="map"></i><span data-i18n="Stage plan">Stage plan</span></div>
     <div class="nav-item" data-nav="groups"><i data-lucide="layers"></i><span data-i18n="Groups">Groups</span></div>
 
     <div class="nav-group" data-i18n="LOOKS">LOOKS</div>
@@ -330,7 +350,14 @@
             </div>
             <div class="stack-6" id="scene-list-mount"></div>
           </div>
-          <div id="scenes-mount"></div>
+          <div class="stack-16">
+            <div class="card-xs" style="gap:9px">
+              <div class="row-between-c"><span class="eyebrow" data-i18n="ON THE STAGE">ON THE STAGE</span>
+                <span class="seg"><button data-sc-view="try" class="on" data-i18n-title="As it is being edited, without touching the LEDs"><span data-i18n="Preview">Preview</span></button><button data-sc-view="out" data-i18n-title="What the outputs show now"><span data-i18n="Outputs">Outputs</span></button></span></div>
+              <canvas id="sc-stage" class="stage-cv" style="height:250px"></canvas>
+            </div>
+            <div id="scenes-mount"></div>
+          </div>
         </div>
       </div>
 
@@ -420,7 +447,31 @@
             <button class="btn-sec" data-grp-new style="display:inline-flex;align-items:center;justify-content:center;gap:7px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:9px 12px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="plus" class="ic14"></i><span data-i18n="New group">New group</span></button>
             <div class="hint" style="margin-top:6px" data-i18n="A group is an ordered set of fixtures, on any outputs: where a scene plays. Its order is the strip the effect runs along.">A group is an ordered set of fixtures, on any outputs: where a scene plays. Its order is the strip the effect runs along.</div>
           </div>
-          <div class="card" id="grp-editor" style="gap:16px"></div>
+          <div class="stack-16">
+            <div class="card-xs" style="gap:9px">
+              <div class="row-between-c"><span class="eyebrow" data-i18n="ON THE STAGE">ON THE STAGE</span><span class="hint" data-i18n="Click a fixture to put it in the group or take it out">Click a fixture to put it in the group or take it out</span></div>
+              <canvas id="grp-stage" class="stage-cv" style="height:270px"></canvas>
+            </div>
+            <div class="card" id="grp-editor" style="gap:16px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== STAGE PLAN ===== -->
+      <div data-screen="stage" style="display:none">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 288px;gap:16px;align-items:start">
+          <div class="card-xs" style="gap:9px">
+            <div class="row-8">
+              <button class="btn-sec btn-sm-sec" data-st="fit"><i data-lucide="maximize" class="ic14"></i><span data-i18n="Fit">Fit</span></button>
+              <button class="btn-sec btn-sm-sec" data-st="out" data-i18n-title="Zoom out"><i data-lucide="zoom-out" class="ic14"></i></button>
+              <button class="btn-sec btn-sm-sec" data-st="in" data-i18n-title="Zoom in"><i data-lucide="zoom-in" class="ic14"></i></button>
+              <button class="btn-sec btn-sm-sec" data-st="undo" data-i18n-title="Undo (Ctrl+Z)"><i data-lucide="undo-2" class="ic14"></i></button>
+              <span class="hint grow" style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-i18n="What the outputs show now, live">What the outputs show now, live</span>
+              <a class="btn-sec btn-sm-sec" href="?view=stage" target="_blank" rel="noopener" style="text-decoration:none"><i data-lucide="external-link" class="ic14"></i><span data-i18n="Full window">Full window</span></a>
+            </div>
+            <canvas id="st-cv" class="stage-cv" tabindex="0" style="height:calc(100vh - 252px);min-height:340px"></canvas>
+          </div>
+          <div class="card" id="st-panel" style="padding:17px 18px"></div>
         </div>
       </div>
 
@@ -902,6 +953,7 @@
   </div>
 </div>
 
+<div id="pf-full"><canvas id="st-full-cv" class="stage-cv"></canvas><span id="pf-full-name" data-live="node-name"></span></div>
 <script>
 (function(){
 "use strict";
@@ -951,6 +1003,25 @@ var PF_ICONS = {
   'pencil':'<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   'droplet':'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   'triangle-alert':'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  'map':'<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
+  'undo-2':'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  'zoom-in':'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="11" x2="11" y1="8" y2="14"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  'zoom-out':'<circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/><line x1="8" x2="14" y1="11" y2="11"/>',
+  'maximize':'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  'minus':'<path d="M5 12h14"/>',
+  'spline':'<circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/>',
+  'circle':'<circle cx="12" cy="12" r="10"/>',
+  'grid-3x3':'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>',
+  'flip-horizontal-2':'<path d="M10 12H8"/><path d="M16 12h-2"/><path d="M22 12h-2"/><path d="M4 12H2"/><path d="M7.298 20.288A1 1 0 0 0 8 22h8a1 1 0 0 0 .703-1.712l-3.991-3.99a1 1 0 0 0-1.424-.001z"/><path d="M7.298 3.712A1 1 0 0 1 8 2h8a1 1 0 0 1 .703 1.712l-3.991 3.99a1 1 0 0 1-1.424.001z"/>',
+  'flip-vertical-2':'<path d="M12 14v2"/><path d="M12 20v2"/><path d="M12 2v2"/><path d="M12 8v2"/><path d="M20.288 16.703A1 1 0 0 0 22 16V8a1 1 0 0 0-1.712-.703l-3.99 3.991a1 1 0 0 0-.001 1.424z"/><path d="M3.712 16.703A1 1 0 0 1 2 16V8a1 1 0 0 1 1.712-.703l3.99 3.991a1 1 0 0 1 .001 1.424z"/>',
+  'arrow-left-right':'<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  'lightbulb':'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  'tally-4':'<path d="M4 4v16"/><path d="M9 4v16"/><path d="M14 4v16"/><path d="M19 4v16"/>',
+  'align-justify':'<path d="M3 5h18"/><path d="M3 12h18"/><path d="M3 19h18"/>',
+  'ellipsis':'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  'asterisk':'<path d="M12 5v14"/><path d="m18.065 8.496-12.125 7"/><path d="m5.94 8.504 12.125 7"/>',
+  'hexagon':'<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16"/>',
+  'external-link':'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   'loader':'<path d="M12 2v4"/><path d="m16.2 7.8 2.9-2.9"/><path d="M18 12h4"/><path d="m16.2 16.2 2.9 2.9"/><path d="M12 18v4"/><path d="m4.9 19.1 2.9-2.9"/><path d="M2 12h4"/><path d="m4.9 4.9 2.9 2.9"/>'
 };
 function createIcons(root){
@@ -1188,7 +1259,7 @@ var FR={
   'Fixture profile (OFL)':'Profil de fixture (OFL)','Save first: the file is made from the saved profile':'Enregistrez d’abord : le fichier est fait à partir du profil enregistré',
   'DMX control: no pixel data, each fixture on its profile':'Contrôle DMX : pas de données pixel, chaque fixture sur son profil','DMX profile':'Profil DMX',
   '{n} fixtures':'{n} fixtures','No fixture listed: the whole strip is one fixture, on profile 1':'Aucune fixture listée : tout le ruban est une fixture, sur le profil 1',
-  'LOOKS':'LOOKS','RIG':'INSTALLATION','DMX':'DMX','PLAYBACK':'LECTURE','SETTINGS':'RÉGLAGES','Sequences':'Séquences','Automations':'Automatismes','Fixture patch':'Patch des fixtures','Pixel patch':'Patch des pixels','Maintenance':'Maintenance','Control universe':'Univers de contrôle','What the box does on its own: at startup, between scenes, when the signal is lost':'Ce que le boîtier fait seul : au démarrage, entre les scènes, à la perte du signal','8 outputs · the LED hardware and the fixtures of each strip':'8 sorties · le matériel LED et les fixtures de chaque ruban','Ordered sets of fixtures, on any outputs':'Ensembles ordonnés de fixtures, sur n’importe quelles sorties','ArtNet 4 + sACN E1.31 reception · merge':'Réception ArtNet 4 + sACN E1.31 · fusion','The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address':'Le patch de la régie : chaque fixture sur les canaux de son profil DMX, depuis l’adresse fixtures de la sortie','The media server\'s patch: every LED its DMX channels — layout, universe, address':'Le patch du media server : chaque LED a ses canaux DMX — layout, univers, adresse','Last: the patch sheet, and the re-addressing of everything in blocks':'En dernier : la feuille de patch, et le réadressage de tout en blocs','Language · screen · speaker · security':'Langue · écran · haut-parleur · sécurité','Firmware · configuration backup · telemetry & device logs · restart':'Firmware · sauvegarde de la configuration · télémétrie et logs · redémarrage','AT STARTUP':'AU DÉMARRAGE','BETWEEN SCENES':'ENTRE LES SCÈNES','One frame rate for the eight outputs: it bounds how many LEDs each can drive.':'Une fréquence d’images pour les huit sorties : elle borne le nombre de LEDs que chacune peut piloter.','This output is off: nothing to patch.':'Cette sortie est désactivée : rien à patcher.','This output is off: switch it on to set it up.':'Cette sortie est désactivée : activez-la pour la configurer.','Pixel mapping':'Pixel mapping','Every LED has its own DMX channels, on its own address range.':'Chaque LED a ses propres canaux DMX, sur sa plage d’adresses.','Fixtures (DMX profiles)':'Fixtures (profils DMX)','Each fixture answers to the channels of its DMX profile — dimmer, shutter, effect… — on another address range.':'Chaque fixture répond aux canaux de son profil DMX — dimmer, shutter, effet… — sur une autre plage d’adresses.','Fixtures\' Art-Net address':'Adresse Art-Net des fixtures','Fixtures\' DMX start address':'Adresse DMX de départ des fixtures','Both: a fixture whose Effect channel is at 0 shows its pixels, under its dimmer and shutter; above 0 it plays the effect of the bank.':'Les deux : une fixture dont le canal Effet est à 0 montre ses pixels, sous son dimmer et son shutter ; au-dessus de 0 elle joue l’effet de la banque.','Neither: this output listens to no universe. It only plays scenes.':'Aucun des deux : cette sortie n’écoute aucun univers. Elle ne joue que des scènes.','scenes only':'scènes seulement','pixels':'pixels','1 fixture':'1 fixture','FIXTURES\' BLOCK':'BLOC DES FIXTURES','In order, after the control universe':'Dans l’ordre, après l’univers de contrôle','CONTROL UNIVERSE':'UNIVERS DE CONTRÔLE','PIXELS':'PIXELS','SCENES ONLY':'SCÈNES SEULEMENT','From universe':'Depuis l’univers','Fixture profiles':'Profils des fixtures','one after the other from the start address':'les unes après les autres depuis l’adresse de départ','universe':'univers','PREVIEW':'APERÇU','LEDs in the preview':'LEDs de l’aperçu','Drawn by the box, as on a strip of that many LEDs — unsaved changes included.':'Dessiné par le boîtier, comme sur un ruban de ce nombre de LEDs — modifications non enregistrées comprises.','PARTS':'PARTIES','Add a part':'Ajouter une partie','Remove this part':'Retirer cette partie','missing effect':'effet manquant',
+  'LOOKS':'LOOKS','RIG':'INSTALLATION','DMX':'DMX','PLAYBACK':'LECTURE','SETTINGS':'RÉGLAGES','Sequences':'Séquences','Automations':'Automatismes','Fixture patch':'Patch des fixtures','Pixel patch':'Patch des pixels','Maintenance':'Maintenance','Control universe':'Univers de contrôle','What the box does on its own: at startup, between scenes, when the signal is lost':'Ce que le boîtier fait seul : au démarrage, entre les scènes, à la perte du signal','8 outputs · the LED hardware and the fixtures of each strip':'8 sorties · le matériel LED et les fixtures de chaque ruban','Ordered sets of fixtures, on any outputs':'Ensembles ordonnés de fixtures, sur n’importe quelles sorties','ArtNet 4 + sACN E1.31 reception · merge':'Réception ArtNet 4 + sACN E1.31 · fusion','The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address':'Le patch de la régie : chaque fixture sur les canaux de son profil DMX, depuis l’adresse fixtures de la sortie','The media server\'s patch: every LED its DMX channels — layout, universe, address':'Le patch du media server : chaque LED a ses canaux DMX — layout, univers, adresse','Last: the patch sheet, and the re-addressing of everything in blocks':'En dernier : la feuille de patch, et le réadressage de tout en blocs','Language · screen · speaker · security':'Langue · écran · haut-parleur · sécurité','Firmware · configuration backup · telemetry & device logs · restart':'Firmware · sauvegarde de la configuration · télémétrie et logs · redémarrage','AT STARTUP':'AU DÉMARRAGE','BETWEEN SCENES':'ENTRE LES SCÈNES','One frame rate for the eight outputs: it bounds how many LEDs each can drive.':'Une fréquence d’images pour les huit sorties : elle borne le nombre de LEDs que chacune peut piloter.','This output is off: nothing to patch.':'Cette sortie est désactivée : rien à patcher.','This output is off: switch it on to set it up.':'Cette sortie est désactivée : activez-la pour la configurer.','Pixel mapping':'Pixel mapping','Every LED has its own DMX channels, on its own address range.':'Chaque LED a ses propres canaux DMX, sur sa plage d’adresses.','Fixtures (DMX profiles)':'Fixtures (profils DMX)','Each fixture answers to the channels of its DMX profile — dimmer, shutter, effect… — on another address range.':'Chaque fixture répond aux canaux de son profil DMX — dimmer, shutter, effet… — sur une autre plage d’adresses.','Fixtures\' Art-Net address':'Adresse Art-Net des fixtures','Fixtures\' DMX start address':'Adresse DMX de départ des fixtures','Both: a fixture whose Effect channel is at 0 shows its pixels, under its dimmer and shutter; above 0 it plays the effect of the bank.':'Les deux : une fixture dont le canal Effet est à 0 montre ses pixels, sous son dimmer et son shutter ; au-dessus de 0 elle joue l’effet de la banque.','Neither: this output listens to no universe. It only plays scenes.':'Aucun des deux : cette sortie n’écoute aucun univers. Elle ne joue que des scènes.','scenes only':'scènes seulement','pixels':'pixels','1 fixture':'1 fixture','FIXTURES\' BLOCK':'BLOC DES FIXTURES','In order, after the control universe':'Dans l’ordre, après l’univers de contrôle','CONTROL UNIVERSE':'UNIVERS DE CONTRÔLE','PIXELS':'PIXELS','SCENES ONLY':'SCÈNES SEULEMENT','From universe':'Depuis l’univers','Fixture profiles':'Profils des fixtures','one after the other from the start address':'les unes après les autres depuis l’adresse de départ','universe':'univers','PREVIEW':'APERÇU','LEDs in the preview':'LEDs de l’aperçu','PARTS':'PARTIES','Add a part':'Ajouter une partie','Remove this part':'Retirer cette partie','missing effect':'effet manquant',
   'No part: this scene plays nowhere':'Aucune partie : cette scène ne joue nulle part',
   'A part plays one effect, in the colors you give it, on its outputs or along a group. An output or a group belongs to one part.':'Une partie joue un effet, dans les couleurs que vous lui donnez, sur ses sorties ou le long d’un groupe. Une sortie ou un groupe n’appartient qu’à une partie.',
   'Scene added':'Scène ajoutée','Scene deleted':'Scène supprimée','Scene moved':'Scène déplacée','Scene duplicated':'Scène dupliquée',
@@ -1213,7 +1284,24 @@ var FR={
   'Flash':'Flasher','The box reboots on success.':'Le boîtier redémarre en cas de succès.',
   'Restore configuration from ':'Restaurer la configuration depuis ',
   'Admin password:':'Mot de passe administrateur :','authentication cancelled':'authentification annulée',
-  'SCENE':'SCÈNE','disabled':'désactivé','day':'j'
+  'SCENE':'SCÈNE','disabled':'désactivé','day':'j',
+  'Stage plan':'Plan de scène','Where the strips and the fixtures hang, seen from the front':'Où sont accrochés les rubans et les fixtures, vus de face','ON THE STAGE':'SUR SCÈNE','Preview':'Aperçu',
+  'As it is being edited, without touching the LEDs':'Telle qu’en cours d’édition, sans toucher aux LED','What the outputs show now':'Ce que montrent les sorties en ce moment',
+  'What the outputs show now, live':'Ce que montrent les sorties, en direct','Fit':'Ajuster','Zoom in':'Zoom avant','Zoom out':'Zoom arrière','Undo (Ctrl+Z)':'Annuler (Ctrl+Z)','Full window':'Plein écran',
+  'Click a fixture to put it in the group or take it out':'Cliquez une fixture pour la mettre dans le groupe ou l’en retirer','THE PLAN':'LE PLAN','SELECTED':'SÉLECTION','Nothing selected':'Rien de sélectionné',
+  'Click a fixture, or draw a frame around several. The arrangements below then apply to them, or to the whole rig.':'Cliquez une fixture, ou tracez un cadre autour de plusieurs. Les dispositions ci-dessous s’y appliquent, ou à toute l’installation.',
+  'Drag to move, the round handle to turn. Alt: no snapping.':'Glissez pour déplacer, la poignée ronde pour tourner. Alt : sans aimantation.','SHAPE':'FORME','Line':'Ligne','Bend':'Coudée','Ring':'Anneau','Matrix':'Matrice',
+  'A line through more points: drag the small handles, double-click a bend to remove it':'Une ligne par plusieurs points : tirez les petites poignées, double-cliquez un coude pour l’enlever','Rows':'Rangées',
+  'Back and forth':'En serpentin','Radius':'Rayon','Length':'Longueur','Angle (°)':'Angle (°)','Turn a quarter':'Tourner d’un quart','Flip':'Miroir','Mirror left to right':'Miroir gauche-droite',
+  'Mirror top to bottom':'Miroir haut-bas','Swap':'Inverser','The data comes in from the other end':'Les données arrivent par l’autre bout','Flash it on the stage':'La faire clignoter sur scène',
+  'Flashing on the stage':'Elle clignote sur scène','ARRANGE THEM':'LES DISPOSER','ARRANGE THE WHOLE RIG':'DISPOSER TOUTE L’INSTALLATION','Upright':'Debout','Side by side, standing':'Côte à côte, debout','Stacked':'Étagées',
+  'Lying, one above the other':'Couchées, l’une au-dessus de l’autre','In line':'En ligne','End to end':'Bout à bout','Rays':'Rayons','From the centre out':'Du centre vers l’extérieur','Around':'En rond',
+  'End to end around a circle':'Bout à bout autour d’un cercle','New group from these':'Nouveau groupe avec elles','Start the plan over':'Repartir de zéro',
+  'Seen from the front. The square handle is the first LED, on the data side. Lengths are in LEDs: the plan changes how the rig is shown here, never what the outputs send.':'Vu de face. La poignée carrée est la première LED, côté données. Les longueurs sont en LED : le plan change l’affichage ici, jamais ce que les sorties envoient.',
+  'No output is on: there is nothing to place yet. Set the strips up in Outputs.':'Aucune sortie n’est active : rien à placer pour l’instant. Réglez les rubans dans Sorties.',
+  'Pick fixtures first: a group holds fixtures':'Choisissez d’abord des fixtures : un groupe contient des fixtures','16 groups at most':'16 groupes au plus',
+  'A group holds fixtures: describe these LEDs as one in Outputs':'Un groupe contient des fixtures : décrivez ces LED comme telle dans Sorties',
+  'As the box draws it on a strip of that many LEDs — unsaved changes included.':'Tel que le boîtier le dessine sur un ruban d’autant de LED, modifications non enregistrées comprises.'
 };
 function t(s){ return LANG==='fr' ? (FR[s]||s) : s; }
 var tr=t;  // for handlers whose local `t` is the event target
@@ -1332,6 +1420,99 @@ function lookSwatch(e,pal){ return swatchBg(lookColors(e,pal)); }
 function fxSwatch(e){ return lookSwatch(e,-1); }
 // The dimmer phaser: waveform ids as the API names them.
 var PH_WAVES=[['none','No phaser'],['sin','Sine'],['cos','Cosine'],['ramp_up','Ramp up'],['ramp_down','Ramp down'],['triangle','Triangle'],['pwm','PWM'],['bump','Bump']];
+/* ─────────── the drawing engine ───────────
+   The firmware's own drawing code (web_config/engine), compiled to WebAssembly
+   and served by the box: the effects as the outputs play them, and where the
+   stage plan hangs every LED. It is told about things as the API writes them.
+   The online demo's box and the browser tests use it too (window.pfEngine). */
+var engineCode=null;
+function Engine(){
+  var SHAPES=['path','ring','grid'], FIELDS=23;  // engine.cpp: kUnitFields
+  var X=null, waits=[];
+  function id(s){ var b=new Uint8Array(X.memory.buffer,X.pf_str(),32); b.fill(0); for(var i=0;i<s.length&&i<31;i++) b[i]=s.charCodeAt(i); }
+  return {
+    load:function(){
+      engineCode=engineCode||fetch('engine.wasm').then(function(r){ if(!r.ok) throw new Error('http'); return r.arrayBuffer(); })
+        .then(function(b){ return WebAssembly.compile(b); }).catch(function(e){ engineCode=null; throw e; });
+      return engineCode.then(function(m){ return WebAssembly.instantiate(m,{}); })
+        .then(function(i){ X=i.exports; waits.splice(0).forEach(function(fn){ fn(); }); });
+    },
+    on:function(){ return !!X; },
+    ready:function(fn){ if(X) fn(); else waits.push(fn); },
+    // The outputs with their fixtures (/api/config's channels), and the groups.
+    rig:function(channels,groups){
+      channels.forEach(function(c,o){
+        X.pf_output(o,c.protocol==='Off'?0:Math.min(c.pixel_count,c.max_pixels||1024),c.grouping||1,c.invert?1:0);
+        (c.gaps||[]).forEach(function(g){ X.pf_gap(o,g[0]-1,g[1]); });
+        (c.fixtures||[]).forEach(function(f){ X.pf_fixture(o,f[0]-1,f[1],f[2]?1:0); });
+      });
+      for(var g=0;g<16;g++){ X.pf_group(g); if(groups&&groups[g]) groups[g].members.forEach(function(m){ X.pf_member(g,m[0],m[1]); }); }
+    },
+    // The rig on its plan (/api/config's stage): {units, box}. A unit is a
+    // fixture `f` of output `o`, or what the output has outside them (f -1);
+    // `item` its place as the plan writes it, `led` its LEDs' positions on the
+    // strip and `xy` where they hang.
+    stage:function(plan){
+      X.pf_plan();
+      (plan||[]).forEach(function(it){
+        var p=new Int16Array(X.memory.buffer,X.pf_points(),16); for(var k=4;k<it.length&&k<20;k++) p[k-4]=Math.round(it[k]*4);
+        X.pf_plan_item(it[0],it[1],SHAPES.indexOf(it[2]),it[3],(it.length-4)/2);
+      });
+      var n=X.pf_lay_out(), v=new Int16Array(X.memory.buffer,X.pf_out(),n*FIELDS), units=[], box=null;
+      for(var k=0;k<n;k++){
+        var u=v.subarray(k*FIELDS), it=[u[0],u[1],SHAPES[u[2]],u[3]];
+        for(var j=0;j<u[4]*2;j++) it.push(u[7+j]/4);
+        units.push({o:u[0],f:u[1],item:it,placed:!!u[5],led:new Uint16Array(u[6]),xy:new Float32Array(u[6]*2),box:null});
+      }
+      var at=units.map(function(){ return 0; });
+      function grow(b,x,y){ if(!b) return [x,y,x,y]; if(x<b[0]) b[0]=x; if(y<b[1]) b[1]=y; if(x>b[2]) b[2]=x; if(y>b[3]) b[3]=y; return b; }
+      channelsOf(units).forEach(function(o){
+        var c=X.pf_where(o), w=new Float32Array(X.memory.buffer,X.pf_out(),c*3);
+        for(var p=0;p<c;p++){
+          var q=w[p*3+2]; if(q<0) continue;
+          var un=units[q], i=at[q]++, x=w[p*3], y=w[p*3+1];
+          un.led[i]=p; un.xy[i*2]=x; un.xy[i*2+1]=y; un.box=grow(un.box,x,y); box=grow(box,x,y);
+        }
+      });
+      units.forEach(function(u){ u.pitch=u.led.length>1?Math.hypot(u.xy[2]-u.xy[0],u.xy[3]-u.xy[1]):1; });
+      return {units:units,box:box||[0,0,1,1]};
+    },
+    // An effect (its API body), in `colors` when given: what play() or run()
+    // draws next.
+    effect:function(fx,colors){
+      var p=fx.phaser||{}, m=fx.matricks||{};
+      X.pf_effect(fx.generator||0,fx.speed||0,fx.param||0);
+      (colors||fx.colors||[]).slice(0,4).forEach(function(c,i){ X.pf_effect_color(i,parseInt(c.slice(1),16)||0); });
+      id(p.wave||'none');
+      X.pf_effect_phaser(X.pf_wave_from_id(),p.rate||0,p.spread||0,p.width||0,p.low||0,p.attack||0,p.decay||0,p.reverse?1:0);
+      X.pf_effect_matricks(fx.invert?1:0,m.block||0,m.groups||0,m.wings||0);
+    },
+    stop:function(){ X.pf_stop(); },
+    // Puts it on an output (0..7) or on a group (8 + its index), over what
+    // plays there. `key` names the look: see pf_play.
+    play:function(place,mode,reverse,key){ id(mode||'each'); X.pf_play(place,Math.max(0,X.pf_fixture_mode_from_id()),reverse?1:0,key); },
+    // What the outputs show at `ms`, as the box streams it (ledFrame).
+    frame:function(ms,max){ var n=X.pf_frame(ms,max||512); return new Uint8Array(X.memory.buffer,X.pf_out(),n); },
+    // The effect alone on `n` LEDs: RGB triplets.
+    run:function(n,ms,key){ return new Uint8Array(X.memory.buffer,X.pf_out(),X.pf_render(n,ms,key||0)*3); }
+  };
+  function channelsOf(units){ var s=[]; units.forEach(function(u){ if(s.indexOf(u.o)<0) s.push(u.o); }); return s; }
+}
+// This box's rig, and one to lay the other boxes' out (rigOf).
+var ENGINE=Engine(), ENGINE2=Engine();
+window.pfEngine=Engine;
+/* What the LEDs show, one frame: 'L', the output count, then per output its LED
+   count, a sample count n (16 bits, low byte first) and n RGB triplets, in
+   strip order. LED p shows sample p·n/LEDs; both are 0 for an output off. */
+function ledFrame(b){
+  if(b.length<2||b[0]!==76) return null;
+  var outs=[], at=2;
+  for(var o=0;o<b[1]&&at+4<=b.length;o++){
+    var leds=b[at]|b[at+1]<<8, n=b[at+2]|b[at+3]<<8; at+=4; if(at+n*3>b.length) break;
+    outs.push({leds:leds,n:n,at:at}); at+=n*3;
+  }
+  return {b:b,outs:outs};
+}
 /* An effect's sliders: where each value sits in the effect (o: its sub-object,
    k: its name), its text, and how many steps a typed number is worth (see
    slTyped). rate counts 1/20 Hz (3 BPM a step), spread 1/16 cycle along the
@@ -1517,11 +1698,9 @@ function cardFooter(dup,del,exp){
 }
 // Scenes whose parts play effect index i (0-based), as "1, 4".
 function fxUsers(i){ var a=[]; SCENES.forEach(function(sc,k){ if(sc.parts.some(function(p){ return p.effect===i; })) a.push(k+1); }); return a; }
-/* Effect preview: the box draws the look itself (POST /api/effect/preview —
-   the renderer of the outputs), a second of frames per request; the page
-   plays them and asks for the next second before they run out. The request
-   carries the effect as edited, so the strip follows the sliders unsaved. */
-var FXP={px:60,pal:-1,fps:30,q:[],f:0,next:0,busy:false,key:'',err:0,timer:null,last:null};
+/* Effect preview: the look as edited, on a bare strip, in the palette it is
+   tried in. */
+var FXP={px:60,pal:-1,raf:0};
 var FXP_SIZES=[30,60,144];
 function fxPreviewHTML(){
   var opts=FXP_SIZES.map(function(n){ return '<option value="'+n+'"'+(n===FXP.px?' selected':'')+'>'+n+' LED</option>'; }).join('');
@@ -1531,40 +1710,22 @@ function fxPreviewHTML(){
     +'<select data-fx-pvpal title="'+esc(t('The palette it is tried in'))+'" style="'+sel+'">'+pals+'</select>'
     +'<select data-fx-pvsize title="'+esc(t('LEDs in the preview'))+'" style="'+sel+'">'+opts+'</select></div>'
     +'<canvas data-fx-preview width="'+FXP.px+'" height="1" style="display:block;width:100%;height:30px;margin-top:6px;background:#050605;border:1px solid var(--line);image-rendering:pixelated"></canvas>'
-    +'<div class="hint" style="margin-top:5px">'+esc(t('Drawn by the box, as on a strip of that many LEDs — unsaved changes included.'))+'</div></div>';
+    +'<div class="hint" style="margin-top:5px">'+esc(t('As the box draws it on a strip of that many LEDs — unsaved changes included.'))+'</div></div>';
 }
-// What the preview shows: the look, in the palette it is tried in.
-function fxpLook(e){ var b=effectBody(e); delete b.name; if(!fxOf(e).nocol) b.colors=lookColors(e,FXP.pal); return b; }
-function fxpKey(){ var e=EFFECTS[curEffect]; return e?FXP.px+JSON.stringify(fxpLook(e)):''; }
-function fxpDraw(rgb){
-  var cv=document.querySelector('canvas[data-fx-preview]'); if(!cv||!rgb) return;
+function fxpDraw(cv,rgb){
   var n=rgb.length/3; if(cv.width!==n) cv.width=n;
   var cx=cv.getContext('2d'), img=cx.createImageData(n,1);
   for(var p=0;p<n;p++){ img.data[p*4]=rgb[p*3]; img.data[p*4+1]=rgb[p*3+1]; img.data[p*4+2]=rgb[p*3+2]; img.data[p*4+3]=255; }
   cx.putImageData(img,0,0);
 }
-function fxpFetch(){
-  var e=EFFECTS[curEffect]; if(!e||FXP.busy) return;
-  var key=FXP.key, px=FXP.px, t0=FXP.next, body=fxpLook(e);
-  FXP.busy=true;
-  fetch('/api/effect/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({effect:body,pixels:px,frames:FXP.fps,fps:FXP.fps,t:t0})})
-    .then(function(r){ if(!r.ok) throw new Error('http'); return r.arrayBuffer(); })
-    .then(function(buf){ FXP.busy=false; FXP.err=0; if(key!==FXP.key) return;  // edited meanwhile: asked again on the next tick
-      var all=new Uint8Array(buf), fb=px*3; for(var i=0;i+fb<=all.length;i+=fb) FXP.q.push(all.subarray(i,i+fb)); FXP.next=t0+1000; })
-    .catch(function(){ FXP.busy=false; FXP.err=Date.now(); });
+function fxpTick(now){
+  FXP.raf=0; if(curScreen!=='effects') return;
+  FXP.raf=requestAnimationFrame(fxpTick);
+  var e=EFFECTS[curEffect], cv=document.querySelector('canvas[data-fx-preview]'); if(!e||!cv||!ENGINE.on()) return;
+  ENGINE.effect(effectBody(e),fxOf(e).nocol?e.colors:lookColors(e,FXP.pal));
+  fxpDraw(cv,ENGINE.run(FXP.px,now,curEffect));
 }
-function fxpTick(){
-  if(curScreen!=='effects'||document.hidden||!EFFECTS[curEffect]) return;
-  var key=fxpKey();
-  if(key!==FXP.key){ FXP.key=key; FXP.q=[]; }  // another look: drop what was queued
-  if(FXP.q.length) FXP.last=FXP.q.shift();
-  fxpDraw(FXP.last);  // a rebuilt card gets the last frame back at once
-  if(FXP.q.length<FXP.fps/2 && !FXP.busy && Date.now()-FXP.err>2000) fxpFetch();
-}
-function fxpRun(on){
-  if(FXP.timer){ clearInterval(FXP.timer); FXP.timer=null; }
-  if(on){ FXP.q=[]; FXP.key=''; FXP.timer=setInterval(fxpTick,Math.round(1000/FXP.fps)); }
-}
+function fxpRun(){ if(!FXP.raf) FXP.raf=requestAnimationFrame(fxpTick); }
 function effectCardHTML(e){
   var fx=fxOf(e);
   var opts=FX.map(function(f,i){ return '<option value="'+i+'"'+(i===e.gen?' selected':'')+'>'+esc(t(f.n))+'</option>'; }).join('');
@@ -2187,8 +2348,8 @@ function buildPatch(){
 }
 
 /* ─────────── navigation ─────────── */
-var TITLES={dashboard:'Dashboard',fseq:'Sequences',auto:'Automations',effects:'Effects',palettes:'Palettes',scenes:'Scenes',channels:'Outputs',groups:'Groups',profiles:'DMX profiles',fixpatch:'Fixture patch',pixpatch:'Pixel patch',control:'Control universe',patch:'Auto-patch',network:'Network',system:'System',maint:'Maintenance'};
-var SUBS={dashboard:'Live update · every 1 s',fseq:'Play .fseq sequences from the microSD card',auto:'What the box does on its own: at startup, between scenes, when the signal is lost',effects:'Up to 31 effects · 11 generators · up to 4 colors',palettes:'Up to 31 palettes · the colors the scenes and the desk play the effects in',scenes:'Up to 30 scenes · each part plays an effect, in its colors, on outputs or a group',channels:'8 outputs · the LED hardware and the fixtures of each strip',groups:'Ordered sets of fixtures, on any outputs',profiles:'Up to 8 profiles · the DMX channels a fixture answers to',fixpatch:'The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address',pixpatch:'The media server\'s patch: every LED its DMX channels — layout, universe, address',control:'Drive the box from any desk: compose its DMX channels',patch:'Last: the patch sheet, and the re-addressing of everything in blocks',network:'IP addressing and DMX reception — applied at once, the page reconnects',system:'Language · screen · speaker · security',maint:'Firmware · configuration backup · telemetry & device logs · restart'};
+var TITLES={dashboard:'Dashboard',fseq:'Sequences',auto:'Automations',effects:'Effects',palettes:'Palettes',scenes:'Scenes',channels:'Outputs',stage:'Stage plan',groups:'Groups',profiles:'DMX profiles',fixpatch:'Fixture patch',pixpatch:'Pixel patch',control:'Control universe',patch:'Auto-patch',network:'Network',system:'System',maint:'Maintenance'};
+var SUBS={dashboard:'Live update · every 1 s',fseq:'Play .fseq sequences from the microSD card',auto:'What the box does on its own: at startup, between scenes, when the signal is lost',effects:'Up to 31 effects · 11 generators · up to 4 colors',palettes:'Up to 31 palettes · the colors the scenes and the desk play the effects in',scenes:'Up to 30 scenes · each part plays an effect, in its colors, on outputs or a group',channels:'8 outputs · the LED hardware and the fixtures of each strip',stage:'Where the strips and the fixtures hang, seen from the front',groups:'Ordered sets of fixtures, on any outputs',profiles:'Up to 8 profiles · the DMX channels a fixture answers to',fixpatch:'The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address',pixpatch:'The media server\'s patch: every LED its DMX channels — layout, universe, address',control:'Drive the box from any desk: compose its DMX channels',patch:'Last: the patch sheet, and the re-addressing of everything in blocks',network:'IP addressing and DMX reception — applied at once, the page reconnects',system:'Language · screen · speaker · security',maint:'Firmware · configuration backup · telemetry & device logs · restart'};
 var curScreen='dashboard';
 function go(name){
   curScreen=name;
@@ -2201,7 +2362,8 @@ function go(name){
   if(name==='fseq'){ loadFseq(); loadPlaylist(); }
   if(diagTimer){ clearInterval(diagTimer); diagTimer=null; }
   if(name==='maint'){ pollDiag(); diagTimer=setInterval(pollDiag,1500); }
-  fxpRun(name==='effects');
+  if(name==='effects') fxpRun();
+  rigChanged(); if(name==='stage') renderStagePanel();  // the outputs may have been edited since
 }
 function navStyle(el,active){
   if(el.tagName!=='DIV'||!el.hasAttribute('data-nav')) return;
@@ -2496,15 +2658,16 @@ function pollStatus(){
    The box pushes the /api/status JSON every second; while pushes keep
    arriving the 1 s polling stands down (an open but silent socket does not
    count). A closed socket falls back to polling and retries after 5 s. */
-var wsLastMsg=0, wsRetry=null;
+var wsLastMsg=0, wsRetry=null, sock=null;
 function wsLive(){ return Date.now()-wsLastMsg<2500; }
 function connectStatusWs(){
   if(!('WebSocket' in window)) return;
   var ws;
   try{ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/ws'); }catch(e){ return; }
-  ws.binaryType='arraybuffer';
+  sock=ws; ws.binaryType='arraybuffer';
+  ws.onopen=function(){ if(ledsOn) ledsAsk(); };
   ws.onmessage=function(ev){
-    if(typeof ev.data!=='string'){ drawPreview(new Uint8Array(ev.data)); return; }
+    if(typeof ev.data!=='string'){ var b=new Uint8Array(ev.data); if(b[0]!==76) drawPreview(b); else if(ledsOn) LEDS=ledFrame(b); return; }
     var d; try{ d=JSON.parse(ev.data); }catch(e){ return; } if(d&&d.type==='status'){ wsLastMsg=Date.now(); applyStatus(d); } };
   ws.onclose=function(){ wsLastMsg=0; clearTimeout(wsRetry); wsRetry=setTimeout(connectStatusWs,5000); };
   ws.onerror=function(){ try{ ws.close(); }catch(e){} };
@@ -2769,10 +2932,51 @@ function showFleetTab(key){
 }
 function pollFleet(){
   if(!fleetOn()) return;
+  for(var k in BOXES) BOXES[k].keep();
   DEVICES.forEach(function(d){
     (d.self?api('GET','/api/status'):peerGet(peerBase(d),'/api/status')).then(function(st){ fleetData[devKey(d)]={online:true,s:st}; })
       .catch(function(){ fleetData[devKey(d)]={online:false}; }).then(function(){ renderFleetBar(); if(FLEET_TAB==='all') renderHub(); });
   });
+}
+/* Another box's outputs on its plan: its rig from its /api/config, its LEDs
+   from its WebSocket, for as long as a view asks for them. */
+var BOXES={};
+function boxLink(d){
+  var k=devKey(d); if(BOXES[k]) return BOXES[k];
+  var b=BOXES[k]={rig:null,leds:null,ws:null,sig:'',read:-1e9,seen:-1e9}, base=peerBase(d);
+  function read(){
+    b.read=performance.now();
+    peerGet(base,'/api/config').then(function(c){
+      var sig=JSON.stringify([c.channels,c.stage]); if(sig===b.sig||!ENGINE2.on()) return;
+      b.sig=sig; b.rig=rigOf(c);
+    }).catch(function(){});
+  }
+  function listen(){
+    var ws=b.ws=new WebSocket(base.replace(/^http/,'ws')+'/api/ws'); ws.binaryType='arraybuffer';
+    ws.onopen=function(){ ws.send('leds 1'); };
+    ws.onmessage=function(ev){ if(typeof ev.data!=='string') b.leds=ledFrame(new Uint8Array(ev.data))||b.leds; };
+    ws.onclose=function(){ if(b.ws===ws){ b.ws=null; b.leds=null; } };
+  }
+  b.ask=function(){ b.seen=performance.now(); if(b.seen-b.read>10000) read(); };
+  b.keep=function(){  // every poll: the stream only runs while a view is on screen
+    var on=performance.now()-b.seen<3000;
+    if(on&&!b.ws) listen(); else if(!on&&b.ws) b.ws.close();
+  };
+  return b;
+}
+function rigOf(cfg){
+  ENGINE2.rig(cfg.channels); var r=ENGINE2.stage(cfg.stage);
+  r.gamma=cfg.channels.map(function(c){ return c.gamma_x10; }); return r;
+}
+// The canvas of a box: kept, whatever is rebuilt around it.
+function boxCanvas(d){
+  var b=boxLink(d);
+  if(!b.cv){
+    b.cv=document.createElement('canvas'); b.cv.className='stage-cv';
+    b.view=new StageView(b.cv,d.self?{live:true,frame:liveFrame}:{rig:function(){ b.ask(); return b.rig; },frame:function(){ return b.leds; }});
+  }
+  if(VIEWS.indexOf(b.view)<0) VIEWS.push(b.view);
+  viewsRun(); return b.cv;
 }
 function hubCard(d){
   var h=fleetData[devKey(d)]||{}, s=h.s||{}, host=s.host||d.host||'', fw=s.fw||d.fw||'';
@@ -2790,7 +2994,7 @@ function hubCard(d){
   if(fs) alerts.push(['',t('{n} outputs in failsafe').replace('{n}',fs)]);
   if(sh.control==='idle') alerts.push(['warn',t('DMX control lost')]);
   if(f.sd===false) alerts.push(['warn',t('No SD card')]);
-  return '<div class="hub-card"'+attrs+'>'+head
+  return '<div class="hub-card"'+attrs+'>'+head+'<div class="hub-stage" data-hub-stage="'+esc(devKey(d))+'"></div>'
     +'<div class="hub-line"><span class="hub-dot" style="background:'+(s.link?'var(--accent)':'var(--danger-2)')+'"></span>'+(s.fps||0)+' fps · '+t('up')+' '+fmtUptime(s.uptime_s)+'</div>'
     +'<div class="hub-line">'+play+'</div>'
     +'<div class="hub-meta">'+t('master')+' '+(mn===mx?mx+'%':mn+'–'+mx+'%')+(sh.blackout?' · '+t('blackout'):'')+'</div>'
@@ -2800,6 +3004,7 @@ function hubCard(d){
 function renderHub(){
   var g=el('pf-hub-grid'); if(!g) return;
   g.innerHTML=fleetList().map(hubCard).join(''); createIcons(g);
+  g.querySelectorAll('[data-hub-stage]').forEach(function(s){ s.appendChild(boxCanvas(devByKey(s.getAttribute('data-hub-stage')))); });
 }
 // The bar and the two non-native views are siblings of #pf-app under <body>.
 function buildChrome(){
@@ -2866,6 +3071,7 @@ function reloadConfig(){
     slSet('spk-vol',g.speaker_volume||0); spkButtons();
     if(d.profiles && !dirty.has('profiles')){ PROFILES=d.profiles.map(function(p){ return {name:p.name||'',slots:(p.slots||[]).map(function(sl){ return {fn:sl.fn,index:sl.index||0,fine:!!sl.fine}; })}; }); }
     if(d.groups && !dirty.has('groups')){ GROUPS=d.groups.map(function(g){ return {name:g.name,members:g.members.map(function(m){ return [m[0],m[1]]; })}; }); if(curGroup>=GROUPS.length) curGroup=GROUPS.length-1; }
+    if(d.stage && !dirty.has('stage')) STAGE=d.stage;
     if(d.control && !dirty.has('control')){ CTL={enabled:!!d.control.enabled,mapped:d.control.mapped!==false,pool:d.control.pool||72,universe:d.control.universe,address:d.control.address,slots:(d.control.slots||[]).map(function(sl){ return {fn:sl.fn,mask:sl.mask,index:sl.index||0,fine:!!sl.fine,group:sl.group!=null?sl.group:-1}; })}; }
     renderControl();
     if(el('s-auth')){ el('s-auth').checked=!!g.auth_enabled; setAuthUI(); }
@@ -2885,6 +3091,7 @@ function reloadConfig(){
     applyChanStates(); renderLists(); renderGroups(); renderProfiles();
     if(curChan>=CHANS.length) curChan=0;
     selectChan(curChan);
+    rigChanged(); renderStagePanel();
   });
 }
 
@@ -3048,7 +3255,9 @@ function renderGroupEditor(){
     +'<div><div class="eyebrow-sm">'+esc(t('ADD FIXTURES'))+'</div><div style="display:flex;flex-direction:column;gap:7px;margin-top:8px">'+pick+'</div></div>';
   createIcons(e);
 }
-function groupsChanged(){ markDirty('groups'); renderGroups(); }
+function groupsChanged(){ markDirty('groups'); renderGroups(); rigChanged(); }
+// Puts fixture `f` of output `o` in the group being edited, or takes it out.
+function groupToggle(o,f){ var gm=GROUPS[curGroup].members, at=memberAt(GROUPS[curGroup],{o:o,f:f}); if(at>=0) gm.splice(at,1); else if(gm.length<MAX_MEMBERS) gm.push([o,f]); groupsChanged(); }
 var gmDrag=null;
 function gmDragStart(e){
   var g=e.target.closest('[data-gm-grip]'); if(!g) return;
@@ -3066,6 +3275,504 @@ function gmDragEnd(){
   document.removeEventListener('pointermove',gmDragMove); document.removeEventListener('pointerup',gmDragEnd); document.removeEventListener('pointercancel',gmDragEnd);
   var d=gmDrag; gmDrag=null; var g=GROUPS[curGroup];
   if(d && g && d.to>=0 && d.to!==d.from){ var it=g.members.splice(d.from,1)[0]; g.members.splice(d.to,0,it); groupsChanged(); } else renderGroupEditor();
+}
+/* ─────────── the stage: the rig on its plan ─────────── */
+// STAGE is the plan as the API has it: [[output, fixture (-1: the LEDs of no
+// fixture), shape, arg, x1, y1, …], …], in LED pitches, y down. RIG is what the
+// engine makes of it: everything on the outputs, placed.
+var STAGE=[], RIG=null, stageUndo=[];
+function engChan(c){ var b=chanBody(c); b.max_pixels=c.maxpx; return b; }
+function rigChanged(){
+  if(!ENGINE.on()||!CHANS.length) return;
+  ENGINE.rig(CHANS.map(engChan),GROUPS); RIG=ENGINE.stage(STAGE); RIG.gamma=CHANS.map(function(c){ return c.gam; });
+  viewsRun();
+}
+function unitKey(u){ return u.o+','+u.f; }
+function unitName(u){ return u.f<0?t('Out')+' '+(u.o+1):memberLabel([u.o,u.f]); }
+
+// /?view=stage: this page is only the outputs on the plan, for a second screen.
+var STAGE_ONLY=/[?&]view=stage\b/.test(location.search);
+
+/* A canvas showing a rig on its plan. opt:
+     rig()        what to show, RIG by default
+     frame(now)   what its LEDs show (ledFrame), null = nothing known
+     live         it shows the box's own outputs: asks the box for them
+     mark(unit)   how a unit stands out: {on: outlined, n: its number} or null
+     labels       names beside the units
+     over(ctx,v)  drawn on top (the editor's handles) */
+var VIEWS=[], viewRaf=0;
+function StageView(cv,opt){
+  this.cv=cv; this.opt=opt||{}; this.base=document.createElement('canvas'); this.glow=document.createElement('canvas');
+  this.k=1; this.x=0; this.y=0; this.d=1; this.stale=true; this.rig=null; this.shown=undefined;
+  VIEWS.push(this); viewsRun();
+}
+// One loop draws every view on screen, and stops when none is left.
+function viewsRun(){ if(!viewRaf) viewRaf=requestAnimationFrame(viewsTick); }
+function viewsTick(now){
+  viewRaf=0;
+  var any=false, live=false;
+  VIEWS=VIEWS.filter(function(v){ return v.cv.isConnected; });
+  VIEWS.forEach(function(v){ if(!v.cv.getClientRects().length) return; any=true; if(v.live()) live=true; v.draw(now); });
+  ledsWanted(live);
+  if(any) viewsRun();
+}
+function touchViews(){ VIEWS.forEach(function(v){ v.stale=true; }); viewsRun(); }
+StageView.prototype={
+  live:function(){ var l=this.opt.live; return typeof l==='function'?l():!!l; },
+  touch:function(){ this.stale=true; viewsRun(); },
+  px:function(x,y){ return [x*this.k+this.x,y*this.k+this.y]; },  // plan → canvas pixels
+  at:function(e){ var r=this.cv.getBoundingClientRect(); return [((e.clientX-r.left)*this.d-this.x)/this.k,((e.clientY-r.top)*this.d-this.y)/this.k]; },
+  size:function(){
+    var d=Math.min(2,window.devicePixelRatio||1), w=Math.round(this.cv.clientWidth*d), h=Math.round(this.cv.clientHeight*d);
+    if(w===this.cv.width&&h===this.cv.height&&d===this.d) return false;
+    this.d=d; this.cv.width=this.base.width=w; this.cv.height=this.base.height=h; return true;
+  },
+  // The whole rig, as large as it goes.
+  fit:function(){
+    var b=this.rig.box, d=this.d, pad=(this.opt.labels?34:16)*d, w=this.cv.width, h=this.cv.height;
+    this.k=Math.min((w-2*pad)/Math.max(1,b[2]-b[0]),(h-2*pad)/Math.max(1,b[3]-b[1]),22*d);
+    if(!(this.k>0)) this.k=1;
+    this.x=w/2-(b[0]+b[2])/2*this.k; this.y=h/2-(b[1]+b[3])/2*this.k; this.zoomed=false; this.stale=true;
+  },
+  zoom:function(f,at){
+    var c=at||[this.cv.width/2,this.cv.height/2], k=Math.max(.05,Math.min(60*this.d,this.k*f)); f=k/this.k;
+    this.x=c[0]-(c[0]-this.x)*f; this.y=c[1]-(c[1]-this.y)*f; this.k=k; this.zoomed=true; this.touch();
+  },
+  radius:function(u){ return Math.max(.55*this.d,Math.min(8*this.d,u.pitch*this.k*.36)); },
+  // The unit under the pointer: the one with the nearest LED within reach.
+  unitAt:function(e){
+    if(!this.rig) return null;
+    var p=this.at(e), k=this.k, d=this.d, best=null, bd=Infinity;
+    this.rig.units.forEach(function(u){
+      var reach=Math.max(9*d/k,u.pitch*.7), b=u.box; if(!b||p[0]<b[0]-reach||p[0]>b[2]+reach||p[1]<b[1]-reach||p[1]>b[3]+reach) return;
+      for(var i=0;i<u.led.length;i++){ var q=Math.hypot(u.xy[i*2]-p[0],u.xy[i*2+1]-p[1]); if(q<=reach&&q<bd){ bd=q; best=u; } }
+    });
+    return best;
+  },
+  // What does not move from one frame to the next: the LEDs unlit, the names,
+  // the outlines.
+  paintBase:function(){
+    var c=this.base.getContext('2d'), v=this, d=this.d, k=this.k;
+    c.setTransform(1,0,0,1,0,0); c.fillStyle='#050605'; c.fillRect(0,0,this.base.width,this.base.height);
+    if(this.opt.grid) this.paintGrid(c);
+    this.named=[];
+    this.rig.units.forEach(function(u){
+      var m=v.opt.mark?v.opt.mark(u):null, r=v.radius(u), n=u.led.length;
+      if(m&&m.on){  // a halo along the unit
+        c.strokeStyle=m.c||'rgba(63,212,99,.55)'; c.lineWidth=2*r+6*d; c.lineCap=c.lineJoin='round'; c.beginPath();
+        for(var i=0;i<n;i++){ var x=u.xy[i*2]*k+v.x, y=u.xy[i*2+1]*k+v.y; if(i&&Math.hypot(u.xy[i*2]-u.xy[i*2-2],u.xy[i*2+1]-u.xy[i*2-1])<u.pitch*1.6) c.lineTo(x,y); else { c.moveTo(x,y); c.lineTo(x+.01,y); } }
+        c.stroke();
+        c.strokeStyle='#050605'; c.lineWidth=2*r+3.5*d; c.stroke();
+      }
+      c.fillStyle='#2b2d29';
+      for(var j=0;j<n;j++) dot(c,u.xy[j*2]*k+v.x,u.xy[j*2+1]*k+v.y,r,d);
+      if(v.opt.labels) v.label(c,u,m);
+    });
+    this.stale=false;
+  },
+  label:function(c,u,m){
+    var d=this.d, k=this.k, b=u.box, w=(b[2]-b[0])*k, h=(b[3]-b[1])*k, on=m&&(m.on||m.n);
+    if(!on&&Math.max(w,h)<34*d) return;
+    var s=m&&m.n?String(m.n):u.f<0?String(u.o+1):(u.o+1)+'·F'+(u.f+1), r=this.radius(u);
+    c.font='500 '+10*d+"px 'DM Mono',monospace"; c.textBaseline='alphabetic'; c.fillStyle=on?'#3fd463':'#6f726c';
+    var x=b[0]*k+this.x, y=b[1]*k+this.y-r-(m&&m.on?10:5)*d, z=c.measureText(s).width; if(h>w) x-=z/2-w/2;
+    if(this.named.some(function(q){ return x<q[0]+q[2]+4*d&&q[0]<x+z+4*d&&Math.abs(y-q[1])<10*d; })) return;  // no room for it
+    this.named.push([x,y,z]); c.fillText(s,x,y);
+  },
+  paintGrid:function(c){
+    var step=10; while(step*this.k<26*this.d) step*=2;
+    c.fillStyle='#232522';
+    var x0=Math.ceil(-this.x/this.k/step)*step, y0=Math.ceil(-this.y/this.k/step)*step;
+    for(var y=y0;y*this.k+this.y<this.base.height;y+=step) for(var x=x0;x*this.k+this.x<this.base.width;x+=step) c.fillRect(Math.round(x*this.k+this.x),Math.round(y*this.k+this.y),this.d,this.d);
+  },
+  draw:function(now){
+    var rig=this.opt.rig?this.opt.rig():RIG; if(!rig) return;
+    var sized=this.size(), other=rig!==this.rig; this.rig=rig;
+    if(sized||other){ this.stale=true; if((sized||!this.zoomed)&&!this.held) this.fit(); }
+    var f=this.opt.frame?this.opt.frame(now):null;
+    if(!this.stale&&f===this.shown) return;
+    this.shown=f;
+    if(this.stale) this.paintBase();
+    var c=this.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.drawImage(this.base,0,0);
+    if(f) this.paintLit(c,f);
+    if(this.opt.over) this.opt.over(c,this);
+  },
+  // The lit LEDs, and the light they spread: added up in cells of a few
+  // pixels, blurred, laid over.
+  paintLit:function(c,f){
+    var d=this.d, k=this.k, cell=9*d, gw=Math.ceil(this.cv.width/cell)+2, gh=Math.ceil(this.cv.height/cell)+2, need=gw*gh*3;
+    if(!this.sum||this.sum.length!==need){ this.sum=new Float32Array(need); this.tmp=new Float32Array(need); }
+    var sum=this.sum, b=f.b, vx=this.x, vy=this.y, W=this.cv.width, H=this.cv.height, last=-1; sum.fill(0);
+    for(var ui=0;ui<this.rig.units.length;ui++){
+      var u=this.rig.units[ui], out=f.outs[u.o]; if(!out||!out.n) continue;
+      var r=this.radius(u), w=Math.min(1,u.pitch*k/cell)*.55, step=out.n/out.leds, seen=seenAt((this.rig.gamma||[])[u.o]);
+      for(var i=0;i<u.led.length;i++){
+        var s=Math.min(out.n-1,Math.floor(u.led[i]*step)), q=out.at+s*3, R=seen[b[q]], G=seen[b[q+1]], B=seen[b[q+2]];
+        if(!(R|G|B)) continue;
+        var x=u.xy[i*2]*k+vx, y=u.xy[i*2+1]*k+vy; if(x<-r||y<-r||x>W+r||y>H+r) continue;
+        var rgb=R<<16|G<<8|B; if(rgb!==last){ c.fillStyle='rgb('+R+','+G+','+B+')'; last=rgb; }
+        dot(c,x,y,r,d);
+        var g=((y/cell+.5|0)*gw+(x/cell+.5|0))*3; if(g>=0&&g+2<need){ sum[g]+=R*w; sum[g+1]+=G*w; sum[g+2]+=B*w; }
+      }
+    }
+    soften(sum,this.tmp,gw,gh); soften(sum,this.tmp,gw,gh);
+    if(this.glow.width!==gw||this.glow.height!==gh){ this.glow.width=gw; this.glow.height=gh; }
+    var gc=this.glow.getContext('2d'), img=gc.createImageData(gw,gh);
+    for(var p=0,z=0;p<need;p+=3,z+=4){ img.data[z]=sum[p]; img.data[z+1]=sum[p+1]; img.data[z+2]=sum[p+2]; img.data[z+3]=255; }
+    gc.putImageData(img,0,0);
+    c.globalCompositeOperation='lighter'; c.imageSmoothingEnabled=true; c.drawImage(this.glow,-cell/2,-cell/2,gw*cell,gh*cell); c.globalCompositeOperation='source-over';
+  }
+};
+// An LED: a disc, or a square once too small to tell.
+function dot(c,x,y,r,d){ if(r<1.7*d) c.fillRect(x-r,y-r,2*r,2*r); else { c.beginPath(); c.arc(x,y,r,0,6.2832); c.fill(); } }
+function soften(a,b,w,h){  // [1 2 1] along the rows, then the columns
+  var i, n=a.length, row=w*3;
+  for(i=0;i<n;i++) b[i]=(a[i]*2+(i>=3?a[i-3]:0)+(i+3<n?a[i+3]:0))/4;
+  for(i=0;i<n;i++) a[i]=(b[i]*2+(i>=row?b[i-row]:0)+(i+row<n?b[i+row]:0))/4;
+}
+// The screen value that looks like an LED at each level: an LED's light follows
+// its level (raised to the output's gamma), a screen's its value to the 2.2.
+var SEEN={};
+function seenAt(gamma){
+  var g=gamma||22, s=SEEN[g];
+  if(!s){ s=SEEN[g]=new Uint8Array(256); for(var v=0;v<256;v++) s[v]=Math.round(255*Math.pow(v/255,g/22)); }
+  return s;
+}
+
+/* The outputs live: the box streams every LED to a page that asks (web_push.cpp),
+   for as long as a view shows them. */
+var LEDS=null, ledsOn=false;
+function ledsWanted(on){ if(on===ledsOn) return; ledsOn=on; if(!on) LEDS=null; ledsAsk(); }
+function ledsAsk(){ if(sock&&sock.readyState===1) sock.send('leds '+(ledsOn?1:0)); }
+function liveFrame(){ return LEDS; }
+// The Scenes screen: the scene being edited, or the outputs; the part whose row
+// is under the pointer stands out.
+var scView='try', scPart=-1;
+function scHover(e){ var r=e.target.closest('[data-pt-row]'), k=r?+r.getAttribute('data-pt-row'):-1; if(k!==scPart){ scPart=k; touchViews(); } }
+/* A scene as it is being edited, on the rig, without touching the LEDs: the
+   outputs its parts take, then the groups over them, as the box starts them. */
+function sceneFrame(sc,now){
+  if(!sc||!ENGINE.on()) return null;
+  ENGINE.stop();
+  [false,true].forEach(function(onGroup){ sc.parts.forEach(function(p,k){
+    var e=EFFECTS[p.effect]; if(!e||(p.group>=0)!==onGroup) return;
+    ENGINE.effect(effectBody(e),fxOf(e).nocol?e.colors:lookColors(e,p.pal));
+    if(onGroup) ENGINE.play(8+p.group,p.mode,p.rev,k+1);
+    else for(var o=0;o<8;o++) if((p.mask>>o)&1) ENGINE.play(o,p.mode,p.rev,k+1);
+  }); });
+  return ledFrame(ENGINE.frame(now));
+}
+/* ─────────── the stage plan's editor ───────────
+   A unit is picked by a click, several with Shift or a frame drawn around
+   them; they move, turn and take a shape together. Everything is a change of
+   the points of their items: the engine says where the LEDs then are. */
+var SE={v:null,sel:[],drag:null,frame:null,guide:null}, STAGE_BYTES=2044, UNDO_MAX=60;
+function q4(v){ return Math.round(v*4)/4; }
+function itemPts(it){ var a=[]; for(var k=4;k+1<it.length;k+=2) a.push([it[k],it[k+1]]); return a; }
+function itemWith(it,pts,shape,arg){ var r=[it[0],it[1],shape||it[2],arg==null?it[3]:arg]; pts.forEach(function(p){ r.push(q4(p[0]),q4(p[1])); }); return r; }
+function itemMap(it,fn){ return itemWith(it,itemPts(it).map(fn)); }
+function itemKey(it){ return it[0]+','+it[1]; }
+function selUnits(){ return RIG?RIG.units.filter(function(u){ return SE.sel.indexOf(unitKey(u))>=0; }):[]; }
+function selOrAll(){ var s=selUnits(); return s.length?s:(RIG?RIG.units:[]); }
+function boxOf(units){ var b=null; units.forEach(function(u){ if(!u.box) return; b=b?[Math.min(b[0],u.box[0]),Math.min(b[1],u.box[1]),Math.max(b[2],u.box[2]),Math.max(b[3],u.box[3])]:u.box.slice(); }); return b||[0,0,0,0]; }
+function midOf(units){ var b=boxOf(units); return [(b[0]+b[2])/2,(b[1]+b[3])/2]; }
+function stageSize(p){ return p.reduce(function(a,it){ return a+5+(it.length-4)*2; },0); }
+/* Puts `items` on the plan. What had no place of its own takes the one it was
+   shown at, so nothing else moves — or, `loose`, stays in the automatic rows,
+   below all that has one. The box keeps a plan of a size (157 bars): past it,
+   places of things that are no longer there go first, then the last ones are
+   left to those rows. */
+function stageWith(items,loose){
+  var out={}, order=[];
+  function put(it){ var k=itemKey(it); if(!out[k]) order.push(k); out[k]=it; }
+  items.forEach(put);
+  STAGE.forEach(function(it){ if(!out[itemKey(it)]) put(it); });
+  if(!loose) RIG.units.forEach(function(u){ if(!out[unitKey(u)]) put(u.item); });
+  var plan=order.map(function(k){ return out[k]; }), here={};
+  RIG.units.forEach(function(u){ here[unitKey(u)]=true; });
+  if(stageSize(plan)>STAGE_BYTES) plan=plan.filter(function(it){ return here[itemKey(it)]; });
+  while(stageSize(plan)>STAGE_BYTES) plan.pop();
+  return plan;
+}
+function stageSet(items,quiet,loose){ STAGE=stageWith(items,loose); rigChanged(); if(!quiet) markDirty('stage'); }
+function stageMark(){ stageUndo.push(JSON.stringify(STAGE)); if(stageUndo.length>UNDO_MAX) stageUndo.shift(); }
+function stageEdit(fn){ var u=selUnits(); if(!u.length) return; stageMark(); stageSet(u.map(function(x){ return fn(x.item,x); })); renderStagePanel(); }
+function stageUndoLast(){ var s=stageUndo.pop(); if(!s) return; STAGE=JSON.parse(s); markDirty('stage'); rigChanged(); renderStagePanel(); }
+function stageSelect(keys){ SE.sel=keys; SE.v.touch(); renderStagePanel(); }
+// Moves, turns, flips: `fn` on every point. A mirror turns a ring the other way.
+function stageTurn(deg){ var c=midOf(selUnits()), a=deg*Math.PI/180; stageEdit(function(it){ return itemMap(it,turner(c,a)); }); }
+function turner(c,a){ var s=Math.sin(a), k=Math.cos(a); return function(p){ var x=p[0]-c[0], y=p[1]-c[1]; return [c[0]+x*k-y*s,c[1]+x*s+y*k]; }; }
+function stageFlip(horizontal){
+  var c=midOf(selUnits());
+  stageEdit(function(it){ var r=itemMap(it,function(p){ return horizontal?[2*c[0]-p[0],p[1]]:[p[0],2*c[1]-p[1]]; }); if(r[2]==='ring') r[3]^=1; return r; });
+}
+// The data comes in from the other end.
+function stageSwap(){
+  stageEdit(function(it){
+    var p=itemPts(it);
+    if(it[2]==='path') return itemWith(it,p.reverse());
+    if(it[2]==='ring') return itemWith(it,p,'ring',it[3]^1);
+    return itemWith(it,[p[1],p[0],[p[1][0]+p[2][0]-p[0][0],p[1][1]+p[2][1]-p[0][1]]]);
+  });
+}
+/* Shapes: each keeps the middle and the size a strip of that many LEDs has. */
+function lineAt(it,c,len,a){ var x=Math.cos(a)*len/2, y=Math.sin(a)*len/2; return itemWith(it,[[c[0]-x,c[1]-y],[c[0]+x,c[1]+y]],'path',0); }
+function gridAt(it,a,ux,uy,leds,rows,same){  // ux, uy: from one LED to the next, along a row and down
+  var cols=Math.ceil(leds/rows);
+  return itemWith(it,[a,[a[0]+ux[0]*cols,a[1]+ux[1]*cols],[a[0]+uy[0]*rows,a[1]+uy[1]*rows]],'grid',rows|(same?128:0));
+}
+function stageShape(kind){
+  stageEdit(function(it,u){
+    var n=u.led.length, c=midOf([u]);
+    if(kind==='ring') return itemWith(it,[c,[c[0],c[1]-n/6.2832]],'ring',0);
+    if(kind==='grid'){ var r=Math.max(1,Math.min(127,Math.round(Math.sqrt(n)))); return gridAt(it,[c[0]-Math.ceil(n/r)/2,c[1]-r/2],[1,0],[0,1],n,r,false); }
+    var p=itemPts(it), a=it[2]==='path'?p[0]:null, b=p[p.length-1];
+    if(kind==='bend'&&it[2]==='path'&&p.length===2) return itemWith(it,[a,[(a[0]+b[0])/2+(b[1]-a[1])/4,(a[1]+b[1])/2-(b[0]-a[0])/4],b]);
+    return a&&!(it[3]&1)?itemWith(it,[a,b],'path',0):lineAt(it,c,n,0);
+  });
+}
+function gridRows(rows,same){
+  stageEdit(function(it,u){
+    if(it[2]!=='grid') return it;
+    var p=itemPts(it), n=u.led.length, r0=it[3]&127, c0=Math.ceil(n/r0);
+    return gridAt(it,p[0],[(p[1][0]-p[0][0])/c0,(p[1][1]-p[0][1])/c0],[(p[2][0]-p[0][0])/r0,(p[2][1]-p[0][1])/r0],n,rows||r0,same==null?!!(it[3]&128):same);
+  });
+}
+// The numbers of one line: where it starts, how long, at what angle (up = 90°).
+function lineNums(it){ var p=itemPts(it), a=p[0], b=p[p.length-1]; return {x:a[0],y:a[1],len:Math.hypot(b[0]-a[0],b[1]-a[1]),deg:Math.round(Math.atan2(a[1]-b[1],b[0]-a[0])*1800/Math.PI)/10}; }
+function lineSet(k,v){
+  stageEdit(function(it){
+    if(it[2]==='ring'){ var p=itemPts(it), r=Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])||1; if(k==='x') return itemMap(it,function(q){ return [q[0]+v-p[0][0],q[1]]; }); if(k==='y') return itemMap(it,function(q){ return [q[0],q[1]+v-p[0][1]]; }); return k==='len'&&v>0?itemWith(it,[p[0],[p[0][0]+(p[1][0]-p[0][0])*v/r,p[0][1]+(p[1][1]-p[0][1])*v/r]]):it; }
+    var n=lineNums(it), a=itemPts(it)[0];
+    if(k==='x') return itemMap(it,function(q){ return [q[0]+v-n.x,q[1]]; });
+    if(k==='y') return itemMap(it,function(q){ return [q[0],q[1]+v-n.y]; });
+    if(k==='len'){ var f=n.len?v/n.len:0; return v>0&&f?itemMap(it,function(q){ return [a[0]+(q[0]-a[0])*f,a[1]+(q[1]-a[1])*f]; }):it; }
+    return itemMap(it,turner(a,(n.deg-v)*Math.PI/180));
+  });
+}
+/* Arrangements: the usual ways bars are hung, about where they are now. */
+function stageArrange(how){
+  var units=selOrAll(); if(!units.length) return;
+  var n=units.length, L=units.map(function(u){ return u.led.length; }), max=Math.max.apply(null,L), sum=L.reduce(function(a,b){ return a+b; },0), c=midOf(units), items=[], x=0, i;
+  var step=Math.max(2,Math.round((how==='cols'?1.8:.55)*max/Math.max(1,n-1)));
+  if(how==='cols') units.forEach(function(u,k){ items.push(itemWith(u.item,[[k*step,0],[k*step,-L[k]]],'path',0)); });
+  else if(how==='rows') units.forEach(function(u,k){ items.push(itemWith(u.item,[[0,k*step],[L[k],k*step]],'path',0)); });
+  else if(how==='line') units.forEach(function(u,k){ items.push(itemWith(u.item,[[x,0],[x+L[k],0]],'path',0)); x+=L[k]; });
+  else if(how==='rays') units.forEach(function(u,k){ var a=6.28319*k/n-1.5708, r=max*.2; items.push(itemWith(u.item,[[Math.cos(a)*r,Math.sin(a)*r],[Math.cos(a)*(r+L[k]),Math.sin(a)*(r+L[k])]],'path',0)); });
+  else {  // around: the sides of a polygon, its circle found by halves
+    var lo=max/2, hi=sum; for(i=0;i<50&&n>2;i++){ var R=(lo+hi)/2, t0=L.reduce(function(a,l){ return a+2*Math.asin(Math.min(1,l/2/R)); },0); if(t0>6.28319) lo=R; else hi=R; }
+    var rad=n>2?hi:max/2, a=-1.5708-(n>2?Math.asin(Math.min(1,L[0]/2/rad)):0);
+    units.forEach(function(u,k){ var w=n>2?2*Math.asin(Math.min(1,L[k]/2/rad)):3.14159; items.push(itemWith(u.item,[[Math.cos(a)*rad,Math.sin(a)*rad],[Math.cos(a+w)*rad,Math.sin(a+w)*rad]],'path',0)); a+=w; });
+  }
+  var b=null; items.forEach(function(it){ itemPts(it).forEach(function(p){ b=b?[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])]:[p[0],p[1],p[0],p[1]]; }); });
+  var dx=Math.round(c[0]-(b[0]+b[2])/2), dy=Math.round(c[1]-(b[1]+b[3])/2);
+  stageMark(); SE.v.zoomed=false;
+  stageSet(items.map(function(it){ return itemMap(it,function(p){ return [p[0]+dx,p[1]+dy]; }); }),false,true);
+  renderStagePanel();
+}
+function stageReset(){ stageMark(); STAGE=[]; markDirty('stage'); SE.v.zoomed=false; rigChanged(); stageSelect([]); }
+// The picked fixtures as a group, in the order they hang: left to right, then top to bottom.
+function stageGroup(){
+  var u=selUnits().filter(function(x){ return x.f>=0; });
+  if(!u.length){ toast(t('Pick fixtures first: a group holds fixtures'),true); return; }
+  if(GROUPS.length>=MAX_GROUPS){ toast(t('16 groups at most'),true); return; }
+  var b=boxOf(u), wide=b[2]-b[0]>=b[3]-b[1];
+  u.sort(function(p,q){ var a=midOf([p]), c=midOf([q]), d=wide?a[0]-c[0]:a[1]-c[1]; return Math.abs(d)>.5?d:(wide?a[1]-c[1]:a[0]-c[0]); });
+  GROUPS.push({name:(t('Group')+' '+(GROUPS.length+1)).slice(0,15),members:u.slice(0,MAX_MEMBERS).map(function(x){ return [x.o,x.f]; })});
+  curGroup=GROUPS.length-1; groupsChanged(); go('groups');
+}
+
+/* ── the pointer ── */
+function handlesOf(u){  // [x, y, kind, index]
+  var p=itemPts(u.item), h=p.map(function(q,k){ return [q[0],q[1],'p',k]; });
+  if(u.item[2]==='path'&&p.length<8) for(var k=0;k<p.length-1;k++) h.push([(p[k][0]+p[k+1][0])/2,(p[k][1]+p[k+1][1])/2,'m',k]);
+  return h;
+}
+function turnHandle(v){ var u=selUnits(); if(!u.length) return null; var b=boxOf(u); return v.px((b[0]+b[2])/2,b[1]).map(function(p,i){ return i?p-30*v.d:p; }); }
+function seOver(c,v){
+  var d=v.d, u=selUnits();
+  if(SE.guide){ c.strokeStyle='rgba(232,178,58,.6)'; c.lineWidth=d; c.setLineDash([4*d,4*d]); c.beginPath(); SE.guide.forEach(function(g){ var p=v.px(g[1],g[1]); if(g[0]==='x'){ c.moveTo(p[0],0); c.lineTo(p[0],v.cv.height); } else { c.moveTo(0,p[1]); c.lineTo(v.cv.width,p[1]); } }); c.stroke(); c.setLineDash([]); }
+  if(u.length){
+    var b=boxOf(u), a=v.px(b[0],b[1]), z=v.px(b[2],b[3]), m=8*d, h=turnHandle(v);
+    if(u.length>1){ c.strokeStyle='rgba(63,212,99,.35)'; c.lineWidth=d; c.strokeRect(a[0]-m,a[1]-m,z[0]-a[0]+2*m,z[1]-a[1]+2*m); }
+    c.strokeStyle='rgba(63,212,99,.5)'; c.lineWidth=d; c.beginPath(); c.moveTo(h[0],h[1]+5*d); c.lineTo(h[0],a[1]-m); c.stroke();
+    c.fillStyle='#0b0c0b'; c.strokeStyle='#3fd463'; c.lineWidth=1.5*d; c.beginPath(); c.arc(h[0],h[1],5*d,0,6.2832); c.fill(); c.stroke();
+  }
+  if(u.length===1) handlesOf(u[0]).forEach(function(q){
+    var p=v.px(q[0],q[1]), first=q[2]==='p'&&q[3]===(u[0].item[2]==='ring'?1:0), s=(q[2]==='m'?3:4.5)*d;
+    c.beginPath(); if(first) c.rect(p[0]-s,p[1]-s,2*s,2*s); else c.arc(p[0],p[1],s,0,6.2832);
+    c.fillStyle=q[2]==='m'?'rgba(11,12,11,.8)':first?'#3fd463':'#edeeea'; c.strokeStyle='#3fd463'; c.lineWidth=(q[2]==='m'?1:1.5)*d; c.fill(); c.stroke(); });
+  if(SE.frame){ var f=SE.frame; c.strokeStyle='#3fd463'; c.fillStyle='rgba(63,212,99,.08)'; c.lineWidth=d; c.fillRect(f[0],f[1],f[2]-f[0],f[3]-f[1]); c.strokeRect(f[0],f[1],f[2]-f[0],f[3]-f[1]); }
+}
+// Lines a dragged point up with what hangs already: [dx, dy] to add, and the guides.
+function snapTo(points,skip,v){
+  var near=7*v.d/v.k, bx=near, by=near, dx=0, dy=0, gx=null, gy=null;
+  RIG.units.forEach(function(u){
+    if(skip.indexOf(unitKey(u))>=0||!u.box) return;
+    var xs=[(u.box[0]+u.box[2])/2], ys=[(u.box[1]+u.box[3])/2]; itemPts(u.item).forEach(function(p){ xs.push(p[0]); ys.push(p[1]); });
+    points.forEach(function(p){
+      xs.forEach(function(x){ var e=Math.abs(x-p[0]); if(e<bx){ bx=e; dx=x-p[0]; gx=x; } });
+      ys.forEach(function(y){ var e=Math.abs(y-p[1]); if(e<by){ by=e; dy=y-p[1]; gy=y; } });
+    });
+  });
+  SE.guide=[]; if(gx!=null) SE.guide.push(['x',gx]); if(gy!=null) SE.guide.push(['y',gy]);
+  return [dx,dy];
+}
+function seDown(e){
+  if(!RIG||e.button===2) return;
+  var v=SE.v, w=v.at(e), r=v.cv.getBoundingClientRect(), p=[(e.clientX-r.left)*v.d,(e.clientY-r.top)*v.d], sel=selUnits(), reach=(e.pointerType==='touch'?18:9)*v.d;
+  function near(q){ return Math.hypot(q[0]-p[0],q[1]-p[1])<=reach; }
+  v.cv.setPointerCapture(e.pointerId); v.cv.focus(); v.held=true;
+  var D=SE.drag={w:w,p:p,moved:false};
+  if(e.button===1||e.altKey&&!sel.length){ D.kind='pan'; D.x=v.x; D.y=v.y; e.preventDefault(); return; }
+  if(sel.length&&near(turnHandle(v))){ D.kind='turn'; D.c=midOf(sel); D.items=sel.map(function(u){ return u.item; }); return; }
+  if(sel.length===1){
+    var h=handlesOf(sel[0]).filter(function(q){ return near(v.px(q[0],q[1])); })[0];
+    if(h){ D.kind='point'; D.item=sel[0].item; D.k=h[3]; if(h[2]==='m') D.insert=true; return; }
+  }
+  var u=v.unitAt(e), k=u&&unitKey(u);
+  if(!u){ D.kind='frame'; D.keep=e.shiftKey||e.ctrlKey||e.metaKey?SE.sel.slice():[]; return; }
+  if(e.shiftKey||e.ctrlKey||e.metaKey){ var i=SE.sel.indexOf(k), s=SE.sel.slice(); if(i>=0) s.splice(i,1); else s.push(k); stageSelect(s); D.kind='none'; return; }
+  if(SE.sel.indexOf(k)<0) stageSelect([k]); else D.only=k;
+  D.kind='move'; D.items=selUnits().map(function(x){ return x.item; });
+}
+function seMove(e){
+  var D=SE.drag, v=SE.v; if(!D){ v.cv.style.cursor=v.rig&&v.unitAt(e)?'pointer':''; return; }
+  var w=v.at(e), r=v.cv.getBoundingClientRect(), p=[(e.clientX-r.left)*v.d,(e.clientY-r.top)*v.d];
+  if(!D.moved){ if(Math.hypot(p[0]-D.p[0],p[1]-D.p[1])<4*v.d) return; D.moved=true; if(D.kind==='move'||D.kind==='turn'||D.kind==='point') stageMark(); }
+  if(D.kind==='pan'){ v.x=D.x+p[0]-D.p[0]; v.y=D.y+p[1]-D.p[1]; v.zoomed=true; v.touch(); return; }
+  if(D.kind==='frame'){ SE.frame=[Math.min(D.p[0],p[0]),Math.min(D.p[1],p[1]),Math.max(D.p[0],p[0]),Math.max(D.p[1],p[1])]; seFrame(D); return; }
+  if(D.kind==='turn'){
+    var a=Math.atan2(w[1]-D.c[1],w[0]-D.c[0])+1.5708; if(!e.altKey) a=Math.round(a*12/Math.PI)*Math.PI/12;
+    stageSet(D.items.map(function(it){ return itemMap(it,turner(D.c,a)); }),true);
+  } else if(D.kind==='move'){
+    var m=[w[0]-D.w[0],w[1]-D.w[1]], pts=[]; D.items.forEach(function(it){ itemPts(it).forEach(function(q){ pts.push([q[0]+m[0],q[1]+m[1]]); }); });
+    var s=e.altKey?(SE.guide=null,[0,0]):snapTo(pts,SE.sel,v);
+    stageSet(D.items.map(function(it){ return itemMap(it,function(q){ return [q[0]+m[0]+s[0],q[1]+m[1]+s[1]]; }); }),true);
+  } else if(D.kind==='point'){
+    var ps=itemPts(D.item), to=w, k=D.k;
+    if(!e.altKey){ var z=snapTo([w],SE.sel,v); to=[w[0]+z[0],w[1]+z[1]]; }
+    if(e.shiftKey&&ps.length>1){ var o=ps[D.insert?k:k?k-1:1], L=Math.hypot(to[0]-o[0],to[1]-o[1]), g=Math.round(Math.atan2(to[1]-o[1],to[0]-o[0])*12/Math.PI)*Math.PI/12; to=[o[0]+Math.cos(g)*L,o[1]+Math.sin(g)*L]; SE.guide=null; }
+    if(D.insert) ps.splice(k+1,0,to);
+    else if(D.item[2]!=='path'&&k===0){ var mv=[to[0]-ps[0][0],to[1]-ps[0][1]]; ps=ps.map(function(q){ return [q[0]+mv[0],q[1]+mv[1]]; }); }
+    else if(D.item[2]==='grid') ps=gridCorner(ps,k,to);
+    else ps[k]=to;
+    stageSet([itemWith(D.item,ps)],true);
+  }
+}
+// A matrix stays a rectangle: its first row turns it and sets its width, the
+// other corner its height.
+function gridCorner(p,k,to){
+  var a=p[0], ux=p[1][0]-a[0], uy=p[1][1]-a[1], vx=p[2][0]-a[0], vy=p[2][1]-a[1], h=Math.hypot(vx,vy)*(ux*vy<uy*vx?-1:1);
+  if(k===1){ ux=to[0]-a[0]; uy=to[1]-a[1]; }
+  var l=Math.hypot(ux,uy)||1, nx=-uy/l, ny=ux/l;
+  if(k===2) h=(to[0]-a[0])*nx+(to[1]-a[1])*ny;
+  return [a,k===1?to:p[1],[a[0]+nx*h,a[1]+ny*h]];
+}
+// The units with an LED inside the frame being drawn.
+function seFrame(D){
+  var v=SE.v, f=SE.frame, a=[(f[0]-v.x)/v.k,(f[1]-v.y)/v.k,(f[2]-v.x)/v.k,(f[3]-v.y)/v.k], s=D.keep.slice();
+  RIG.units.forEach(function(u){ for(var i=0;i<u.led.length;i++){ var x=u.xy[i*2], y=u.xy[i*2+1]; if(x>=a[0]&&x<=a[2]&&y>=a[1]&&y<=a[3]){ if(s.indexOf(unitKey(u))<0) s.push(unitKey(u)); return; } } });
+  SE.sel=s; v.touch();
+}
+function seUp(){
+  var D=SE.drag, v=SE.v; if(!D) return;
+  SE.drag=SE.frame=SE.guide=null; v.held=false; v.touch();
+  if(D.kind==='frame'&&!D.moved&&!D.keep.length) SE.sel=[];
+  if(D.kind==='move'&&!D.moved&&D.only) SE.sel=[D.only];  // a click on one of several picks it alone
+  if(D.moved&&D.kind!=='frame'&&D.kind!=='pan') markDirty('stage');
+  renderStagePanel();
+}
+function seDouble(e){  // on a bend: takes it out
+  var u=selUnits(), v=SE.v; if(u.length!==1||u[0].item[2]!=='path') return;
+  var r=v.cv.getBoundingClientRect(), p=[(e.clientX-r.left)*v.d,(e.clientY-r.top)*v.d], pts=itemPts(u[0].item);
+  for(var k=1;k<pts.length-1;k++){ var q=v.px(pts[k][0],pts[k][1]); if(Math.hypot(q[0]-p[0],q[1]-p[1])<=9*v.d){ pts.splice(k,1); stageEdit(function(it){ return itemWith(it,pts); }); return; } }
+}
+function seKey(e){
+  var step=e.shiftKey?10:1, k=e.key, mv={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[k];
+  if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='z') stageUndoLast();
+  else if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='a') stageSelect(RIG.units.map(unitKey));
+  else if(k==='Escape') stageSelect([]);
+  else if(mv) stageEdit(function(it){ return itemMap(it,function(p){ return [p[0]+mv[0],p[1]+mv[1]]; }); });
+  else return;
+  e.preventDefault();
+}
+
+/* ── the panel beside the plan ── */
+function toolBtn(st,icon,label,title,on){ return '<button class="tool'+(on?' on':'')+'" data-st="'+st+'"'+(title?' title="'+esc(t(title))+'"':'')+'><i data-lucide="'+icon+'" class="ic16"></i>'+esc(t(label))+'</button>'; }
+function numField(k,label,v,min,max){ return '<label><span class="f-label">'+esc(t(label))+'</span><input class="field" data-st-num="'+k+'" type="number" step="any"'+(min!=null?' min="'+min+'"':'')+(max!=null?' max="'+max+'"':'')+' value="'+(Math.round(v*100)/100)+'"/></label>'; }
+function renderStagePanel(){
+  var m=el('st-panel'); if(!m||!RIG) return;
+  var u=selUnits(), n=u.length, one=n===1?u[0]:null, it=one&&one.item, h='';
+  if(!RIG.units.length){ m.innerHTML='<div class="hint">'+esc(t('No output is on: there is nothing to place yet. Set the strips up in Outputs.'))+'</div>'; return; }
+  h+='<div><div class="eyebrow">'+esc(t(n?'SELECTED':'THE PLAN'))+'</div><div style="font:700 16px \'Figtree\';margin-top:5px">'
+    +esc(one?unitName(one)+' — '+one.led.length+' LED':n?n+' '+t('fixtures'):t('Nothing selected'))+'</div>'
+    +'<div class="hint" style="margin-top:6px">'+esc(t(n?'Drag to move, the round handle to turn. Alt: no snapping.':'Click a fixture, or draw a frame around several. The arrangements below then apply to them, or to the whole rig.'))+'</div></div>';
+  if(n){
+    var s=one?(it[2]==='path'?(it.length>8?'bend':'line'):it[2]):'';
+    h+='<div><div class="eyebrow-sm">'+esc(t('SHAPE'))+'</div><div class="tools" style="grid-template-columns:repeat(4,1fr)">'
+      +toolBtn('shape-line','minus','Line',null,s==='line')+toolBtn('shape-bend','spline','Bend','A line through more points: drag the small handles, double-click a bend to remove it',s==='bend')
+      +toolBtn('shape-ring','circle','Ring',null,s==='ring')+toolBtn('shape-grid','grid-3x3','Matrix',null,s==='grid')+'</div></div>';
+  }
+  if(it&&it[2]==='grid') h+='<div class="grid-2">'+numField('rows','Rows',it[3]&127,1,127)+'<label class="check-label" style="align-self:end;padding-bottom:11px;font:500 12px \'DM Mono\';color:var(--fg-2)"><input type="checkbox" data-st-num="snake"'+(it[3]&128?'':' checked')+'/>'+esc(t('Back and forth'))+'</label></div>';
+  else if(it&&it[2]==='ring'){ var p=itemPts(it); h+='<div class="grid-3">'+numField('x','X',p[0][0])+numField('y','Y',p[0][1])+numField('len','Radius',Math.hypot(p[1][0]-p[0][0],p[1][1]-p[0][1]),.5)+'</div>'; }
+  else if(it){ var l=lineNums(it); h+='<div class="grid-2">'+numField('x','X',l.x)+numField('y','Y',l.y)+numField('len','Length',l.len,.5)+numField('deg','Angle (°)',l.deg)+'</div>'; }
+  if(n) h+='<div class="tools">'+toolBtn('turn','rotate-cw','90°','Turn a quarter')+toolBtn('flip-h','flip-vertical-2','Flip','Mirror left to right')+toolBtn('flip-v','flip-horizontal-2','Flip','Mirror top to bottom')
+    +toolBtn('swap','arrow-left-right','Swap','The data comes in from the other end')+toolBtn('identify','lightbulb','Flash','Flash it on the stage')+'</div>';
+  if(n!==1) h+='<div><div class="eyebrow-sm">'+esc(t(n?'ARRANGE THEM':'ARRANGE THE WHOLE RIG'))+'</div><div class="tools">'
+    +toolBtn('arr-cols','tally-4','Upright','Side by side, standing')+toolBtn('arr-rows','align-justify','Stacked','Lying, one above the other')+toolBtn('arr-line','ellipsis','In line','End to end')
+    +toolBtn('arr-rays','asterisk','Rays','From the centre out')+toolBtn('arr-ring','hexagon','Around','End to end around a circle')+'</div></div>';
+  if(n) h+='<button class="btn-sec btn-wide-sec" data-st="group"><i data-lucide="layers" class="ic16"></i>'+esc(t('New group from these'))+'</button>';
+  h+='<div class="hint" style="border-top:1px solid var(--line);padding-top:13px">'+esc(t('Seen from the front. The square handle is the first LED, on the data side. Lengths are in LEDs: the plan changes how the rig is shown here, never what the outputs send.'))+'</div>';
+  if(!n&&STAGE.length) h+='<button class="btn-dng" data-st="reset" style="align-self:flex-start;background:transparent;border:1px solid var(--danger-line);color:var(--danger);padding:8px 13px;font:500 12.5px \'DM Mono\';cursor:pointer">'+esc(t('Start the plan over'))+'</button>';
+  m.innerHTML=h; createIcons(m);
+  var un=document.querySelector('[data-st="undo"]'); if(un){ un.disabled=!stageUndo.length; un.style.opacity=un.disabled?'.4':'1'; }
+}
+function stageAction(a){
+  var v=SE.v;
+  if(a==='fit'){ v.zoomed=false; v.fit(); viewsRun(); }
+  else if(a==='in'||a==='out') v.zoom(a==='in'?1.3:1/1.3);
+  else if(a==='undo') stageUndoLast();
+  else if(a==='turn') stageTurn(90);
+  else if(a==='flip-h'||a==='flip-v') stageFlip(a==='flip-h');
+  else if(a==='swap') stageSwap();
+  else if(a==='group') stageGroup();
+  else if(a==='reset') stageReset();
+  else if(a==='identify') stageIdentify();
+  else if(a.indexOf('shape-')===0) stageShape(a.slice(6));
+  else if(a.indexOf('arr-')===0) stageArrange(a.slice(4));
+}
+function stageNumber(inp){
+  var k=inp.getAttribute('data-st-num'), v=parseFloat(inp.value);
+  if(k==='snake'){ gridRows(0,!inp.checked); return; }
+  if(isNaN(v)){ renderStagePanel(); return; }
+  if(k==='rows') gridRows(Math.max(1,Math.min(127,Math.round(v)))); else lineSet(k,v);
+}
+function stageIdentify(){
+  var u=selUnits(), ops=u.map(function(x){ return [x.o,x.f]; });
+  api('POST','/api/identify',{fixtures:ops}).then(function(){ toast(t('Flashing on the stage')); }).catch(function(e){ toast(t('Error: ')+e.message,true); });
+}
+function initStages(){
+  var cv=el('st-cv');
+  SE.v=new StageView(cv,{live:true,frame:liveFrame,labels:true,grid:true,over:seOver,mark:function(u){ return SE.sel.indexOf(unitKey(u))>=0?{on:true}:null; }});
+  cv.addEventListener('pointerdown',seDown); cv.addEventListener('pointermove',seMove); cv.addEventListener('pointerup',seUp); cv.addEventListener('pointercancel',seUp);
+  cv.addEventListener('dblclick',seDouble); cv.addEventListener('keydown',seKey);
+  cv.addEventListener('wheel',function(e){ e.preventDefault(); var r=cv.getBoundingClientRect(); SE.v.zoom(Math.exp(-e.deltaY*(e.deltaMode?.05:.0015)),[(e.clientX-r.left)*SE.v.d,(e.clientY-r.top)*SE.v.d]); },{passive:false});
+  // Scenes: the one being edited, tried without the LEDs, or what they show.
+  new StageView(el('sc-stage'),{labels:true,live:function(){ return scView==='out'; },frame:function(now){ return scView==='out'?LEDS:sceneFrame(SCENES[curScene],now); },
+    mark:function(u){ var sc=SCENES[curScene], p=sc&&sc.parts[scPart]; return p&&partHas(p,u)?{on:true}:null; }});
+  // Groups: a click puts a fixture in, or takes it out.
+  var gv=new StageView(el('grp-stage'),{labels:true,live:true,frame:liveFrame,mark:function(u){ var g=GROUPS[curGroup], k=g?memberAt(g,u):-1; return k>=0?{on:true,n:k+1}:null; }});
+  gv.cv.addEventListener('click',function(e){ var u=gv.unitAt(e); if(u) groupPick(u); });
+  gv.cv.addEventListener('pointermove',function(e){ gv.cv.style.cursor=gv.unitAt(e)?'pointer':''; });
+  new StageView(el('st-full-cv'),{live:true,frame:liveFrame});
+}
+function partHas(p,u){ return p.group>=0?memberAt(GROUPS[p.group]||{members:[]},u)>=0:!!((p.mask>>u.o)&1); }
+function memberAt(g,u){ for(var k=0;k<g.members.length;k++) if(g.members[k][0]===u.o&&g.members[k][1]===u.f) return k; return -1; }
+function groupPick(u){
+  var g=GROUPS[curGroup]; if(!g){ toast(t('Create a group to start'),true); return; }
+  if(u.f<0){ toast(t('A group holds fixtures: describe these LEDs as one in Outputs'),true); return; }
+  groupToggle(u.o,u.f);
 }
 /* ─────────── DMX control universe ─────────── */
 var CTL={enabled:false,universe:100,address:1,slots:[]}, CTL_STATE='off';
@@ -3173,11 +3880,12 @@ function saveAll(){
   CHANS.forEach(function(c,i){ if(dirty.has('ch'+i)) ops.push(api('POST','/api/channel/'+i,chanBody(c))); });
   if(dirty.has('control')) ops.push(api('POST','/api/control',ctlBody()));
   if(dirty.has('profiles')) ops.push(api('POST','/api/profiles',profilesBody()));
+  if(dirty.has('stage')) ops.push(api('POST','/api/stage',{stage:STAGE}));
   ops.push(flushLists());
   toast(t('Saving…'));
   return Promise.all(ops).then(function(){ dirty.clear(); langDirty=false; updateSaveBar(); toast(t('✓ saved')); return reloadConfig(); }).then(function(){ return true; }).catch(function(e){ toast(t('Error: ')+e.message,true); return false; });
 }
-function discardAll(){ dirty.clear(); langDirty=false; updateSaveBar(); toast(t('✓ saved')); return reloadConfig(); }
+function discardAll(){ dirty.clear(); stageUndo=[]; langDirty=false; updateSaveBar(); toast(t('✓ saved')); return reloadConfig(); }
 // Leaving a screen or a box tab with changes not saved: a dialog over the page
 // that only Save or Cancel closes, then the move goes on (not when a save fails).
 function leaveGuard(next){
@@ -3484,14 +4192,14 @@ function onClick(e){
   var reboot=e.target.closest('[data-reboot]'); if(reboot){ openModal('reboot'); return; }
   var reset=e.target.closest('[data-reset]'); if(reset){ openModal('reset'); return; }
   var nav=e.target.closest('[data-nav]'); if(nav){ var to=nav.getAttribute('data-nav'); if(to!==curScreen) leaveGuard(function(){ go(to); }); return; }
-  var grow=e.target.closest('[data-grp-row]'); if(grow){ curGroup=+grow.getAttribute('data-grp-row'); renderGroups(); return; }
+  var st=e.target.closest('[data-st]'); if(st){ stageAction(st.getAttribute('data-st')); return; }
+  var scv=e.target.closest('[data-sc-view]'); if(scv){ scView=scv.getAttribute('data-sc-view'); document.querySelectorAll('[data-sc-view]').forEach(function(b){ b.classList.toggle('on',b===scv); }); touchViews(); return; }
+  var grow=e.target.closest('[data-grp-row]'); if(grow){ curGroup=+grow.getAttribute('data-grp-row'); renderGroups(); touchViews(); return; }
   if(e.target.closest('[data-grp-new]')){ if(GROUPS.length<MAX_GROUPS){ GROUPS.push({name:t('Group')+' '+(GROUPS.length+1),members:[]}); curGroup=GROUPS.length-1; groupsChanged(); } return; }
   if(e.target.closest('[data-grp-del]')){ if(GROUPS[curGroup]){ GROUPS.splice(curGroup,1); curGroup=Math.min(curGroup,GROUPS.length-1); groupsChanged(); } return; }
   if(e.target.closest('[data-gm-rev]')){ if(GROUPS[curGroup]){ GROUPS[curGroup].members.reverse(); groupsChanged(); } return; }
   var gdel=e.target.closest('[data-gm-del]'); if(gdel){ GROUPS[curGroup].members.splice(+gdel.getAttribute('data-gm-del'),1); groupsChanged(); return; }
-  var gadd=e.target.closest('[data-gm-add]'); if(gadd){ var of=gadd.getAttribute('data-gm-add').split(',').map(Number), gm=GROUPS[curGroup].members, at=-1;
-      gm.forEach(function(m,k){ if(m[0]===of[0]&&m[1]===of[1]) at=k; });
-      if(at>=0) gm.splice(at,1); else if(gm.length<MAX_MEMBERS) gm.push(of); groupsChanged(); return; }
+  var gadd=e.target.closest('[data-gm-add]'); if(gadd){ var of=gadd.getAttribute('data-gm-add').split(',').map(Number); groupToggle(of[0],of[1]); return; }
   var gall=e.target.closest('[data-gm-all]'); if(gall){ var oo=+gall.getAttribute('data-gm-all'), ga=GROUPS[curGroup].members;
       for(var ff=0;ff<fixtureCount(oo)&&ga.length<MAX_MEMBERS;ff++) if(!ga.some(function(m){ return m[0]===oo&&m[1]===ff; })) ga.push([oo,ff]); groupsChanged(); return; }
   var ladd=e.target.closest('[data-lay-add]'); if(ladd){ var ca=CHANS[curChan]; if(ca){ var kind=ladd.getAttribute('data-lay-add'); ca.lay=ca.lay||[];
@@ -3512,6 +4220,7 @@ function onClick(e){
 function onInput(e){
   var t=e.target;
   if(t.hasAttribute&&t.hasAttribute('data-val')){ if(e.type==='change') slTyped(t); return; }
+  if(t.hasAttribute&&t.hasAttribute('data-st-num')){ if(e.type==='change') stageNumber(t); return; }
   if(t.hasAttribute&&t.hasAttribute('data-sc-name')){ var n=+t.getAttribute('data-sc-name'); SCENES[n-1].name=t.value; markDirty('scene'+(n-1)); renderSceneList(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-fx')){ SCENES[curScene].parts[+t.getAttribute('data-pt-fx')].effect=parseInt(t.value,10)||0; markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pal-name')){ var pi=+t.getAttribute('data-pal-name'); PALETTES[pi].name=t.value; markDirty('pal'+pi); renderPaletteList(); if(e.type==='change') renderScenes(); return; }
@@ -3559,8 +4268,11 @@ function onInput(e){
 
 /* ─────────── boot ─────────── */
 function init(){
+  document.body.classList.toggle('pf-stage-only',STAGE_ONLY);
   createIcons(document);
-  buildChrome();
+  buildChrome(); initStages();
+  ENGINE.ready(function(){ rigChanged(); renderStagePanel(); });
+  [ENGINE,ENGINE2].forEach(function load(e){ e.load().catch(function(){ setTimeout(function(){ load(e); },3000); }); });
   go(curScreen);
   initPicker(); initModal();
   initSparks(); raf=requestAnimationFrame(loop);
@@ -3574,6 +4286,7 @@ function init(){
     app.addEventListener('input',onInput);
     app.addEventListener('change',onInput);
     app.addEventListener('focusin',slFocus);
+    app.addEventListener('pointerover',scHover);
     app.addEventListener('keydown',slKey);
   });
   el('ota-file').addEventListener('change',otaUpload);

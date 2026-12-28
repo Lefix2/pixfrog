@@ -90,6 +90,7 @@ void http_serve(uint16_t port, volatile bool* stop);
 // route (its handler sees the handshake GET), read the frames pushed to it.
 int ws_open(const std::string& uri);  // -1: no websocket route there
 std::vector<std::string> ws_frames(int fd);
+bool ws_send(int fd, const std::string& payload, bool text = true);  // client → server
 void ws_close(int fd);
 // A client that reads no more: sends to it fail (the socket timeout), and it
 // stays connected until the server closes it (ws_is_open tells).

@@ -40,36 +40,12 @@ inline const led::PixelLut* channel_lut(size_t ch, const config::ChannelConfig& 
     return &e.lut;
 }
 
-// Build a led::ChannelDesc from the current ChannelConfig + bus bit assignment.
+// The channel's strip (dmx::wire_desc) on its two bus bits, through its LUT.
 inline led::ChannelDesc desc_for_channel(size_t ch) {
-    const config::ChannelConfig cc = dmx::effective_channel(ch);
-    led::ChannelDesc d{};
-    d.protocol         = cc.protocol;
-    d.color_order      = cc.color_order;
-    d.pixel_count      = static_cast<uint16_t>(dmx::physical_pixels(cc));
-    d.brightness       = cc.brightness;
-    d.grouping         = cc.grouping;
-    d.invert_direction = cc.invert_direction;
+    led::ChannelDesc d = dmx::wire_desc(ch);
     d.bus_bit_data     = static_cast<uint8_t>(ch * 2);
     d.bus_bit_clock    = static_cast<uint8_t>(ch * 2 + 1);
-    d.clock_hz         = cc.clock_hz;
-    d.lut              = channel_lut(ch, cc);
-    // Point at the stored (normalized) runs: `cc` is a per-call copy.
-    d.gap_count = static_cast<uint8_t>(dmx::channel_gap_count(ch));
-    d.gaps      = d.gap_count ? config::get_channel(ch).gaps : nullptr;
-
-    // Pixel-count preview: emit the physical LED count decode published — the
-    // lit count, or larger on the one frame a shrink blanks the dropped tail.
-    // Neutralize per-channel transforms (color_order stays so the ruler's
-    // colours land right) so LED N on the wire is LED N on the screen.
-    if (dmx::pixel_preview_channel() == static_cast<int>(ch)) {
-        d.pixel_count      = dmx::preview_emit_count();
-        d.brightness       = 255;
-        d.grouping         = 1;
-        d.invert_direction = false;
-        d.gaps             = nullptr;  // the ruler already paints the gaps in place
-        d.gap_count        = 0;
-    }
+    d.lut              = channel_lut(ch, config::get_channel(ch));
     return d;
 }
 

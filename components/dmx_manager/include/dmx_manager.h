@@ -273,6 +273,10 @@ uint8_t identify_configured_outputs();                                     // ev
 void identify_stop();
 int identify_channel();  // the output blinking now, -1 = none
 bool identify_lit();     // its blink phase now (on/off)
+// The same blink on some fixtures, all together, over what the rest plays:
+// bit f of fixtures[n] = fixture f of output n, kWholeOutput = all its LEDs.
+constexpr uint32_t kWholeOutput = 0xFFFFFFFFu;
+void identify_fixtures(const uint32_t (&fixtures)[config::kNumChannels]);
 
 // ── Standalone scenes (manual override), one per output ────────────────────
 // Every output plays its own scene or the live input, so several scenes run
@@ -414,17 +418,14 @@ void publish_pixels();
 // Read-only access to the front pixel buffer for channel `ch`.
 const uint8_t* pixel_front_buffer(size_t ch);
 
-// Live preview for the web dashboard: channel `ch`'s front buffer shrunk to at
-// most `max_samples` RGB triplets in `rgb` (see logic::downsample_rgb). Any
-// task; a frame swapped mid-read only tears the preview. 0 for an Off channel.
+// Live preview for the web UI: what channel `ch` shows now, its strip in
+// physical LED order shrunk to at most `max_samples` RGB triplets in `rgb`
+// (see logic::downsample_strip). Any task; a frame swapped mid-read only tears
+// the preview. 0 for an Off channel.
 size_t output_preview(size_t ch, uint8_t* rgb, size_t max_samples);
-
-// One frame of `effect` on a bare run of `pixels` RGB pixels at `t_ms`, into
-// `rgb` (3 bytes a pixel) — the very renderer the outputs use, for the web
-// UI's effect preview. Touches no state: any task. Returns the pixels drawn, 0
-// when they do not fit `cap` bytes.
-size_t render_effect_preview(const config::Effect& effect, uint16_t pixels, uint64_t t_ms,
-                             uint8_t* rgb, size_t cap);
+// The same with the strip's LED count, as a live frame carries it
+// (logic::put_leds): at most 4 + 3 * max_samples bytes at `out`.
+size_t output_leds(size_t ch, uint8_t* out, size_t max_samples);
 
 // Copy DMX bytes for channel `ch` from the front universe bank into
 // `pixel_back_buffer(ch)`. Spans multiple universes if a channel's pixel
@@ -457,10 +458,11 @@ uint16_t channel_max_pixels(size_t ch);
 // effects, encoder, pacing) goes through this; the stored count stays as set.
 config::ChannelConfig effective_channel(size_t ch);
 
-// Pixels on the wire for `cc`'s (live) pixel_count: live + dead (gaps).
-uint32_t physical_pixels(const config::ChannelConfig& cc);
-// Dead-pixel runs in use on channel `ch` (0 for an Off channel).
-size_t channel_gap_count(size_t ch);
+// How channel `ch`'s pixel buffer maps onto its strip this frame, for the
+// output stage (which adds the bus bits and the LUT) and the live preview: the
+// effective channel, its LEDs counted physically (live + dead) — or the pixel
+// ruler's own mapping while it is on this channel.
+led::ChannelDesc wire_desc(size_t ch);
 
 // Physical emission time (µs) of the current frame: the longest configured
 // channel's wire time (all channels emit in parallel on the shared bus). The

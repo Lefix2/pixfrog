@@ -229,14 +229,15 @@ constexpr uint8_t kNoChannel = 0xFF;                    // a pool slot that feed
 // FSEQ playback active flag.
 std::atomic<bool> g_fseq_active{ false };
 
-// Identify blink: channel in the high byte (0xFF = off), expiry in ms since
-// boot in the low 24 bits won't fit — use two relaxed atomics; tearing across
-// them costs at most one oddly-timed frame.
 // Identify sequence: the outputs left to blink (bit n = output n, 32-bit for
-// the P4 RMW rule), its start and the blinks per output.
+// the P4 RMW rule), its start and the blinks per output. Relaxed: tearing
+// across them costs at most one oddly-timed frame.
 std::atomic<uint32_t> g_identify_mask{ 0 };
 std::atomic<uint32_t> g_identify_t0_ms{ 0 };
 std::atomic<uint32_t> g_identify_blinks{ kIdentifyBlinks };
+// And identify_fixtures': the fixtures blinking on each output, their start.
+std::atomic<uint32_t> g_identify_fix[config::kNumChannels]{};
+std::atomic<uint32_t> g_identify_fix_t0_ms{ 0 };
 
 // Universe → slot lookup, indexed by the flat 15-bit Art-Net Port-Address.
 // Sized for the whole addressable range so routing is a single load; every
@@ -698,6 +699,15 @@ uint8_t identify_configured_outputs() {
 
 void identify_stop() {
     g_identify_mask.store(0, std::memory_order_relaxed);
+    for (auto& f : g_identify_fix)
+        f.store(0, std::memory_order_relaxed);
+}
+
+void identify_fixtures(const uint32_t (&fixtures)[config::kNumChannels]) {
+    g_identify_fix_t0_ms.store(static_cast<uint32_t>(esp_timer_get_time() / 1000),
+                               std::memory_order_relaxed);
+    for (size_t ch = 0; ch < config::kNumChannels; ++ch)
+        g_identify_fix[ch].store(fixtures[ch], std::memory_order_release);
 }
 
 namespace {
@@ -1340,6 +1350,28 @@ void overlay_plays(size_t ch, uint8_t* dst, uint8_t bpp, uint8_t white, uint64_t
     }
 }
 
+// identify_fixtures' blink on output `ch`, over whatever it shows.
+void overlay_identify(size_t ch, const config::ChannelConfig& cc, uint8_t* dst) {
+    const uint32_t which = g_identify_fix[ch].load(std::memory_order_acquire);
+    if (!which) return;
+    const uint32_t since = static_cast<uint32_t>(esp_timer_get_time() / 1000) -
+                           g_identify_fix_t0_ms.load(std::memory_order_relaxed);
+    if (since >= kIdentifyBlinks * kIdentifyPeriodMs) {
+        g_identify_fix[ch].store(0, std::memory_order_relaxed);
+        return;
+    }
+    const uint8_t level = since % kIdentifyPeriodMs < kIdentifyPeriodMs / 2 ? 255 : 0;
+    const uint8_t bpp   = led::bytes_per_pixel(cc.protocol);
+    const auto blink    = [&](size_t first, size_t count) {
+        std::memset(dst + first * bpp, level, count * bpp);
+        logic::white_from_rgb(dst + first * bpp, static_cast<uint32_t>(count), bpp,
+                                 config::white_mode(cc));
+    };
+    if (which == kWholeOutput) return blink(0, cc.pixel_count);
+    for (size_t f = 0; f < config::kMaxFixtures; ++f)
+        if ((which >> f) & 1) blink(g_spans_r[ch][f].first, g_spans_r[ch][f].count);
+}
+
 // A desk's group master / blackout over that group's bars on output `ch`.
 void dim_groups(size_t ch, uint8_t* dst, uint8_t bpp) {
     const auto& groups = config::get_groups();
@@ -1443,14 +1475,8 @@ bool decode_pixels_for_channel(size_t ch) {
         std::memset(dst, 0, bytes);
     else
         logic::apply_master(dst, bytes, master_effective(ch));
+    overlay_identify(ch, cc, dst);
     return true;
-}
-
-size_t render_effect_preview(const config::Effect& effect, uint16_t pixels, uint64_t t_ms,
-                             uint8_t* rgb, size_t cap) {
-    if (!rgb || pixels == 0 || static_cast<size_t>(pixels) * 3 > cap) return 0;
-    logic::fill_effect_run(rgb, cap, pixels, 3, effect, t_ms);
-    return pixels;
 }
 
 bool is_channel_capacity_ok(size_t ch) {
@@ -1482,20 +1508,40 @@ uint16_t channel_max_pixels(size_t ch) {
                                       led::kMaxSamplesPerFrame);
 }
 
-uint32_t physical_pixels(const config::ChannelConfig& cc) {
-    return logic::channel_physical_pixels(cc);
-}
-
-size_t channel_gap_count(size_t ch) {
-    if (ch >= config::kNumChannels) return 0;
-    return logic::channel_gap_count(config::get_channel(ch));
-}
-
 config::ChannelConfig effective_channel(size_t ch) {
     config::ChannelConfig cc = config::get_channel(ch < config::kNumChannels ? ch : 0);
     cc.pixel_count           = logic::effective_pixel_count(
         cc, led::kPclkHz, config::get_global().refresh_rate_hz, led::kMaxSamplesPerFrame);
     return cc;
+}
+
+led::ChannelDesc wire_desc(size_t ch) {
+    const config::ChannelConfig cc = effective_channel(ch);
+    led::ChannelDesc d{};
+    d.protocol         = cc.protocol;
+    d.color_order      = cc.color_order;
+    d.pixel_count      = static_cast<uint16_t>(logic::channel_physical_pixels(cc));
+    d.brightness       = cc.brightness;
+    d.grouping         = cc.grouping;
+    d.invert_direction = cc.invert_direction;
+    d.clock_hz         = cc.clock_hz;
+    // The stored (normalized) runs: `cc` is a copy that dies here.
+    d.gap_count = static_cast<uint8_t>(logic::channel_gap_count(cc));
+    d.gaps      = d.gap_count ? config::get_channel(ch).gaps : nullptr;
+
+    // Pixel-count preview: emit the physical LED count decode published — the
+    // lit count, or larger on the one frame a shrink blanks the dropped tail.
+    // Neutralize per-channel transforms (color_order stays so the ruler's
+    // colours land right) so LED N on the wire is LED N on the screen.
+    if (pixel_preview_channel() == static_cast<int>(ch)) {
+        d.pixel_count      = preview_emit_count();
+        d.brightness       = 255;
+        d.grouping         = 1;
+        d.invert_direction = false;
+        d.gaps             = nullptr;  // the ruler already paints the gaps in place
+        d.gap_count        = 0;
+    }
+    return d;
 }
 
 uint64_t frame_emit_us() {
@@ -1789,10 +1835,12 @@ const uint8_t* pixel_front_buffer(size_t ch) {
 
 size_t output_preview(size_t ch, uint8_t* rgb, size_t max_samples) {
     if (ch >= config::kNumChannels) return 0;
-    const config::ChannelConfig cc = effective_channel(ch);
-    return logic::downsample_rgb(pixel_front_buffer(ch), cc.pixel_count,
-                                 static_cast<uint8_t>(led::bytes_per_pixel(cc.protocol)), rgb,
-                                 max_samples);
+    return logic::downsample_strip(wire_desc(ch), pixel_front_buffer(ch), rgb, max_samples);
+}
+
+size_t output_leds(size_t ch, uint8_t* out, size_t max_samples) {
+    if (ch >= config::kNumChannels) return 0;
+    return logic::put_leds(wire_desc(ch), pixel_front_buffer(ch), out, max_samples);
 }
 
 void swap_pixels(size_t ch) {

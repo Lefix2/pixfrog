@@ -57,7 +57,7 @@ class Device:
             return json.loads(r.read())
 
     def post_raw(self, path, body):
-        """POST, the answer's bytes as they came (the effect preview's frames)."""
+        """POST, the answer's bytes as they came."""
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=5) as r:
@@ -134,7 +134,7 @@ def test_the_menu_is_grouped_by_job(page):
     # each screen only refers to what sits above it.
     assert groups == [
         ["", "dashboard"],
-        ["RIG", "channels", "groups"],
+        ["RIG", "channels", "stage", "groups"],
         ["LOOKS", "effects", "palettes", "scenes"],
         ["DMX", "control", "profiles", "fixpatch", "pixpatch", "patch"],  # the blocks' order, auto-patch last
         ["PLAYBACK", "fseq", "auto"],
@@ -375,12 +375,195 @@ def test_effect_preview_plays_what_the_box_draws(page, device):
     wait_for(lambda n, leds: leds != first and (255, 255, 255) in leds)
     page.locator("[data-fx-pvsize]").select_option("144")
     wait_for(lambda n, leds: n == 144)
-    nav(page, "scenes")  # leaving the screen stops the requests
-    time.sleep(0.3)
-    seen = []
-    page.on("request", lambda r: seen.append(r.url) if "/api/effect/preview" in r.url else None)
-    time.sleep(1.5)
-    assert not seen
+
+
+def test_the_page_draws_as_the_firmware_does(page, device):
+    """engine.wasm is the box's own drawing code, committed compiled: for every
+    generator and a phaser, its run of LEDs is the firmware's, byte for byte.
+    A failure after a change in dmx_logic.h means it needs a rebuild
+    (components/web_config/engine/build.sh)."""
+    page.evaluate("() => { window.e = window.pfEngine(); return window.e.load(); }")
+    looks = [{"generator": g, "colors": ["#ff2200", "#00ff66", "#2244ff"], "speed": 90, "param": 3}
+             for g in range(11)]
+    looks.append({"generator": 0, "colors": ["#ffffff"], "speed": 0,
+                  "phaser": {"wave": "ramp_down", "rate": 40, "spread": 64, "width": 128, "low": 10,
+                             "attack": 20, "decay": 60, "reverse": True},
+                  "matricks": {"block": 2, "groups": 3, "wings": 2}, "invert": True})
+    key = 0
+    for look in looks:
+        for t in (0, 1234, 20000):
+            key += 1
+            ours = page.evaluate("([fx, t, key]) => { e.effect(fx); return Array.from(e.run(59, t, key)); }",
+                                 [look, t, key])
+            assert bytes(ours) == device.post_raw("/test/effect", {"effect": look, "pixels": 59, "t": t}), (look, t)
+
+
+# ── the stage plan ───────────────────────────────────────────────────────────
+
+def light(page, canvas):
+    """The light on a stage canvas: [red, green, blue] summed over its lit pixels
+    (an LED that is off is a dim grey), once it has been drawn."""
+    return page.locator(canvas).evaluate("""c => { if (!c.width) return [0, 0, 0];
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = [0, 0, 0];
+        for (let i = 0; i < d.length; i += 4) { const m = Math.max(d[i], d[i + 1], d[i + 2]);
+          if (m > 130 && !(d[i] === 63 && d[i + 1] === 212)) for (let k = 0; k < 3; k++) s[k] += d[i + k]; }
+        return s; }""")
+
+
+def until(pred, what="condition", timeout=5):
+    end = time.time() + timeout
+    while not pred():
+        assert time.time() < end, f"never: {what}"
+        time.sleep(0.05)
+
+
+def bars(device, output, count, leds):
+    ch = device.get("/api/config")["channels"][output]
+    body = {k: ch[k] for k in ("color_order", "universe_start", "dmx_start", "brightness")}
+    device.post(f"/api/channel/{output}", dict(body, protocol="WS2815", color_order="GRB", grouping=1, gaps=[],
+                pixel_count=count * leds, fixtures=[[1 + leds * k, leds] for k in range(count)]))
+
+
+def test_place_a_strip_on_the_stage_plan(page, device):
+    nav(page, "stage")
+    cv, panel = page.locator("#st-cv"), page.locator("#st-panel")
+    expect(panel).to_contain_text("Nothing selected")
+    # One strip: it is in the middle of the plan. A click picks it.
+    cv.click()
+    expect(panel).to_contain_text("Out 1 — 60 LED")
+    page.locator('[data-st-num="x"]').fill("0")
+    page.locator('[data-st-num="x"]').press("Enter")
+    page.locator('[data-st-num="y"]').fill("0")
+    page.locator('[data-st-num="y"]').press("Enter")
+    page.locator('[data-st-num="deg"]').fill("90")
+    page.locator('[data-st-num="deg"]').press("Enter")
+    save(page)
+    assert device.get("/api/config")["stage"] == [[0, -1, "path", 0, 0, 0, 0, -60]]  # up is less y
+
+    # A shape keeps the strip where it is; undo takes it back.
+    page.locator('[data-st="shape-ring"]').click()
+    expect(page.locator('[data-st="shape-ring"]')).to_have_class(re.compile(r"\bon\b"))
+    page.locator('[data-st-num="len"]').fill("20")
+    page.locator('[data-st-num="len"]').press("Enter")
+    save(page)
+    assert device.get("/api/config")["stage"] == [[0, -1, "ring", 0, 0, -30, 0, -50]]
+    page.locator('[data-st="undo"]').click()
+    page.locator('[data-st="undo"]').click()
+    expect(page.locator('[data-st="shape-line"]')).to_have_class(re.compile(r"\bon\b"))
+    page.locator('[data-st="shape-grid"]').click()
+    page.locator('[data-st-num="rows"]').fill("6")
+    page.locator('[data-st-num="rows"]').press("Enter")
+    page.locator('[data-st-num="snake"]').uncheck()
+    save(page)
+    item = device.get("/api/config")["stage"][0]
+    assert item[2:4] == ["grid", 6 + 128] and item[6] - item[4] == 10 and item[9] - item[5] == 6
+
+    # Dragged with the mouse, then thrown away.
+    page.locator('[data-st="shape-line"]').click()
+    save(page)
+    was = device.get("/api/config")["stage"]
+    box = cv.bounding_box()
+    cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    page.keyboard.down("Alt")
+    page.mouse.move(cx + 60, cy)
+    page.mouse.down()
+    page.mouse.move(cx + 60, cy + 90, steps=5)
+    page.mouse.up()
+    page.keyboard.up("Alt")
+    expect(page.locator('[data-live="save-state"]')).to_contain_text("1 pending")
+    assert float(page.locator('[data-st-num="y"]').input_value()) > was[0][5] + 3
+    page.locator('[data-action="cancel"]').click()
+    expect(page.locator('[data-st-num="y"]')).to_have_value(str(was[0][5]))
+
+
+def test_arrange_bars_and_make_a_group_of_them(page, device):
+    bars(device, 0, 4, 30)
+    page.reload()
+    nav(page, "stage")
+    page.locator("#st-cv").press("Control+a")
+    panel = page.locator("#st-panel")
+    expect(panel).to_contain_text("4 fixtures")
+    page.locator('[data-st="arr-cols"]').click()
+    save(page)
+    plan = device.get("/api/config")["stage"]
+    assert [it[:4] for it in plan] == [[0, k, "path", 0] for k in range(4)]
+    for it in plan:  # standing, the data at the foot
+        assert it[4] == it[6] and it[5] - it[7] == 30
+    assert sorted({it[4] for it in plan}) == [it[4] for it in plan] and len({it[4] for it in plan}) == 4
+    page.locator('[data-st="flip-h"]').click()  # the last bar is now on the left
+    page.locator('[data-st="group"]').click()
+    expect(page.locator("[data-screen-title]")).to_have_text("Groups")
+    save(page)
+    cfg = device.get("/api/config")
+    assert cfg["groups"][0]["members"] == [[0, 3], [0, 2], [0, 1], [0, 0]]
+    # The plan picks the members of a group too: one bar on the rig, in the
+    # middle of the view.
+    bars(device, 0, 1, 30)
+    device.post("/api/stage", {"stage": []})
+    device.post("/api/groups", {"groups": [{"name": "Solo", "members": []}]})
+    page.reload()
+    nav(page, "groups")
+    page.locator("#grp-stage").click()
+    save(page)
+    assert device.get("/api/config")["groups"][0]["members"] == [[0, 0]]
+    page.locator("#grp-stage").click()
+    save(page)
+    assert device.get("/api/config")["groups"][0]["members"] == []
+
+
+@pytest.mark.device_args("--demo")
+def test_a_scene_is_tried_on_the_stage_without_the_leds(page, device):
+    device.post("/api/fseq/stop", {})
+    device.post("/api/scenes/stop", {})
+    nav(page, "scenes")
+    page.locator('[data-scene-row="1"]').click()  # the chase, everywhere
+    until(lambda: sum(light(page, "#sc-stage")) > 0, "the preview is lit")
+    page.locator('[data-pt-fx="0"]').select_option("0")  # unsaved: the solid, in red
+    page.locator('[data-pt-colors="0"]').click()
+    page.locator('[data-pp-pick="0"]').click()
+    page.keyboard.press("Escape")
+
+    def red():
+        r, g, b = light(page, "#sc-stage")
+        return r > 100000 and g < r / 3 and b < r / 3
+    until(red, "the preview is red")
+    assert device.get("/api/status")["active_scene"] == -1  # nothing started
+    # The outputs, then: dark, no scene plays.
+    page.locator('[data-sc-view="out"]').click()
+    until(lambda: sum(light(page, "#sc-stage")) == 0, "the outputs are dark")
+    device.post("/api/scene/2/play", {})
+    until(lambda: sum(light(page, "#sc-stage")) > 0, "the outputs play")
+
+
+@pytest.mark.device_args("--demo")
+def test_the_stage_alone_in_a_window(page, device):
+    page.goto(device.url + "/?view=stage")
+    expect(page.locator("aside")).to_be_hidden()
+    until(lambda: sum(light(page, "#st-full-cv")) > 0, "the outputs show")
+    box = page.locator("#st-full-cv").bounding_box()
+    assert (box["width"], box["height"]) == (1440, 900)
+
+
+def test_the_overview_shows_every_box_on_its_plan(browser):
+    b = Device("--demo", "--mac", "30eda0000002")
+    a = Device("--demo", "--mac", "30eda0000001", "--peer", f"Rack B,{b.port},30eda0000002,0")
+    for d, name in ((a, "Rack A"), (b, "Rack B")):
+        d.post("/api/global", {"short_name": name})
+        d.post("/api/fseq/stop", {})
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    try:
+        pg = ctx.new_page()
+        pg.goto(a.url + "/")
+        pg.locator('#pf-fleet [data-tab="all"]').click()
+        cards = pg.locator("#pf-hub .hub-card")
+        expect(cards).to_have_count(2)
+        for k in (0, 1):  # the box that served the page, then its sibling
+            until(lambda: cards.nth(k).locator("canvas").count() == 1
+                  and sum(light(cards.nth(k), "canvas")) > 0, f"card {k} is lit", 10)
+    finally:
+        ctx.close()
+        a.close()
+        b.close()
 
 
 def test_drag_an_effect_and_the_scenes_follow(page, device):
@@ -1386,10 +1569,13 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         expect(pg.locator("#pf-demo-banner")).to_contain_text("simulated box")
         expect(pg.locator("[data-screen-title]")).to_have_text("Dashboard")
         expect(pg.locator('canvas[data-preview="0"]')).to_have_attribute("width", re.compile(r"[1-9]\d*"))
-        for screen in ["scenes", "effects", "palettes", "fseq", "channels", "groups", "profiles", "control",
+        for screen in ["scenes", "effects", "palettes", "fseq", "channels", "stage", "groups", "profiles", "control",
                        "network", "system", "maint", "dashboard"]:
             nav(pg, screen)
             expect(pg.locator("[data-screen-title]")).not_to_have_text("")
+        # It draws with the firmware's engine: its outputs on the stage plan.
+        nav(pg, "stage")
+        until(lambda: sum(light(pg, "#st-cv")) > 0, "the simulated outputs show")
         # The effect bank and the scenes' parts are editable on the simulated box.
         nav(pg, "effects")
         bank = pg.locator("[data-fx-row]").count()
@@ -1442,46 +1628,6 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         ctx.close()
         srv.shutdown()
     assert not errors, errors
-
-
-def test_the_demo_draws_the_effects_with_the_firmware_engine(browser, device, tmp_path):
-    """preview.wasm is the box's own effect engine: for every generator and a
-    phaser, the demo's frame is the host firmware's, byte for byte."""
-    import functools
-    import http.server
-    import threading
-    subprocess.run([sys.executable, os.path.join(REPO, "tools", "demo", "build.py"),
-                    str(tmp_path / "demo")], check=True, capture_output=True)
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    ctx = browser.new_context()
-    try:
-        pg = ctx.new_page()
-        pg.goto(f"http://127.0.0.1:{srv.server_port}/demo/")
-        expect(pg.locator("#pf-demo-banner")).to_be_visible()
-        pg.wait_for_function("() => window.pfDemoRender && window.pfDemoRender({generator:0,colors:['#ffffff']}, 1, 0)")
-        looks = [{"generator": g, "colors": ["#ff2200", "#00ff66", "#2244ff"], "speed": 90, "param": 3}
-                 for g in range(11)]
-        looks.append({"generator": 0, "colors": ["#ffffff"], "speed": 0,
-                      "phaser": {"wave": "ramp_down", "rate": 40, "spread": 64, "width": 128, "low": 10,
-                                 "attack": 20, "decay": 60, "reverse": True},
-                      "matricks": {"block": 2, "groups": 3, "wings": 2}, "invert": True})
-        for look in looks:
-            for t in (0, 1234, 20000):
-                ours = pg.evaluate("([fx, t]) => window.pfDemoRender(fx, 59, t)", [look, t])
-                theirs = device.post_raw("/api/effect/preview",
-                                         {"effect": look, "pixels": 59, "frames": 1, "fps": 30, "t": t})
-                assert bytes(ours) == theirs, (look, t)
-        # The effect editor's preview runs on it: the canvas is not black.
-        nav(pg, "effects")
-        lit = pg.wait_for_function("""() => { const c = document.querySelector('canvas[data-fx-preview]');
-            if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, 1).data;
-            for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 0) return true; return false; }""")
-        assert lit
-    finally:
-        ctx.close()
-        srv.shutdown()
 
 
 def test_the_patch_sheet_and_the_dmx_charts(page, device):
