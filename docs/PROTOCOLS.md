@@ -559,11 +559,12 @@ universe_start + N-1` whichever protocol delivered the data.
 Port-Address), `ArtPoll` → `ArtPollReply`, `ArtSync` (sync mode, below),
 `ArtAddress` (remote names, a bind's Port-Address, merge mode; persisted +
 replied), `ArtIpProg`/`ArtIpProgReply` (remote IP, applied at
-once: the node answers on its new address), `ArtTrigger` global KeyShow (SubKey 1..8 plays standalone scene
-N-1, 0 stops), `ArtTimeCode` (slaves a *running* FSEQ playback to the desk
-clock — re-seeks beyond 100 ms drift, never auto-starts a file).
-`ArtNzs`/`ArtCommand` are validated and counted (`stats artnet_ctrl_rx`)
-but not consumed yet.
+once: the node answers on its new address), `ArtTrigger` global KeyShow (SubKey
+*n* plays the *n*th scene, 0 stops them all) and KeyMacro (SubKey 1 / 2 / 3 =
+blackout toggle / on / off), `ArtTimeCode` (slaves a *running* FSEQ playback to
+the desk clock — re-seeks beyond 100 ms drift, never auto-starts a file),
+`ArtCommand` (the live controls of another pixfrog, opt-in, below).
+`ArtNzs` is validated and counted (`stats artnet_ctrl_rx`) but not consumed.
 
 There is no node-wide Net/Sub-Net: every output holds the full Port-Address
 of its ranges (`universe_start`, `fix_universe`), so one box can span several
@@ -603,3 +604,35 @@ render wait, so the frame leaves within the refresh period.
 the box follows an FPP/xSchedule master — START plays the named local
 `.fseq`, STOP stops, periodic SYNC corrects drift > 100 ms and hot-joins a
 show already running on the master. Media sync packets are ignored.
+
+**Live commands from another pixfrog** (`ArtCommand`, opt-in `follow_live`):
+when the Live screen of a box plays others along with it
+([Several boxes](SHOW_CONTROL.md#several-boxes)), that box tells each of them
+what to do, unicast, from its Art-Net port:
+
+| Field | Value |
+|---|---|
+| EstaMan | `0x7FF0`: pixfrog has no ESTA code, and goes by one of those kept for prototypes and experiments |
+| Length | of the data with its null, 512 at most |
+| Data | `Show={…}&` and a null |
+
+`{…}` is the body of [`POST /api/show`](SHOW_CONTROL.md#the-command), so
+anything that sends UDP can play a box that follows. Some of it differs from the
+web request:
+
+- **Names and colours, not numbers.** An index is one of the lists of the box
+  that receives it. Scenes, effects and groups are better named, and a palette
+  sent as its `colors`.
+- **It does what it can.** A scene, an effect or a group that the box lacks, or a
+  field that its firmware does not know, is left out instead of refused.
+- **Told twice.** A datagram can get lost, so each command goes out twice and has
+  to do the same both times: `"toggle"` is not taken.
+- **`"clock": [show, flash]`** sets the clocks of the box, in ms: the one that the
+  effects move on and the one that the strobes flash on. Every command carries
+  those of the box that leads, and while a Live screen is open one goes out
+  every ten seconds at least: the same look has the same phase on every box.
+- **`&` ends a command:** inside the JSON it is spelled `\u0026`.
+
+A box that was not told to follow counts the command and does nothing, like any
+box for the commands of other makers and Art-Net's own (`0xFFFF`). None passes
+on what it was told.

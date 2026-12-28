@@ -35,9 +35,9 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
 | `components/led_protocols`     | Pure C++ NRZ + SPI encoders (host-testable)             |
 | `components/led_output`    | 16-bit LED bus output: PARLIO TX loop (default, triple-buffered PSRAM FBs) or legacy LCD_CAM RGB backend (Kconfig choice, NOT CI-built, double-buffered), calibration |
 | `components/net`               | IP addressing (static / DHCP / fallback), applied at boot and live  |
-| `components/artnet`            | UDP receiver + parser; ArtDmx/Poll/Sync/Address/IpProg  |
+| `components/artnet`            | UDP receiver + parser; ArtDmx/Poll/Sync/Address/IpProg/Trigger/TimeCode/Command |
 | `components/sacn`              | sACN (E1.31) receiver: multicast joins, priority gate (opt-in) |
-| `components/dmx_manager`       | Universe pool, channel mapping, capacity check, sync, scene zones + crossfade, show control (master/blackout/strobe, DMX control universe — docs/SHOW_CONTROL.md) |
+| `components/dmx_manager`       | Universe pool, channel mapping, capacity check, sync, scene zones + crossfade, show control (master/blackout/strobe, live controls, DMX control universe — docs/SHOW_CONTROL.md) |
 | `components/config_store`      | NVS-backed `GlobalConfig` + `ChannelConfig`             |
 | `components/fseq_player`       | `.fseq` playback from microSD (SDMMC + FATFS, zstd)     |
 | `components/fpp_sync`          | FPP MultiSync receiver: slaves FSEQ playback to a master |
@@ -102,7 +102,9 @@ behind the optional password):
   "path"|"ring"|"grid", arg, x1, y1, …],…]}`, whole or not at all; `StageItem` in
   `config_store.h`: fixture -1 = the LEDs of no fixture, lengths in LED pitches, y down)
 - fixture DMX profiles: `POST /api/profiles`, `GET /api/profile/{n}/fixture` (OFL profile)
-- show control: `POST /api/show`, `POST /api/control`, `GET /api/control/fixture` (OFL profile);
+- show control: `POST /api/show`, the one command of the live controls (what it takes: docs/SHOW_CONTROL.md
+  "The command"; answers the `show` of the status), `POST /api/control`,
+  `GET /api/control/fixture` (OFL profile);
   what a MIDI controller and the keyboard do on the Live screen: `POST /api/midi`
   (`{midi:["note:0:36 scene:3", "cc:0:7 level:all held", …]}`, the whole map, at most 128;
   the grammar is at the top of `api_midi.cpp`)
@@ -152,7 +154,10 @@ box tab shows that box's UI full page: the native one for the box that served
 the page, a sibling in a full-page `iframe` (`/?embed=1`: no tab bar of its
 own, so menus never nest). Opened as `pixfrog.local` the page starts on "All";
 by a unique name or IP, on that box. No
-cross-origin writes. All JSON GET responses carry `Access-Control-Allow-Origin: *`
+cross-origin writes: what the Live screen does on other boxes goes to the one that
+served the page (`boxes` of `POST /api/show`), which passes it on as an `ArtCommand`
+to those with `follow_live` on (off by default: the web password does not stop it;
+PROTOCOLS §8). All JSON GET responses carry `Access-Control-Allow-Origin: *`
 (simple read-only requests, no preflight); writes stay behind Basic auth.
 
 SPA styling (`web_ui.html`, one embedded file): colours are `var(--…)` from the

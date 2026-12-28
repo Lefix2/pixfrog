@@ -2,7 +2,7 @@
 
 The open backlog, grouped by theme. Per [AGENT.md](AGENT.md), features land
 only from this list. Suggested first picks are marked ★. Finished items are
-removed; git history and the PRs keep the record (last cleanup: 2026-10-09).
+removed; git history and the PRs keep the record (last cleanup: 2026-12-28).
 
 DMX512 output left this firmware (PR #100): it lives in a DMX node firmware
 forked at `d4f0f77`. DMX-output work (44 Hz pacing, ArtNzs routing, RDM)
@@ -25,9 +25,11 @@ belongs to that fork.
 - [ ] **Per-scene fade time** — the fade is global (`scene_fade_ms`, desk
       overridable); a per-scene value takes the bytes reserved for it in
       `config::Scene`.
-- [ ] **Shared scene clock across boxes** — each box animates from its own
-      `esp_timer` phase, so neighbours drift. Share a phase origin (FPP
-      MultiSync, ArtTrigger timestamp, or a small broadcast).
+- [ ] **Shared scene clock without a page** — the boxes that go along with a
+      Live screen have its clock (`ArtCommand`, PROTOCOLS §8) as long as the
+      page is open. Alone, or driven by a desk, each animates from its own
+      `esp_timer` phase and neighbours drift: let one box give the time to
+      those that follow it.
 - [ ] **OSC input** — opt-in UDP OSC receiver (QLab, TouchDesigner):
       `/pixfrog/scene N`, `/pixfrog/master f`, `/pixfrog/blackout`,
       `/pixfrog/fseq/play name`.
@@ -45,11 +47,10 @@ on the one before.
 
 - [ ] ★ **GDTF export of a profile** — a native fixture file for GrandMA3, next
       to the OFL one.
-- [ ] **Effects and palettes on the device menu** — fixtures and scenes are
-      edited on the TFT / OLED; the effect bank (generator, speed, phaser,
-      Block / Groups / Wings) and the palettes are still web / console only. A
-      scene's part picks its effect and its palette by name, so a look cannot
-      be tuned from the box.
+- [ ] **Editing effects and palettes on the device** — the SHOW menu plays any
+      effect in any palette, and fixtures and scenes are edited on the TFT /
+      OLED; what an effect is made of (generator, phaser, Block / Groups /
+      Wings) and the colours of a palette are still web / console only.
 
 ## FSEQ / standalone playback
 
@@ -73,9 +74,9 @@ on the one before.
       (`ptp_enabled`), free-run fallback, defined precedence vs ArtSync.
       Retire first on ≥ 2 boards: the known RMII_CLK ⇄ PSRAM issue at 200 MHz,
       and the IP101 clock prerequisites.
-- [ ] **Art-Net opcodes** — `ArtCommand` (mirror the console `key=value`),
-      `ArtDiagData` (diagnostics to subscribed controllers); `ArtFirmwareMaster`
-      only for completeness (web OTA is better).
+- [ ] **Art-Net opcodes** — `ArtDiagData` (diagnostics to subscribed
+      controllers); `ArtFirmwareMaster` only for completeness (web OTA is
+      better).
 
 ## Output & performance
 
@@ -98,6 +99,13 @@ on the one before.
 
 - [ ] **Physical DMX input** — RS-485 receive on the shield to drive the box
       without a network (hardware work).
+
+- [ ] *(owner)* **Live, on real hardware** — written and tested on simulated
+      boxes only. To see on the bench: `hw_validate` `show` and `multiboard`,
+      then two rigs side by side for the step between them; an APC mini mk1 and
+      mk2 (pads, lights, faders); the link page saved as a file, for the prompt
+      the browser gives it; the free stack of `artnet_rx` (console `tasks`)
+      after a session.
 
 ## Tests & tooling
 

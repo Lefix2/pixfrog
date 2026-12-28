@@ -1,33 +1,37 @@
 # Show control
 
-Grand master, blackout and strobe, scene zones and crossfades, and the DMX
-control universe that drives them from any lighting desk.
+Grand master, blackout and strobe; effects, palettes and scenes; the stage plan;
+the [Live screen](#the-live-screen), which plays them by hand, from a MIDI
+controller and on several boxes at once; and the DMX control universe, which
+drives them from any lighting desk.
 
 ## Grand master, blackout, strobe
 
 Three runtime controls sit after everything an output renders (network, scene,
-FSEQ, failsafe). Each can target all outputs or a group:
+FSEQ, failsafe):
 
 | Control | Effect |
 |---|---|
-| Master | scales the output, 0–100 % (16-bit from the desk) |
-| Blackout | output dark |
-| Strobe | short flashes (≤ 30 ms) at 1–25 Hz |
+| Master | scales the light, 0–100 % (16-bit from the desk). The **grand master** is the whole box's, over the level that each output and each fixture group has of its own |
+| Blackout | dark |
+| Strobe | short flashes (≤ 30 ms), up to 25 Hz |
 
-They reset at reboot (full, lit, steady). Local values (web, TFT, UART,
-ArtTrigger) and the desk's combine: the masters multiply, the blackouts add up,
-and the faster strobe wins. Identify and the pixel-count ruler ignore all three,
-so a strip can still be found during a blackout.
+They reset at reboot (full, lit, steady). What reaches a fixture combines them
+all: the levels of the box, of its output, of its group and of the desk
+multiply, one blackout is enough, and the fastest strobe wins. Identify and the
+pixel-count ruler ignore all three, so a strip can still be found during a
+blackout.
 
 | From | How |
 |---|---|
-| Web UI | the SHOW card on the dashboard |
-| TFT | SHOW → Master / Blackout / Strobe / Fade |
-| UART | `show master <0..100> [outputs]`, `show blackout on\|off\|toggle [outputs]`, `show strobe <0..25> [outputs]`, `show fade <ms>` |
-| REST | `POST /api/show {"outputs":15,"master":80,"blackout":true\|false\|"toggle","strobe_hz":5}` |
+| Web UI | the [Live screen](#the-live-screen): the grand master and the blackout of the box, and a fader and a blackout per output and per group |
+| TFT | SHOW → Master / Blackout / Strobe / Fade, for the whole box |
+| UART | `show master <0..100>` (the grand master), `show master <0..100> <outputs>` (their own levels), `show blackout on\|off\|toggle [outputs]`, `show strobe <0..25> [outputs]`, `show fade <ms>` |
+| REST | [`POST /api/show`](#the-command): `{"master":80}`, `{"outputs":15,"blackout":true}`, `{"groups":["Top"],"strobe_hz":5}` |
 | ArtTrigger | Oem 0xFFFF, Key 1 (KeyMacro): SubKey 1 = toggle, 2 = on, 3 = off |
 
-`outputs` is a bitmask: bit 0 = output 1, so `0f` = outputs 1–4.
+`outputs` is a bitmask: bit 0 = output 1, so outputs 1–4 are `0f` on the console
+and 15 in JSON.
 
 ## Effects, palettes and scenes
 
@@ -51,10 +55,12 @@ that plays it.
 
 The colours an effect plays in come from the first of these that gives any:
 
-1. the **desk** — a Red / Green / Blue channel for that colour, over a Palette
-   channel for all of them (the control universe, or the live controls);
-2. the **palette of the scene's part**;
-3. the effect's **own colours**: what it plays when nobody says otherwise — in
+1. the **desk** — a Red / Green / Blue channel of the control universe for that
+   colour, over a Palette channel for all of them;
+2. the **hand** — a palette or colours put on from the
+   [Live screen](#the-live-screen);
+3. the **palette of the scene's part**;
+4. the effect's **own colours**: what it plays when nobody says otherwise — in
    its preview, on a part without a palette, on a fixture profile without
    colour channels.
 
@@ -166,8 +172,8 @@ Groups / Wings — as the same space-time strips:
 | Edit | Effects | Palettes | Scenes |
 |---|---|---|---|
 | Web UI | **Effects** screen | **Palettes** screen, or from a scene part's **Colors** | **Scenes** screen: the parts — outputs or group, effect, colours, fixture mode and direction |
-| UART | `fx`, `fx add [name]`, `fx set <n> <generator> <rrggbb[,…]> <speed> <param>`, `fx name`, `fx move`, `fx del` (refused while a scene plays it) | `palette`, `palette add [name]`, `palette set <n> <rrggbb[,…]>`, `palette name`, `palette move`, `palette del` (refused while a scene uses it) | `scene`, `scene add [name]`, `scene part <n> <outputs-hex\|g<group>> <effect> [each\|strip\|chain\|mirror] [rev] [pal=<palette>]`, `scene clear <n>`, `scene name`, `scene move`, `scene del` |
-| REST | `POST /api/effect/<n>`, `/api/effects/add\|move` | `POST /api/palette/<n>`, `/api/palettes/add\|move` | `POST /api/scene/<n>`, `/api/scenes/add\|move` |
+| UART | `fx`, `fx add [name]`, `fx set <n> <generator> <rrggbb[,…]> <speed> <param>`, `fx name`, `fx move`, `fx del` (refused while a scene plays it) | `palette`, `palette add [name]`, `palette set <n> <rrggbb[,…]>`, `palette name`, `palette move`, `palette del` (refused while a scene uses it) | `scene`, `scene add [name]`, `scene part <n> <outputs-hex\|g<group>> <effect> [each\|strip\|chain\|mirror] [rev] [pal=<palette>]`, `scene clear <n>`, `scene name`, `scene move`, `scene del`, `scene store <name>` (what plays now, as a new scene) |
+| REST | `POST /api/effect/<n>`, `/api/effects/add\|move` | `POST /api/palette/<n>`, `/api/palettes/add\|move` | `POST /api/scene/<n>`, `/api/scenes/add\|move`, `/api/scenes/add {"name":"…","from":"live"}` (what plays now) |
 | TFT / OLED | — (the bank is edited from the web or the console) | — | LOOKS → **Scenes**: name, its parts — outputs (one toggle each; an output taken by a part leaves the other) or a group, effect of the bank, palette, fixture mode, direction — `[Add part]`, `[New]`, `[Delete]`, and `[Play]` / `[Stop]` to see the result |
 
 Scenes stored by an older firmware are converted at the first boot, and look
@@ -194,6 +200,11 @@ name outputs 1-8 and its groups the fixtures of those outputs: it is meant
 for a box whose rig is already set up as the show expects. **Import** on the
 Effects screen also takes a show or a backup, and adds their effects.
 
+Between two boxes of the same network it takes no file: Maintenance → **From
+another pixfrog** brings the effects, the palettes and the scenes of the other
+one here, in place of this box's. The groups keep the bars they have here; one
+that a scene plays on and that this box lacks is added, empty.
+
 The online demo (`tools/demo`, the site's *Try the interface*) is a box in
 the browser that keeps everything set in it and draws its outputs with the
 firmware's own engine: a show prepared there exports as above and imports on
@@ -206,6 +217,8 @@ seen from the front. It shows the outputs live, every LED at its place, and it i
 the picture the rest of the interface uses: a scene is tried on it while it is
 edited, the members of a group are picked on it, and every box of the network
 shows its own on the *All pixfrogs* page.
+
+![The stage plan of the web UI: strips and fixtures where they hang, lit as the outputs are](img/web-stage.png)
 
 There is nothing to draw first: the rig is laid out in rows, one per output, from
 the LED counts and the fixtures. From there:
@@ -244,7 +257,7 @@ the part on that group, or the scene's first part when none is.
 
 | From | Play scene *n* | On a zone |
 |---|---|---|
-| Web UI | scene editor → ▶ Play, or ▶ in the scene list; ■ Stop stops that scene only | — |
+| Web UI | its pad on the [Live screen](#the-live-screen); ▶ Play in the scene editor or the scene list, where ■ Stop stops that scene only | Live: pick the outputs or the groups, then the scene |
 | UART | `scene play <n>`, `scene stop <n>` | `scene play <n> <outputs-hex>` (e.g. `scene play 0 01`, `scene play 1 02`), `scene play <n> group <g>` |
 | REST | `POST /api/scene/<n>/play {}`, `POST /api/scene/<n>/stop` | `{"outputs":1}`, `{"group":0}` |
 | Desk | a Scene slot on every output | two Scene slots with different outputs or groups in the control universe |
@@ -252,7 +265,166 @@ the part on that group, or the scene's first part when none is.
 
 Every change of source crossfades over the scene fade time (`scene_fade_ms`,
 0–25.5 s, eased). This covers live → scene, scene → scene and scene → live.
-The fade is global, and the desk's Fade channel overrides it.
+The fade is global. The Live screen can ride it until the configured one is
+changed or the box restarts, and the desk's Fade channel overrides both.
+
+## The Live screen
+
+**Live** (web UI) plays the box by hand, over whatever scenes it has: the stage
+as the outputs show it, and under it a pad, a fader or a button for everything.
+On a phone the same comes in tabs.
+
+![The Live screen of the web UI: the stage, the places, the pads of the scenes, colours and effects, the faders](img/web-live.png)
+
+| On the screen | What it does |
+|---|---|
+| **Where** | *Everything*, or the outputs and the groups picked on the chips. A click on the stage picks the group that plays on that fixture, or else its output |
+| **Scenes** | a pad starts the scene, on the places picked when there are any; a lit one stops it. The last pad, **Store**, makes a scene of what plays now |
+| **Colors** | a palette over the scene's own colours. Under the pads are the colours in use, to change one by one: **Save as a palette** keeps them |
+| **Effects** | an effect of the bank in place of the scene's. **Steady** is the colours alone |
+| **Shape** | speed, size, dimmer phaser, Block / Groups / Wings, fixture mode, direction. A slider that nobody moved follows the scene; ↺ gives it back |
+| **Levels** | a fader and a blackout per output and per group. The mark beside a fader is what comes out, with the grand master and the desk |
+| **Time** | the tempo, the strobe, the fade from one look to the next; White, Strobe and Black, of the whole box while they are held |
+
+With *Everything*, a change goes to what plays and leaves the outputs that show
+the live input alone; when nothing plays, it lights them all. A place that is
+picked shows what it is asked for, whatever it was showing.
+
+**Toggle or Flash.** On *Toggle* a pad stays on until it is tapped again. On
+*Flash* it plays only while it is held, over the rest, and what was under it
+comes back as it was. Shift does the other one. A page that goes away with a pad
+held — a phone that falls asleep — lets go of it within 10 s.
+
+**From one scene to the next** the palette, the colours and the speed put on by
+hand stay: a rig turned red stays red. The other changes end with the scene they
+were made on, or with the effect. **Release** gives everything back to the
+scenes; **Stop** stops them too.
+
+**Tempo.** At 120 BPM every effect runs at its own speed, at 240 twice as fast,
+at 0 it stands still. Each tap on the beat lines the effects up, and the tempo
+follows from the third tap. *Freeze* holds them where they are. The strobe and
+the fades keep to the wall clock.
+
+What is done by hand is on the box, not in the page: two browsers, the box's own
+menu and the console see and move the same values. It is in RAM: after a reboot
+the scenes play as they are stored. What a desk asks for over the
+[control universe](#dmx-control-universe) wins over the hand, value by value.
+
+| From | How |
+|---|---|
+| Web UI | **Live** |
+| TFT / OLED | SHOW → Scenes, Effect, Colours, Tempo, Master, Blackout, Strobe, Fade: the outputs follow the knob while it turns, and an effect or a palette stays when it is pressed |
+| UART | `show look <field> <value\|off> [outputs-hex\|g<group>]`, `show look clear`, `show tempo <bpm>`, `show freeze 0\|1`; `show` alone lists what is ridden |
+| REST | [`POST /api/show`](#the-command) |
+
+### A MIDI controller and the keyboard
+
+The Live screen also takes its orders from a MIDI controller plugged into the
+computer, and from the computer's keys. The **MIDI** button shows what does what.
+
+An **Akai APC mini** (the first one or the mk2) plays without any setup, laid out
+as the screen is:
+
+| On the controller | Does |
+|---|---|
+| Pads, from the top | three rows of scenes, two of palettes, two of effects; on the last one White, Strobe and Black while held, tempo ÷ 2, beat, tempo × 2, freeze, blackout |
+| Faders 1–8 | the levels, in the order of the screen: outputs, then groups. When there are fewer than eight, the faders that are left shape the look |
+| Fader 9 | the grand master |
+| Buttons under the faders | act on the place of that fader |
+| Buttons at the right | Toggle / Flash, Everything, Release, the scene's own colours, reverse, the scene's own effect, Steady, Stop |
+| Shift, held | pads flash instead of toggling, or the other way round; faders 1–8 become decay, attack, wave width, spread, fade, rate, size, speed |
+
+A pad is lit in the colour of what it plays: dim when it is there to be used,
+bright when it plays, pulsing when it plays elsewhere than on the places picked.
+(The first APC mini has three colours, and blinks.) A fader does nothing until
+it goes past the value it is taking over, so the light does not jump; a mark on
+the screen shows where it stands.
+
+On the keyboard, 1 to 9 and 0 are the first ten scenes, B the blackout and the
+space bar the beat; Shift flashes.
+
+**Another controller, or another layout:** open **MIDI**, touch a pad, a fader or
+a key, then click on the screen what it should do — or the other way round.
+*Only while held* makes a flash of it. Pads and buttons (notes), knobs and faders
+(control changes) and pitch bends all go. The box keeps the map, up to 128 links,
+and puts it in its backup; a pad given to a scene follows that scene when the
+list is reordered.
+
+**The browser.** Chrome, Edge, Opera and Firefox give a page the controllers of a
+computer, Chrome those of an Android phone; Safari does not, nor does any
+browser of an iPhone or an iPad. They also give them to secure pages only, which
+the page of a box cannot be, since nobody certifies an address of a local
+network. So a small window of the project's site makes the link: *Connect a
+controller* opens it, and it asks once whether that box may use the controllers.
+It works in the browser alone — nothing goes to the site —, and without Internet
+once it was opened a first time. For a network that never has Internet, *save the
+link page* makes a file of it, to open on the computer.
+
+### Several boxes
+
+The Live screen of one box can play the others along with it. The names of the
+other pixfrogs of the network are above its stage: tap **+ Rack B**, and the
+stage of that box comes beside this one. From then on what is done here — scenes,
+colours, effects, tempo, levels, flashes — is done there too, and a place picked
+on one of the stages is played alone.
+
+![The Live screen of a box with the stage of another one that goes along](img/web-live-boxes.png)
+
+Each box that goes along has to allow it once: *Follow another pixfrog* on its
+Network screen, BOX → Network → Follow on the box, or `global follow_live 1` on
+the console. It is off by default, for a box that follows can be played by any
+machine of the network, as it already can over Art-Net: the password of its web
+page does not stop it.
+
+- **Names.** Scenes, effects and groups are looked up there by their name, in any
+  case, and palettes travel as colours. So "Sunset" starts the Sunset of each
+  box, made for its own outputs. What a box does not have it leaves out: the pad
+  has a mark in its corner, and **Copy…** takes the show of this box over there
+  (see [Files](#files-an-effect-a-bank-a-show)).
+- **When it joins,** a box is brought to the first look that plays here, its
+  groups to what the groups of the same name show, and it takes the tempo and the
+  levels. It joins again after a restart, or when it begins to follow.
+- **In time.** The boxes share one clock, so the same effect at the same speed is
+  at the same place on all of them. Where a speed was ridden before a box joined,
+  a tap on the beat lines them up.
+- **What stays on its own box:** what its menu, its console, its desk and its SD
+  card do. A desk reaches every box by itself, and FPP MultiSync
+  (PROTOCOLS §8) starts an FSEQ on several.
+
+The page only ever talks to the box it came from, which passes the commands on
+over Art-Net ([PROTOCOLS §8](PROTOCOLS.md)).
+
+### The command
+
+`POST /api/show` is all of the above in one request, for a script, a stream deck
+or a home automation as well. Every field is optional. A command goes through
+whole, or not at all: a refusal (400) says why.
+
+| Field | Does |
+|---|---|
+| `outputs`, `groups` | where: bit masks, or for the groups a list (`["Top", 2]`). Neither = everywhere |
+| `scene` | plays that scene there; `null` stops what plays there |
+| `stop` | stops that scene alone, where it plays there |
+| `set` | changes the look there: `effect` (−1 = steady), `palette` or `colors` (1 to 4 `"#rrggbb"`), `speed` (128 = as stored, 1 = ÷ 10, 255 = × 10), `param`, `generator`, `wave` (`none sin cos ramp_up ramp_down triangle pwm bump`), `rate`, `spread`, `width`, `attack`, `decay`, `block`, `groups`, `wings`, `reverse`, `mode` (`each strip chain mirror`). A field at `null` goes back to the scene's |
+| `clear` | `true` = nothing changed by hand there any more |
+| `now` | `true` = at once, without the fade |
+| `master`, `blackout`, `strobe_hz` | the levels there: 0–100, `true` / `false` / `"toggle"`, 0–25. `master` everywhere is the grand master |
+| `bpm`, `beat`, `freeze`, `fade_ms` | the whole box: 0–480; `true` = a beat falls now; `true` / `false` / `"toggle"`; 0–25500, or `null` = the configured one |
+| `hold`, `release` | with `"hold": 7`, the scene, the look, the blackout and the strobe of this command last until `{"release": 7}`, or 10 s after they were last said |
+| `boxes` | what other boxes do with it, as far as they follow: `[{"ip":"10.0.0.5","show":{…}}]`, passed on over Art-Net |
+
+A scene, an effect and a group go by their place in the list, from 0, or by
+their name; a palette by its place.
+
+```
+{"scene":"Sunset"}
+{"outputs":3,"set":{"palette":5}}
+{"groups":["Top"],"set":{"effect":"Chase","speed":160,"colors":["#ff2000"]}}
+{"set":{"palette":null,"colors":null}}
+```
+
+`show` in `GET /api/status` says what plays, what is changed by hand and every
+level; the WebSocket `/api/ws` sends it again as soon as one of them moves.
 
 ## DMX control universe
 
@@ -294,7 +466,8 @@ mode has one, else the box's scene fade (Automations); 0 cuts. See
 
 **How the desk and local actions interact:**
 - **Levels follow the desk continuously:** master, blackout, strobe, overrides
-  and fade.
+  and fade. A channel back at 0 gives way to what the hand put on
+  ([Live](#the-live-screen)), then to the scene.
 - **Triggers act when their band changes:** scene and FSEQ.
   - A scene started from the web keeps playing while the desk's Scene fader
     stays put.
