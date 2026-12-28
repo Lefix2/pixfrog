@@ -4,6 +4,7 @@
 
 #include <string>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <vector>
 
 #include "artnet.h"
@@ -2603,6 +2604,16 @@ TEST(fseq_upload_writes_the_file_and_handles_card_errors) {
     ::fake::modules().fseq_started = "show 1.fseq";
     EXPECT_EQ(post("/api/fseq/upload?name=show+1.fseq", "new").status, 200);
     EXPECT_TRUE(::fake::modules().fseq_stopped);
+    // 36 characters, 68 once in the address: the limit is on the name itself.
+    EXPECT_EQ(post("/api/fseq/upload?name=For%C3%AAt%20enchant%C3%A9e%20%C3%A0%20No%C3%ABl%20-%20"
+                   "acte%202.fseq",
+                   "abc")
+                  .status,
+              200);
+    EXPECT_EQ(access((dir + "/Forêt enchantée à Noël - acte 2.fseq").c_str(), F_OK), 0);
+    EXPECT_EQ(
+        post(("/api/fseq/upload?name=" + std::string(59, 'n') + ".fseq").c_str(), "abc").status,
+        400);  // 64 bytes: one too many
     // A directory where the file should go: the rename fails, nothing is left.
     mkdir((dir + "/dir.fseq").c_str(), 0700);
     mkdir((dir + "/dir.fseq/x").c_str(), 0700);

@@ -199,7 +199,7 @@ esp_err_t handle_fseq_upload(httpd_req_t* req) {
     if (fseq::sd_state() != fseq::SdState::Mounted) return reject(500, "no SD card");
 
     char query[fseq::kMaxNameLen * 3 + 16] = {};
-    char name[fseq::kMaxNameLen]           = {};
+    char name[fseq::kMaxNameLen * 3]       = {};  // as sent: %XX for a byte
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, "name", name, sizeof(name)) != ESP_OK || !name[0])
         return reject(400, "missing ?name=<file.fseq>");
@@ -215,7 +215,7 @@ esp_err_t handle_fseq_upload(httpd_req_t* req) {
     if (active && strcasecmp(active, name) == 0) fseq::stop();
 
     char tmp_path[96];
-    char path[96 + fseq::kMaxNameLen];
+    char path[sizeof(tmp_path) + sizeof(name)];
     snprintf(tmp_path, sizeof(tmp_path), "%s/upload.part", fseq::kMountPath);
     snprintf(path, sizeof(path), "%s/%s", fseq::kMountPath, name);
 

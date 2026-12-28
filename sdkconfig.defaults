@@ -167,6 +167,9 @@ CONFIG_SOC_SDMMC_HOST_SUPPORTED=y
 CONFIG_SDMMC_ENABLED=y
 CONFIG_FATFS_CODEPAGE_850=y
 CONFIG_FATFS_LFN_HEAP=y
+# File names in UTF-8, as the web page, FPP and the console send them. IDF's
+# default hands them over in the code page: an accent never matched.
+CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FATFS_MAX_LFN=255
 CONFIG_FATFS_VOLUME_COUNT=1
 

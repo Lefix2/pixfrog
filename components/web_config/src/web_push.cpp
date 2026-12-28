@@ -170,7 +170,7 @@ static void push_status() {
                                                             static_cast<int>(kMax), false);
     cJSON_Delete(root);
     if (ok) {
-        // The name of the file that plays comes from the card, in a code page.
+        // The name of the file that plays may be an FPP master's or the console's.
         config::make_utf8(reinterpret_cast<char*>(text));
         ws_queue(text, std::strlen(reinterpret_cast<char*>(text)), HTTPD_WS_TYPE_TEXT, WsTo::All);
     } else {

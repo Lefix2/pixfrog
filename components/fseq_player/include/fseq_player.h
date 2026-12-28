@@ -33,7 +33,7 @@ enum class SdState : uint8_t { Absent, Mounted };
 bool init(const InitConfig& cfg);
 
 // List .fseq files in the root directory of the SD card.
-// Fills names[i] with null-terminated filenames (up to kMaxNameLen-1 chars).
+// Fills names[i] with null-terminated UTF-8 filenames (up to kMaxNameLen-1 bytes).
 // Returns the number of files found, capped at max.
 size_t list_files(char names[][kMaxNameLen], size_t max);
 
