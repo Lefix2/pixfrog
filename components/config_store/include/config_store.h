@@ -131,6 +131,10 @@ struct GlobalConfig {
     // On-board speaker (boards with the R52 mod): knob ticks and the test
     // sound. Zero-fill migration = 0 = off, the default.
     uint8_t speaker_volume;  // 0 = off, 1..100 %
+
+    // Does what the Live screen of another pixfrog does, told over Art-Net
+    // (ArtCommand) — opt-in. Zero-fill migration = false.
+    bool follow_live;
 };
 
 constexpr uint8_t kWebAuthSha256 = 0;  // legacy: SHA-256(salt || password)

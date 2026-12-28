@@ -643,6 +643,86 @@ TEST(a_place_that_takes_up_a_motion_falls_in_step_with_the_others) {
     EXPECT_EQ(head(2), head(0));
 }
 
+// ── Along with another box ──────────────────────────────────────────────────
+
+TEST(a_box_that_goes_along_keeps_the_clocks_it_is_given) {
+    dmx::scene_start(kSceneChase);  // 0.1 LED a ms, a lap in 600
+    frame();
+    // Far from its own: it jumps there, and the motions with it.
+    dmx::clocks_keep({ 72'070, 500 });
+    frame();
+    EXPECT_EQ(head(0), 7);
+    EXPECT_EQ(head(2), 7);
+    later(50);
+    EXPECT_EQ(head(0), 12);
+    EXPECT_EQ(dmx::clocks().show, 72'120u);
+    EXPECT_EQ(dmx::clocks().flash, 550u);
+    // A little ahead: caught up with. A little behind: waited for.
+    dmx::clocks_keep({ 72'150, 550 });
+    frame();
+    EXPECT_EQ(head(0), 15);
+    dmx::clocks_keep({ 72'110, 550 });
+    later(20);
+    EXPECT_EQ(head(0), 15);
+    later(20);
+    EXPECT_EQ(head(0), 15);
+    later(20);
+    EXPECT_EQ(head(0), 17);
+    // Neither puts a motion back in step whose speed was ridden.
+    dmx::live_ride(kAll, edit({ { "speed", 217 } }));  // about five times as fast
+    frame();
+    later(100);
+    const int before = head(0);
+    dmx::clocks_keep({ dmx::clocks().show + 10, 550 });
+    frame();
+    EXPECT_EQ((head(0) - before + static_cast<int>(kPixels)) % static_cast<int>(kPixels), 5);
+}
+
+TEST(the_tempo_and_the_beat_are_on_the_clock_at_once) {
+    dmx::clocks_keep({ 100'180, 0 });
+    dmx::tempo_beat();
+    EXPECT_EQ(dmx::clocks().show, 100'000u);
+    dmx::tempo_set(2 * dmx::kTempoAsStored);
+    shim::advance_ms(130);
+    EXPECT_EQ(dmx::clocks().show, 100'260u);
+    dmx::tempo_beat();
+    EXPECT_EQ(dmx::clocks().show, 100'500u);
+    dmx::freeze_set(true);
+    shim::advance_ms(5000);
+    EXPECT_EQ(dmx::clocks().show, 100'500u);
+    EXPECT_EQ(dmx::clocks().flash, 5'130u);
+}
+
+TEST(the_strobes_of_two_boxes_flash_together) {
+    dmx::scene_start(kSceneRed);
+    dmx::strobe_set(dmx::kAllOutputs, 50);  // 30 ms of light every 200
+    dmx::clocks_keep({ dmx::clocks().show, 1'000'010 });
+    frame();
+    EXPECT_TRUE(px(0) == kRed);
+    later(100);
+    EXPECT_TRUE(px(0) == kDark);
+    dmx::clocks_keep({ dmx::clocks().show, 2'000'000 });
+    frame();
+    EXPECT_TRUE(px(0) == kRed);
+}
+
+TEST(one_scene_is_stopped_where_it_plays) {
+    dmx::scene_start(kSceneBlue);  // outputs 1 to 3
+    dmx::scene_start_at(kSceneRed, Targets{ 0x01, 0 });
+    dmx::scene_stop_scene(kSceneBlue, Targets{ 0x03, 0 });
+    frame();
+    EXPECT_TRUE(px(0) == kRed && px(1) == kDark && px(2) == kBlue);
+    dmx::group_play(kSceneBlue, 0);
+    dmx::group_play(kSceneRed, 1);
+    dmx::scene_stop_scene(kSceneBlue, Targets{ 0, 3 });
+    EXPECT_EQ(plays_on(0), kNone);
+    EXPECT_EQ(plays_on(1), kSceneRed);
+    EXPECT_EQ(dmx::scene_on_output(2), kSceneBlue);
+    dmx::scene_stop_scene(kSceneBlue);
+    EXPECT_EQ(dmx::scene_on_output(2), kNone);
+    EXPECT_EQ(dmx::scene_on_output(0), kSceneRed);
+}
+
 // ── Stored as a scene ───────────────────────────────────────────────────────
 
 // Stores what plays, stops it, and plays the scene: the same picture?

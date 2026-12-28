@@ -6,6 +6,7 @@
 #include <sys/stat.h>
 #include <vector>
 
+#include "artnet.h"
 #include "cJSON.h"
 #include "config_store.h"
 #include "dmx_manager.h"
@@ -92,7 +93,7 @@ TEST(root_page_is_gzipped_with_etag_revalidation) {
     const auto r = get("/");
     EXPECT_EQ(r.status, 200);
     EXPECT_STREQ(r.headers.at("Content-Encoding").c_str(), "gzip");
-    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 200000);
+    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 220000);
     EXPECT_EQ(static_cast<uint8_t>(r.body[0]), 0x1f);  // gzip magic
     const std::string etag = r.headers.at("ETag");
     const auto again       = shim::http_request("GET", "/", "", { { "If-None-Match", etag } });
@@ -1152,10 +1153,12 @@ TEST(backup_then_restore_round_trips) {
     };
     swap("\"fpp_remote\":false", "\"fpp_remote\":true");
     swap("\"lang\":0", "\"lang\":1");
+    swap("\"follow_live\":false", "\"follow_live\":true");
     const int fpp_starts = ::fake::modules().fpp_starts;
     EXPECT_EQ(post("/api/restore", flipped).status, 200);
     EXPECT_TRUE(config::get_global().fpp_remote);
     EXPECT_EQ(config::get_global().language, 1);
+    EXPECT_TRUE(config::get_global().follow_live);
     EXPECT_EQ(::fake::modules().fpp_starts, fpp_starts + 1);  // started now, not at reboot
     EXPECT_EQ(post("/api/restore", backup.body).status, 200);
     EXPECT_FALSE(config::get_global().fpp_remote);
@@ -1608,7 +1611,19 @@ TEST(a_refused_live_command_changes_nothing) {
                               "{\"outputs\":256}",
                               "{\"groups\":65536}",
                               "{\"scene\":99}",
-                              "{\"scene\":\"Red\"}",
+                              "{\"scene\":\"No such\"}",
+                              "{\"scene\":\"\"}",
+                              "{\"stop\":null}",
+                              "{\"set\":{\"effect\":\"No such\"}}",
+                              "{\"groups\":[\"No such\"]}",
+                              "{\"groups\":[],\"scene\":0}",
+                              "{\"clock\":[1]}",
+                              "{\"clock\":[-1,0]}",
+                              "{\"boxes\":{}}",
+                              "{\"boxes\":[{\"show\":{}}],\"scene\":0}",
+                              "{\"boxes\":[{\"ip\":\"rack-b\"}],\"scene\":0}",
+                              "{\"boxes\":[{\"ip\":\"239.0.0.1\"}],\"scene\":0}",
+                              "{\"boxes\":[{\"ip\":\"10.0.0.5\",\"show\":3}],\"scene\":0}",
                               "{\"hold\":-1}",
                               "{\"release\":70000}",
                               "{\"bpm\":481}",
@@ -1621,6 +1636,131 @@ TEST(a_refused_live_command_changes_nothing) {
               200);  // no such group
     EXPECT_EQ(dmx::active_plays(nullptr, 0), 0u);
     post("/api/show", "{\"clear\":true}");
+}
+
+// Lists differ from one box to the next: a name says it for all of them.
+TEST(a_live_command_goes_by_names_too) {
+    post("/api/groups", "{\"groups\":[{\"name\":\"Left\",\"members\":[[0,0]]},"
+                        "{\"name\":\"Right\",\"members\":[[1,0]]}]}");
+    const std::string scene = config::get_scene(1).name, effect = config::get_effect(3).name;
+    std::string shouted = scene;
+    for (char& c : shouted)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    Json r(post("/api/show", "{\"groups\":[\"right\",0],\"scene\":\"" + shouted + "\"}").body);
+    EXPECT_EQ(cJSON_GetArraySize(r["plays"]), 2);
+    EXPECT_TRUE(cJSON_GetArrayItem(cJSON_GetArrayItem(r["plays"], 0), 0)->valuedouble == 1);
+    Json one(post("/api/show", "{\"groups\":[\"Left\"],\"stop\":\"" + scene + "\"}").body);
+    EXPECT_EQ(cJSON_GetArraySize(one["plays"]), 1);
+    EXPECT_TRUE(cJSON_GetArrayItem(cJSON_GetArrayItem(one["plays"], 0), 1)->valuedouble == 1);
+    Json other(post("/api/show", "{\"stop\":0}").body);
+    EXPECT_EQ(cJSON_GetArraySize(other["plays"]), 1);  // another scene: this one plays on
+    Json fx(post("/api/show", "{\"outputs\":1,\"set\":{\"effect\":\"" + effect + "\"}}").body);
+    EXPECT_TRUE(ridden(fx, 0, "effect")->valuedouble == 3);
+    post("/api/show", "{\"scene\":null,\"clear\":true}");
+    post("/api/groups", "{\"groups\":[]}");
+}
+
+// ── Several boxes ───────────────────────────────────────────────────────────
+
+// What a POST /api/show makes this box say to others, by Art-Net.
+std::vector<shim::Datagram> told_by(const std::string& body, int status = 200) {
+    static std::string b;
+    static int got;
+    b = body;
+    shim::net_reset();
+    shim::net_on_idle(artnet::kArtnetPort, [] {
+        got = post("/api/show", b).status;
+        artnet::stop();
+    });
+    artnet::start();
+    shim::run_task("artnet_rx");
+    EXPECT_EQ(got, status);
+    return shim::net_sent();
+}
+// "Show={…}&" of an ArtCommand → {…}
+std::string shown(const shim::Datagram& d) {
+    const std::string text(d.bytes.begin() + 16, d.bytes.end());
+    EXPECT_STREQ(text.substr(0, 5).c_str(), "Show=");
+    EXPECT_TRUE(text.size() > 7 && text[text.size() - 2] == '&' && text.back() == '\0');
+    return text.substr(5, text.size() - 7);
+}
+
+TEST(the_boxes_that_go_along_are_told_what_to_do) {
+    dmx::clocks_keep({ 7'000, 9'000 });
+    const auto sent = told_by(
+        "{\"master\":30,\"boxes\":["
+        "{\"ip\":\"10.0.0.5\",\"show\":{\"scene\":\"Rock & Roll\",\"clock\":[1,2]}},"
+        "{\"ip\":\"10.0.0.6\"}]}");
+    EXPECT_EQ(dmx::grand_master(), 19661);  // what this one does
+    EXPECT_EQ(sent.size(), 4);              // each twice: a datagram may not arrive
+    for (size_t i = 0; i < sent.size(); ++i) {
+        EXPECT_EQ(sent[i].ip, i % 2 ? 0x0A000006u : 0x0A000005u);
+        EXPECT_EQ(sent[i].port, artnet::kArtnetPort);
+        const std::string text = shown(sent[i]);
+        EXPECT_TRUE(text.find('&') == std::string::npos);  // it would end the command
+        Json j(text);
+        EXPECT_TRUE(cJSON_GetArrayItem(j["clock"], 0)->valuedouble == 7'000);
+        EXPECT_TRUE(cJSON_GetArrayItem(j["clock"], 1)->valuedouble == 9'000);
+        EXPECT_EQ(cJSON_GetArraySize(j.j), i % 2 ? 1 : 2);
+        if (i % 2 == 0) EXPECT_STREQ(j["scene"]->valuestring, "Rock & Roll");
+    }
+    // One of them asked for more than fits an ArtCommand: nothing of it is done.
+    const auto grand = dmx::grand_master();
+    for (const std::string& name : { std::string(500, 'x'), std::string(90, '&') })
+        EXPECT_EQ(told_by("{\"master\":100,\"boxes\":[{\"ip\":\"10.0.0.6\"},{\"ip\":\"10.0.0.5\","
+                          "\"show\":{\"scene\":\"" +
+                              name + "\"}}]}",
+                          400)
+                      .size(),
+                  0);
+    EXPECT_EQ(dmx::grand_master(), grand);
+    post("/api/show", "{\"master\":100}");
+}
+
+TEST(a_box_does_what_another_tells_it_as_far_as_it_can) {
+    const auto told = [](const std::string& json) {
+        web::follow_show(json.data(), json.size(), 0x0A000005);
+    };
+    post("/api/groups", "{\"groups\":[{\"name\":\"Left\",\"members\":[[0,0]]}]}");
+    const std::string scene = config::get_scene(1).name;
+    told("{\"scene\":\"" + scene +
+         "\",\"set\":{\"effect\":\"No such\",\"laser\":4,"
+         "\"palette\":99,\"speed\":200},\"bpm\":90,\"clock\":[50000,60000],\"from\":\"v9\"}");
+    EXPECT_EQ(dmx::active_scene(), 1);
+    EXPECT_EQ(dmx::tempo(), 900);
+    EXPECT_EQ(dmx::clocks().show, 50'000u);
+    EXPECT_EQ(dmx::clocks().flash, 60'000u);
+    static dmx::LiveView v;
+    dmx::live_view(v);
+    EXPECT_EQ(v.outputs[0].speed, 200);
+    EXPECT_EQ(v.outputs[0].bank, -1);
+    // A group it does not have is not everywhere; a scene it does not have is
+    // no stop; and there is no telling which way a toggle would go.
+    told("{\"groups\":[\"Right\"],\"scene\":null,\"clear\":true,\"master\":0,\"hold\":3,\"fade_"
+         "ms\":700}");
+    told("{\"scene\":\"No such\",\"stop\":\"No "
+         "such\",\"blackout\":\"toggle\",\"freeze\":\"toggle\"}");
+    EXPECT_EQ(dmx::active_scene(), 1);
+    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
+    EXPECT_EQ(dmx::grand_master(), dmx::kMasterFull);
+    EXPECT_EQ(dmx::blackout_local(), 0);
+    EXPECT_FALSE(dmx::frozen());
+    EXPECT_EQ(dmx::scene_fade_ms(), 700u);
+    dmx::live_view(v);
+    EXPECT_EQ(v.outputs[0].speed, 200);
+    EXPECT_EQ(v.holds, 0);
+    told("{\"groups\":[\"Right\",\"left\"],\"master\":40}");
+    EXPECT_EQ(dmx::group_master_local(0), 26214);
+    // Not JSON, or nested as no command is.
+    const uint32_t rev = dmx::show_revision();
+    told("scene 3");
+    told("[1,2]");
+    told(std::string(400, '['));
+    told("{\"scene\":null,\"set\":" + std::string(12, '[') + std::string(12, ']') + "}");
+    EXPECT_EQ(dmx::show_revision(), rev);
+    post("/api/show", "{\"scene\":null,\"clear\":true,\"bpm\":120,\"fade_ms\":null}");
+    post("/api/groups", "{\"groups\":[]}");
+    dmx::group_master_set(1, dmx::kMasterFull);
 }
 
 TEST(what_plays_live_becomes_a_scene) {
@@ -1965,7 +2105,7 @@ TEST(global_post_sets_network_display_failsafe_and_services) {
                 "{\"dhcp\":0,\"ip\":\"10.1.2.3\",\"mask\":\"255.255.0.0\",\"gw\":\"10.1.0.1\","
                 "\"long_name\":\"A long name\",\"tft_brightness\":55,\"tft_dim_delay_s\":80,"
                 "\"failsafe_scene\":1,\"failsafe_color\":\"#102030\",\"sacn_enabled\":1,"
-                "\"fpp_remote\":true}")
+                "\"fpp_remote\":true,\"follow_live\":true}")
                .body);
     // Applied live: the answer says where the box now is.
     EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(r["network"], "applied")));
@@ -1985,7 +2125,13 @@ TEST(global_post_sets_network_display_failsafe_and_services) {
     EXPECT_EQ(g.failsafe_g, 0x20);
     EXPECT_TRUE(sacn::is_running());
     EXPECT_TRUE(::fake::modules().fpp_running);
-    Json r2(post("/api/global", "{\"sacn_enabled\":false,\"fpp_remote\":false}").body);
+    EXPECT_TRUE(g.follow_live);
+    // Said in the status too: the page that leads needs no more than that.
+    EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(Json(get("/api/status").body)["show"], "follow")));
+    Json r2(
+        post("/api/global", "{\"sacn_enabled\":false,\"fpp_remote\":false,\"follow_live\":false}")
+            .body);
+    EXPECT_FALSE(g.follow_live);
     EXPECT_TRUE(r2["network"] == nullptr);  // nothing of the network changed
     EXPECT_EQ(::fake::net().applies, 1);
     shim::run_task("sacn_rx");  // the stopped task runs to its end

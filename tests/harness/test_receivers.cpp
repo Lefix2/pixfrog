@@ -497,17 +497,111 @@ TEST(malformed_artnet_packets_are_counted_bad) {
     EXPECT_EQ(dmx::get_stats().artnet_bad_packets, before + 8);
 }
 
-TEST(artnzs_and_artcommand_are_counted_control) {
+TEST(artnzs_is_counted_control) {
     const auto before = dmx::get_stats().artnet_ctrl_rx;
     Bytes nzs         = art_dmx(1, { 1, 2, 3 });
     nzs[8]            = 0x00;
     nzs[9]            = 0x51;  // OpNzs
     nzs[13]           = 0xDD;  // start code
     shim::net_push(kArt, nzs);
-    shim::net_push(kArt, art_header(artnet::parser::kOpCommand, 16 + 8));
     shim::net_push(kArt, art_header(0x1234, 20));  // unknown opcode: ignored
     pump_artnet();
-    EXPECT_EQ(dmx::get_stats().artnet_ctrl_rx, before + 2);
+    EXPECT_EQ(dmx::get_stats().artnet_ctrl_rx, before + 1);
+}
+
+// ── ArtCommand ──────────────────────────────────────────────────────────────
+
+struct Told {
+    std::string text;
+    uint32_t from;
+};
+std::vector<Told> g_told;
+
+Bytes art_command(uint16_t esta, const std::string& text) {
+    Bytes p(artnet::parser::kCommandHeader + artnet::parser::kCommandTextMax);
+    p.resize(artnet::parser::build_command(p.data(), esta, text.data(), text.size()));
+    return p;
+}
+// What the box is told to do by the ArtCommands `p`, in one go.
+std::vector<Told> told_by(const std::vector<Bytes>& packets, bool follows = true) {
+    auto g        = config::get_global();
+    g.follow_live = follows;
+    config::set_global(g);
+    artnet::set_show_handler(
+        [](const char* s, size_t n, uint32_t from) { g_told.push_back({ { s, n }, from }); });
+    g_told.clear();
+    for (const auto& p : packets)
+        shim::net_push(kArt, p, 0x0A000005);
+    pump_artnet();
+    artnet::set_show_handler(nullptr);
+    return g_told;
+}
+
+TEST(a_box_that_follows_does_what_an_artcommand_shows) {
+    using artnet::parser::kEstaPixfrog;
+    const auto before = dmx::get_stats().artnet_ctrl_rx;
+    auto told         = told_by({ art_command(kEstaPixfrog, "Show={\"scene\":1}&") });
+    EXPECT_EQ(told.size(), 1);
+    EXPECT_STREQ(told[0].text.c_str(), "{\"scene\":1}");
+    EXPECT_EQ(told[0].from, 0x0A000005u);
+    // Several commands in a packet, in any case, the last without its "&";
+    // the ones it does not know, or without anything to do, are left alone.
+    told = told_by({ art_command(kEstaPixfrog, "Laser=on&SHOW=a=b&&show&Shows=no&show=c") });
+    EXPECT_EQ(told.size(), 3);
+    EXPECT_STREQ(told[0].text.c_str(), "a=b");
+    EXPECT_STREQ(told[1].text.c_str(), "");
+    EXPECT_STREQ(told[2].text.c_str(), "c");
+    // Another manufacturer's, and a box that follows nobody.
+    EXPECT_EQ(told_by({ art_command(0xFFFF, "Show={}&"), art_command(0x4141, "Show={}&") }).size(),
+              0);
+    EXPECT_EQ(told_by({ art_command(kEstaPixfrog, "Show={}&") }, false).size(), 0);
+    EXPECT_EQ(dmx::get_stats().artnet_ctrl_rx, before + 5);
+}
+
+TEST(an_artcommand_ends_where_it_says) {
+    using artnet::parser::kEstaPixfrog;
+    const auto bad = dmx::get_stats().artnet_bad_packets;
+    Bytes cut      = art_command(kEstaPixfrog, "Show=abcdef&");
+    cut[15]        = 8;  // of the text's 13 bytes
+    cut.push_back('!');  // some pad to an even size
+    auto told = told_by({ cut });
+    EXPECT_EQ(told.size(), 1);
+    EXPECT_STREQ(told[0].text.c_str(), "abc");
+    Bytes longer = art_command(kEstaPixfrog, "Show=abc&");
+    longer[15]   = 40;  // more than there is
+    EXPECT_EQ(told_by({ longer }).size(), 0);
+    Bytes most = art_command(kEstaPixfrog, "Show=" + std::string(505, 'x') + "&");
+    EXPECT_EQ(most.size(), 16 + 512);
+    told = told_by({ most });
+    EXPECT_EQ(told.size(), 1);
+    EXPECT_EQ(told[0].text.size(), 505);
+    most.resize(16 + 600, 'x');
+    most[14] = 600 >> 8;
+    most[15] = 600 & 0xFF;
+    EXPECT_EQ(told_by({ most }).size(), 0);  // Art-Net allows 512
+    EXPECT_EQ(dmx::get_stats().artnet_bad_packets, bad + 2);
+}
+
+TEST(an_artcommand_goes_to_one_box) {
+    EXPECT_FALSE(artnet::send_command(0x0A000005, "Show={}&", 8));  // not listening yet
+    shim::net_on_idle(kArt, [] {
+        EXPECT_TRUE(artnet::send_command(0x0A000005, "Show={}&", 8));
+        const std::string most(artnet::kCommandTextMax - 1, 'x');
+        EXPECT_TRUE(artnet::send_command(0x0A000006, most.data(), most.size()));
+        EXPECT_FALSE(artnet::send_command(0x0A000006, (most + "x").data(), most.size() + 1));
+        shim::fail_next(shim::Fault::SendTo);
+        EXPECT_FALSE(artnet::send_command(0x0A000005, "Show={}&", 8));
+        artnet::stop();
+    });
+    pump_artnet();
+    const auto& sent = shim::net_sent();
+    EXPECT_EQ(sent.size(), 2);
+    EXPECT_EQ(sent[0].ip, 0x0A000005u);
+    EXPECT_EQ(sent[0].port, kArt);
+    EXPECT_TRUE(sent[0].bytes == art_command(artnet::parser::kEstaPixfrog, "Show={}&"));
+    EXPECT_EQ(sent[0].bytes.back(), 0);
+    EXPECT_EQ(sent[1].bytes.size(), 16 + 512);
+    shim::faults_clear();
 }
 
 TEST(artaddress_switches_long_name_and_commands) {

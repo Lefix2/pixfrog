@@ -172,6 +172,7 @@ add_library(webui_blob STATIC ${WEB_BLOBS})
 set_target_properties(webui_blob PROPERTIES LINKER_LANGUAGE C)
 
 set(WEB_SOURCES
+    ${REPO}/components/artnet/src/artnet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/fseq_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/net_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/modules_fake.cpp

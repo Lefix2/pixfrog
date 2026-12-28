@@ -77,6 +77,12 @@ def art_trigger():
     return bytes(p)
 
 
+def art_command(text, esta=0x7FF0):
+    p = art(0x2400, 16) + text.encode("latin-1") + b"\0"
+    p[12:16] = struct.pack(">HH", esta, len(p) - 16)
+    return bytes(p)
+
+
 def sacn_data(uni, slots, prio=100, opts=0, sync=0, cid=0, sc=0):
     p = bytearray(126 + len(slots))
     p[1] = 0x10
@@ -131,6 +137,8 @@ PARSERS = [
     art_dmx(1, bytes(range(96))), art_dmx(0x7FFF, bytes(512)), art_nzs(2, 0xDD, b"\1\2\3"),
     bytes(art(0x2000, 14)), bytes(art(0x5200, 14)), art_address(), art_ipprog(),
     art_ipprog(0x00), art_timecode(), art_trigger(),
+    art_command('Show={"scene":"Fire"}&sHOW=&Other&=&'),
+    art_command("SwoutText=Playback&SwinText=Record&", 0xFFFF),
     sacn_data(1, bytes(range(170))), sacn_data(63999, bytes(512), opts=0x40),
     sacn_data(3, b"\5" * 24, sync=7), sacn_sync(7),
     fpp_sync(0, 0, 0.0, b"show.fseq"), fpp_sync(2, 1234, 30.85, b"show.fseq"),
@@ -145,6 +153,7 @@ RECEIVERS = [
     b"\2" + art_dmx(1, b"\x40" * 60) + SEP + art_dmx(1, b"\x01" * 60),  # other source: merge
     b"\0" + bytes(art(0x2000, 14)) + SEP + art_address() + SEP + art_ipprog(),
     b"\0" + art_nzs(1, 0xDD, b"\7" * 10) + SEP + art_timecode() + SEP + art_trigger(),
+    b"\2" + art_command('Show={"scene":"Fire"}&Show={"release":7}&') + SEP + art_command('Show={}'),
     b"\1" + sacn_data(1, bytes(range(170))),
     b"\1" + sacn_data(1, b"\x11" * 510, prio=100) + SEP + sacn_data(1, b"\x22" * 510, prio=150, cid=9),
     b"\1" + sacn_data(1, b"\5" * 60, sync=7) + SEP + sacn_data(2, b"\6" * 60, sync=7) + SEP +
@@ -179,6 +188,7 @@ global short_name stage-left
 global web_password hunter2
 global sacn_enabled 1
 global fpp_remote 1
+global follow_live 1
 dmxw 1 1 aabbcc
 dmxr 1 1 3
 pixr 0 0 3
@@ -287,7 +297,8 @@ ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/sc
           "GET /api/fseq/files", "GET /api/logs", "/api/show", "/api/control",
           "GET /api/control/fixture", "/api/effect", "/api/effects/add", "/api/effects/move",
           "/api/groups", "/api/profiles", "GET /api/profile/2/fixture",
-          "/api/stage", "/api/palette", "/api/palettes/add", "/api/palettes/move", "/api/midi"]
+          "/api/stage", "/api/palette", "/api/palettes/add", "/api/palettes/move", "/api/midi",
+          "SHOW"]
 R = {r: i for i, r in enumerate(ROUTES)}
 WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
@@ -366,6 +377,15 @@ WEB = [
     (R["/api/show"], 0, '{"groups":3,"master":55.5,"blackout":true,"strobe_hz":3}'),
     (R["/api/show"], 0, '{"bpm":128.5,"beat":true,"freeze":"toggle","fade_ms":null}'),
     (R["/api/scenes/add"], 0, '{"name":"Tonight","from":"live"}'),
+    # The other boxes: what one is told (names, colours, the time), and what
+    # this one passes on.
+    (R["SHOW"], 0, '{"scene":"fire","groups":["Bars",2,"nowhere"],"clear":true,"fade_ms":0,'
+                   '"clock":[123456,4096]}'),
+    (R["SHOW"], 0, '{"stop":"Rainbow","outputs":3,"set":{"effect":"Blobs","colors":["#ff0000"]}}'),
+    (R["SHOW"], 0, '{"hold":9,"set":{"effect":"No such"},"strobe_hz":12,"blackout":"toggle"}'),
+    (R["/api/show"], 0, '{"scene":2,"boxes":[{"ip":"10.0.0.7","show":{"scene":"Rainbow & co",'
+                        '"groups":["Bars"]}},{"ip":"10.0.0.8"}]}'),
+    (R["/api/show"], 0, '{"stop":2,"groups":[0,"Bars"],"boxes":[{"ip":"224.0.0.1","show":{}}]}'),
 ]
 
 

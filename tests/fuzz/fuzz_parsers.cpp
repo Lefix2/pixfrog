@@ -31,6 +31,14 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         ap::parse_ip_prog(data, size, &ipp);
         ap::TimeCodeFields tc{};
         ap::parse_time_code(data, size, &tc);
+        ap::CommandFields cf{};
+        if (ap::parse_command(data, size, &cf)) {
+            const char* end = reinterpret_cast<const char*>(data + size);
+            CHECK(cf.text + cf.len <= end);
+            for (ap::Command c{}; ap::next_command(cf, &c);)
+                CHECK(c.name + c.name_len <= end && c.data + c.data_len <= end &&
+                      (ap::command_is(c, "show") ? c.name_len == 4 : true));
+        }
     }
 
     namespace sp = sacn::parser;

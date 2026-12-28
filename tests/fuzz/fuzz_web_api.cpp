@@ -57,6 +57,7 @@ const Route kRoutes[] = {
     { "POST", "/api/palettes/add", false },
     { "POST", "/api/palettes/move", false },
     { "POST", "/api/midi", false },
+    { "SHOW", "", false },  // not a route: a command from another box
 };
 constexpr size_t kRouteCount = sizeof(kRoutes) / sizeof(kRoutes[0]);
 
@@ -81,7 +82,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     if (r.indexed) uri += "/" + std::to_string(data[1] % 40);
     shim::http_recv_chunk(data[1] >> 6 ? size_t(1) << (data[1] >> 6) : 0);
     const std::string body(reinterpret_cast<const char*>(data + 2), size - 2);
-    shim::http_request(r.method, uri, body, { { "Content-Type", "application/json" } });
+    if (uri.empty())
+        web::follow_show(body.data(), body.size(), 0xC0A80201);
+    else
+        shim::http_request(r.method, uri, body, { { "Content-Type", "application/json" } });
     dmx::handle_pending_remaps();
     return 0;
 }

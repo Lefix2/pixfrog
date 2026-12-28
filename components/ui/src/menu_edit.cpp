@@ -376,6 +376,12 @@ void commit_edit() {
             fpp::stop();
         break;
     }
+    case Field::FollowLive: {
+        auto g        = config::get_global();
+        g.follow_live = (v != 0);
+        config::set_global(g);
+        break;
+    }
     case Field::AutoPatch:
         // Re-address every channel contiguously from the chosen base universe.
         // auto_patch_universes persists each channel and marks it dirty itself.

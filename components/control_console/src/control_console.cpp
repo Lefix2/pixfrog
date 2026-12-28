@@ -296,6 +296,7 @@ void print_global(const config::GlobalConfig& g) {
     printf("web_enabled=%d\n", g.web_enabled ? 1 : 0);
     printf("sacn_enabled=%d\n", g.sacn_enabled ? 1 : 0);
     printf("fpp_remote=%d\n", g.fpp_remote ? 1 : 0);
+    printf("follow_live=%d\n", g.follow_live ? 1 : 0);
     printf("web_auth=%d\n", config::web_password_set() ? 1 : 0);
     static const char* const kFailsafeNames[] = { "hold", "blackout", "color", "scene" };
     printf("failsafe_mode=%s\n", kFailsafeNames[g.failsafe_mode <= 3 ? g.failsafe_mode : 0]);
@@ -387,6 +388,8 @@ int cmd_global(int argc, char** argv) {
         if (!parse_bool(val, g.sacn_enabled)) return err("sacn_enabled: 0|1");
     } else if (strcmp(key, "fpp_remote") == 0) {
         if (!parse_bool(val, g.fpp_remote)) return err("fpp_remote: 0|1");
+    } else if (strcmp(key, "follow_live") == 0) {  // another pixfrog's Live screen (ArtCommand)
+        if (!parse_bool(val, g.follow_live)) return err("follow_live: 0|1");
     } else if (strcmp(key, "failsafe_mode") == 0) {
         static const char* const kFailsafeNames[] = { "hold", "blackout", "color", "scene" };
         const int m                               = lookup_name(kFailsafeNames, 4, val);
@@ -430,7 +433,7 @@ int cmd_global(int argc, char** argv) {
                    "reply_unicast "
                    "refresh_hz home_timeout_s tft_brightness tft_idle_dim tft_dim_delay_s "
                    "web_enabled "
-                   "sacn_enabled fpp_remote web_password "
+                   "sacn_enabled fpp_remote follow_live web_password "
                    "failsafe_mode failsafe_timeout_s failsafe_color failsafe_scene boot_scene "
                    "merge_mode)");
     }

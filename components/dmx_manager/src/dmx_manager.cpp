@@ -144,7 +144,8 @@ constexpr size_t kMaxPlays   = logic::kMaxPlays;
 constexpr size_t kMaxStripPx = 4096;  // a group's virtual strip
 SemaphoreHandle_t g_play_mux = nullptr;
 logic::Board* g_board        = nullptr;
-logic::Board* g_frame        = nullptr;  // render task only, like all below
+logic::ShowClock g_clock;         // under it too
+logic::Board* g_frame = nullptr;  // render task only, like all below
 // Crossfade source render target, internal SRAM.
 uint8_t* g_scratch = nullptr;
 config::FixtureGroup g_group_r[kMaxPlays];
@@ -190,11 +191,10 @@ uint32_t g_out_turn[config::kNumChannels]{};   // and the last one drawn
 bool g_frame_due   = true;
 uint8_t g_drawn    = 0;  // bit n = output n, in this frame
 uint64_t g_wall_ms = 0;
-// The show clock the effects move on: the wall clock at the tempo's pace. The
-// fades, the strobe and the shutters stay on the wall clock.
+// The show clock at that time: the effects move on it, the strobes flash on
+// theirs. The fades and the shutters stay on the wall clock.
 uint64_t g_show_ms  = 0;
-uint64_t g_show_q16 = 0;      // the same, finer
-bool g_show_runs    = false;  // started: from there on it only adds up
+uint64_t g_flash_ms = 0;
 
 // Any change of the show, for who shows it (show_revision).
 std::atomic<uint32_t> g_show_rev{ 0 };
@@ -211,7 +211,6 @@ constexpr uint32_t kNoFadeSet = 0xFFFFFFFF;
 std::atomic<uint32_t> g_local_fade{ kNoFadeSet };
 std::atomic<uint32_t> g_tempo{ kTempoAsStored };
 std::atomic<uint32_t> g_frozen{ 0 };
-std::atomic<uint32_t> g_beat{ 0 };  // a beat falls now: the next frame snaps to it
 // What the holds add (hold / hold_release).
 std::atomic<uint32_t> g_hold_blackout{ 0 };
 std::atomic<uint32_t> g_hold_gblackout{ 0 };
@@ -861,9 +860,9 @@ void scene_stop_at(Targets on, int32_t fade_ms) {
     note_show_change();
 }
 
-void scene_stop_scene(uint8_t scene_index) {
-    const logic::Fade f = fade_of(kDefaultFade);
-    if (OnBoard b; b) b->stop_scene(scene_index, f);
+void scene_stop_scene(uint8_t scene_index, Targets on, int32_t fade_ms) {
+    const logic::Fade f = fade_of(fade_ms);
+    if (OnBoard b; b) b->stop_scene(scene_index, on, f);
     note_show_change();
 }
 
@@ -1039,8 +1038,24 @@ void hold_release(uint16_t id) {
     note_show_change();
 }
 
+namespace {
+
+uint64_t wall_ms() {
+    return static_cast<uint64_t>(esp_timer_get_time() / 1000);
+}
+
+// The clock at its new pace, from this very moment.
+void set_pace() {
+    OnBoard b;
+    g_clock.run_to(wall_ms());
+    g_clock.pace = frozen() ? 0 : (static_cast<uint32_t>(tempo()) << 16) / kTempoAsStored;
+}
+
+}  // namespace
+
 void tempo_set(uint16_t bpm10) {
     g_tempo.store(bpm10 > kTempoMax ? kTempoMax : bpm10, std::memory_order_relaxed);
+    set_pace();
     note_show_change();
 }
 
@@ -1049,12 +1064,27 @@ uint16_t tempo() {
 }
 
 void tempo_beat() {
-    g_beat.store(1, std::memory_order_relaxed);
+    OnBoard b;
+    g_clock.run_to(wall_ms());
+    g_clock.beat();
 }
 
 void freeze_set(bool on) {
     g_frozen.store(on ? 1 : 0, std::memory_order_relaxed);
+    set_pace();
     note_show_change();
+}
+
+Clocks clocks() {
+    OnBoard b;
+    g_clock.run_to(wall_ms());
+    return { g_clock.ms(), g_clock.wall + static_cast<uint64_t>(g_clock.flash) };
+}
+
+void clocks_keep(const Clocks& lead) {
+    OnBoard b;
+    g_clock.run_to(wall_ms());
+    g_clock.keep(lead.show, lead.flash);
 }
 
 bool frozen() {
@@ -1423,21 +1453,12 @@ bool render_play(size_t p, const EffectOverride& ride, bool joins, size_t bytes,
     return true;
 }
 
-// The wall clock, and the show clock at the tempo's pace from where it was —
-// the wall clock itself until somebody bends it.
+// The frame's time, with the board locked; after a jump of the show clock, every
+// place in step with it.
 void tick_clocks() {
-    const auto wall = static_cast<uint64_t>(esp_timer_get_time() / 1000);
-    if (!g_show_runs || wall < g_wall_ms)
-        g_show_q16 = wall << 16;
-    else if (!frozen())
-        g_show_q16 += (wall - g_wall_ms) *
-                      ((static_cast<uint64_t>(tempo()) << 16) / kTempoAsStored);
-    g_show_runs = true;
-    g_wall_ms   = wall;
-    // A beat: the show clock on the nearest one, and every place in step with it.
-    if (g_beat.exchange(0, std::memory_order_relaxed)) {
-        constexpr uint64_t kBeat = 500ull << 16;  // at 120 BPM
-        g_show_q16               = (g_show_q16 + kBeat / 2) / kBeat * kBeat;
+    g_clock.run_to(wall_ms());
+    if (g_clock.jumped) {
+        g_clock.jumped = false;
         for (auto& place : g_out_clock)
             for (auto& c : place)
                 c.live = false;
@@ -1449,7 +1470,9 @@ void tick_clocks() {
                 for (auto& c : fixtures[f].clock)
                     c.live = false;
     }
-    g_show_ms = g_show_q16 >> 16;
+    g_wall_ms  = g_clock.wall;
+    g_show_ms  = g_clock.ms();
+    g_flash_ms = g_clock.wall + static_cast<uint64_t>(g_clock.flash);
 }
 
 // Render task, at the first output a frame draws: its time, its copy of the
@@ -1588,7 +1611,7 @@ void dim_groups(size_t ch, uint8_t* dst, size_t bytes, uint8_t bpp) {
         const uint8_t held = g_hold_gstrobe[gi].load(std::memory_order_relaxed);
         uint32_t level     = g_gmaster[gi];
         level              = level * group_master_local(gi) / kMasterFull;
-        if (((dark >> gi) & 1) || !logic::strobe_lit(g_wall_ms, live > held ? live : held))
+        if (((dark >> gi) & 1) || !logic::strobe_lit(g_flash_ms, live > held ? live : held))
             level = 0;
         const auto& g = groups.groups[gi];
         for (size_t m = 0; m < g.count; ++m) {
@@ -1673,7 +1696,7 @@ bool decode_pixels_for_channel(size_t ch) {
     g_dimmed &= static_cast<uint8_t>(~(1u << ch));
     dim_groups(ch, dst, bytes, bpp);
     const bool dark = ((blackout_effective() >> ch) & 1) ||
-                      !logic::strobe_lit(g_wall_ms, strobe_effective(ch));
+                      !logic::strobe_lit(g_flash_ms, strobe_effective(ch));
     dim(ch, dst, bytes, dst, bytes, dark ? 0 : master_effective(ch));
     overlay_identify(ch, cc, dst);
     return true;

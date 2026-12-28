@@ -37,6 +37,58 @@ struct Fade {
     bool cut = false;
 };
 
+// The time the effects move on, in 1/65536 ms: the wall clock's at first, then
+// at the tempo's pace from where it was. A motion only adds up what goes by
+// (FxClock), so it does not go back: to lose time it waits, and a jump puts
+// every motion in step with it again.
+struct ShowClock {
+    static constexpr uint64_t kBeat = 500ull << 16;  // at 120 BPM
+    static constexpr uint64_t kJump = 100ull << 16;  // a wait longer than this is a jump
+
+    uint64_t q16  = 0;
+    uint64_t wall = 0;         // ms: the wall clock it was last brought to
+    uint64_t wait = 0;         // still to lose
+    uint32_t pace = 1u << 16;  // its ms to one of the wall clock, 0 = held
+    int64_t flash = 0;         // ms from the wall clock to the one the strobes flash on
+    bool runs     = false;
+    bool jumped   = false;  // the motions are still where they were before
+
+    uint64_t ms() const { return q16 >> 16; }
+
+    void run_to(uint64_t now) {
+        if (!runs || now < wall) {
+            q16  = now << 16;
+            wait = 0;
+        } else {
+            const uint64_t step  = (now - wall) * pace;
+            const uint64_t lost  = step < wait ? step : wait;
+            wait                -= lost;
+            q16                 += step - lost;
+        }
+        runs = true;
+        wall = now;
+    }
+
+    void jump_to(uint64_t at) {
+        q16    = at;
+        wait   = 0;
+        jumped = true;
+    }
+
+    // A beat falls now: on the nearest one.
+    void beat() { jump_to((q16 + kBeat / 2) / kBeat * kBeat); }
+
+    // The clocks of another box, now.
+    void keep(uint64_t show_ms, uint64_t flash_ms) {
+        flash              = static_cast<int64_t>(flash_ms - wall);
+        const uint64_t at  = show_ms << 16;
+        const uint64_t off = at > q16 ? at - q16 : q16 - at;
+        if (off > kJump) return jump_to(at);
+        wait = at < q16 ? off : 0;
+        if (at > q16) q16 = at;
+    }
+};
+
 // What an output shows.
 struct Look {
     int8_t scene           = kNoScene;     // of the list, kLiveLook, or the live input
@@ -195,10 +247,16 @@ struct Board {
             if ((outs >> o) & 1) show_nothing(o, f);
     }
 
-    void stop_scene(int scene, Fade f) {
-        release([&](size_t, const Play& p) { return p.scene == scene; }, f.ms);
+    void stop_scene(int scene, Targets on, Fade f) {
+        const bool all = on.everywhere();
+        release(
+            [&](size_t, const Play& p) {
+                return p.scene == scene && (all || ((on.groups >> p.group) & 1));
+            },
+            f.ms);
         for (size_t o = 0; o < config::kNumChannels; ++o)
-            if (outputs[o].now.scene == scene) show_nothing(o, f);
+            if ((all || ((on.outputs >> o) & 1)) && outputs[o].now.scene == scene)
+                show_nothing(o, f);
     }
 
     // ── The live controls ───────────────────────────────────────────────────

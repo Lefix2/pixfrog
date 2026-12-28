@@ -1,7 +1,9 @@
 // /api/show: what plays, the masters and the live controls — the one command
-// behind the Live screen, a MIDI controller's pads and the dashboard's faders.
+// behind the Live screen, a MIDI controller's pads, and what one pixfrog tells
+// the others that go along with it.
 
 #include "web_internal.h"
+#include <strings.h>
 
 namespace pixfrog::web::impl {
 
@@ -91,6 +93,7 @@ cJSON* build_show_json() {
     cJSON_AddNumberToObject(js, "fade_ms", dmx::scene_fade_ms());
     cJSON_AddNumberToObject(js, "bpm", dmx::tempo() / 10.0);
     cJSON_AddBoolToObject(js, "freeze", dmx::frozen());
+    cJSON_AddBoolToObject(js, "follow", config::get_global().follow_live);
     cJSON_AddStringToObject(js, "control",
                             !config::get_control().enabled ? "off"
                             : dmx::control_live()          ? "live"
@@ -113,8 +116,11 @@ cJSON* build_show_json() {
 }
 
 // ── What it is told ──────────────────────────────────────────────────────────
-// {"outputs":3,"groups":1}      where: bit masks; neither = everywhere
-//  "scene": n | null            play it there | stop what plays there
+// A scene, an effect or a group goes by its place in its list, or by its name.
+// {"outputs":3,"groups":1}      where: bit masks, or a list of groups;
+//                               neither = everywhere
+//  "stop": scene                that scene alone, where it plays there
+//  "scene": scene | null        play it there | stop what plays there
 //  "set": {"palette":2,…}       ride the look there: the fields of
 //                               dmx::kOverrideFields and "colors" (1 to 4),
 //                               null = back to the scene's own
@@ -128,14 +134,19 @@ cJSON* build_show_json() {
 //                               there; "master" everywhere = the grand master
 //  "bpm": 0..480, "beat": true, "freeze": true|false|"toggle", "fade_ms": n|null
 //                               of the whole box
+//  "clock": [show, flash]       the clocks of the box it goes along with, ms
+//  "boxes": [{"ip":"…","show":{…}}, …]
+//                               the boxes that go along with this one, below
 // All of them optional, in that order, all or nothing.
 
 namespace {
 
 struct ShowCommand {
     dmx::Targets on;
+    bool nowhere = false;  // it names places this box does not have
     bool scene = false, clear = false, now = false, beat = false;
     int scene_index = -1;  // -1 = stop
+    int stop        = -1;
     dmx::OverrideEdit set;
     int hold = -1, release = -1;
     int master                                                    = -1;
@@ -144,63 +155,93 @@ struct ShowCommand {
     int bpm10       = -1;
     bool fade       = false;
     int fade_ms     = -1;
+    bool clock      = false;
+    dmx::Clocks clocks{};
 };
 
 bool number_in(const cJSON* j, double lo, double hi) {
     return cJSON_IsNumber(j) && j->valuedouble >= lo && j->valuedouble <= hi;
 }
 
-const char* parse_set(const cJSON* js, dmx::OverrideEdit& e) {
-    if (!cJSON_IsObject(js)) return "set: an object";
-    for (const cJSON* it = js->child; it; it = it->next) {
-        if (std::strcmp(it->string, "colors") == 0) {
-            e.colors = true;
-            if (cJSON_IsNull(it)) continue;
-            uint8_t rgb[config::kSceneColorsMax][3];
-            const int n = parse_colors_json(js, rgb);
-            if (!n) return "set colors: 1 to 4 \"#rrggbb\", or null";
-            e.to.num_colors = static_cast<int16_t>(n);
-            for (size_t k = 0; k < config::kSceneColorsMax; ++k)
-                for (size_t j = 0; j < 3; ++j)
-                    e.to.color[k][j] = rgb[k % static_cast<size_t>(n)][j];
-            continue;
-        }
-        size_t n = 0;
-        while (n < dmx::kNumOverrideFields &&
-               std::strcmp(it->string, dmx::kOverrideFields[n].id) != 0)
-            ++n;
-        if (n == dmx::kNumOverrideFields) return "set: no such field";
-        const auto& f = dmx::kOverrideFields[n];
-        int v         = -1;
-        if (cJSON_IsNull(it)) {
-        } else if (f.name) {
-            for (int k = 0; cJSON_IsString(it) && k <= f.max && v < 0; ++k)
-                if (std::strcmp(it->valuestring, f.name(static_cast<uint8_t>(k))) == 0) v = k;
-            if (v < 0) return "set: no such wave or mode";
-        } else if (f.max == 1 && cJSON_IsBool(it)) {
-            v = cJSON_IsTrue(it);
-        } else if (f.at == &dmx::EffectOverride::bank) {
-            if (!number_in(it, -1, static_cast<double>(config::num_effects()) - 1))
-                return "set effect: an index in the effect bank, or -1 (the colours alone)";
-            v = it->valueint < 0 ? config::kSteadyEffect : it->valueint;
-        } else if (f.at == &dmx::EffectOverride::palette) {
-            if (!number_in(it, 0, static_cast<double>(config::num_palettes()) - 1))
-                return "set palette: an index in the palette bank";
-            v = it->valueint;
-        } else {
-            if (!number_in(it, 0, f.max)) return "set: a value out of range";
-            v = it->valueint;
-            if (f.at == &dmx::EffectOverride::speed && v == 0) v = -1;  // as stored
-        }
-        e.fields   |= 1u << n;
-        e.to.*f.at  = static_cast<int16_t>(v);
+// What a list has at a place, by that place or by its name in any case; -1 =
+// nothing there.
+template <typename NameAt> int listed(const cJSON* it, size_t n, NameAt name_at) {
+    if (!cJSON_IsString(it))
+        return number_in(it, 0, static_cast<double>(n) - 1) ? it->valueint : -1;
+    char name[32];
+    for (size_t i = 0; i < n; ++i)
+        if (name_at(i, name) && strcasecmp(name, it->valuestring) == 0) return static_cast<int>(i);
+    return -1;
+}
+using Name = char (&)[32];
+int listed_scene(const cJSON* it) {
+    return listed(it, config::num_scenes(), [](size_t i, Name to) {
+        config::Scene sc;
+        return config::copy_scene(i, sc) && std::snprintf(to, sizeof(to), "%s", sc.name) > 0;
+    });
+}
+int listed_effect(const cJSON* it) {
+    return listed(it, config::num_effects(), [](size_t i, Name to) {
+        config::Effect e;
+        return config::copy_effect(i, e) && std::snprintf(to, sizeof(to), "%s", e.name) > 0;
+    });
+}
+int listed_group(const cJSON* it) {
+    return listed(it, config::get_groups().count, [](size_t i, Name to) {
+        return std::snprintf(to, sizeof(to), "%s", config::get_groups().groups[i].name) > 0;
+    });
+}
+
+// One field of "set": nullptr, or why not.
+const char* parse_ridden(const cJSON* js, const cJSON* it, dmx::OverrideEdit& e) {
+    if (std::strcmp(it->string, "colors") == 0) {
+        uint8_t rgb[config::kSceneColorsMax][3];
+        const int n = cJSON_IsNull(it) ? -1 : parse_colors_json(js, rgb);
+        if (!n) return "set colors: 1 to 4 \"#rrggbb\", or null";
+        e.colors = true;
+        if (n < 0) return nullptr;
+        e.to.num_colors = static_cast<int16_t>(n);
+        for (size_t k = 0; k < config::kSceneColorsMax; ++k)
+            for (size_t j = 0; j < 3; ++j)
+                e.to.color[k][j] = rgb[k % static_cast<size_t>(n)][j];
+        return nullptr;
     }
+    size_t n = 0;
+    while (n < dmx::kNumOverrideFields && std::strcmp(it->string, dmx::kOverrideFields[n].id) != 0)
+        ++n;
+    if (n == dmx::kNumOverrideFields) return "set: no such field";
+    const auto& f = dmx::kOverrideFields[n];
+    int v         = -1;
+    if (cJSON_IsNull(it)) {
+    } else if (f.name) {
+        for (int k = 0; cJSON_IsString(it) && k <= f.max && v < 0; ++k)
+            if (std::strcmp(it->valuestring, f.name(static_cast<uint8_t>(k))) == 0) v = k;
+        if (v < 0) return "set: no such wave or mode";
+    } else if (f.max == 1 && cJSON_IsBool(it)) {
+        v = cJSON_IsTrue(it);
+    } else if (f.at == &dmx::EffectOverride::bank) {
+        v = number_in(it, -1, -1) ? config::kSteadyEffect : listed_effect(it);
+        if (v < 0) return "set effect: one of the effect bank, or -1 (the colours alone)";
+    } else if (f.at == &dmx::EffectOverride::palette) {
+        if (!number_in(it, 0, static_cast<double>(config::num_palettes()) - 1))
+            return "set palette: an index in the palette bank";
+        v = it->valueint;
+    } else {
+        if (!number_in(it, 0, f.max)) return "set: a value out of range";
+        v = it->valueint;
+        if (f.at == &dmx::EffectOverride::speed && v == 0) v = -1;  // as stored
+    }
+    e.fields   |= 1u << n;
+    e.to.*f.at  = static_cast<int16_t>(v);
     return nullptr;
 }
 
-const char* parse_show(const cJSON* j, ShowCommand& c) {
+const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
     using Switch      = ShowCommand::Switch;
     const char* why   = nullptr;
+    const auto refuse = [&](const char* reason) {
+        if (!afar && !why) why = reason;
+    };
     const auto field  = [&](const char* key) { return cJSON_GetObjectItemCaseSensitive(j, key); };
     const auto number = [&](const char* key, double lo, double hi, double unit, int& out,
                             const char* refused) {
@@ -208,33 +249,48 @@ const char* parse_show(const cJSON* j, ShowCommand& c) {
         if (!it) return;
         if (number_in(it, lo, hi))
             out = static_cast<int>(it->valuedouble * unit + 0.5);
-        else if (!why)
-            why = refused;
+        else
+            refuse(refused);
     };
     const auto onoff = [&](const char* key, Switch& out, const char* refused) {
         const cJSON* it = field(key);
         if (!it) return;
         if (cJSON_IsBool(it))
             out = cJSON_IsTrue(it) ? ShowCommand::kOn : ShowCommand::kOff;
-        else if (cJSON_IsString(it) && std::strcmp(it->valuestring, "toggle") == 0)
-            out = ShowCommand::kToggle;
-        else if (!why)
-            why = refused;
+        else if (!afar && cJSON_IsString(it) && std::strcmp(it->valuestring, "toggle") == 0)
+            out = ShowCommand::kToggle;  // from afar it is said twice (tell_boxes)
+        else
+            refuse(refused);
     };
     int outputs = 0;
     int groups  = 0;
     number("outputs", 0, dmx::kAllOutputs, 1, outputs, "outputs: 0..255");
-    number("groups", 0, (1u << config::kMaxGroups) - 1, 1, groups, "groups: 0..65535");
-    if ((field("outputs") || field("groups")) && !outputs && !groups && !why)
-        why = "outputs, groups: one at least, or neither for everywhere";
-    c.on = dmx::Targets{ static_cast<uint8_t>(outputs), static_cast<uint32_t>(groups) };
-    if (const cJSON* it = field("scene")) {
-        c.scene = true;
-        if (!cJSON_IsNull(it))
-            number("scene", 0, static_cast<double>(config::num_scenes()) - 1, 1, c.scene_index,
-                   "scene: an index in the scene list, or null");
+    if (const cJSON* list = field("groups"); cJSON_IsArray(list)) {
+        for (const cJSON* it = list->child; it; it = it->next)
+            if (const int g = listed_group(it); g >= 0)
+                groups |= 1 << g;
+            else
+                refuse("groups: no such group");
+    } else {
+        number("groups", 0, (1u << config::kMaxGroups) - 1, 1, groups, "groups: 0..65535");
     }
-    if (const cJSON* it = field("set"); it && !why) why = parse_set(it, c.set);
+    c.nowhere = (field("outputs") || field("groups")) && !outputs && !groups;
+    if (c.nowhere) refuse("outputs, groups: one at least, or neither for everywhere");
+    c.on = dmx::Targets{ static_cast<uint8_t>(outputs), static_cast<uint32_t>(groups) };
+    if (const cJSON* it = field("stop")) {
+        c.stop = listed_scene(it);
+        if (c.stop < 0) refuse("stop: one of the scene list");
+    }
+    if (const cJSON* it = field("scene")) {
+        c.scene_index = listed_scene(it);
+        c.scene       = c.scene_index >= 0 || cJSON_IsNull(it);
+        if (!c.scene) refuse("scene: one of the scene list, or null");
+    }
+    if (const cJSON* js = field("set")) {
+        if (!cJSON_IsObject(js)) refuse("set: an object");
+        for (const cJSON* it = cJSON_IsObject(js) ? js->child : nullptr; it; it = it->next)
+            if (const char* refused = parse_ridden(js, it, c.set)) refuse(refused);
+    }
     c.clear = cJSON_IsTrue(field("clear"));
     c.now   = cJSON_IsTrue(field("now"));
     c.beat  = cJSON_IsTrue(field("beat"));
@@ -245,10 +301,21 @@ const char* parse_show(const cJSON* j, ShowCommand& c) {
     number("strobe_hz", 0, 25, 10, c.strobe_hz10, "strobe_hz: 0..25");
     number("bpm", 0, dmx::kTempoMax / 10.0, 10, c.bpm10, "bpm: 0..480");
     onoff("freeze", c.freeze, "freeze: true|false|\"toggle\"");
-    if (const cJSON* it = field("fade_ms")) {
-        c.fade = true;
-        if (!cJSON_IsNull(it))
-            number("fade_ms", 0, config::kMaxSceneFadeMs, 1, c.fade_ms, "fade_ms: 0..60000");
+    c.fade = cJSON_IsNull(field("fade_ms"));
+    if (!c.fade) {
+        number("fade_ms", 0, config::kMaxSceneFadeMs, 1, c.fade_ms, "fade_ms: 0..60000");
+        c.fade = c.fade_ms >= 0;
+    }
+    if (const cJSON* it = field("clock")) {
+        constexpr double kMost = 1e14;  // ms: three thousand years
+        const cJSON* show      = cJSON_GetArrayItem(it, 0);
+        const cJSON* flash     = cJSON_GetArrayItem(it, 1);
+        c.clock                = number_in(show, 0, kMost) && number_in(flash, 0, kMost);
+        if (c.clock)
+            c.clocks = { static_cast<uint64_t>(show->valuedouble),
+                         static_cast<uint64_t>(flash->valuedouble) };
+        else
+            refuse("clock: two times in ms");
     }
     return why;
 }
@@ -291,33 +358,104 @@ void run_levels(const ShowCommand& c) {
     }
 }
 
+// What it does at the places it names.
+void run_there(const ShowCommand& c) {
+    const int32_t fade = c.now ? 0 : dmx::kDefaultFade;
+    if (c.clear) dmx::live_clear(c.on);
+    if (c.hold >= 0) return run_hold(c);
+    if (c.stop >= 0) dmx::scene_stop_scene(static_cast<uint8_t>(c.stop), c.on, fade);
+    if (c.scene && c.scene_index >= 0)
+        dmx::scene_start_at(static_cast<uint8_t>(c.scene_index), c.on, fade);
+    else if (c.scene)
+        dmx::scene_stop_at(c.on, fade);
+    if (c.set.any()) dmx::live_ride(c.on, c.set, fade);
+    run_levels(c);
+}
+
+// ── The boxes that go along ──────────────────────────────────────────────────
+// Each does its "show" of "boxes" as its own POST /api/show would — best by
+// names, for its lists are its own. It is told so by an ArtCommand (artnet.h),
+// "Show={…}&", with the clocks of this box, on which the effects of both move
+// in step; without a "show" it is told the time.
+
+constexpr char kShowCommand[] = "Show=";
+
+// The text of that command; its length, 0 when it is too long for one.
+size_t box_command(cJSON* show, char (&text)[artnet::kCommandTextMax]) {
+    const dmx::Clocks now = dmx::clocks();
+    const cJSON* clock    = cJSON_GetObjectItemCaseSensitive(show, "clock");
+    cJSON_SetNumberValue(cJSON_GetArrayItem(clock, 0), now.show);
+    cJSON_SetNumberValue(cJSON_GetArrayItem(clock, 1), now.flash);
+    size_t n = sizeof(kShowCommand) - 1;
+    std::memcpy(text, kShowCommand, n);
+    if (!cJSON_PrintPreallocated(show, text + n, static_cast<int>(sizeof(text) - n), false))
+        return 0;
+    n += std::strlen(text + n);
+    // "&" ends a command. In JSON it is a letter of a name: spelled out.
+    static constexpr char kSpelled[] = "\\u0026";
+    constexpr size_t kLonger         = sizeof(kSpelled) - 2;
+    for (char* at = text; (at = std::strchr(at, '&')) != nullptr;) {
+        if (n + kLonger >= sizeof(text)) return 0;
+        std::memmove(at + sizeof(kSpelled) - 1, at + 1, std::strlen(at));
+        std::memcpy(at, kSpelled, sizeof(kSpelled) - 1);
+        n += kLonger;
+    }
+    if (n + 1 >= sizeof(text)) return 0;
+    text[n++] = '&';
+    return n;
+}
+
+bool box_ip(const cJSON* box, uint32_t& ip) {
+    const cJSON* it = cJSON_GetObjectItemCaseSensitive(box, "ip");
+    return cJSON_IsString(it) && parse_ip(it->valuestring, ip) && ip >> 24 > 0 && ip >> 24 < 224;
+}
+
+// Makes each entry of "boxes" ready to be said: nullptr, or why not.
+const char* ready_boxes(const cJSON* boxes) {
+    if (!boxes) return nullptr;
+    if (!cJSON_IsArray(boxes)) return "boxes: a list";
+    char text[artnet::kCommandTextMax];
+    for (cJSON* box = boxes->child; box; box = box->next) {
+        uint32_t ip = 0;
+        if (!box_ip(box, ip)) return "boxes: each with its \"ip\"";
+        if (!cJSON_HasObjectItem(box, "show")) cJSON_AddObjectToObject(box, "show");
+        cJSON* show = cJSON_GetObjectItemCaseSensitive(box, "show");
+        if (!cJSON_IsObject(show)) return "boxes: \"show\" is an object";
+        const double times[2] = {};
+        cJSON_DeleteItemFromObjectCaseSensitive(show, "clock");
+        cJSON_AddItemToObject(show, "clock", cJSON_CreateDoubleArray(times, 2));
+        if (!box_command(show, text)) return "boxes: a \"show\" too long for an ArtCommand";
+    }
+    return nullptr;
+}
+
+void tell_boxes(const cJSON* boxes) {
+    char text[artnet::kCommandTextMax];
+    for (const cJSON* box = boxes ? boxes->child : nullptr; box; box = box->next) {
+        uint32_t ip    = 0;
+        const size_t n = box_command(cJSON_GetObjectItemCaseSensitive(box, "show"), text);
+        if (n && box_ip(box, ip)) artnet::send_command(ip, text, n);
+    }
+}
+
 }  // namespace
 
-const char* apply_show_json(const cJSON* j) {
+const char* apply_show_json(const cJSON* j, bool afar) {
+    config::ScopedLock lock;  // the lists stay what they are from the name to the scene
     ShowCommand c;
     if (!cJSON_IsObject(j)) return "an object";
-    if (const char* why = parse_show(j, c)) return why;
+    if (const char* why = parse_show(j, c, afar)) return why;
 
     // The time first: what follows fades over it.
     if (c.fade) dmx::fade_set(c.fade_ms);
-    const int32_t fade = c.now ? 0 : dmx::kDefaultFade;
     if (c.release >= 0) dmx::hold_release(static_cast<uint16_t>(c.release));
-    if (c.clear) dmx::live_clear(c.on);
-    if (c.hold >= 0) {
-        run_hold(c);
-    } else {
-        if (c.scene && c.scene_index >= 0)
-            dmx::scene_start_at(static_cast<uint8_t>(c.scene_index), c.on, fade);
-        else if (c.scene)
-            dmx::scene_stop_at(c.on, fade);
-        if (c.set.any()) dmx::live_ride(c.on, c.set, fade);
-        run_levels(c);
-    }
+    if (!c.nowhere) run_there(c);
     if (c.bpm10 >= 0) dmx::tempo_set(static_cast<uint16_t>(c.bpm10));
     if (c.beat) dmx::tempo_beat();
     if (c.freeze != ShowCommand::kLeave)
         dmx::freeze_set(c.freeze == ShowCommand::kToggle ? !dmx::frozen()
                                                          : c.freeze == ShowCommand::kOn);
+    if (c.clock) dmx::clocks_keep(c.clocks);
     return nullptr;
 }
 
@@ -328,9 +466,43 @@ esp_err_t handle_post_show(httpd_req_t* req) {
     if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
     cJSON* j = cJSON_Parse(buf);
     if (!j) return send_err(req, 400, "invalid JSON");
-    const char* why = apply_show_json(j);
+    const cJSON* boxes = cJSON_GetObjectItemCaseSensitive(j, "boxes");
+    const char* why    = ready_boxes(boxes);
+    if (!why) why = apply_show_json(j);
+    esp_err_t sent = ESP_OK;
+    if (why) {
+        sent = send_err(req, 400, why);
+    } else {
+        tell_boxes(boxes);
+        sent = send_json(req, build_show_json());
+        tell_boxes(boxes);  // again, as a datagram can get lost: told twice it is done once
+    }
     cJSON_Delete(j);
-    return why ? send_err(req, 400, why) : send_json(req, build_show_json());
+    return sent;
 }
 
 }  // namespace pixfrog::web::impl
+
+namespace pixfrog::web {
+
+void follow_show(const char* json, size_t len, uint32_t from_ip) {
+    // cJSON calls itself at every bracket, and the task that is here has a small
+    // stack: a command is three deep.
+    int deep = 0;
+    for (size_t i = 0; i < len && deep <= 8; ++i)
+        deep += json[i] == '[' || json[i] == '{' ? 1 : json[i] == ']' || json[i] == '}' ? -1 : 0;
+    if (deep > 8) return;
+    cJSON* j = cJSON_ParseWithLength(json, len);
+    if (!j) return;
+    impl::apply_show_json(j, true);
+    cJSON_Delete(j);
+    static uint32_t leader = 0;
+    if (from_ip != leader) {
+        char ip[16];
+        impl::fmt_ip(ip, sizeof(ip), from_ip);
+        ESP_LOGI(impl::TAG, "live commands from %s", ip);
+        leader = from_ip;
+    }
+}
+
+}  // namespace pixfrog::web

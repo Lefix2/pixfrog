@@ -185,9 +185,10 @@
   /* /?view=stage: the outputs on the plan and nothing else. */
   #pf-full{display:none}
   body.pf-stage-only #pf-app,body.pf-stage-only #pf-fleet{display:none!important}
-  body.pf-stage-only #pf-full{display:block;position:fixed;inset:0;background:#050605}
-  #pf-full .stage-cv{height:100vh;border:0}
-  #pf-full-name{position:absolute;left:16px;bottom:13px;font:500 11px 'DM Mono',monospace;color:var(--fg-6)}
+  body.pf-stage-only #pf-full{display:flex;position:fixed;inset:0;background:#050605}
+  @media (orientation:portrait){ body.pf-stage-only #pf-full{flex-direction:column} }
+  #pf-full .stage-cv{height:100%;border:0}
+  #pf-full .lv-plan-h{left:16px;top:auto;bottom:13px;font:500 11px 'DM Mono',monospace;color:var(--fg-6)}
   /* Live: the stage, where a hand acts, the pads and the faders; beside them
      what is of the whole box. On a phone, one section at a time over a bar
      that stays: the master and the blackout. */
@@ -200,8 +201,22 @@
   .lv-top{position:relative;display:flex;flex-direction:column;gap:13px}
   .lv-stage{height:clamp(168px,23vh,320px);cursor:pointer}
   .lv-corner{position:absolute;top:8px;right:8px;display:flex;gap:6px}
-  .lv-corner>*{display:inline-flex;align-items:center;gap:7px;height:27px;padding:0 6px;background:rgba(18,20,18,.8);border:1px solid var(--line-3);color:var(--fg-3);font:500 11.5px 'DM Mono';cursor:pointer}
-  .lv-corner>*:hover{color:var(--fg);border-color:var(--line-hover)}
+  .lv-corner>*,.lv-plan button{display:inline-flex;align-items:center;gap:7px;height:27px;padding:0 6px;background:rgba(18,20,18,.8);border:1px solid var(--line-3);color:var(--fg-3);font:500 11.5px 'DM Mono';white-space:nowrap;cursor:pointer}
+  .lv-corner>*:hover,.lv-plan button:hover{color:var(--fg);border-color:var(--line-hover)}
+  /* The stages of the boxes that go along beside this one's, each with its name
+     and, below, what is wrong with it. */
+  .lv-stages{display:flex;gap:6px}
+  .lv-plan{position:relative;flex:1;min-width:0}
+  .lv-plan-h,.lv-plan-s{position:absolute;left:8px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+  .lv-plan-h{top:8px;max-width:calc(100% - 16px)}
+  .lv-plan-s{right:8px;bottom:8px;align-items:center;gap:6px 10px;color:var(--warn);font:500 11.5px 'DM Mono'}
+  .lv-plan-s>span{padding:5px 7px;background:rgba(18,20,18,.8)}
+  .lv-plan button{pointer-events:auto;overflow:hidden}
+  .lv-plan button[data-lv-rig^=box]{color:var(--fg)}
+  .lv-plan.on .lv-stage{border-color:var(--accent)}
+  .lv-plan.on button[data-lv-rig^=box]{color:var(--accent);border-color:rgba(63,212,99,.5)}
+  .lv-plan.far .lv-stage{opacity:.35}
+  .lv .pad.miss::after{content:"";position:absolute;right:0;top:0;border:5px solid;border-color:var(--warn) var(--warn) transparent transparent}
   .lv-corner .near{color:var(--accent)}
   .lv-chip.lv-phone{display:none}
   .lv-where{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
@@ -274,7 +289,7 @@
      lit, what is being learned, and on every control the names of what plays it. */
   #lv-midi{display:none;flex-direction:row;align-items:flex-start;gap:18px}
   .lv.map #lv-midi{display:flex}
-  .lv.map .lv-stage,.lv.map .lv-corner{display:none}
+  .lv.map .lv-stages,.lv.map .lv-corner{display:none}
   .lv-map-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:11px}
   .lv-learn{display:flex;flex-wrap:wrap;align-items:center;gap:9px 12px;min-height:56px;padding:10px 12px;background:var(--well);border:1px solid var(--line-3);font-size:14px}
   .lv-src{padding:4px 9px;background:var(--warn);color:var(--on-accent);font:500 12.5px 'DM Mono'}
@@ -314,8 +329,9 @@
   @media (max-width:700px){
     .lv{flex-direction:column;align-items:stretch;gap:10px;min-height:calc(100vh - 110px);min-height:calc(100dvh - 110px)}
     .lv-main,.lv-side,.lv-two,.lv-top{display:contents}
-    .lv-stage{order:1;height:128px;position:sticky;top:-12px;z-index:3}
-    .lv-corner{display:none}
+    .lv-stages{order:1;position:sticky;top:-12px;z-index:3}
+    .lv-stage{height:128px}
+    .lv-corner,.lv-plan-h [data-lv-rig^=with]{display:none}
     .lv-chip.lv-phone{display:inline-flex}
     #lv-midi{order:1;flex-direction:column}
     .lv.map [data-tag]::after{top:-1px}
@@ -525,7 +541,7 @@
           <div class="lv-main">
             <div class="lv-top">
             <section class="card-xs" id="lv-midi"></section>
-            <canvas id="lv-stage" class="stage-cv lv-stage" data-i18n-title="What the outputs show now. Click a bar to act on its output or its group." title="What the outputs show now. Click a bar to act on its output or its group."></canvas>
+            <div class="lv-stages" id="lv-stages"><div class="lv-plan" id="lv-plan"><canvas id="lv-stage" class="stage-cv lv-stage" data-i18n-title="What the outputs show now. Click a bar to act on its output or its group." title="What the outputs show now. Click a bar to act on its output or its group."></canvas><div class="lv-plan-h"></div></div></div>
             <div class="lv-corner"><button data-midi="map" data-i18n-title="What a MIDI controller and the keys of the keyboard do here" title="What a MIDI controller and the keys of the keyboard do here"><i data-lucide="piano" class="ic14"></i>MIDI</button>
               <a href="?view=stage" target="_blank" rel="noopener" data-i18n-title="The stage in a window of its own" title="The stage in a window of its own"><i data-lucide="external-link" class="ic14"></i></a></div>
             <div id="lv-say" role="status"></div>
@@ -813,6 +829,7 @@
               <label style="display:flex;align-items:center;justify-content:space-between;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px"><div><div class="h-sm">ArtNet 4</div><div class="hint" data-i18n="UDP 6454 · always on">UDP 6454 · always on</div></div><span class="sw"><input type="checkbox" checked disabled/><span></span></span></label>
               <label style="display:flex;align-items:center;justify-content:space-between;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px;cursor:pointer"><div><div class="h-sm">sACN E1.31</div><div class="hint">Multicast 239.255.x.x · UDP 5568</div></div><span class="sw"><input id="a-sacn" type="checkbox"/><span></span></span></label>
               <label style="display:flex;align-items:center;justify-content:space-between;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px;cursor:pointer"><div><div class="h-sm" data-i18n="Remote FPP / FSEQ">Remote FPP / FSEQ</div><div class="hint" data-i18n="Multi-box FPP sync">Multi-box FPP sync</div></div><span class="sw"><input id="a-fpp" type="checkbox"/><span></span></span></label>
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px;cursor:pointer"><div><div class="h-sm" data-i18n="Follow another pixfrog">Follow another pixfrog</div><div class="hint" data-i18n="The Live screen of another box can play this one along with it, over Art-Net. The password of this page does not stop it.">The Live screen of another box can play this one along with it, over Art-Net. The password of this page does not stop it.</div></div><span class="sw"><input id="a-follow" type="checkbox"/><span></span></span></label>
               <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer"><div><span class="h-sm" data-i18n="Multi-source HTP merge">Multi-source HTP merge</span><div class="hint">Highest-Takes-Precedence</div></div><span class="sw"><input id="a-merge" type="checkbox"/><span></span></span></label>
             </div>
           </div>
@@ -1102,7 +1119,7 @@
               <div style="display:flex;flex-direction:column;gap:11px"><button class="btn-sec" data-action="import" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:11px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="upload" class="ic16"></i><span data-i18n="Import JSON">Import JSON</span></button><button class="btn-sec" data-action="export" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:11px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="download" class="ic16"></i><span data-i18n="Export JSON">Export JSON</span></button></div>
               <input id="restore-file" type="file" accept=".json,application/json" style="display:none"/>
               <div class="hint" style="margin-top:4px" data-i18n="The whole box: outputs, network, looks, credentials.">The whole box: outputs, network, looks, credentials.</div>
-              <div style="display:flex;flex-direction:column;gap:11px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><button class="btn-sec" data-action="show-import" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 14px;font:500 13px 'DM Mono';cursor:pointer"><i data-lucide="upload" class="ic16"></i><span data-i18n="Import show">Import show</span></button><button class="btn-sec" data-action="show-export" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 14px;font:500 13px 'DM Mono';cursor:pointer"><i data-lucide="download" class="ic16"></i><span data-i18n="Export show">Export show</span></button></div>
+              <div style="display:flex;flex-direction:column;gap:11px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><button class="btn-sec" data-action="show-import" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 14px;font:500 13px 'DM Mono';cursor:pointer"><i data-lucide="upload" class="ic16"></i><span data-i18n="Import show">Import show</span></button><button class="btn-sec" data-action="show-export" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 14px;font:500 13px 'DM Mono';cursor:pointer"><i data-lucide="download" class="ic16"></i><span data-i18n="Export show">Export show</span></button><button class="btn-sec" data-action="show-from" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:10px 14px;font:500 13px 'DM Mono';cursor:pointer"><i data-lucide="copy" class="ic16"></i><span data-i18n="From another pixfrog">From another pixfrog</span></button></div>
               <input id="show-file" type="file" accept=".json,application/json" style="display:none"/>
               <div class="hint" style="margin-top:4px" data-i18n="A show is the looks only — effects, scenes, groups, DMX profiles, control universe — prepared elsewhere (the online demo) and brought to a box already set up. Its scenes name outputs 1-8 and its groups the fixtures of those outputs.">A show is the looks only — effects, scenes, groups, DMX profiles, control universe — prepared elsewhere (the online demo) and brought to a box already set up. Its scenes name outputs 1-8 and its groups the fixtures of those outputs.</div>
             </div>
@@ -1179,7 +1196,7 @@
   </div>
 </div>
 
-<div id="pf-full"><canvas id="st-full-cv" class="stage-cv"></canvas><span id="pf-full-name" data-live="node-name"></span></div>
+<div id="pf-full"><div class="lv-plan"><canvas id="st-full-cv" class="stage-cv"></canvas><span class="lv-plan-h" data-live="node-name"></span></div></div>
 <script>
 (function(){
 "use strict";
@@ -1340,6 +1357,13 @@ var FR={
   'Waiting for the page of the box…':'En attente de la page du boîtier…','{box} asks for the MIDI controllers of this computer.':'{box} demande les contrôleurs MIDI de cet ordinateur.','Allow':'Autoriser',
   'The browser did not give the controllers: allow MIDI for this page, beside its address, then reload it.':'Le navigateur n’a pas donné accès aux contrôleurs : autorisez le MIDI pour cette page, à côté de son adresse, puis rechargez-la.',
   'Keep this window open: it is the link.':'Gardez cette fenêtre ouverte : c’est elle qui fait la liaison.',
+  'Play it along with this one':'Le faire jouer avec celui-ci','This box alone':'Ce boîtier seul','No longer along with this one':'Ne plus le faire jouer avec celui-ci',
+  'Its firmware is too old to go along':'Son firmware est trop ancien pour suivre','It does not follow yet':'Il ne suit pas encore','Allow it…':'L’autoriser…','Its Network screen: "Follow another pixfrog"':'Son écran Réseau : « Suivre un autre pixfrog »',
+  '1 scene is missing there':'1 scène n’y est pas','{n} scenes are missing there':'{n} scènes n’y sont pas','not on':'absent de','Copy…':'Copier…',
+  'Its Maintenance screen, to take the effects, palettes and scenes of this box':'Son écran Maintenance, pour y reprendre les effets, palettes et scènes de ce boîtier',
+  'Follow another pixfrog':'Suivre un autre pixfrog','The Live screen of another box can play this one along with it, over Art-Net. The password of this page does not stop it.':'L’écran Live d’un autre boîtier peut faire jouer celui-ci avec lui, par Art-Net. Le mot de passe de cette page ne l’en empêche pas.',
+  'From another pixfrog':'Depuis un autre pixfrog','THE SHOW OF':'LE SHOW DE','No other pixfrog on the network':'Aucun autre pixfrog sur le réseau','Take the show of':'Reprendre le show de','Replace':'Remplacer',
+  'Its effects, palettes and scenes replace the ones here. The groups keep the fixtures they have on this box; one that is missing is added, empty.':'Ses effets, palettes et scènes remplacent ceux d’ici. Les groupes gardent les fixtures qu’ils ont sur ce boîtier ; un groupe qui manque est ajouté, vide.',
   'Store':'Garder','Store what plays as a new scene':'Garder ce qui joue comme nouvelle scène','STORE WHAT PLAYS':'GARDER CE QUI JOUE','Scene stored':'Scène enregistrée',
   'A new scene, as all the outputs are now. An effect or colors changed by hand join their banks with it.':'Une nouvelle scène, telle que sont toutes les sorties. Un effet ou des couleurs modifiés à la main rejoignent leur banque avec elle.',
   'Stored. A group was partly covered by another: the scene plays it whole.':'Enregistrée. Un groupe était en partie couvert par un autre : la scène le joue en entier.',
@@ -2468,6 +2492,24 @@ function showImport(){
     api('POST','/api/restore',body).then(function(){ toast(t('✓ show imported')); return reloadConfig(); }).then(function(){ renderScenes(); renderEffects(); }).catch(function(e){ toast(t('Error: ')+e.message,true); });
   });
 }
+/* The show of another box, for one that goes along with it: the effects, the
+   palettes and the scenes. A group is of the fixtures here: the scenes play on
+   the one of the same name, and one that is not there yet comes empty. */
+var popBoxes=[];
+function otherBoxes(){ return fetch('/api/peers').then(function(r){ return r.json(); }).then(function(l){ return l.filter(function(d){ return !d.self; }); }); }
+function showFromPick(b){
+  otherBoxes().then(function(l){ popBoxes=l; openPop(b,function(){ return '<span class="eyebrow">'+esc(t('THE SHOW OF'))+'</span>'
+    +(l.map(function(d,i){ return '<button class="lv-chip" data-show-from="'+i+'">'+esc((d.name||'')+' · '+d.ip)+'</button>'; }).join('')||'<div class="hint">'+esc(t('No other pixfrog on the network'))+'</div>'); }); });
+}
+function showFrom(d){
+  openModal('takeshow',{name:d.name||d.ip,onConfirm:function(){ listEdit(function(){ return peerGet(peerBase(d),'/api/backup').then(function(b){
+    var groups=GROUPS.map(function(g){ return {name:g.name,members:g.members}; });
+    var at=(b.groups||[]).map(function(g){ var i=named(groups,g); if(i<0&&groups.length<MAX_GROUPS) i=groups.push({name:g.name,members:[]})-1; return i; });
+    function here(o){ if(!(o.group>=0)) return true; o.group=at[o.group]; return o.group>=0; }  // false: no room for its group
+    b.scenes.forEach(function(sc){ if(!here(sc)) delete sc.group; if(sc.parts) sc.parts=sc.parts.filter(here); });
+    return api('POST','/api/restore',{backup_version:b.backup_version,effects:b.effects,palettes:b.palettes,scenes:b.scenes,groups:groups});
+  }); },'✓ show imported'); }});
+}
 function effectDelete(){
   var idx=curEffect, e=EFFECTS[idx]; if(!e) return;
   var users=fxUsers(idx);
@@ -2642,6 +2684,12 @@ function go(name){
   if(name==='live') renderLive(); else { midiMap(false); lvLetGoAll(); }
   showChip();
   rigChanged(); if(name==='stage') renderStagePanel();  // the outputs may have been edited since
+}
+// An address may name the screen to open, "#live"; "#show=<box>" offers to take
+// the show of that box (lvStages).
+function openAt(h){
+  if(!h.indexOf('show=')){ go('maint'); otherBoxes().then(function(l){ l.forEach(function(d){ if(withId(d)===h.slice(5)) showFrom(d); }); }); }
+  else if(TITLES.hasOwnProperty(h)) go(h);
 }
 function navStyle(el,active){
   if(el.tagName!=='DIV'||!el.hasAttribute('data-nav')) return;
@@ -3146,16 +3194,20 @@ function fleetLabel(d){
   return esc(d.name||d.ip)+(dup&&d.host?' · '+esc(d.host.replace(/^pixfrog-/,'')):'');
 }
 
+// The boxes are looked for by multicast, where an answer can get lost: one that
+// is not in the list is still there as long as it answers its own address.
 function loadPeers(){
   if(EMBED) return Promise.resolve();
   return fetch('/api/peers').then(function(r){ return r.json(); }).then(function(list){
-    DEVICES=Array.isArray(list)?list:[];
-  }).catch(function(){ DEVICES=[]; }).then(applyFleet);
+    var here=list.map(withId);
+    DEVICES=list.concat(DEVICES.filter(function(d){ return !d.self&&here.indexOf(withId(d))<0&&(fleetData[devKey(d)]||{}).online; }));
+  }).catch(function(){}).then(applyFleet);
 }
 
 // Enter, update or leave the multi-box layout after every peers refresh.
 function applyFleet(){
   document.body.classList.remove('pf-fleet-pending');
+  lvStages();
   var bar=el('pf-fleet');
   if(!fleetOn()){
     if(FLEET_TAB!==null){ FLEET_TAB=null; showFleetTab(null); }
@@ -3183,27 +3235,29 @@ function fleetTab(key,label,dot){
   return '<div data-tab="'+esc(key)+'" class="pf-tab'+(on?' on':'')+'">'+(dot?'<span class="hub-dot" style="background:'+dot+'"></span>':'<i data-lucide="network" class="ic14"></i>')+label+'</div>';
 }
 function renderFleetBar(){
-  var bar=el('pf-fleet'); if(!bar) return;
+  var bar=el('pf-fleet'); if(!bar||!fleetOn()) return;  // the last answer of a fleet that is no more
   bar.style.display='flex';
   bar.innerHTML=fleetTab('all',t('All pixfrogs'),null)+fleetList().map(function(d){ return fleetTab(devKey(d),fleetLabel(d),fleetDot(d)); }).join('');
   createIcons(bar);
 }
-function setFleetTab(key){ FLEET_TAB=key; showFleetTab(key); renderFleetBar(); }
+function setFleetTab(key,at){ FLEET_TAB=key; showFleetTab(key,at); renderFleetBar(); }
 // A click on a tab; the bar's own fallbacks (first load, a box gone) use setFleetTab.
-function selectFleetTab(key){
+// `at`: where the box's page opens (openAt).
+function selectFleetTab(key,at){
   if(key===FLEET_TAB) return;
-  leaveGuard(function(){ setFleetTab(key); });
+  leaveGuard(function(){ setFleetTab(key,at); });
 }
 // Exactly one view under the bar: the overview, this box's native UI, or a
 // sibling's UI in the full-page frame.
-function showFleetTab(key){
+function showFleetTab(key,at){
   var app=el('pf-app'), hub=el('pf-hub'), ifr=el('pf-iframe');
   var d=key&&key!=='all'?devByKey(key):null;
   var native=key===null || (d&&d.self);
   if(app) app.style.display=native?'flex':'none';
+  if(native) for(var k in BOXES) BOXES[k].read=-1e9;  // they may have been changed on their tabs
   if(hub) hub.style.display=key==='all'?'block':'none';
   if(ifr){
-    if(d && !d.self){ var src=peerBase(d)+'/?embed=1'; if(ifr.getAttribute('src')!==src) ifr.src=src; ifr.style.display='block'; }
+    if(d && !d.self){ var src=peerBase(d)+'/?embed=1'+(at?'#'+at:''); if(ifr.getAttribute('src')!==src) ifr.src=src; ifr.style.display='block'; }
     else { ifr.style.display='none'; ifr.removeAttribute('src'); }
   }
   if(key==='all') renderHub();
@@ -3212,34 +3266,33 @@ function pollFleet(){
   if(!fleetOn()) return;
   for(var k in BOXES) BOXES[k].keep();
   DEVICES.forEach(function(d){
-    (d.self?api('GET','/api/status'):peerGet(peerBase(d),'/api/status')).then(function(st){ fleetData[devKey(d)]={online:true,s:st}; })
-      .catch(function(){ fleetData[devKey(d)]={online:false}; }).then(function(){ renderFleetBar(); if(FLEET_TAB==='all') renderHub(); });
+    (d.self?api('GET','/api/status'):peerGet(peerBase(d),'/api/status')).then(function(st){ fleetData[devKey(d)]={online:true,s:st}; boxSays(devKey(d),st); })
+      .catch(function(){ fleetData[devKey(d)]={online:false}; lvStages(); }).then(function(){ renderFleetBar(); if(FLEET_TAB==='all') renderHub(); });
   });
+  lvClock();
 }
-/* Another box's outputs on its plan: its rig from its /api/config, its LEDs
-   from its WebSocket, for as long as a view asks for them. */
+/* Another box, seen from here: its rig and its lists (cfg) from its /api/config,
+   its LEDs and its status (st) from its WebSocket, for as long as a view asks
+   for them. */
 var BOXES={};
 function boxLink(d){
   var k=devKey(d); if(BOXES[k]) return BOXES[k];
-  var b=BOXES[k]={rig:null,leds:null,ws:null,sig:'',read:-1e9,seen:-1e9}, base=peerBase(d);
+  var b=BOXES[k]={rig:null,leds:null,cfg:null,st:null,ws:null,sig:'',read:-1e9,seen:-1e9,tried:-1e9}, base=peerBase(d);
   function read(){
     b.read=performance.now();
     peerGet(base,'/api/config').then(function(c){
-      var sig=JSON.stringify([c.channels,c.stage]); if(sig===b.sig||!ENGINE2.on()) return;
+      b.cfg=c; var sig=JSON.stringify([c.channels,c.stage]); if(sig===b.sig||!ENGINE2.on()) return;
       b.sig=sig; b.rig=rigOf(c);
     }).catch(function(){});
   }
   function listen(){
-    var ws=b.ws=new WebSocket(base.replace(/^http/,'ws')+'/api/ws'); ws.binaryType='arraybuffer';
+    var ws=b.ws=new WebSocket(base.replace(/^http/,'ws')+'/api/ws'); ws.binaryType='arraybuffer'; b.tried=performance.now();
     ws.onopen=function(){ ws.send('leds 1'); };
-    ws.onmessage=function(ev){ if(typeof ev.data!=='string') b.leds=ledFrame(new Uint8Array(ev.data))||b.leds; };
+    ws.onmessage=function(ev){ if(typeof ev.data==='string') boxSays(k,JSON.parse(ev.data)); else b.leds=ledFrame(new Uint8Array(ev.data))||b.leds; };
     ws.onclose=function(){ if(b.ws===ws){ b.ws=null; b.leds=null; } };
   }
-  b.ask=function(){ b.seen=performance.now(); if(b.seen-b.read>10000) read(); };
-  b.keep=function(){  // every poll: the stream only runs while a view is on screen
-    var on=performance.now()-b.seen<3000;
-    if(on&&!b.ws) listen(); else if(!on&&b.ws) b.ws.close();
-  };
+  b.ask=function(){ b.seen=performance.now(); if(b.seen-b.read>10000) read(); if(!b.ws&&b.seen-b.tried>2000) listen(); };
+  b.keep=function(){ if(b.ws&&performance.now()-b.seen>3000) b.ws.close(); };  // every poll: the stream only runs while a view is on screen
   return b;
 }
 function rigOf(cfg){
@@ -3335,7 +3388,7 @@ function reloadConfig(){
     REFRESH=g.refresh_hz||60;
     setLive('refresh',(g.refresh_hz||0)+' Hz');
     setLive('fps-max','/ '+(g.refresh_hz||0)+' Hz');
-    if(el('a-sacn')) el('a-sacn').checked=!!g.sacn_enabled; if(el('a-fpp')) el('a-fpp').checked=!!g.fpp_remote;
+    if(el('a-sacn')) el('a-sacn').checked=!!g.sacn_enabled; if(el('a-fpp')) el('a-fpp').checked=!!g.fpp_remote; if(el('a-follow')) el('a-follow').checked=!!g.follow_live;
     if(el('a-merge')) el('a-merge').checked=(g.merge_mode===1);
     if(el('a-fsmode')) el('a-fsmode').value=String(g.failsafe_mode!=null?g.failsafe_mode:0);
     slSet('a-fsdelay',g.failsafe_timeout_s||0);
@@ -3414,7 +3467,7 @@ function savePlaylist(){
 function buildGlobalBody(){
   var b={};
   if(dirty.has('network')){ b.dhcp=netDhcp; b.ip_fallback=el('n-fallback').value; if(!netDhcp){ b.ip=el('n-ip').value; b.mask=el('n-mask').value; b.gw=el('n-gw').value; } b.short_name=el('n-host').value; b.long_name=el('n-long').value; b.hub_preferred=el('n-hub').checked; }
-  if(dirty.has('artnet')){ b.sacn_enabled=el('a-sacn').checked; b.fpp_remote=el('a-fpp').checked; b.merge_mode=el('a-merge').checked?1:0; b.failsafe_mode=parseInt(el('a-fsmode').value,10)||0; b.failsafe_scene=parseInt(el('a-fsscene').value,10)||0; b.failsafe_timeout_s=parseInt(el('a-fsdelay').value,10)||0; }
+  if(dirty.has('artnet')){ b.sacn_enabled=el('a-sacn').checked; b.fpp_remote=el('a-fpp').checked; b.follow_live=el('a-follow').checked; b.merge_mode=el('a-merge').checked?1:0; b.failsafe_mode=parseInt(el('a-fsmode').value,10)||0; b.failsafe_scene=parseInt(el('a-fsscene').value,10)||0; b.failsafe_timeout_s=parseInt(el('a-fsdelay').value,10)||0; }
   if(dirty.has('sysgen')){ b.refresh_hz=Math.max(20,Math.min(120,parseInt(el('s-refresh').value,10)||60)); b.home_timeout_s=parseInt(el('s-home').value,10)||0; b.boot_scene=parseInt(el('s-boot').value,10)||0; b.tft_brightness=parseInt(el('s-bright').value,10)||100; b.tft_idle_dim=parseInt(el('s-dim').value,10)||0; b.tft_dim_delay_s=parseInt(el('s-dimdelay').value,10)||0; b.scene_fade_ms=Math.max(0,Math.min(25500,Math.round((parseFloat(el('s-fade').value)||0)*10)*100)); }
   if(dirty.has('sysauth')){ if(!el('s-auth').checked) b.web_password=''; else if(el('s-pwd').value) b.web_password=el('s-pwd').value; }
   if(dirty.has('syslang')){ b.lang=(LANG==='fr'?1:0); }
@@ -3606,12 +3659,12 @@ StageView.prototype={
     if(w===this.cv.width&&h===this.cv.height&&d===this.d) return false;
     this.d=d; this.cv.width=this.base.width=w; this.cv.height=this.base.height=h; return true;
   },
-  // The whole rig, as large as it goes.
+  // The whole rig, as large as it goes below what lies on the top of the canvas.
   fit:function(){
-    var b=this.rig.box, d=this.d, pad=(this.opt.labels?34:16)*d, w=this.cv.width, h=this.cv.height;
-    this.k=Math.min((w-2*pad)/Math.max(1,b[2]-b[0]),(h-2*pad)/Math.max(1,b[3]-b[1]),22*d);
+    var b=this.rig.box, d=this.d, pad=(this.opt.labels?34:16)*d, top=Math.max(pad,this.opt.top?this.opt.top()*d:0), w=this.cv.width, h=this.cv.height-top-pad;
+    this.k=Math.min((w-2*pad)/Math.max(1,b[2]-b[0]),h/Math.max(1,b[3]-b[1]),22*d);
     if(!(this.k>0)) this.k=1;
-    this.x=w/2-(b[0]+b[2])/2*this.k; this.y=h/2-(b[1]+b[3])/2*this.k; this.zoomed=false; this.stale=true;
+    this.x=w/2-(b[0]+b[2])/2*this.k; this.y=top+h/2-(b[1]+b[3])/2*this.k; this.zoomed=false; this.stale=true;
   },
   zoom:function(f,at){
     var c=at||[this.cv.width/2,this.cv.height/2], k=Math.max(.05,Math.min(60*this.d,this.k*f)); f=k/this.k;
@@ -4045,6 +4098,7 @@ function initStages(){
   gv.cv.addEventListener('click',function(e){ var u=gv.unitAt(e); if(u) groupPick(u); });
   gv.cv.addEventListener('pointermove',function(e){ gv.cv.style.cursor=gv.unitAt(e)?'pointer':''; });
   new StageView(el('st-full-cv'),{live:true,frame:liveFrame});
+  window.addEventListener('storage',function(e){ if(STAGE_ONLY&&e.key==='pf-with'){ LV.with=JSON.parse(e.newValue||'[]'); lvStages(); } });
 }
 function partHas(p,u){ return p.group>=0?memberAt(GROUPS[p.group]||{members:[]},u)>=0:!!((p.mask>>u.o)&1); }
 function memberAt(g,u){ for(var k=0;k<g.members.length;k++) if(g.members[k][0]===u.o&&g.members[k][1]===u.f) return k; return -1; }
@@ -4130,7 +4184,7 @@ function ctlBody(){ return {enabled:!!CTL.enabled,universe:CTL.universe,address:
    "scene:3", "palette:own", "dark:o1", "speed", "beat"… (ACTS, LVS, BUMPS).
    A place is "all", "o" and an output, or "g" and a group. */
 var PLAYING={}, PLAYING_G={};  // scene → the outputs, the groups it plays on
-var LV={sh:{scenes:[],plays:[],live:[]},outs:0,groups:0,  // what the box says; where the hand acts (none = everywhere)
+var LV={sh:{scenes:[],plays:[],live:[]},on:{},boxes:[],with:[],told:0,  // what the box says; where the hand acts, there; the boxes that go along
   flash:false,shift:false,press:{},held:{},id:Math.floor(Math.random()*65000),down:null,  // what is held down
   looks:[],lead:null,lit:{},own:{},at:{},sent:{},hand:{colors:['#ffffff']},now:'',taps:[],thumbs:[],clock:0,drawn:0,raf:0};
 
@@ -4147,9 +4201,23 @@ function show(cmd,key){
 function showNext(){
   if(showBusy||!showQ.length) return;
   showBusy=true;
-  api('POST','/api/show',showQ.shift().cmd).then(applyShow).catch(function(e){ toast(t('Error: ')+e.message,true); })
+  api('POST','/api/show',showBody(showQ.shift().cmd)).then(applyShow).catch(function(e){ toast(t('Error: ')+e.message,true); })
     .then(function(){ soon(function(){ showBusy=false; showNext(); }); });
 }
+// A command of the screen as the API has it. Its `on` says where it acts: box →
+// true (all of it) or [its outputs, its groups], this box being ''; or 'lit',
+// whatever can show something; none of it, everywhere. Worked out as it leaves:
+// one that is held is said again, and a toggle goes by what the box last said.
+function showBody(cmd){
+  var c=Object.assign({},cmd), on=c.on, sh=LV.sh, m=on&&(on==='lit'?lvLit(sh):on['']), o=m&&m!==true?m:[255,0], to; delete c.on;
+  if(c.blackout==='toggle') c.blackout=(sh.blackout_local&o[0])!==o[0]||(sh.group_blackout&o[1])!==o[1];
+  if(c.freeze==='toggle') c.freeze=!sh.freeze;
+  to=c.boxes||lvWith().map(function(d){ var s=showFor(c,on,d); return s&&{ip:d.ip,show:s}; }).filter(Boolean);
+  if(on&&!m) c={}; else if(o===m){ c.outputs=m[0]; c.groups=m[1]; }
+  if(to.length){ c.boxes=to; LV.told=performance.now(); }
+  return c;
+}
+function lvLit(sh){ return [255,((sh||{}).plays||[]).reduce(function(m,p){ return m|(1<<p[1]); },0)]; }
 function applyShow(sh){
   if(!sh) return;
   LV.sh=sh; CTL_STATE=sh.control||'off'; renderCtlState();
@@ -4171,47 +4239,84 @@ function showChip(){
 }
 
 /* ── where, and what is there ── */
-// The command, where the hand points; the command, at a place.
-function lvAll(){ return !(LV.outs||LV.groups); }
-function lvOn(cmd){ if(!lvAll()){ cmd.outputs=LV.outs; cmd.groups=LV.groups; } return cmd; }
-function atPlace(p,cmd){ if(p!=='all') cmd[p[0]==='o'?'outputs':'groups']=1<<p.slice(1); return cmd; }
-function lvPicked(p){ return lvAll()||!!((p.g==null?LV.outs>>p.o:LV.groups>>p.g)&1); }
-// The places it acts on that can show something: [{o: output} or {g: group}, …].
-function lvPlaces(){
-  var on=(LV.sh.plays||[]).map(function(p){ return p[1]; });
-  return bitsOf(outsOn()).map(function(o){ return {o:o}; })
-    .concat(GROUPS.map(function(_,g){ return {g:g}; }).filter(function(p){ return on.indexOf(p.g)>=0; })).filter(lvPicked);
+// The command, where the hand points; the command, at a place of this box.
+function lvAll(){ return !Object.keys(LV.on).length; }
+function lvOn(cmd){ if(!lvAll()) cmd.on=JSON.parse(JSON.stringify(LV.on)); return cmd; }
+function atPlace(p,cmd){ if(p!=='all') cmd.on={'':p[0]==='o'?[1<<p.slice(1),0]:[0,1<<p.slice(1)]}; return cmd; }
+// This box, and those that go along: what each says it shows, in the numbers of
+// the lists here, and where the hand acts on it, [outputs, groups].
+function lvBoxes(){
+  var all=lvAll(), me=LV.on[''], every=[255,65535];
+  return [{k:'',sh:LV.sh,groups:GROUPS,outs:outsOn(),at:all||me===true?every:me||[0,0]}].concat(lvWith().map(function(d){
+    var k=devKey(d), b=boxLink(d), c=b.cfg, sh=(b.st||{}).show, m=LV.on[k], at=all||m===true?every:m?m.slice():[0,0]; if(!c||!sh) return null;
+    if(Array.isArray(me)) bitsOf(me[1]).forEach(function(i){ var g=named(c.groups,GROUPS[i]); if(g>=0) at[1]|=1<<g; });  // a group picked here is picked there
+    return {k:k,d:d,cfg:c,sh:lvHere(sh,c),groups:c.groups,outs:c.channels.reduce(function(m,h,o){ return h.protocol==='Off'?m:m|(1<<o); },0),at:at};
+  }).filter(Boolean));
+}
+function lvHere(sh,c){
+  function at(list,there,i){ return i<0?i:named(list,there[i]); }
+  return Object.assign({},sh,{scenes:(sh.scenes||[]).map(function(i){ return at(SCENES,c.scenes,i); }),plays:(sh.plays||[]).map(function(p){ return [at(SCENES,c.scenes,p[0]),p[1]]; }),
+    live:(sh.live||[]).map(function(r){ var s=Object.assign({},r.set);
+      if(s.effect!=null) s.effect=at(EFFECTS,c.effects,s.effect);
+      if(s.palette!=null){ s.colors=(c.palettes[s.palette]||{}).colors; delete s.palette; }
+      return {outputs:r.outputs,groups:r.groups,set:s}; })});
+}
+// Where a list has something of that name, whatever its case; -3 = nowhere.
+function named(list,x){ var n=(x&&x.name||'').toLowerCase(), at=-3; if(n) list.forEach(function(y,i){ if(at<0&&(y.name||'').toLowerCase()===n) at=i; }); return at; }
+// The places it acts on there that can show something: [{o: output} or {g: group}, …].
+function lvPlaces(boxes){
+  var a=[];
+  boxes.forEach(function(w){
+    bitsOf(w.outs&w.at[0]).forEach(function(o){ a.push({w:w,o:o}); });
+    bitsOf(w.at[1]&lvLit(w.sh)[1]).forEach(function(g){ if(w.groups[g]) a.push({w:w,g:g}); });
+  });
+  return a;
 }
 // What a place shows: the scene's part there, or a look of the hand's, as it is
 // ridden. null = the live input, or nothing.
 function lvLook(p){
-  var sh=LV.sh, set={}, sc=-1, part=null;
+  var sh=p.w.sh, set={}, sc=-1, part=null, g=p.w.k&&p.g!=null?named(GROUPS,p.w.groups[p.g]):p.g;
   if(p.g==null) sc=sh.scenes[p.o]; else (sh.plays||[]).forEach(function(q){ if(q[1]===p.g) sc=q[0]; });
   if(sc==null||sc===-1) return null;
   (sh.live||[]).forEach(function(r){ if((p.g==null?r.outputs>>p.o:r.groups>>p.g)&1) set=r.set; });
-  if(SCENES[sc]) part=SCENES[sc].parts.filter(function(q){ return p.g==null?q.group<0&&(q.mask>>p.o)&1:q.group===p.g; })[0]||(p.g==null?null:SCENES[sc].parts[0]);
+  if(SCENES[sc]) part=SCENES[sc].parts.filter(function(q){ return p.g==null?q.group<0&&(q.mask>>p.o)&1:q.group===g; })[0]||(p.g==null?null:SCENES[sc].parts[0]);
   part=part||{effect:STEADY,pal:-1,mode:'each',rev:false};
   var pal=set.colors||(PALETTES[set.palette!=null?set.palette:part.pal]||{}).colors||null, fx=EFFECTS[set.effect!=null?set.effect:part.effect];
   return {scene:sc,part:part,set:set,pal:pal,fx:fx||steadyIn(pal||['#ffffff'])};
 }
 // A value of the look as nobody rides it.
 function lvOwn(l,k){ return k==='speed'?128:k==='param'?l.fx.param:k==='reverse'?l.part.rev:k==='mode'?l.part.mode:l.fx.mx[k]!=null?l.fx.mx[k]:l.fx.ph[k]; }
-// A place more, or less; "all", or the last one again, is everywhere.
-function lvPick(p){
-  if(p==='all') LV.outs=LV.groups=0; else LV[p[0]==='o'?'outs':'groups']^=1<<p.slice(1);
+// A place of a box more, or less (none: the box whole); the last one again, or
+// "all", is everywhere.
+function lvPick(p,k){
+  var m=LV.on[k=k||''];
+  if(p==='all') LV.on={};
+  else {
+    if(!p) m=m===true?0:true;
+    else { m=m&&m!==true?m.slice():[0,0]; m[p[0]==='o'?0:1]^=1<<p.slice(1); if(!(m[0]||m[1])) m=0; }
+    if(m) LV.on[k]=m; else delete LV.on[k];
+  }
   lvThink(); touchViews();
 }
-// On the stage: the group that plays on this fixture, or else its output.
-function lvPickUnit(u){
-  var g=-1; (LV.sh.plays||[]).forEach(function(p){ if(u.f>=0&&GROUPS[p[1]]&&memberAt(GROUPS[p[1]],u)>=0) g=p[1]; });
-  lvPick(g>=0?'g'+g:'o'+u.o);
+// On a stage: the group that plays on this fixture, or else its output.
+function lvHas(g,u){ return u.f>=0&&!!g&&memberAt(g,u)>=0; }
+function lvBox(k){ return LV.boxes.filter(function(w){ return w.k===k; })[0]; }
+function lvPickUnit(u,k){
+  var g=-1, w=lvBox(k); if(w) (w.sh.plays||[]).forEach(function(p){ if(lvHas(w.groups[p[1]],u)) g=p[1]; });
+  lvPick(g>=0?'g'+g:'o'+u.o,k);
 }
-// What the pads say: `lit` by the hand, `own` of the scene.
+function lvMark(k){ return function(u){
+  var w=lvBox(k); return w&&!lvAll()&&LV.on[k]!==true&&((w.at[0]>>u.o)&1||bitsOf(w.at[1]).some(function(g){ return lvHas(w.groups[g],u); }))?{on:true}:null; }; }
+// What the pads say: `lit` by the hand, `own` of the scene. Of this box, or of
+// the places picked.
 function lvThink(){
-  var looks=LV.looks=lvPlaces().map(lvLook).filter(Boolean), lit=LV.lit={}, own=LV.own={};
+  LV.boxes=lvBoxes(); LV.seen=lvAll()?LV.boxes.slice(0,1):LV.boxes;
+  var looks=lvPlaces(LV.seen).map(lvLook).filter(Boolean), lit=LV.lit={}, own=LV.own={};
   LV.lead=looks[0]||null;
   looks.forEach(function(k){
-    if(k.set.palette!=null) lit['palette:'+k.set.palette]=1; else if(!k.set.colors) own['palette:'+k.part.pal]=1;
+    var c=k.set.colors&&k.set.colors.join().toLowerCase();
+    if(c) PALETTES.forEach(function(p,i){ if(p.colors.join().toLowerCase()===c) lit['palette:'+i]=1; });
+    if(k.set.palette!=null) lit['palette:'+k.set.palette]=1; else if(!c) own['palette:'+k.part.pal]=1;
     if(k.set.effect!=null) lit['effect:'+k.set.effect]=1; else if(k.scene>=0) own['effect:'+k.part.effect]=1;
   });
   if(looks.length&&looks.every(function(k){ return k.set.palette==null&&!k.set.colors; })) lit['palette:own']=1;
@@ -4221,19 +4326,19 @@ function lvThink(){
 // How a button stands: 3 on, 2 near it (the scene's own, or on elsewhere),
 // 1 there to be used, 0 nothing for it to do.
 function lvState(act){
-  var a=act.split(':'), k=a[0], x=a[1], sh=LV.sh, l=LV.lead;
+  var a=act.split(':'), k=a[0], x=a[1], sh=LV.sh, l=LV.lead, m=Array.isArray(LV.on[''])?LV.on['']:[0,0];
   function on(outs,groups,all){ return (x==='all'?all:((x[0]==='o'?outs:groups)>>x.slice(1))&1)?3:1; }
-  if(k==='scene') return !SCENES[x]?0:lvSceneAt(x)?3:playsText(x)?2:LV.outs&&!LV.groups&&!(sceneMask(SCENES[x])&LV.outs)?0:1;
+  if(k==='scene') return !SCENES[x]?0:lvSceneAt(+x)?3:playsText(x)?2:m[0]&&!m[1]&&!(sceneMask(SCENES[x])&m[0])?0:1;
   if(k==='palette'||k==='effect') return !lvThere(k,x)?0:LV.lit[act]?3:LV.own[act]?2:1;
-  if(k==='pick') return on(LV.outs,LV.groups,lvAll());
+  if(k==='pick') return on(m[0],m[1],lvAll());
   if(k==='dark') return on(sh.blackout,sh.group_blackout,sh.blackout);
   if(k==='wave'||k==='mode') return !l?0:l.set[k]===x?3:l.set[k]==null&&lvOwn(l,k)===x?2:1;
   if(k==='reverse') return !l?0:(l.set.reverse!=null?l.set.reverse:l.part.rev)?3:1;
   if(k==='freeze') return sh.freeze?3:1;
   if(k==='toggle'||k==='flash') return (LV.flash!==LV.shift)===(k==='flash')?3:1;
-  if(k==='clear') return (sh.live||[]).some(function(r){ return lvAll()||r.outputs&LV.outs||r.groups&LV.groups; })?1:0;
+  if(k==='clear') return LV.boxes.some(function(w){ return (w.sh.live||[]).some(function(r){ return r.outputs&w.at[0]||r.groups&w.at[1]; }); })?1:0;
   if(lvDef(act)){ x=lvAt(act); return !x?0:(k==='level'?x[0]<100:!x[1])?3:1; }
-  return k==='stop'&&!LV.looks.length?0:1;
+  return k==='stop'&&!lvPlaces(LV.boxes).some(lvLook)?0:1;
 }
 
 /* ── the sliders ──
@@ -4300,21 +4405,20 @@ function lvReset(k){ LV.at[k]=0; show(k==='bpm'?{bpm:120}:k==='fade'?{fade_ms:nu
 function lvIsPad(act){ return /^(scene|palette|effect):/.test(act); }
 function lvThere(k,x){ return x==='own'||k==='effect'&&+x===STEADY||!!({scene:SCENES,palette:PALETTES,effect:EFFECTS})[k][x]; }
 function lvPadCmd(kind,i,held){
-  if(kind==='scene'){ var at=!held&&lvSceneAt(i); return at?{scene:null,outputs:at[0]||undefined,groups:at[1]||undefined}:lvOn({scene:+i}); }
+  if(kind==='scene') return lvOn(!held&&lvSceneAt(+i)?{stop:+i}:{scene:+i});
   return lvRide(kind)(i==='own'||!held&&LV.lit[kind+':'+i]?null:+i);
 }
-// Where the hand acts and scene `i` plays: [outputs, groups], null = nowhere.
+// Whether scene `i` plays somewhere the hand acts.
 function lvSceneAt(i){
-  var o=(PLAYING[i]||0)&(lvAll()?255:LV.outs), g=(PLAYING_G[i]||[]).reduce(function(m,k){ return lvPicked({g:k})?m|(1<<k):m; },0);
-  return o||g?[o,g]:null;
+  return LV.seen.some(function(w){ return (w.sh.scenes||[]).some(function(s,o){ return s===i&&(w.at[0]>>o)&1; })||(w.sh.plays||[]).some(function(p){ return p[0]===i&&(w.at[1]>>p[1])&1; }); });
 }
 var BUMPS={
-  white:function(){ return {outputs:255,groups:(LV.sh.plays||[]).reduce(function(m,p){ return m|(1<<p[1]); },0)||undefined,set:{effect:-1,colors:['#ffffff']}}; },
+  white:function(){ return {on:'lit',set:{effect:-1,colors:['#ffffff']}}; },
   strobe:function(){ return {strobe_hz:(LV.sh.strobe_hz||[0])[0]||12}; },
   dark:function(){ return {blackout:true}; }
 };
 var ACTS={
-  pick:lvPick, wave:lvSwitch, mode:lvSwitch, reverse:lvSwitch, beat:lvBeat,
+  pick:function(p){ lvPick(p); }, wave:lvSwitch, mode:lvSwitch, reverse:lvSwitch, beat:lvBeat,
   dark:function(p){ show(atPlace(p,{blackout:'toggle'})); },
   half:function(){ lvTempo(.5); }, double:function(){ lvTempo(2); },
   freeze:function(){ show({freeze:'toggle'}); },
@@ -4355,6 +4459,7 @@ function lvClick(e){
   if(midiClick(e)) return true;
   var b=e.target.closest('button');
   if(LV.down&&LV.down===b){ LV.down=null; return true; }  // done as it went down
+  var rig=e.target.closest('[data-lv-rig]'); if(rig){ lvRig(rig.getAttribute('data-lv-rig')); return true; }
   var tab=e.target.closest('[data-lv-tab]'); if(tab){ el('lv').setAttribute('data-tab',tab.getAttribute('data-lv-tab')); lvDraw(); return true; }
   b=e.target.closest('[data-lv-act]'); if(!b) return false;
   var act=b.getAttribute('data-lv-act');
@@ -4408,6 +4513,107 @@ function lvStore(){
     if(r&&r.wider) toast(t('Stored. A group was partly covered by another: the scene plays it whole.')); });
 }
 
+/* ── with other boxes ──
+   A box whose stage is beside this one's goes along with it: this box passes on
+   to it what is done here ("boxes", api_live.cpp), as far as it follows. In
+   names and colours, not in numbers: its lists are its own. */
+try{ LV.with=JSON.parse(localStorage.getItem('pf-with')||'[]'); }catch(e){}
+function withId(d){ return d.mac||devKey(d); }  // its address may change
+function lvWith(){ return fleetOn()?fleetList().filter(function(d){ return !d.self&&LV.with.indexOf(withId(d))>=0; }):[]; }
+// A command for box `d`, null when it has nothing to do there.
+function showFor(c,on,d){
+  var k=devKey(d), s=Object.assign({},c), m=on==='lit'?lvLit((boxLink(d).st||{}).show):on&&on[k], me=on&&on[''], x=s.set&&Object.assign({},s.set);
+  if(on&&m!==true){
+    s.outputs=m?m[0]:0; s.groups=(m?bitsOf(m[1]):[]).concat(Array.isArray(me)?bitsOf(me[1]).map(function(g){ return GROUPS[g]&&GROUPS[g].name; }).filter(Boolean):[]);
+    if(!s.outputs&&!s.groups.length) return null;
+  }
+  ['scene','stop'].forEach(function(f){ if(s[f]!=null) s[f]=(SCENES[s[f]]||{}).name||undefined; });
+  if(x){
+    if(x.effect!=null&&x.effect!==STEADY) x.effect=(EFFECTS[x.effect]||{}).name||undefined;
+    if(x.palette!=null){ x.colors=(PALETTES[x.palette]||{}).colors; delete x.palette; }
+    s.set=x;
+  }
+  if(s.fade_ms===null) s.fade_ms=FADE_MS;
+  return s;
+}
+// Its clock drifts from this one's: told the time now and then.
+function lvClock(){ var w=lvWith(); if(w.length&&curScreen==='live'&&performance.now()-LV.told>9000) show({boxes:w.map(function(d){ return {ip:d.ip}; })},'clock'); }
+// Brings a box to what plays here: the time, the levels, and the first look
+// there is, everywhere. With none here, it goes on with its own.
+function lvJoin(d){
+  var sh=LV.sh, l=lvPlaces([{k:'',sh:sh,groups:GROUPS,outs:outsOn(),at:[255,65535]}]).map(lvLook).filter(Boolean)[0];
+  var c={fade_ms:sh.fade_ms,bpm:sh.bpm,freeze:sh.freeze,strobe_hz:sh.strobe_hz[0],master:sh.grand,blackout:sh.blackout_local===255};
+  if(l){ c.clear=true; c.scene=l.scene<0?null:l.scene; c.set=l.set; }
+  var all=[c].concat(GROUPS.map(function(_,g){ return {on:{'':[0,1<<g]},master:sh.group_master[g]}; }).filter(function(q){ return q.master<100; }));
+  show({boxes:all.map(function(q){ var on=q.on; delete q.on; return {ip:d.ip,show:showFor(q,on,d)}; }).filter(function(q){ return q.show; })});
+}
+// What a box says of itself. One that goes along is brought to what plays here
+// when it is taken along, when it begins to follow, and when it was restarted.
+function boxSays(k,s){
+  var d=devByKey(k), b=BOXES[k], was=b&&b.st, on=(s.show||{}).follow; if(!d||!b) return;
+  b.st=s; if(lvWith().indexOf(d)<0) return;
+  if(was&&(!(was.show||{}).follow||s.uptime_s+5<was.uptime_s)) b.join=true;
+  if(b.join&&on&&!STAGE_ONLY&&LV.sh.grand!=null){ b.join=false; lvJoin(d); }
+  lvStages(); if(curScreen==='live') lvThink();
+}
+function lvTake(d,on){
+  var id=withId(d), b=boxLink(d); LV.with=LV.with.filter(function(x){ return x!==id; }); if(on) LV.with.push(id);
+  try{ localStorage.setItem('pf-with',JSON.stringify(LV.with)); }catch(e){}
+  if(!on) delete LV.on[devKey(d)];
+  b.join=on; b.read=-1e9; if(on&&b.st) boxSays(devKey(d),b.st);
+  lvStages(); lvThink(); touchViews();
+}
+function lvRig(a){
+  var i=a.indexOf(':'), what=a.slice(0,i), k=a.slice(i+1), d=devByKey(k);
+  if(what==='box') lvPick(null,k); else if(!d) return; else if(what==='with'||what==='drop') lvTake(d,what==='with'); else selectFleetTab(k,what==='net'?'network':'show='+withId(devByKey(selfKey())));
+}
+// Whether it is new.
+function lvPut(m,html){ if(!m||m.pfHtml===html) return false; m.pfHtml=html; m.innerHTML=html; createIcons(m); return true; }
+function lvStage(cv,k,opt){
+  var v=new StageView(cv,Object.assign({get labels(){ return cv.clientWidth>500; },mark:lvMark(k),top:function(){ return !STAGE_ONLY&&cv.nextElementSibling.offsetHeight?40:0; }},opt));
+  if(!STAGE_ONLY) cv.addEventListener('click',function(e){ var u=v.unitAt(e); if(u) lvPickUnit(u,k); else lvPick('all'); });
+  return v;
+}
+// The stages: this box's, those of the boxes that go along; the others are a
+// name to tap.
+function lvStages(){
+  var m=STAGE_ONLY?el('pf-full'):curScreen==='live'&&el('lv-stages'), w=lvWith(), me=devByKey(selfKey()); if(!m) return;
+  function btn(what,k,icon,txt,tip){ return '<button data-lv-rig="'+what+':'+esc(k)+'" title="'+esc(t(tip))+'">'+(icon?'<i data-lucide="'+icon+'" class="ic14"></i>':'')+txt+'</button>'; }
+  var more=fleetOn()?fleetList().filter(function(d){ return !d.self&&w.indexOf(d)<0; }).map(function(d){ return btn('with',devKey(d),'plus',fleetLabel(d),'Play it along with this one'); }).join(''):'';
+  Object.keys(LV.on).forEach(function(k){ if(k&&!w.some(function(d){ return devKey(d)===k; })) delete LV.on[k]; });
+  if(!STAGE_ONLY){
+    if(lvPut(el('lv-plan').querySelector('.lv-plan-h'),(w.length&&me?btn('box','','',fleetLabel(me),'This box alone'):'')+more)) LV.view.rig=null;
+    lvPut(el('lv-more-boxes'),more.replace(/<button /g,'<button class="lv-chip lv-phone" '));
+  }
+  var was=[].slice.call(m.children,1), now=w.map(function(d){
+    var k=devKey(d), b=boxLink(d), p=b.plan, on=b.st&&(b.st.show||{}).follow, off=(fleetData[k]||{}).online===false, n=0, say='';
+    if(!p){
+      p=b.plan=document.createElement('div'); p.className='lv-plan'; p.innerHTML='<canvas class="stage-cv lv-stage"></canvas><div class="lv-plan-h"></div><div class="lv-plan-s"></div>';
+      b.stage=lvStage(p.firstChild,k,{rig:function(){ b.ask(); return b.rig; },frame:function(){ return b.leds; }});
+    }
+    if(STAGE_ONLY) p.children[1].textContent=d.name||d.ip;
+    else {
+      if(b.cfg) SCENES.forEach(function(sc){ if(named(b.cfg.scenes,sc)<0) n++; });
+      if(off) say='<span>'+esc(t('offline'))+'</span>';
+      else if(b.st&&on==null) say='<span>'+esc(t('Its firmware is too old to go along'))+'</span>';
+      else if(b.st&&!on) say='<span>'+esc(t('It does not follow yet'))+'</span>'+btn('net',k,'settings',esc(t('Allow it…')),'Its Network screen: "Follow another pixfrog"');
+      else if(n) say='<span>'+esc((n>1?t('{n} scenes are missing there'):t('1 scene is missing there')).replace('{n}',n))+'</span>'+btn('show',k,'copy',esc(t('Copy…')),'Its Maintenance screen, to take the effects, palettes and scenes of this box');
+      lvPut(p.children[1],btn('box',k,'',fleetLabel(d),'This box alone')+btn('drop',k,'x','','No longer along with this one'));
+      lvPut(p.children[2],say); p.classList.toggle('far',off||!!b.st&&!on);
+    }
+    if(VIEWS.indexOf(b.stage)<0) VIEWS.push(b.stage);
+    return p;
+  });
+  if(was.length!==now.length||was.some(function(p,i){ return p!==now[i]; })){ was.forEach(function(p){ p.remove(); }); now.forEach(function(p){ m.appendChild(p); }); }
+  if(now.length) viewsRun();
+}
+// A pad that a box going along knows nothing of.
+function lvMissing(b,act){
+  var a=act.split(':'), list=a[0]==='palette'||a[1]==='own'||+a[1]===STEADY?null:a[0]==='scene'?'scenes':'effects', x=list&&(list==='scenes'?SCENES:EFFECTS)[a[1]];
+  var no=x?LV.boxes.filter(function(w){ return w.cfg&&named(w.cfg[list],x)<0; }).map(function(w){ return w.d.name||w.d.ip; }):[];
+  b.classList.toggle('miss',!!no.length); if(x) b.title=x.name+(no.length?' — '+t('not on')+' '+no.join(', '):'');
+}
+
 /* ── drawing it ── */
 var WAVES={none:'M1 7h22',sin:'M1 7c3.7-8 7.3-8 11 0s7.3 8 11 0',cos:'M1 1c5.5 0 5.5 12 11 12S17.5 1 23 1',ramp_up:'M1 13 12 1v12L23 1v12',ramp_down:'M1 13V1l11 12V1l11 12',triangle:'M1 13 6.5 1 12 13 17.5 1 23 13',pwm:'M1 13V1h6v12h5V1h6v12h5',bump:'M1 13h4c4 0 3-12 7-12s3 12 7 12h4'};
 var MODE_SHORT={each:'Each',strip:'Strip',chain:'In a row',mirror:'Mirror'};
@@ -4417,12 +4623,13 @@ function lvPadHTML(kind,i,name,rows,bg,sub){
 }
 function renderLive(){
   if(!CHANS.length) return;
-  LV.outs&=outsOn(); LV.groups&=(1<<GROUPS.length)-1;
+  var me=LV.on['']; if(Array.isArray(me)){ me[0]&=outsOn(); me[1]&=(1<<GROUPS.length)-1; if(!(me[0]||me[1])) delete LV.on['']; }
   if(curScreen!=='live'){ lvThink(); return; }
   function fill(id,html){ var m=el(id); m.innerHTML=html; createIcons(m); return m; }
   fill('lv-on','<button class="lv-chip" data-lv-act="pick:all">'+esc(t('Everything'))+'</button><span class="lv-gap"></span>'
     +bitsOf(outsOn()).map(function(o){ return '<button class="lv-chip" data-lv-act="pick:o'+o+'" title="'+esc(t('Output')+' '+(o+1))+'">'+(o+1)+'</button>'; }).join('')
-    +(GROUPS.length?'<span class="lv-gap"></span>':'')+GROUPS.map(function(g,i){ return '<button class="lv-chip" data-lv-act="pick:g'+i+'"><i data-lucide="layers" class="ic14"></i>'+esc(groupName(i))+'</button>'; }).join(''));
+    +(GROUPS.length?'<span class="lv-gap"></span>':'')+GROUPS.map(function(g,i){ return '<button class="lv-chip" data-lv-act="pick:g'+i+'"><i data-lucide="layers" class="ic14"></i>'+esc(groupName(i))+'</button>'; }).join('')+'<span id="lv-more-boxes" style="display:contents"></span>');
+  lvStages();
   fill('lv-scenes',SCENES.map(function(sc,i){ return lvPadHTML('scene',i,sc.name,Math.max(1,sc.parts.length),'',''); }).join('')
     +(SCENES.length<MAX_SCENES?'<button class="pad pad-new" data-lv-act="store" title="'+esc(t('Store what plays as a new scene'))+'"><i data-lucide="bookmark-plus" class="ic20"></i><span class="pad-n">'+esc(t('Store'))+'</span></button>':''));
   fill('lv-pals',lvPadHTML('palette','own',t('The scene’s'))+PALETTES.map(function(p,i){ return lvPadHTML('palette',i,p.name,0,swatchBg(p.colors)); }).join(''));
@@ -4460,7 +4667,9 @@ function lvDraw(){
     var act=b.getAttribute('data-lv-act'), s=lvState(act), c=b.classList, sub=b.querySelector('.pad-s'), i=act.slice(6);
     c.toggle('on',s===3); c.toggle('near',s===2); c.toggle('off',s===0); c.toggle('held',!!LV.held[act]);
     if(sub) sub.textContent=playsText(i)||sceneSummary(SCENES[i]);
+    if(lvIsPad(act)) lvMissing(b,act);
   });
+  document.querySelectorAll('#lv-stages [data-lv-rig^="box:"]').forEach(function(b){ b.closest('.lv-plan').classList.toggle('on',LV.on[b.getAttribute('data-lv-rig').slice(4)]===true); });
   document.querySelectorAll('[data-lv-tab]').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-lv-tab')===el('lv').getAttribute('data-tab')); });
   document.querySelectorAll('#lv [data-lv]').forEach(function(r){ var k=r.getAttribute('data-lv'), at=lvAt(k); if(at) lvSet(r,k,at[0],at[1]); });
   lvDrawShape(l);
@@ -4507,16 +4716,14 @@ function lvThumbs(now){
   });
 }
 function initLive(){
-  var cv=el('lv-stage'), v=new StageView(cv,{get labels(){ return cv.clientWidth>500; },live:true,frame:liveFrame,mark:function(u){
-    var on=!!((LV.outs>>u.o)&1)||bitsOf(LV.groups).some(function(g){ return u.f>=0&&GROUPS[g]&&memberAt(GROUPS[g],u)>=0; }); return on?{on:true}:null; }});
-  cv.addEventListener('click',function(e){ var u=v.unitAt(e); if(u) lvPickUnit(u); else lvPick('all'); });
+  LV.view=lvStage(el('lv-stage'),'',{live:true,frame:liveFrame});
   el('lv').addEventListener('contextmenu',function(e){ if(e.target.closest('.pad,.lv-hold')) e.preventDefault(); });
   ['pointerup','pointercancel'].forEach(function(n){ document.addEventListener(n,function(e){ lvLetGo('ptr'+e.pointerId); }); });
   document.addEventListener('click',function(e){ if(e.target.closest('[data-nav]')||!e.target.closest('#pf-side,#pf-menu-btn')) document.body.classList.remove('pf-menu'); });
   document.addEventListener('keydown',function(e){ if(e.key==='Escape') document.body.classList.remove('pf-menu'); });
   window.addEventListener('blur',function(){ lvShift(false); lvLetGoAll(); });
   window.addEventListener('pagehide',function(){  // nobody is left to let go
-    Object.keys(LV.press).forEach(function(k){ fetch('/api/show',{method:'POST',keepalive:true,headers:Object.assign({'Content-Type':'application/json'},authHdr?{Authorization:authHdr}:{}),body:JSON.stringify({release:LV.press[k].cmd.hold})}); });
+    Object.keys(LV.press).forEach(function(k){ fetch('/api/show',{method:'POST',keepalive:true,headers:Object.assign({'Content-Type':'application/json'},authHdr?{Authorization:authHdr}:{}),body:JSON.stringify(showBody({release:LV.press[k].cmd.hold}))}); });
     midiDark(); });
   setInterval(function(){ for(var k in LV.press) show(LV.press[k].cmd,'hold'+k); },2500);
   initMidi();
@@ -5085,6 +5292,11 @@ function openModal(kind,opt){
             :t('1 change is not saved.')+' '+t('Save it or cancel it before you leave this screen.'),
     confirm:t('Save'),confirmIcon:'check',confBg:'var(--accent)',confText:'var(--on-accent)',ack:null,
     cancel:t('Cancel changes'),sticky:true,onConfirm:opt.onConfirm,onCancel:opt.onCancel
+  }:kind==='takeshow'?{
+    kind:kind,icon:'copy',accent:'var(--warn)',bg:'rgba(232,178,58,.14)',bd:'rgba(232,178,58,.32)',
+    title:t('Take the show of')+' « '+opt.name+' »',
+    desc:t('Its effects, palettes and scenes replace the ones here. The groups keep the fixtures they have on this box; one that is missing is added, empty.'),
+    confirm:t('Replace'),confirmIcon:'check',confBg:'var(--warn)',confText:'var(--on-accent)',ack:null,onConfirm:opt.onConfirm
   }:DEL_TEXTS[kind]?{
     kind:kind,icon:'trash-2',accent:'var(--danger)',bg:'rgba(217,83,79,.14)',bd:'rgba(217,83,79,.4)',
     title:t(DEL_TEXTS[kind][0])+' « '+(opt.name||'—')+' »',
@@ -5150,6 +5362,7 @@ function doAction(a){
   else if(a==='fx-import'){ el('fx-file').click(); }
   else if(a==='show-export'){ showExport(); }
   else if(a==='show-import'){ el('show-file').click(); }
+  else if(a==='show-from'){ showFromPick(document.querySelector('[data-action="show-from"]')); }
   else if(a==='sheet-html'){ sheetDownload(); }
   else if(a==='sheet-csv'){ downloadText(fileStem(statusName())+'.patch.csv',sheetCsv(!el('sheet-pixels')||el('sheet-pixels').checked)); }
   else if(a==='cancel'){ discardAll(); }
@@ -5224,6 +5437,7 @@ function onClick(e){
   var pfu=e.target.closest('[data-pf-up]'); if(pfu){ var ui2=+pfu.getAttribute('data-pf-up'), us=PROFILES[curProfile].slots; if(ui2>0){ us.splice(ui2-1,0,us.splice(ui2,1)[0]); pfTouch(); } return; }
   var pfn=e.target.closest('[data-pf-down]'); if(pfn){ var di2=+pfn.getAttribute('data-pf-down'), ds=PROFILES[curProfile].slots; if(di2<ds.length-1){ ds.splice(di2+1,0,ds.splice(di2,1)[0]); pfTouch(); } return; }
   if(colorsClick(e)) return;
+  var sfr=e.target.closest('[data-show-from]'); if(sfr){ closePop(); showFrom(popBoxes[+sfr.getAttribute('data-show-from')]); return; }
   if(e.target.hasAttribute&&e.target.hasAttribute('data-pop-bd')||e.target.closest('[data-pop-close]')){ closePop(); return; }
   var pto=e.target.closest('[data-pt-out]'); if(pto){ partTakeOutput(SCENES[curScene],+pto.getAttribute('data-pt-out'),1<<+pto.getAttribute('data-o')); markDirty('scene'+curScene); renderScene(curScene+1); return; }
   var ptg=e.target.closest('[data-pt-grp]'); if(ptg){ partTakeGroup(SCENES[curScene],+ptg.getAttribute('data-pt-grp'),+ptg.getAttribute('data-g')); markDirty('scene'+curScene); renderScene(curScene+1); return; }
@@ -5315,7 +5529,7 @@ function onInput(e){
   if(t.id==='cd-on'&&t.checked){ var ps=el('cd-proto'); if(ps) ps.selectedIndex=0; }
   if(t.id&&t.id.indexOf('cd-')===0){ readChanEditor(); markDirty('ch'+curChan); if(t.id==='cd-proto'||t.id==='cd-on') updateChanVis(); if(t.id==='cd-pack'||t.id==='cd-pixmap'||t.id==='cd-fixctl'||(CHANS[curChan].fc&&t.id.indexOf('cd-lay-')!==0)) renderGaps(); else updatePatchVis(); return; }
   if(['n-ip','n-mask','n-gw','n-host','n-long','n-fallback','n-hub'].indexOf(t.id)>=0){ markDirty('network'); return; }
-  if(['a-merge','a-sacn','a-fpp','a-fsmode','a-fsscene'].indexOf(t.id)>=0){ if(t.id==='a-fsmode') setFsSceneVis(); markDirty('artnet'); return; }
+  if(['a-merge','a-sacn','a-fpp','a-follow','a-fsmode','a-fsscene'].indexOf(t.id)>=0){ if(t.id==='a-fsmode') setFsSceneVis(); markDirty('artnet'); return; }
   if(SLS[t.id]) slText(t,SLS[t.id].txt(+t.value));
   if(t.id==='a-fsdelay'){ markDirty('artnet'); return; }
   if(['s-refresh','s-home','s-boot','s-bright','s-dim','s-dimdelay','s-fade'].indexOf(t.id)>=0){ markDirty('sysgen'); return; }
@@ -5371,7 +5585,7 @@ function init(){
   });
   document.addEventListener('keydown',function(e){ if(e.key!=='Escape') return; if(cp.bd.style.display==='block') closePicker(); else closePop(); if(!modalCfg.sticky) closeModal(); });
   applyI18n();
-  reloadConfig().then(function(){ pollStatus(); loadPeers(); }).catch(function(e){ toast(t('Cannot connect: ')+e.message,true); });
+  reloadConfig().then(function(){ pollStatus(); loadPeers(); openAt(location.hash.slice(1)); }).catch(function(e){ toast(t('Cannot connect: ')+e.message,true); });
   setInterval(function(){ if(!wsLive()) pollStatus(); },1000);
   connectStatusWs();
   if(!EMBED) setInterval(loadPeers,10000);

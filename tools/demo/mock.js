@@ -252,6 +252,12 @@
       keepRide(b, at);
     });
   }
+  function stopScene(b, n, on) {  // that one alone, where it plays there
+    eachPlace(on, function (at, o, g) {
+      if (o >= 0) { if (b.scenes[o] === n) b.scenes[o] = -1; }
+      else b.plays = b.plays.filter(function (pl) { return pl[0] !== n || pl[1] !== g; });
+    });
+  }
   function rideThere(b, on, set) {
     var all = !on.outputs && !on.groups, lights = asks(set, SHOWS);
     var wake = lights && all && !b.plays.length && b.scenes.every(function (n) { return n === -1; });
@@ -305,6 +311,7 @@
     if (c.hold) {
       holds = holds.filter(function (h) { return h.hold !== c.hold; }).concat([Object.assign({ said: Date.now(), on: on }, c)]);
     } else {
+      if (c.stop != null) stopScene(b, c.stop, on);
       if (c.scene != null) startScene(b, c.scene, on);
       else if ('scene' in c) stopThere(b, on);
       if (c.set) rideThere(b, on, c.set);
@@ -449,10 +456,7 @@
       var n = +m[1];
       if (!S.config.scenes[n]) return bad(400, 'scene index');
       if (m[3] === 'play') return edit(function (b) { startScene(b, n, { outputs: body.outputs, groups: body.group == null ? 0 : 1 << body.group }); });
-      if (m[3] === 'stop' || m[3] === 'delete') edit(function (b) {
-        b.scenes = b.scenes.map(function (s) { return s === n ? -1 : s; });
-        b.plays = b.plays.filter(function (pl) { return pl[0] !== n; });
-      });
+      if (m[3] === 'stop' || m[3] === 'delete') edit(function (b) { stopScene(b, n, {}); });
       if (m[3] === 'stop') return ok();
       if (m[3] === 'delete') {
         S.config.scenes.splice(n, 1);

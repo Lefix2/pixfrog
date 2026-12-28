@@ -31,6 +31,7 @@ static cJSON* build_global_json() {
     cJSON_AddBoolToObject(jg, "web_enabled", g.web_enabled);
     cJSON_AddBoolToObject(jg, "sacn_enabled", g.sacn_enabled);
     cJSON_AddBoolToObject(jg, "fpp_remote", g.fpp_remote);
+    cJSON_AddBoolToObject(jg, "follow_live", g.follow_live);
     cJSON_AddBoolToObject(jg, "auth_enabled", config::web_password_set());
     cJSON_AddNumberToObject(jg, "failsafe_mode", g.failsafe_mode);
     cJSON_AddNumberToObject(jg, "failsafe_timeout_s", g.failsafe_timeout_s);
@@ -492,6 +493,7 @@ GlobalApplied apply_global_json(const cJSON* j, config::GlobalConfig& g, const c
         fx.fpp       = g.fpp_remote != b;
         g.fpp_remote = b;
     }
+    if (json_bool(j, "follow_live", b)) g.follow_live = b;
     if (json_u32(j, "failsafe_mode", 0, 3, u)) g.failsafe_mode = static_cast<uint8_t>(u);
     if (json_u32(j, "failsafe_timeout_s", 0, 3600, u))
         g.failsafe_timeout_s = static_cast<uint16_t>(u);

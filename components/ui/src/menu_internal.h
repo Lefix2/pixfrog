@@ -269,6 +269,7 @@ enum class Field : uint8_t {
     ArtnetReplyUnicast,
     ArtnetSacn,
     ArtnetFpp,
+    FollowLive,
     ArtnetFailsafeMode,
     ArtnetFailsafeTimeout,
     GlobalRefresh,

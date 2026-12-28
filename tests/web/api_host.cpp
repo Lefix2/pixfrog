@@ -3,6 +3,10 @@
 // tests of the SPA against the actual API instead of a hand-written mock.
 //
 //   pixfrog_api_host [--port 8080] [--rollback] [--password <pwd>] [--demo]
+//                    [--mac <hex>] [--peer <name>,<port>,<mac>[,<hub>]]
+//
+// Boxes started with each other's --peer are one fleet: each also answers at an
+// address of its own, 127.x.y.1 by its port, and Art-Net runs between them.
 //
 // --demo seeds a show-sized setup and keeps it looking alive (traffic, FPS,
 // active channels, a scene and a sequence playing) for the documentation
@@ -17,6 +21,7 @@
 #include <thread>
 #include <vector>
 
+#include "artnet.h"
 #include "cJSON.h"
 #include "config_store.h"
 #include "dmx_logic.h"
@@ -49,6 +54,11 @@ esp_err_t handle_reference(httpd_req_t* req) {
 }
 
 volatile bool g_stop = false;
+
+// Where the box serving `port` is, for its siblings.
+uint32_t address_of(uint16_t port) {
+    return 0x7F000001u | static_cast<uint32_t>(port) << 8;
+}
 
 using pixfrog::led::Protocol;
 
@@ -210,11 +220,12 @@ int main(int argc, char** argv) {
             uint8_t mac[6];
             if (pixfrog::web::hub::parse_mac(argv[++i], mac)) shim::set_mac(mac);
         } else if (!std::strcmp(argv[i], "--peer") && i + 1 < argc) {
-            // name,port,mac[,hub]: a sibling box served on 127.0.0.1:port.
+            // name,port,mac[,hub]: a sibling box.
             char name[32] = "", mac[16] = "", hub[4] = "0";
             unsigned peer_port = 0;
             if (std::sscanf(argv[++i], "%31[^,],%u,%15[^,],%3s", name, &peer_port, mac, hub) >= 3)
-                shim::mdns_add_peer(name, 0x7F000001, "pixfrog", name, "v0.0.0-host", mac, hub,
+                shim::mdns_add_peer(name, address_of(static_cast<uint16_t>(peer_port)), "pixfrog",
+                                    name, "v0.0.0-host", mac, hub,
                                     static_cast<uint16_t>(peer_port));
         } else if (!std::strcmp(argv[i], "--no-persist"))
             no_persist = true;
@@ -258,8 +269,12 @@ int main(int argc, char** argv) {
     // device.
     std::thread([] { shim::run_task("web_push"); }).detach();
     std::thread([] { shim::run_task("web_hub"); }).detach();
+    shim::net_real(pixfrog::artnet::kArtnetPort, address_of(port));
+    pixfrog::artnet::set_show_handler(pixfrog::web::follow_show);
+    pixfrog::artnet::start();
+    std::thread([] { shim::run_task("artnet_rx"); }).detach();
     std::printf("pixfrog_api_host listening on http://127.0.0.1:%u\n", port);
     std::fflush(stdout);
-    shim::http_serve(port, &g_stop);
-    return 0;
+    shim::http_serve(port, &g_stop, address_of(port));
+    std::_Exit(0);  // the tasks still run: nothing they use may be torn down
 }

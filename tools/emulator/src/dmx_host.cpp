@@ -122,7 +122,7 @@ uint8_t scene_outputs(uint8_t index) {
         if (g_scene_out[o] == index) m |= static_cast<uint8_t>(1u << o);
     return m;
 }
-void scene_stop_scene(uint8_t scene_index) {
+void scene_stop_scene(uint8_t scene_index, Targets, int32_t) {
     scene_stop_on(scene_outputs(scene_index));
 }
 bool scene_plays(uint8_t index) {

@@ -676,11 +676,12 @@ uint8_t build_settings(ListItem* items, OnClick* fns) {
 
 uint8_t build_network(ListItem* items, OnClick* fns) {
     static char vdhcp[8], vip[kOledCols + 1], vmsk[kOledCols + 1], vgw[kOledCols + 1], vweb[8];
-    static char vshort[14], vlong[14], vfb[12], vunicast[8], vsacn[8], vfpp[8];
+    static char vshort[14], vlong[14], vfb[12], vunicast[8], vsacn[8], vfpp[8], vfollow[8];
     const auto& g = config::get_global();
     std::snprintf(vunicast, sizeof(vunicast), "%s", g.artnet_poll_reply_unicast ? "ON" : "OFF");
     std::snprintf(vsacn, sizeof(vsacn), "%s", g.sacn_enabled ? "ON" : "OFF");
     std::snprintf(vfpp, sizeof(vfpp), "%s", g.fpp_remote ? "ON" : "OFF");
+    std::snprintf(vfollow, sizeof(vfollow), "%s", g.follow_live ? "ON" : "OFF");
     std::snprintf(vfb, sizeof(vfb), "%s",
                   g.ip_fallback == config::kIpFallbackArtnet ? "ARTNET" : "LINK");
     std::snprintf(vdhcp, sizeof(vdhcp), "%s", g.use_dhcp ? "ON" : "OFF");
@@ -751,15 +752,22 @@ uint8_t build_network(ListItem* items, OnClick* fns) {
         enter_edit(Field::ArtnetFpp, ValueKind::Bool, g.fpp_remote ? 1 : 0, 0, 1, 1, "FPP",
                      Screen::Menu);
     };
-    items[10] = { "Unicast", vunicast };
+    // The Live screen of another pixfrog plays this one too.
+    items[10] = { "Follow", vfollow };
     fns[10]   = [](uint8_t) {
+        const auto& g = config::get_global();
+        enter_edit(Field::FollowLive, ValueKind::Bool, g.follow_live ? 1 : 0, 0, 1, 1, "Follow",
+                     Screen::Menu);
+    };
+    items[11] = { "Unicast", vunicast };
+    fns[11]   = [](uint8_t) {
         const auto& g = config::get_global();
         enter_edit(Field::ArtnetReplyUnicast, ValueKind::Bool, g.artnet_poll_reply_unicast ? 1 : 0,
                      0, 1, 1, "Unicast", Screen::Menu);
     };
-    items[11] = back_item();
-    fns[11]   = [](uint8_t) { go_back(); };
-    return 12;
+    items[12] = back_item();
+    fns[12]   = [](uint8_t) { go_back(); };
+    return 13;
 }
 
 // ── CHANNEL MENU ────────────────────────────────────────────────────────────

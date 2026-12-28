@@ -293,7 +293,6 @@ void scene_start(uint8_t scene_index);  // every part, on its outputs or its gro
 void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms = kDefaultFade);
 void scene_stop();  // every output back to live, and nothing left of the live controls' rides
 void scene_stop_on(uint8_t outputs, int32_t fade_ms = kDefaultFade);
-void scene_stop_scene(uint8_t scene_index);  // only the outputs playing it
 
 // Scenes on fixture groups (config::GroupsConfig): the scene is drawn once
 // along the group, in its order, and each member fixture shows its slice.
@@ -316,6 +315,8 @@ struct Targets {
 // The same two on both at once.
 void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms = kDefaultFade);
 void scene_stop_at(Targets on, int32_t fade_ms = kDefaultFade);
+// Only where that scene plays; whatever else plays there goes on.
+void scene_stop_scene(uint8_t scene_index, Targets on = {}, int32_t fade_ms = kDefaultFade);
 
 constexpr int kLiveLook = -2;                  // in place of a scene: a look of the live controls'
 int fixture_scene(size_t ch, size_t fixture);  // the scene a fixture plays, -1 = none
@@ -417,6 +418,16 @@ uint16_t tempo();
 void tempo_beat();         // a beat falls now: the effects line up on it
 void freeze_set(bool on);  // hold every effect where it is
 bool frozen();
+
+// The time, now: what the effects move on and what the strobes flash on, in ms.
+// Two boxes with the same clocks, told the same, show the same: one that
+// follows another keeps the clocks it is given.
+struct Clocks {
+    uint64_t show;
+    uint64_t flash;
+};
+Clocks clocks();
+void clocks_keep(const Clocks& lead);
 
 // One more at every change of the show by any of the calls above.
 uint32_t show_revision();

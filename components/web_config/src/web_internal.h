@@ -16,6 +16,7 @@
 //   web_mdns.cpp    unique mDNS name, elected pixfrog.local alias, /api/peers
 #pragma once
 
+#include "artnet.h"
 #include "audio.h"
 #include "cJSON.h"
 #include "config_store.h"
@@ -115,8 +116,10 @@ int lookup(const char* const* names, size_t count, const char* s);
 cJSON* build_control_json();  // api_show.cpp
 bool apply_control_json(const cJSON* jc, config::ControlConfig& c, const char** why);
 cJSON* build_show_json();  // api_live.cpp
-// One command of the live controls: nullptr, or why nothing of it was done.
-const char* apply_show_json(const cJSON* j);
+// One command of the live controls: nullptr, or why nothing of it was done. One
+// that comes from `afar` was written for another box: what this one does not
+// have, or does not know, is left out.
+const char* apply_show_json(const cJSON* j, bool afar = false);
 void add_colors_json(cJSON* parent, const uint8_t (*rgb)[3], size_t n);  // api_config.cpp
 // "colors" of `js`: 1 to 4 "#rrggbb", their count, 0 when there is none valid.
 int parse_colors_json(const cJSON* js, uint8_t out[config::kSceneColorsMax][3]);

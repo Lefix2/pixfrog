@@ -646,6 +646,7 @@
    "failsafe_mode": 0,
    "failsafe_scene": 0,
    "failsafe_timeout_s": 0,
+   "follow_live": false,
    "fpp_remote": false,
    "fseq_universe": 1,
    "gw": "0.0.0.0",
@@ -1833,7 +1834,7 @@
    "loop.fseq"
   ]
  },
- "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\n",
+ "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\nI (1000) ARTNET: listening on UDP 6454\n",
  "playlist": {
   "autostart": false,
   "items": [
@@ -1919,6 +1920,7 @@
    "bpm": 120,
    "control": "idle",
    "fade_ms": 1500,
+   "follow": false,
    "freeze": false,
    "grand": 100,
    "group_blackout": 0,

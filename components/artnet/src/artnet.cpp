@@ -29,6 +29,8 @@ TaskHandle_t g_task = nullptr;
 int g_sock          = -1;
 bool g_run          = false;
 uint32_t g_local_ip = 0;
+ShowHandler g_show  = nullptr;
+static_assert(kCommandTextMax == parser::kCommandTextMax);
 
 void handle_dmx(const uint8_t* buf, size_t len, const sockaddr_in& from) {
     parser::DmxFields f{};
@@ -349,16 +351,19 @@ void handle_time_code(const uint8_t* buf, size_t len) {
     }
 }
 
-// ArtCommand — validated + counted so controllers see it land (stats
-// artnet_ctrl_rx); a consumer is future work per TODO.md.
-void handle_counted_only(uint16_t op, const uint8_t* buf, size_t len) {
-    if (op != parser::kOpCommand) return;
-    if (len < 16) {
+// ArtCommand — "Show=": a live command of another pixfrog, for a box that has
+// been told to follow one. Anybody else's are counted and left alone.
+void handle_command(const uint8_t* buf, size_t len, const sockaddr_in& from) {
+    parser::CommandFields f{};
+    if (!parser::parse_command(buf, len, &f)) {
         dmx::note_packet_bad();
         return;
     }
-    (void)buf;
     dmx::note_ctrl_rx();
+    if (f.esta != parser::kEstaPixfrog || !g_show || !config::get_global().follow_live) return;
+    parser::Command c{};
+    while (parser::next_command(f, &c))
+        if (parser::command_is(c, "show")) g_show(c.data, c.data_len, ntohl(from.sin_addr.s_addr));
 }
 
 void task_main(void*) {
@@ -386,9 +391,9 @@ void task_main(void*) {
     }
     ESP_LOGI(TAG, "listening on UDP %d", kArtnetPort);
 
-    // Static: 1500 B on this task's 4 kB stack left too little under the
-    // log path (capture hook + two vfprintf) — an interrupt landing there
-    // overflowed it. One artnet_rx task at a time, so no sharing.
+    // Static: on this task's stack 1500 B left too little under the log path
+    // (capture hook + two vfprintf) — an interrupt landing there overflowed it.
+    // One artnet_rx task at a time, so no sharing.
     static uint8_t buf[1500];
     while (g_run) {
         sockaddr_in from{};
@@ -409,7 +414,7 @@ void task_main(void*) {
         case parser::kOpNzs: handle_nzs(buf, n); break;
         case parser::kOpTrigger: handle_trigger(buf, n); break;
         case parser::kOpTimeCode: handle_time_code(buf, n); break;
-        case parser::kOpCommand: handle_counted_only(op, buf, n); break;
+        case parser::kOpCommand: handle_command(buf, n, from); break;
         default: break;
         }
     }
@@ -424,7 +429,7 @@ void task_main(void*) {
 void start() {
     if (g_task) return;
     g_run = true;
-    xTaskCreatePinnedToCore(task_main, "artnet_rx", 4096, nullptr, 10, &g_task, 0);
+    xTaskCreatePinnedToCore(task_main, "artnet_rx", 6144, nullptr, 10, &g_task, 0);
 }
 
 void stop() {
@@ -435,6 +440,22 @@ void stop() {
 
 void set_local_ip(uint32_t host_order_ip) {
     g_local_ip = host_order_ip;
+}
+
+bool send_command(uint32_t host_order_ip, const char* text, size_t len) {
+    if (g_sock < 0) return false;
+    uint8_t pkt[parser::kCommandHeader + parser::kCommandTextMax];
+    const size_t n = parser::build_command(pkt, parser::kEstaPixfrog, text, len);
+    if (n == 0) return false;
+    sockaddr_in dst{};
+    dst.sin_family      = AF_INET;
+    dst.sin_addr.s_addr = htonl(host_order_ip);
+    dst.sin_port        = htons(kArtnetPort);
+    return sendto(g_sock, pkt, n, 0, reinterpret_cast<sockaddr*>(&dst), sizeof(dst)) >= 0;
+}
+
+void set_show_handler(ShowHandler fn) {
+    g_show = fn;
 }
 
 }  // namespace pixfrog::artnet

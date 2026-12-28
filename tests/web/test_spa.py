@@ -11,6 +11,7 @@ Needs `pip install pytest playwright && python3 -m playwright install chromium`.
 """
 import json
 import os
+import random
 import re
 import socket
 import subprocess
@@ -26,15 +27,24 @@ HOST_BIN = os.environ.get(
     "PIXFROG_API_HOST", os.path.join(REPO, "build", "tests", "harness", "pixfrog_api_host"))
 
 
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+def free_ports(n):
+    """Below the ports the system gives to clients: no connection of a test that
+    runs beside this one can take one before the box does."""
+    ports = set()
+    while len(ports) < n:
+        with socket.socket() as s:
+            port = random.randrange(20000, 32000)
+            try:
+                s.bind(("127.0.0.1", port))
+                ports.add(port)
+            except OSError:
+                pass
+    return list(ports)
 
 
 class Device:
-    def __init__(self, *args):
-        self.port = free_port()
+    def __init__(self, *args, port=None):
+        self.port = port or free_ports(1)[0]
         self.url = f"http://127.0.0.1:{self.port}"
         self.proc = subprocess.Popen([HOST_BIN, "--port", str(self.port), *args],
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -2135,6 +2145,244 @@ def test_several_boxes_get_tabs_at_the_top_and_no_master(browser):
             pass
 
 
+@pytest.fixture
+def boxes(browser):
+    """Rack A and Rack B, the same rig, each knowing of the other, with Art-Net
+    between them (api_host.cpp); and Rack A's page on its Live screen."""
+    pa, pb = free_ports(2)
+    a = Device("--demo", "--mac", "30eda0000001", "--peer", f"Rack B,{pb},30eda0000002,0", port=pa)
+    b = Device("--demo", "--mac", "30eda0000002", "--peer", f"Rack A,{pa},30eda0000001,0", port=pb)
+    for d, name in ((a, "Rack A"), (b, "Rack B")):
+        d.post("/api/global", {"short_name": name, "scene_fade_ms": 0})
+        d.post("/api/show", {"scene": None})
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    ctx.set_default_timeout(8000)
+    errors = []
+    ctx.on("weberror", lambda e: errors.append(str(e.error)))
+    pg = ctx.new_page()
+    pg.goto(a.url + "/")
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
+    yield pg, a, b
+    ctx.close()
+    a.close()
+    b.close()
+    assert not errors, f"JavaScript errors: {errors}"
+
+
+def plan(pg, name):
+    """The stage of a box on the Live screen."""
+    return pg.locator("#lv-stages .lv-plan").filter(has=pg.locator(f'[data-lv-rig^="box:"]:text-is("{name}")'))
+
+
+def along(pg, b):
+    b.post("/api/global", {"follow_live": True})
+    pg.locator(".lv-plan-h button", has_text="Rack B").click()
+    expect(plan(pg, "Rack B").locator(".lv-plan-s")).to_be_empty()
+
+
+def test_a_box_goes_along_once_it_is_allowed_to(boxes):
+    pg, a, b = boxes
+    act(pg, "scene:2").click()
+    showing(a, scenes=[2] * 8)
+    # Its stage comes beside this one's, and says that it does not follow.
+    expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
+    pg.locator(".lv-plan-h button", has_text="Rack B").click()
+    there = plan(pg, "Rack B")
+    expect(there.locator(".lv-plan-s")).to_contain_text("does not follow yet")
+    act(pg, "palette:2").click()
+    showing(a, live=lambda v: v)
+    time.sleep(0.3)
+    showing(b, scenes=[-1] * 8, live=[])
+
+    # Allowed on its own Network screen, a tab away; then it joins what plays.
+    there.locator("[data-lv-rig^=net]").click()
+    child = pg.frame_locator("#pf-iframe")
+    expect(child.locator("[data-screen-title]")).to_have_text("Network")
+    child.locator("label", has=pg.locator("#a-follow")).click()
+    child.locator('[data-action="save"]').click()
+    until(lambda: b.get("/api/config")["global"]["follow_live"], "it follows")
+    pg.locator("#pf-fleet [data-tab]").nth(1).click()
+    colors = a.get("/api/config")["palettes"][2]["colors"]
+    joined = showing(b, scenes=[2] * 8, live=lambda v: v)
+    assert joined["live"][0]["set"] == {"colors": colors}
+    expect(there.locator(".lv-plan-s")).to_be_empty()
+
+    # What is done here is done there: a scene by its name, a palette by its
+    # colours, the levels, the time, a pad let go of, a pad held down.
+    act(pg, "scene:4").click()
+    showing(b, scenes=[4] * 8)
+    act(pg, "effect:3").click()
+    assert showing(b, live=lambda v: v and "effect" in v[0]["set"])["live"][0]["set"]["effect"] == 3
+    type_in(lv(pg, "level:all")[1], "40")
+    type_in(lv(pg, "bpm")[1], "90")
+    showing(b, grand=40, bpm=90)
+    act(pg, "dark:all").click()
+    showing(b, blackout=255)
+    act(pg, "dark:all").click()
+    act(pg, "clear").click()
+    showing(b, blackout=0, live=[], scenes=[4] * 8)
+    act(pg, "bump:dark").hover()
+    pg.mouse.down()
+    showing(b, blackout=255)
+    pg.mouse.up()
+    showing(b, blackout=0)
+    act(pg, "scene:4").click()
+    showing(b, scenes=[-1] * 8)
+
+    # A page that opens touches nothing; it goes on where it was.
+    b.post("/api/show", {"scene": 3})
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
+    expect(plan(pg, "Rack B")).to_have_count(1)
+    time.sleep(1)
+    showing(b, scenes=[3] * 8)
+    act(pg, "scene:1").click()
+    showing(b, scenes=[1] * 8)
+    # No longer along, it stays as it is.
+    plan(pg, "Rack B").locator("[data-lv-rig^=drop]").click()
+    expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
+    act(pg, "scene:2").click()
+    showing(a, scenes=[2] * 8)
+    time.sleep(0.3)
+    showing(b, scenes=[1] * 8)
+
+
+def test_boxes_that_go_along_are_in_step(boxes):
+    pg, a, b = boxes
+    act(pg, "scene:2").click()
+    along(pg, b)
+    showing(b, scenes=[2] * 8)
+    # Both stop at the same place of the same rainbow: to a frame as they freeze,
+    # exactly with the next command, for each says what time it is.
+    act(pg, "freeze").click()
+    showing(b, freeze=True)
+    type_in(lv(pg, "fade")[1], "1")
+    showing(b, fade_ms=1000)
+    same = """() => { const px = [...document.querySelectorAll('.lv-stage')].map(c => c.getContext('2d').getImageData(0, 0, c.width, c.height));
+        if (px.length < 2 || px[0].width !== px[1].width) return 'not drawn';
+        let lit = 0, off = 0; px[0].data.forEach((v, i) => { if (v > 60) lit++; if (Math.abs(v - px[1].data[i]) > 24) off++; });
+        return lit < 1000 ? 'dark' : off; }"""
+    until(lambda: pg.evaluate(same) == 0, "the two stages are alike")
+    # The white of everything that is lit, there too, and only while it is held.
+    lit = lambda: sum(light(pg, "#lv-stages .lv-plan:nth-child(2) canvas"))
+    before = lit()
+    act(pg, "bump:white").hover()
+    pg.mouse.down()
+    until(lambda: lit() > 1.5 * before, "white")
+    pg.mouse.up()
+    until(lambda: lit() == before, "as it was")
+
+
+def test_a_box_goes_on_when_the_search_misses_it(boxes):
+    pg, a, b = boxes
+    pg.clock.install()  # the search is every ten seconds
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
+    along(pg, b)
+    # Its answer gets lost, then the whole list: it still answers, so it stays.
+    me = [d for d in a.get("/api/peers") if d["self"]]
+    for scene, answer in ((1, lambda r: r.fulfill(json=me)), (2, lambda r: r.abort())):
+        pg.route("**/api/peers", answer)
+        with pg.expect_request("**/api/peers"):
+            pg.clock.fast_forward(10000)
+        act(pg, f"scene:{scene}").click()
+        showing(b, scenes=[scene] * 8)
+        pg.unroute("**/api/peers")
+    # Off, it goes.
+    pg.route("**/api/peers", lambda r: r.fulfill(json=me))
+    b.close()
+    for _ in range(2):  # it does not answer; it is not in the list
+        pg.clock.fast_forward(10000)
+        pg.wait_for_timeout(200)
+    expect(pg.locator("#pf-fleet")).to_be_hidden()
+    expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
+
+
+def test_the_hand_on_another_stage(boxes):
+    pg, a, b = boxes
+    act(pg, "scene:2").click()
+    along(pg, b)
+    showing(b, scenes=[2] * 8)
+    # A strip of the other stage: the pads act there alone, and show that place.
+    there = plan(pg, "Rack B").locator("canvas")
+    box = there.bounding_box()
+    lit = lambda: pg.evaluate("""c => { const w = document.querySelector('#lv-stages .lv-plan:nth-child(2) canvas'), d = w.getContext('2d').getImageData(0, 0, w.width, w.height).data;
+        for (let i = 0; i < d.length; i += 4) if (Math.max(d[i], d[i + 1], d[i + 2]) > 200) return [i / 4 % w.width / w.width, Math.floor(i / 4 / w.width) / w.height]; }""")
+    until(lit, "it is lit")
+    x, y = lit()  # its topmost strip: output 5
+    there.click(position={"x": x * box["width"] + 2, "y": y * box["height"] + 1})
+    expect(act(pg, "pick:all")).not_to_have_class(LIT)
+    act(pg, "scene:1").click()
+    showing(b, scenes=[2, 2, 2, 2, 1, 2, 2, 2])
+    showing(a, scenes=[2] * 8)
+    expect(act(pg, "scene:1")).to_have_class(LIT)
+    act(pg, "palette:3").click()
+    expect(act(pg, "palette:3")).to_have_class(LIT)
+    act(pg, "palette:3").click()
+    expect(act(pg, "palette:own")).to_have_class(LIT)
+    act(pg, "scene:1").click()
+    showing(b, scenes=[2, 2, 2, 2, -1, 2, 2, 2])
+    showing(a, live=[])
+
+    # Its name: the whole of it. This one's: this box alone.
+    pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack B").click()
+    act(pg, "scene:3").click()
+    showing(b, scenes=[3] * 8)
+    showing(a, scenes=[2] * 8)
+    pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack B").click()
+    pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack A").click()
+    act(pg, "scene:5").click()
+    showing(a, scenes=[5] * 8)
+    showing(b, scenes=[3] * 8)
+    # A group picked here is the one of that name there.
+    act(pg, "pick:all").click()
+    act(pg, "pick:g0").click()
+    act(pg, "scene:1").click()
+    showing(a, plays=[[1, 0]])
+    showing(b, plays=[[1, 0]])
+
+
+def test_a_box_that_lacks_a_scene_takes_the_show(boxes):
+    pg, a, b = boxes
+    a.post("/api/scenes/add", {"name": "Encore", "parts": [{"group": 0, "effect": 1}, {"group": 1, "effect": 2}]})
+    a.post("/api/groups", {"groups": [{"name": "Bars", "members": [[0, 0]]}, {"name": "Floor", "members": [[6, 0]]}]})
+    b.post("/api/scenes/move", {"from": 0, "to": 3})
+    b.post("/api/groups", {"groups": [{"name": "Truss", "members": [[4, 0]]}, {"name": "bars", "members": [[1, 1]]}]})
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
+    along_b = pg.locator(".lv-plan-h button", has_text="Rack B")
+    b.post("/api/global", {"follow_live": True})
+    along_b.click()
+    # The scene of a name, wherever it is in the list there.
+    act(pg, "scene:0").click()
+    showing(b, scenes=lambda v: v[0] == 3)
+    last = len(a.get("/api/config")["scenes"]) - 1
+    expect(act(pg, f"scene:{last}")).to_have_class(re.compile(r"\bmiss\b"))
+    expect(act(pg, f"scene:{last}")).to_have_attribute("title", re.compile("Rack B"))
+    expect(act(pg, "scene:0")).not_to_have_class(re.compile(r"\bmiss\b"))
+    there = plan(pg, "Rack B")
+    expect(there.locator(".lv-plan-s")).to_contain_text("1 scene is missing there")
+
+    there.locator("[data-lv-rig^=show]").click()
+    child = pg.frame_locator("#pf-iframe")
+    expect(child.locator("[data-modal-title]")).to_contain_text("Rack A")
+    child.locator("[data-modal-confirm]").click()
+    until(lambda: len(b.get("/api/config")["scenes"]) == last + 1, "it has them all")
+    want, got = a.get("/api/config"), b.get("/api/config")
+    assert [s["name"] for s in got["scenes"]] == [s["name"] for s in want["scenes"]]
+    # Its groups are its own: the one of that name, and a new one to fill.
+    until(lambda: len(b.get("/api/config")["groups"]) == 3, "its groups")
+    assert b.get("/api/config")["groups"] == [{"name": "Truss", "members": [[4, 0]]},
+                                              {"name": "bars", "members": [[1, 1]]}, {"name": "Floor", "members": []}]
+    assert [p["group"] for p in b.get("/api/config")["scenes"][last]["parts"]] == [1, 2]
+    pg.locator("#pf-fleet [data-tab]").nth(1).click()
+    expect(there.locator(".lv-plan-s")).to_be_empty(timeout=15000)
+
+
 def test_a_lone_box_on_pixfrog_local_is_its_usual_ui(page, device):
     page.goto(device.url.replace("127.0.0.1", "pixfrog.local") + "/")
     expect(page.locator("[data-screen-title]")).to_have_text("Dashboard")
@@ -2212,6 +2460,10 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         expect(act(pg, "scene:1")).to_have_class(LIT)
         act(pg, "palette:3").click()
         expect(act(pg, "palette:3")).to_have_class(LIT)
+        act(pg, "scene:1").click()
+        expect(act(pg, "scene:1")).not_to_have_class(LIT)
+        act(pg, "scene:2").click()
+        expect(act(pg, "scene:2")).to_have_class(LIT)
         scenes = pg.locator('[data-lv-act^="scene:"]').count()
         act(pg, "store").click()
         pg.locator('[data-lv-act="store-ok"]').click()

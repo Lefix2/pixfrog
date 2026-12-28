@@ -110,6 +110,12 @@ TEST(global_service_toggles_start_and_stop_them) {
     EXPECT_TRUE(shim::task_created("sacn_rx"));
     EXPECT_TRUE(run("global sacn_enabled 0"));
     EXPECT_TRUE(run("global fpp_remote 0"));
+    EXPECT_TRUE(run("global follow_live 1"));
+    EXPECT_TRUE(config::get_global().follow_live);
+    EXPECT_TRUE(run("global"));
+    EXPECT_TRUE(has("follow_live=1"));
+    EXPECT_FALSE(run("global follow_live maybe"));
+    EXPECT_TRUE(run("global follow_live 0"));
 }
 
 TEST(global_web_password_set_and_clear) {
