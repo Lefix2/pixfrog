@@ -6,7 +6,8 @@
 //                   autopatch
 //   api_show.cpp    DMX control universe + OFL fixture, /api/control, the
 //                   fixture profiles, effects, palettes, scenes
-//   api_live.cpp    /api/show: what plays, the masters, the live controls
+//   api_live.cpp    /api/show: what plays, the masters, the live controls, and
+//                   those of the box this one goes along with
 //   api_stage.cpp   /api/stage: where the strips and the fixtures hang
 //   api_midi.cpp    /api/midi: what a MIDI controller does on the Live screen
 //   api_status.cpp  /api/status, /api/diag, logs, log level, core dump

@@ -303,7 +303,7 @@ const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
     onoff("freeze", c.freeze, "freeze: true|false|\"toggle\"");
     c.fade = cJSON_IsNull(field("fade_ms"));
     if (!c.fade) {
-        number("fade_ms", 0, config::kMaxSceneFadeMs, 1, c.fade_ms, "fade_ms: 0..60000");
+        number("fade_ms", 0, config::kMaxSceneFadeMs, 1, c.fade_ms, "fade_ms: 0..25500");
         c.fade = c.fade_ms >= 0;
     }
     if (const cJSON* it = field("clock")) {

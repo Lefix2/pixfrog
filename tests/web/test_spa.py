@@ -484,6 +484,7 @@ def test_place_a_strip_on_the_stage_plan(page, device):
     expect(page.locator('[data-live="save-state"]')).to_contain_text("1 pending")
     assert float(page.locator('[data-st-num="y"]').input_value()) > was[0][5] + 3
     page.locator('[data-action="cancel"]').click()
+    expect(page.locator('[data-live="save-state"]')).to_have_text("Changes dropped")
     expect(page.locator('[data-st-num="y"]')).to_have_value(str(was[0][5]))
 
 
@@ -1112,6 +1113,8 @@ def test_french_translation(page):
     nav(page, "dashboard")
     page.locator("[data-modal-confirm]").click()  # the language is a pending change: save it
     expect(page.locator("[data-screen-title]")).to_have_text("Tableau de bord")
+    page.reload()
+    expect(page.locator('[data-live="save-state"]')).to_have_text("✓ enregistré")
 
 
 @pytest.mark.device_args("--password", "s3cret")
@@ -1331,6 +1334,8 @@ def test_live_sliders_say_what_the_box_does(page, device):
     showing(device, freeze=True)
     type_in(lv(page, "strobe")[1], "2.5")
     showing(device, strobe_hz=[2.5] * 8)
+    type_in(lv(page, "fade")[1], "40 s")
+    showing(device, fade_ms=25500)  # the longest there is
     type_in(lv(page, "fade")[1], "250 ms")
     showing(device, fade_ms=250)
     act(page, "fade").click()
@@ -2249,13 +2254,48 @@ def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     showing(b, scenes=[1] * 8)
 
 
+def test_a_box_that_joins_takes_what_the_groups_show(boxes):
+    pg, a, b = boxes
+    a.post("/api/groups", {"groups": [{"name": "Bars", "members": [[0, 0]]}, {"name": "Floor", "members": [[6, 0]]},
+                                      {"name": "Truss", "members": [[4, 0]]}]})
+    b.post("/api/groups", {"groups": [{"name": "Truss", "members": [[4, 0]]}, {"name": "BARS", "members": [[1, 1]]}]})
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
+    # A look of the hand's on the bars, a scene on the floor, the truss dark and
+    # with the rest: each on its group there, where it has one of that name.
+    a.post("/api/show", {"scene": 3, "set": {"palette": 1}})
+    a.post("/api/show", {"groups": [0], "set": {"palette": 2, "effect": 4}, "master": 50})
+    a.post("/api/show", {"groups": [2], "blackout": True})
+    a.post("/api/show", {"groups": [1], "scene": 2})
+    expect(act(pg, "scene:2").locator(".pad-s")).to_have_text("Floor")  # the page knows of it all
+    colors = [p["colors"] for p in a.get("/api/config")["palettes"]]
+    along(pg, b)
+    joined = showing(b, scenes=[3] * 8, plays=[[-2, 1]], group_blackout=1, group_master=[100, 50], blackout=0)
+    sets = {r["outputs"]: r["set"] for r in joined["live"]}
+    assert sets[255]["colors"] == colors[1]
+    assert sets[0] == {"colors": colors[2], "effect": 4}
+
+    # Nothing but a group here: it goes on with its own elsewhere.
+    plan(pg, "Rack B").locator("[data-lv-rig^=drop]").click()
+    a.post("/api/show", {"scene": None, "clear": True})
+    a.post("/api/show", {"groups": [0], "set": {"palette": 6}})
+    a.post("/api/show", {"groups": [2], "scene": 5, "blackout": False})
+    expect(act(pg, "scene:5").locator(".pad-s")).to_have_text("Truss")
+    b.post("/api/show", {"scene": 1, "clear": True})
+    along(pg, b)
+    showing(b, scenes=[1] * 8, plays=lambda v: sorted(v) == [[-2, 1], [5, 0]])
+
+
 def test_boxes_that_go_along_are_in_step(boxes):
     pg, a, b = boxes
     act(pg, "scene:2").click()
     along(pg, b)
     showing(b, scenes=[2] * 8)
-    # Both stop at the same place of the same rainbow: to a frame as they freeze,
-    # exactly with the next command, for each says what time it is.
+    # Both stop at the same place of the same rainbow, but for the time the word
+    # takes to get there: next to nothing at a slow tempo.
+    type_in(lv(pg, "bpm")[1], "12")
+    showing(b, bpm=12)
     act(pg, "freeze").click()
     showing(b, freeze=True)
     type_in(lv(pg, "fade")[1], "1")
@@ -2272,7 +2312,7 @@ def test_boxes_that_go_along_are_in_step(boxes):
     pg.mouse.down()
     until(lambda: lit() > 1.5 * before, "white")
     pg.mouse.up()
-    until(lambda: lit() == before, "as it was")
+    until(lambda: abs(lit() - before) < before / 50, "as it was")
 
 
 def test_a_box_goes_on_when_the_search_misses_it(boxes):
@@ -2632,7 +2672,7 @@ def test_leaving_a_screen_with_unsaved_changes_asks_to_save_or_cancel(page, devi
     expect(modal).to_be_hidden()
     expect(page.locator('[data-screen="network"]')).to_be_visible()
     assert device.get("/api/config")["channels"][0]["brightness"] != 66
-    expect(page.locator('[data-live="save-state"]')).to_contain_text("saved")
+    expect(page.locator('[data-live="save-state"]')).to_have_text("Changes dropped")
     # Save: the change reaches the box, then the move.
     nav(page, "channels")
     page.locator("#cd-bri").fill("67")

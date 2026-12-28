@@ -167,7 +167,7 @@
   .pad:hover{border-color:var(--line-hover)}
   .pad.on{border-color:var(--accent);background:rgba(63,212,99,.07);color:var(--fg)}
   .pad-sw{display:block;height:38px;border:1px solid rgba(255,255,255,.1)}
-  .pad-n{font:500 11px 'DM Mono';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pad-n{font:500 11.5px 'Figtree';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pad-grip{position:absolute;top:6px;right:6px;display:flex;padding:3px 1px;background:rgba(5,6,5,.55);color:var(--fg-3);cursor:grab;touch-action:none;opacity:0;transition:opacity .15s}
   .pad:hover .pad-grip,.pad.on .pad-grip{opacity:1}
   /* The rig on its plan (StageView), a switch between a few, square tools. */
@@ -228,7 +228,7 @@
   .lv-chip.near{color:var(--accent)}
   .lv-gap{width:1px;height:20px;background:var(--line-3);margin:0 3px}
   .lv-tabs{display:none}
-  .lv .pads{grid-template-columns:repeat(auto-fill,minmax(var(--pad,94px),1fr));gap:6px}
+  .lv .pads{grid-template-columns:repeat(auto-fill,minmax(var(--pad,98px),1fr));gap:6px}
   .lv .pad,.lv-hold{-webkit-touch-callout:none;touch-action:manipulation}
   .lv .pad{padding:5px 5px 6px;gap:5px}
   .lv .pad-sw{width:100%;height:28px;image-rendering:pixelated}
@@ -238,7 +238,7 @@
   .lv .pad.held,.lv-hold.held{background:var(--warn);border-color:var(--warn);color:var(--on-accent)}
   .lv .pad.held .pad-s{color:inherit}
   .lv.flash .pad{touch-action:none}
-  .pad-s{margin-top:-2px;font:500 10px 'DM Mono';color:var(--fg-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pad-s{margin-top:-2px;font:500 10.5px 'Figtree';color:var(--fg-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pad.on .pad-s{color:var(--accent)}
   .pad-new{align-items:center;justify-content:center;border-style:dashed;color:var(--fg-3)}
   /* A slider of the desk: a cap on a track lit up to it (--p, 0 to 1); upright,
@@ -558,7 +558,7 @@
             <div class="seg lv-tabs"><button data-lv-tab="scenes" class="on" data-i18n="Scenes">Scenes</button><button data-lv-tab="colors" data-i18n="Colors">Colors</button><button data-lv-tab="effects" data-i18n="Effects">Effects</button><button data-lv-tab="shape" data-i18n="Shape">Shape</button><button data-lv-tab="levels" data-i18n="Levels">Levels</button><button data-lv-tab="time" data-i18n="Time">Time</button></div>
             <section class="card-xs lv-sec" data-sec="scenes"><span class="eyebrow" data-i18n="SCENES">SCENES</span><div class="pads" id="lv-scenes"></div></section>
             <div class="lv-two">
-              <section class="card-xs lv-sec" data-sec="colors"><span class="eyebrow" data-i18n="COLORS">COLORS</span><div class="pads" id="lv-pals" style="--pad:66px"></div><div id="lv-now"></div></section>
+              <section class="card-xs lv-sec" data-sec="colors"><span class="eyebrow" data-i18n="COLORS">COLORS</span><div class="pads" id="lv-pals" style="--pad:76px"></div><div id="lv-now"></div></section>
               <section class="card-xs lv-sec" data-sec="effects"><span class="eyebrow" data-i18n="EFFECTS">EFFECTS</span><div class="pads" id="lv-fxs" style="--pad:88px"></div></section>
             </div>
             <div class="lv-two">
@@ -1512,7 +1512,7 @@ var FR={
   'Export JSON':'Exporter JSON','Import JSON':'Importer JSON','PATCH SHEET':'FEUILLE DE PATCH','Sheet':'Feuille','with the pixels':'avec les pixels','DMX chart':'Charte DMX','DMX charts':'Chartes DMX','Patch sheet':'Feuille de patch','universes are absolute, net.sub.uni in brackets':'univers absolus, net.sub.uni entre parenthèses','Fixtures':'Fixtures','Type':'Type','Universe':'Univers','Address':'Adresse','LEDs':'LEDs','Profile (mode)':'Profil (mode)','Strip':'Ruban','Universes':'Univers','Profile':'Profil','Value':'Valeur','Function':'Fonction','channels':'canaux','intensity 0–100 %':'intensité 0–100 %','0–100 %':'0–100 %','effect':'effet','speed':'vitesse','parameter':'paramètre','random':'aléatoire','fine: the low byte of':'fin : l’octet bas de','16-bit':'16 bits','Import effects from a file (one, a bank, a show)':'Importer des effets depuis un fichier (un seul, une banque, un show)','Export the whole bank':'Exporter toute la banque','Export':'Exporter','Import show':'Importer un show','Export show':'Exporter le show','The whole box: outputs, network, looks, credentials.':'Tout le boîtier : sorties, réseau, looks, identifiants.','A show is the looks only — effects, scenes, groups, DMX profiles, control universe — prepared elsewhere (the online demo) and brought to a box already set up. Its scenes name outputs 1-8 and its groups the fixtures of those outputs.':'Un show, ce sont les looks seuls — effets, scènes, groupes, profils DMX, univers de contrôle — préparés ailleurs (la démo en ligne) et apportés sur un boîtier déjà installé. Ses scènes désignent les sorties 1 à 8 et ses groupes les fixtures de ces sorties.','No effect in this file':'Aucun effet dans ce fichier','No show in this file':'Aucun show dans ce fichier','Imported what fits: the bank is full':'Importé ce qui tenait : la banque est pleine','Effects imported':'Effets importés','Replace the looks of this box with the show ':'Remplacer les looks de ce boîtier par le show ','✓ show imported':'✓ show importé','DANGER ZONE':'ZONE SENSIBLE',
   'Reboot':'Redémarrer','Factory reset':'Réinitialiser (usine)','Language':'Langue','English':'English','French':'Français',
   'Settings persisted in NVS · applied at once':'Réglages persistés en NVS · appliqués immédiatement','Network settings applied':'Réglages réseau appliqués','The box is asking a DHCP server for an address. Its screen shows it once it has one.':'Le boîtier demande une adresse à un serveur DHCP. Son écran l’affiche dès qu’il en a une.','The box now answers at {url}.':'Le boîtier répond maintenant sur {url}.','Reconnecting as soon as it answers…':'Reconnexion dès qu’il répond…','Stay here':'Rester ici',
-  '✓ saved':'✓ enregistré','Cancel':'Annuler','Save':'Enregistrer','Saving…':'Enregistrement…',
+  '✓ saved':'✓ enregistré','Changes dropped':'Modifications annulées','Cancel':'Annuler','Save':'Enregistrer','Saving…':'Enregistrement…',
   'Error: ':'Erreur : ','pending change':'modif. en attente','pending changes':'modif. en attente',
   'Solid':'Fixe','Chase':'Chase','Rainbow':'Arc-en-ciel','SLOT':'EMPLACEMENT',
   'Blobs':'Blobs','Gradient':'Dégradé','Fade':'Fondu','Twinkle':'Scintillement','Fire':'Feu','Scanner':'Scanner','Wave':'Vague','Stripes':'Rayures',
@@ -3381,7 +3381,7 @@ function reloadConfig(){
     var g=d.global;
     CLASHES=d.patch_clashes||null;
     netDhcp=!!g.dhcp; setDhcpUI(); if(el('n-fallback')) el('n-fallback').value=g.ip_fallback||'linklocal';
-    if(g.lang!=null && !langDirty){ LANG=(g.lang===1?'fr':'en'); var ls=el('s-lang'); if(ls) ls.value=LANG; applyI18n(); go(curScreen); }
+    if(g.lang!=null && !langDirty){ var said=LANG; LANG=(g.lang===1?'fr':'en'); var ls=el('s-lang'); if(ls) ls.value=LANG; applyI18n(); if(LANG!==said) updateSaveBar(); go(curScreen); }
     if(el('n-ip')) el('n-ip').value=g.ip; if(el('n-mask')) el('n-mask').value=g.mask; if(el('n-gw')) el('n-gw').value=g.gw;
     if(el('fseq-uni')) el('fseq-uni').value=g.fseq_universe||1; if(el('n-host')) el('n-host').value=g.short_name||''; if(el('n-long')) el('n-long').value=g.long_name||''; if(el('n-hub')) el('n-hub').checked=!!g.hub_preferred;
     setLive('node-name',g.short_name||'pixfrog');
@@ -4350,7 +4350,7 @@ function lvRide(k){ return function(v){ var s={}; s[k]=v; return lvOn({set:s}); 
 var LVS={
   bpm:{name:'TEMPO',max:240,step:.1,hard:480,mid:120,txt:function(v){ return v?v+' BPM':t('still'); },steps:function(n,u){ return u==='hz'?n*60:n; },cmd:function(v){ return {bpm:v}; }},
   strobe:{name:'STROBE',max:25,step:.1,txt:function(v){ return v?v+' Hz':t('off'); },cmd:function(v){ return {strobe_hz:v}; }},
-  fade:{name:'FADE BETWEEN LOOKS',max:10,step:.05,hard:60,txt:function(v){ return v?v+' s':t('cut'); },steps:function(n,u){ return u==='ms'?n/1000:n; },cmd:function(v){ return {fade_ms:Math.round(v*1000)}; }},
+  fade:{name:'FADE BETWEEN LOOKS',max:10,step:.05,hard:25.5,txt:function(v){ return v?v+' s':t('cut'); },steps:function(n,u){ return u==='ms'?n/1000:n; },cmd:function(v){ return {fade_ms:Math.round(v*1000)}; }},
   // 128 is the speed as stored, the ends a tenth and ten times that.
   speed:{name:'SPEED',min:1,max:255,mid:128,txt:function(v){ return '× '+(+Math.pow(10,(v-128)/127).toPrecision(v<128?2:3)); },steps:function(n){ return 128+127*Math.log10(Math.max(.1,n)); },cmd:lvRide('speed')}
 };
@@ -4538,13 +4538,26 @@ function showFor(c,on,d){
 }
 // Its clock drifts from this one's: told the time now and then.
 function lvClock(){ var w=lvWith(); if(w.length&&curScreen==='live'&&performance.now()-LV.told>9000) show({boxes:w.map(function(d){ return {ip:d.ip}; })},'clock'); }
-// Brings a box to what plays here: the time, the levels, and the first look
-// there is, everywhere. With none here, it goes on with its own.
+// Brings a box to what plays here: the time, the levels, everywhere the first
+// look there is, on an output or of a scene made for groups, and what each group
+// shows besides. With none here, it goes on with its own.
 function lvJoin(d){
-  var sh=LV.sh, l=lvPlaces([{k:'',sh:sh,groups:GROUPS,outs:outsOn(),at:[255,65535]}]).map(lvLook).filter(Boolean)[0];
+  var sh=LV.sh, l=null, at=[];
+  lvPlaces([{k:'',sh:sh,groups:GROUPS,outs:outsOn(),at:[255,65535]}]).forEach(function(p){
+    var k=lvLook(p); if(!k) return;
+    if(p.g!=null) at[p.g]=k;
+    if(!l&&(p.g==null||((SCENES[k.scene]||{}).parts||[]).some(function(q){ return q.group===p.g; }))) l=k;
+  });
   var c={fade_ms:sh.fade_ms,bpm:sh.bpm,freeze:sh.freeze,strobe_hz:sh.strobe_hz[0],master:sh.grand,blackout:sh.blackout_local===255};
   if(l){ c.clear=true; c.scene=l.scene<0?null:l.scene; c.set=l.set; }
-  var all=[c].concat(GROUPS.map(function(_,g){ return {on:{'':[0,1<<g]},master:sh.group_master[g]}; }).filter(function(q){ return q.master<100; }));
+  var all=[c].concat(GROUPS.map(function(_,g){
+    var q={}, k=at[g], other=k&&(!l||k.scene!==l.scene);
+    if(sh.group_master[g]<100) q.master=sh.group_master[g];
+    if((sh.group_blackout>>g)&1) q.blackout=true;
+    if(other&&k.scene>=0) q.scene=k.scene;
+    if(k&&(other||JSON.stringify(k.set)!==JSON.stringify(l.set))){ q.clear=true; q.set=k.set; }
+    return Object.keys(q).length?Object.assign(q,{on:{'':[0,1<<g]}}):null;
+  }).filter(Boolean));
   show({boxes:all.map(function(q){ var on=q.on; delete q.on; return {ip:d.ip,show:showFor(q,on,d)}; }).filter(function(q){ return q.show; })});
 }
 // What a box says of itself. One that goes along is brought to what plays here
@@ -5159,7 +5172,7 @@ function saveAll(){
   toast(t('Saving…'));
   return Promise.all(ops).then(function(){ dirty.clear(); langDirty=false; updateSaveBar(); toast(t('✓ saved')); return reloadConfig(); }).then(function(){ return true; }).catch(function(e){ toast(t('Error: ')+e.message,true); return false; });
 }
-function discardAll(){ dirty.clear(); stageUndo=[]; langDirty=false; updateSaveBar(); toast(t('✓ saved')); return reloadConfig(); }
+function discardAll(){ dirty.clear(); stageUndo=[]; langDirty=false; updateSaveBar(); toast(t('Changes dropped')); return reloadConfig(); }
 // Leaving a screen or a box tab with changes not saved: a dialog over the page
 // that only Save or Cancel closes, then the move goes on (not when a save fails).
 function leaveGuard(next){
