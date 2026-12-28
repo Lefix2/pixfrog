@@ -511,21 +511,30 @@ HttpResponse http_request(const char* method, const std::string& uri, const std:
     return c.resp;
 }
 
-void http_serve(uint16_t port, volatile bool* stop) {
+namespace {
+int listen_on(uint32_t ip, uint16_t port) {
     const int ls = ::socket(AF_INET, SOCK_STREAM, 0);
     int yes      = 1;
     ::setsockopt(ls, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
     sockaddr_in a{};
     a.sin_family      = AF_INET;
-    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    a.sin_addr.s_addr = htonl(ip);
     a.sin_port        = htons(port);
-    if (::bind(ls, reinterpret_cast<sockaddr*>(&a), sizeof(a)) < 0 || ::listen(ls, 16) < 0) {
-        std::perror("http_serve");
-        return;
-    }
+    if (::bind(ls, reinterpret_cast<sockaddr*>(&a), sizeof(a)) == 0 && ::listen(ls, 16) == 0)
+        return ls;
+    std::perror("http_serve");
+    ::close(ls);
+    return -1;
+}
+}  // namespace
+
+void http_serve(uint16_t port, volatile bool* stop, uint32_t loopback_ip) {
+    const int ls = listen_on(INADDR_LOOPBACK, port);
+    if (ls < 0) return;
+    const int also = loopback_ip ? listen_on(loopback_ip, port) : -1;
     while (!*stop) {
         // The next connection, or what an open WebSocket sends.
-        std::vector<pollfd> wait{ { ls, POLLIN, 0 } };
+        std::vector<pollfd> wait{ { ls, POLLIN, 0 }, { also, POLLIN, 0 } };
         std::vector<int> clients;
         {
             std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
@@ -537,13 +546,13 @@ void http_serve(uint16_t port, volatile bool* stop) {
         }
         if (::poll(wait.data(), wait.size(), 100) <= 0) continue;
         for (size_t i = 0; i < clients.size(); ++i) {
-            if (!wait[i + 1].revents) continue;
+            if (!wait[i + 2].revents) continue;
             std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
             auto it = g_ws.find(clients[i]);
-            if (it != g_ws.end() && it->second.sock == wait[i + 1].fd && !ws_read(it)) ws_drop(it);
+            if (it != g_ws.end() && it->second.sock == wait[i + 2].fd && !ws_read(it)) ws_drop(it);
         }
-        if (!(wait[0].revents & POLLIN)) continue;
-        const int cs = ::accept(ls, nullptr, nullptr);
+        if (!((wait[0].revents | wait[1].revents) & POLLIN)) continue;
+        const int cs = ::accept(wait[0].revents & POLLIN ? ls : also, nullptr, nullptr);
         if (cs < 0) continue;
         if (g_open_fn) g_open_fn(nullptr, cs);
         timeval tv{ 0, 200000 };  // a browser opens connections it does not use yet
@@ -620,6 +629,7 @@ void http_serve(uint16_t port, volatile bool* stop) {
         ::close(cs);
     }
     ::close(ls);
+    if (also >= 0) ::close(also);
 }
 
 }  // namespace shim
