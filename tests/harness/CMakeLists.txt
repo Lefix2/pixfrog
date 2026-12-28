@@ -59,6 +59,12 @@ pixfrog_harness(harness_dmx_manager
     ${REPO}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
+pixfrog_harness(harness_live
+    test_live.cpp
+    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
+    ${REPO}/components/config_store/src/config_store.cpp
+    ${LED_PROTOCOLS_SRC}
+)
 pixfrog_harness(harness_dmx_init
     test_dmx_init.cpp
     ${REPO}/components/dmx_manager/src/dmx_manager.cpp

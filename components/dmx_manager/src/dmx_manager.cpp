@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <new>
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -11,6 +12,7 @@
 #include "freertos/event_groups.h"
 #include "freertos/semphr.h"
 
+#include "board_logic.h"
 #include "dmx_logic.h"
 #include "led_protocols.h"
 
@@ -131,37 +133,19 @@ std::atomic<bool> g_preview_gaps_on{ false };
 std::atomic<uint16_t> g_preview_emit{ 0 };
 std::atomic<uint16_t> g_preview_emit_next{ 0 };
 
-// Scene per output (-1 = live input) and its crossfade: the source it fades
-// from (-1 = live), when it started and how long it lasts. Written by any
-// task, read by render_task; a torn set costs one oddly-blended frame.
-std::atomic<int8_t> g_scene_out[config::kNumChannels];
-std::atomic<int8_t> g_fade_from[config::kNumChannels];
-std::atomic<uint32_t> g_fade_start_ms[config::kNumChannels];
-std::atomic<uint16_t> g_fade_len_ms[config::kNumChannels];
-// Crossfade source render target (render task only), internal SRAM.
-uint8_t* g_scratch = nullptr;
-
-// ── Scenes on groups ──
-// Writers (any task, under g_play_mux): the plays (scene × group) and which
-// play owns each fixture (-1 = none: the fixture shows its output's own
-// source), plus a crossfade request per fixture whose owner changed. The
-// render task copies all that once a frame (plays_frame_begin) and draws each
-// play once along its group, then lays the slices over the outputs.
-constexpr size_t kMaxPlays    = 16;
-constexpr size_t kMaxStripPx  = 4096;  // a group's virtual strip
-constexpr uint16_t kNoFadeReq = 0xFFFF;
-struct Play {
-    int8_t scene = -1;  // -1 = slot free
-    int8_t group = -1;
-};
+// ── What plays where ──
+// The board (board_logic.h): the scene or the live look on each output, the
+// plays on groups, the live controls' rides, the holds. Any task changes it,
+// under g_play_mux. The render task takes a copy once a frame (frame_begin),
+// with the holds on it, draws each play once along its group and lays the
+// slices over the outputs. Both in PSRAM.
+constexpr size_t kMaxPlays   = logic::kMaxPlays;
+constexpr size_t kMaxStripPx = 4096;  // a group's virtual strip
 SemaphoreHandle_t g_play_mux = nullptr;
-Play g_plays[kMaxPlays];
-int8_t g_owner[config::kNumChannels][config::kMaxFixtures];
-uint16_t g_fade_req[config::kNumChannels][config::kMaxFixtures];  // ms, kNoFadeReq = none
-// Render task only: this frame's copy, the spans, the strips, the fades.
-Play g_plays_r[kMaxPlays];
-int8_t g_owner_r[config::kNumChannels][config::kMaxFixtures];
-uint16_t g_fade_req_r[config::kNumChannels][config::kMaxFixtures];
+logic::Board* g_board        = nullptr;
+logic::Board* g_frame        = nullptr;  // render task only, like all below
+// Crossfade source render target, internal SRAM.
+uint8_t* g_scratch = nullptr;
 config::FixtureGroup g_group_r[kMaxPlays];
 logic::Span g_spans_r[config::kNumChannels][config::kMaxFixtures];
 uint8_t* g_play_strip[kMaxPlays]{};  // PSRAM, kMaxStripPx RGB each
@@ -174,30 +158,61 @@ uint16_t g_fix_fade_len[config::kNumChannels][config::kMaxFixtures];
 
 // ── Effect clocks and look transitions (render task only) ──
 // Where each look is, kept from frame to frame so a speed change bends the
-// motion instead of jumping it (logic::FxClock): four an output — the scene
-// it plays and the one it fades from, each maybe between two looks of the
-// desk — two a group play, and two a fixture under fixture control (PSRAM,
+// motion instead of jumping it (logic::FxClock): four an output and a group
+// play — the look it shows and the one it fades from, each maybe between two
+// looks of the desk — and two a fixture under fixture control (PSRAM,
 // kMaxFixtures an output). The desk's Effect / Generator pick on an output or
 // a group, and a fixture's Effect channel, crossfade between looks
 // (logic::LookFade): the outputs' and groups' over the scene fade time, a
 // fixture's over its FX fade channel.
 logic::FxClock g_out_clock[config::kNumChannels][4];
-logic::FxClock g_play_clock[kMaxPlays][2];
+logic::FxClock g_play_clock[kMaxPlays][4];
 logic::FixtureFx* g_fix_fx[config::kNumChannels]{};
 logic::LookFade g_out_look[config::kNumChannels];
 logic::LookFade g_play_look[kMaxPlays];
-Play g_play_was[kMaxPlays];         // what each play slot drew last frame: a new play starts afresh
-uint8_t* g_fx_scratch   = nullptr;  // PSRAM, kMaxBytesPerChan: the look a fade leaves
-uint8_t* g_play_scratch = nullptr;  // PSRAM, kMaxStripPx RGB: the same for a group
-// The frame's time, taken once at the swap: every output ticks its clocks at
-// the same instant, so outputs whose speed a desk rides together stay in step.
-// A channel decoded again before the next swap reads the timer.
-uint64_t g_frame_ms  = 0;
-uint32_t g_frame_seq = 0;
-uint32_t g_ch_seq[config::kNumChannels]{};
+logic::Play g_play_was[kMaxPlays];  // what each slot drew last frame: another play starts afresh
+uint8_t* g_fx_scratch   = nullptr;  // PSRAM, kMaxBytesPerChan: the look a desk's fade leaves
+uint8_t* g_play_scratch = nullptr;  // PSRAM, kMaxStripPx RGB: the same for a group,
+uint8_t* g_play_from    = nullptr;  // and what a live control's fade leaves
+// A change in the middle of a crossfade fades from the picture as it was, not
+// from a look that never fully showed: the picture of each output's last frame
+// before the masters and the strobe, kept when they dimmed it (else it is the
+// front buffer), and a copy for the fade under way. PSRAM.
+uint8_t* g_undimmed[config::kNumChannels]{};
+uint8_t g_dimmed = 0;  // bit n: output n has one
+uint8_t* g_out_snap[config::kNumChannels]{};
+uint32_t g_snap_turn[config::kNumChannels]{};  // logic::Board::Output::turns it is of
+uint32_t g_out_turn[config::kNumChannels]{};   // and the last one drawn
+// A frame starts with the first output drawn after a swap, or drawn again. Its
+// time is taken there, once: every output ticks its clocks at the same
+// instant, so outputs whose speed a desk rides together stay in step.
+bool g_frame_due   = true;
+uint8_t g_drawn    = 0;  // bit n = output n, in this frame
+uint64_t g_wall_ms = 0;
+// The show clock the effects move on: the wall clock at the tempo's pace. The
+// fades, the strobe and the shutters stay on the wall clock.
+uint64_t g_show_ms  = 0;
+uint64_t g_show_q16 = 0;      // the same, finer
+bool g_show_runs    = false;  // started: from there on it only adds up
+
+// Any change of the show, for who shows it (show_revision).
+std::atomic<uint32_t> g_show_rev{ 0 };
 
 // Local show values (web/TFT/UART/ArtTrigger).
+std::atomic<uint16_t> g_grand{ kMasterFull };
 std::atomic<uint16_t> g_local_master[config::kNumChannels];
+std::atomic<uint16_t> g_local_gmaster[config::kMaxGroups];
+std::atomic<uint32_t> g_local_gblackout{ 0 };
+std::atomic<uint8_t> g_local_gstrobe[config::kMaxGroups]{};
+std::atomic<int32_t> g_local_fade_ms{ -1 };  // -1 = the configured one
+std::atomic<uint32_t> g_tempo{ kTempoAsStored };
+std::atomic<uint32_t> g_frozen{ 0 };
+std::atomic<uint32_t> g_beat{ 0 };  // a beat falls now: the next frame snaps to it
+// What the holds add (hold / hold_release).
+std::atomic<uint32_t> g_hold_blackout{ 0 };
+std::atomic<uint32_t> g_hold_gblackout{ 0 };
+std::atomic<uint8_t> g_hold_strobe[config::kNumChannels]{};
+std::atomic<uint8_t> g_hold_gstrobe[config::kMaxGroups]{};
 // Read-modify-write atomics (exchange, fetch_*) must be 32-bit on the P4: a
 // sub-word RMW is an LR/SC on the whole word, and a concurrent store from the
 // other core to a neighbour in that word was lost (the control universe slot
@@ -210,10 +225,10 @@ std::atomic<uint8_t> g_dmx_blackout{ 0 };
 std::atomic<uint8_t> g_dmx_strobe[config::kNumChannels];
 std::atomic<int32_t> g_dmx_fade_ms{ -1 };
 // Render-task-only control state.
-logic::EffectOverride g_ovr[config::kNumChannels];
+EffectOverride g_ovr[config::kNumChannels];
 // The same for group-targeted control slots (render task only): overrides for
 // the scenes playing on each group, and a master / blackout over its bars.
-logic::EffectOverride g_govr[config::kMaxGroups];
+EffectOverride g_govr[config::kMaxGroups];
 uint16_t g_gmaster[config::kMaxGroups];
 uint32_t g_gblackout = 0;
 uint8_t g_ctrl_prev_band[config::kMaxControlSlots];
@@ -371,10 +386,9 @@ bool init() {
         ESP_LOGE(TAG, "SRAM alloc for the crossfade buffer failed");
         return false;
     }
+    for (auto& m : g_local_gmaster)
+        m.store(kMasterFull, std::memory_order_relaxed);
     for (size_t i = 0; i < config::kNumChannels; ++i) {
-        g_scene_out[i].store(-1, std::memory_order_relaxed);
-        g_fade_from[i].store(-1, std::memory_order_relaxed);
-        g_fade_len_ms[i].store(0, std::memory_order_relaxed);
         g_local_master[i].store(kMasterFull, std::memory_order_relaxed);
         g_local_strobe[i].store(0, std::memory_order_relaxed);
         g_dmx_master[i].store(kMasterFull, std::memory_order_relaxed);
@@ -412,29 +426,34 @@ bool init() {
         return false;
     }
 
-    // Scenes on groups: a strip per play and a snapshot per output, in PSRAM
-    // (allocated once: init() may run again).
+    // The board and its copy, a strip per play and a snapshot per output, in
+    // PSRAM (allocated once: init() may run again).
     for (auto& m : g_gmaster)
         m = kMasterFull;
     if (!g_play_mux) g_play_mux = xSemaphoreCreateMutex();
     if (!g_play_mux) {
-        ESP_LOGE(TAG, "group plays mutex alloc failed");
+        ESP_LOGE(TAG, "board mutex alloc failed");
         return false;
     }
-    for (auto& row : g_owner)
-        for (auto& o : row)
-            o = -1;
-    for (auto& row : g_fade_req)
-        for (auto& r : row)
-            r = kNoFadeReq;
+    const auto new_board = [](logic::Board*& b) {
+        if (!b)
+            b = static_cast<logic::Board*>(
+                heap_caps_malloc(sizeof(logic::Board), MALLOC_CAP_SPIRAM));
+        if (b) new (b) logic::Board;
+        return b != nullptr;
+    };
+    if (!new_board(g_frame) || !new_board(g_board)) {
+        ESP_LOGE(TAG, "PSRAM alloc for the board failed");
+        return false;
+    }
     for (size_t i = 0; i < kMaxPlays; ++i)
         if (!g_play_strip[i])
             g_play_strip[i] = static_cast<uint8_t*>(
                 heap_caps_calloc(1, kMaxStripPx * 3, MALLOC_CAP_SPIRAM));
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if (!g_fix_snap[o])
-            g_fix_snap[o] = static_cast<uint8_t*>(
-                heap_caps_calloc(1, kMaxBytesPerChan, MALLOC_CAP_SPIRAM));
+    for (auto* per_output : { &g_fix_snap, &g_out_snap, &g_undimmed })
+        for (auto& b : *per_output)
+            if (!b)
+                b = static_cast<uint8_t*>(heap_caps_calloc(1, kMaxBytesPerChan, MALLOC_CAP_SPIRAM));
     for (size_t o = 0; o < config::kNumChannels; ++o)
         if (!g_fix_fx[o])
             g_fix_fx[o] = static_cast<logic::FixtureFx*>(heap_caps_calloc(
@@ -442,17 +461,14 @@ bool init() {
     if (!g_fx_scratch)
         g_fx_scratch = static_cast<uint8_t*>(
             heap_caps_calloc(1, kMaxBytesPerChan, MALLOC_CAP_SPIRAM));
-    if (!g_play_scratch)
-        g_play_scratch = static_cast<uint8_t*>(
-            heap_caps_calloc(1, kMaxStripPx * 3, MALLOC_CAP_SPIRAM));
-    bool all = g_play_mux != nullptr;
+    for (auto** strip : { &g_play_scratch, &g_play_from })
+        if (!*strip)
+            *strip = static_cast<uint8_t*>(heap_caps_calloc(1, kMaxStripPx * 3, MALLOC_CAP_SPIRAM));
+    bool all = g_fx_scratch && g_play_scratch && g_play_from;
     for (auto* p : g_play_strip)
         all = all && p;
-    for (auto* p : g_fix_snap)
-        all = all && p;
-    for (auto* p : g_fix_fx)
-        all = all && p;
-    all = all && g_fx_scratch && g_play_scratch;
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        all = all && g_fix_snap[o] && g_out_snap[o] && g_undimmed[o] && g_fix_fx[o];
     if (!all) {
         ESP_LOGE(TAG, "alloc for the group scenes failed");
         return false;
@@ -754,215 +770,267 @@ uint32_t now_ms() {
     return static_cast<uint32_t>(esp_timer_get_time() / 1000);
 }
 
-// Points output `o` at `to` (-1 = live), crossfading from what it shows now.
-void assign_output(size_t o, int8_t to, int32_t fade_ms) {
-    const int8_t from = g_scene_out[o].load(std::memory_order_relaxed);
-    if (from == to) return;
+logic::Fade fade_of(int32_t fade_ms) {
     const uint32_t len = fade_ms < 0 ? scene_fade_ms() : static_cast<uint32_t>(fade_ms);
-    g_fade_from[o].store(from, std::memory_order_relaxed);
-    g_fade_start_ms[o].store(now_ms(), std::memory_order_relaxed);
-    g_fade_len_ms[o].store(
-        static_cast<uint16_t>(len > config::kMaxSceneFadeMs ? config::kMaxSceneFadeMs : len),
-        std::memory_order_relaxed);
-    g_scene_out[o].store(to, std::memory_order_release);
+    return { now_ms(),
+             static_cast<uint16_t>(len > config::kMaxSceneFadeMs ? config::kMaxSceneFadeMs : len) };
 }
 
-}  // namespace
-
-namespace {
-
-uint16_t fade_len(int32_t fade_ms) {
-    const uint32_t len = fade_ms < 0 ? scene_fade_ms() : static_cast<uint32_t>(fade_ms);
-    return static_cast<uint16_t>(len > config::kMaxSceneFadeMs ? config::kMaxSceneFadeMs : len);
-}
-
-// With g_play_mux held: fixture (o, f) to `play` (-1 = back to its output),
-// crossfading; plays left without a fixture free their slot.
-void set_owner_locked(size_t o, size_t f, int8_t play, uint16_t fade) {
-    if (g_owner[o][f] == play) return;
-    g_owner[o][f]    = play;
-    g_fade_req[o][f] = fade;
-}
-
-void collect_plays_locked() {
-    for (size_t p = 0; p < kMaxPlays; ++p) {
-        if (g_plays[p].scene < 0) continue;
-        bool used = false;
-        for (size_t o = 0; o < config::kNumChannels && !used; ++o)
-            for (size_t f = 0; f < config::kMaxFixtures && !used; ++f)
-                used = g_owner[o][f] == static_cast<int8_t>(p);
-        if (!used) g_plays[p] = Play{};
-    }
-}
-
-// Releases every fixture whose owner matches `pred(play)` (or on `outputs`).
-template <typename Pred> void release_locked(uint8_t outputs, Pred pred, uint16_t fade) {
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        for (size_t f = 0; f < config::kMaxFixtures; ++f) {
-            const int8_t p = g_owner[o][f];
-            if (p >= 0 && (((outputs >> o) & 1) || pred(g_plays[p])))
-                set_owner_locked(o, f, -1, fade);
-        }
-    collect_plays_locked();
-}
-
-struct PlayLock {
-    PlayLock() {
+// The board under its lock; false before init().
+struct OnBoard {
+    OnBoard() {
         if (g_play_mux) xSemaphoreTake(g_play_mux, portMAX_DELAY);
     }
-    ~PlayLock() {
+    ~OnBoard() {
         if (g_play_mux) xSemaphoreGive(g_play_mux);
     }
+    OnBoard(const OnBoard&)            = delete;
+    OnBoard& operator=(const OnBoard&) = delete;
+    explicit operator bool() const { return g_board != nullptr; }
+    logic::Board* operator->() const { return g_board; }
+    logic::Board& operator*() const { return *g_board; }
 };
+
+void note_show_change() {
+    g_show_rev.fetch_add(1, std::memory_order_relaxed);
+}
+
+void warn_no_slot(bool ok) {
+    if (!ok) ESP_LOGW(TAG, "%u plays at once: no slot left", static_cast<unsigned>(kMaxPlays));
+}
 
 }  // namespace
 
-void group_play(uint8_t scene_index, uint8_t group, int32_t fade_ms) {
-    if (scene_index >= config::num_scenes() || group >= config::get_groups().count) return;
-    const config::FixtureGroup g = config::get_groups().groups[group];
-    const uint16_t fade          = fade_len(fade_ms);
-    PlayLock lock;
-    int slot = -1;
-    for (size_t p = 0; p < kMaxPlays && slot < 0; ++p)
-        if (g_plays[p].scene == static_cast<int8_t>(scene_index) &&
-            g_plays[p].group == static_cast<int8_t>(group))
-            slot = static_cast<int>(p);
-    for (size_t p = 0; p < kMaxPlays && slot < 0; ++p)
-        if (g_plays[p].scene < 0) slot = static_cast<int>(p);
-    if (slot < 0) {
-        ESP_LOGW(TAG, "%u plays at once: no slot left", static_cast<unsigned>(kMaxPlays));
-        return;
+uint32_t show_revision() {
+    return g_show_rev.load(std::memory_order_relaxed);
+}
+
+uint32_t scene_fade_ms() {
+    const int32_t desk = g_dmx_fade_ms.load(std::memory_order_relaxed);
+    if (desk >= 0) return static_cast<uint32_t>(desk);
+    const int32_t live = g_local_fade_ms.load(std::memory_order_relaxed);
+    return live >= 0 ? static_cast<uint32_t>(live) : config::get_global().scene_fade_ms;
+}
+
+void fade_set(int32_t ms) {
+    if (ms > config::kMaxSceneFadeMs) ms = config::kMaxSceneFadeMs;
+    g_local_fade_ms.store(ms < 0 ? -1 : ms, std::memory_order_relaxed);
+    note_show_change();
+}
+
+void scene_start(uint8_t scene_index) {
+    scene_start_at(scene_index, Targets{});
+}
+
+void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
+    if (!outputs) return;
+    scene_start_at(scene_index, outputs == kAllOutputs ? Targets{} : Targets{ outputs, 0 },
+                   fade_ms);
+}
+
+void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms) {
+    if (scene_index >= config::num_scenes()) return;
+    const logic::Fade f = fade_of(fade_ms);
+    if (OnBoard b; b) warn_no_slot(b->start_scene(scene_index, on, f));
+    note_show_change();
+}
+
+void scene_stop() {
+    const logic::Fade f = fade_of(kDefaultFade);
+    if (OnBoard b; b) {
+        b->stop(Targets{}, f);
+        b->clear_ride(Targets{}, f);
     }
-    g_plays[slot] = Play{ static_cast<int8_t>(scene_index), static_cast<int8_t>(group) };
-    for (size_t m = 0; m < g.count; ++m)
-        set_owner_locked(g.members[m].output, g.members[m].fixture, static_cast<int8_t>(slot),
-                         fade);
-    collect_plays_locked();
+    note_show_change();
+}
+
+void scene_stop_on(uint8_t outputs, int32_t fade_ms) {
+    if (outputs) scene_stop_at(Targets{ outputs, 0 }, fade_ms);
+}
+
+void scene_stop_at(Targets on, int32_t fade_ms) {
+    const logic::Fade f = fade_of(fade_ms);
+    if (OnBoard b; b) b->stop(on, f);
+    note_show_change();
+}
+
+void scene_stop_scene(uint8_t scene_index) {
+    const logic::Fade f = fade_of(kDefaultFade);
+    if (OnBoard b; b) b->stop_scene(scene_index, f);
+    note_show_change();
+}
+
+void group_play(uint8_t scene_index, uint8_t group, int32_t fade_ms) {
+    if (group < config::get_groups().count)
+        scene_start_at(scene_index, Targets{ 0, 1u << group }, fade_ms);
 }
 
 void group_stop(uint8_t group, int32_t fade_ms) {
-    PlayLock lock;
-    release_locked(
-        0, [group](const Play& p) { return p.group == static_cast<int8_t>(group); },
-        fade_len(fade_ms));
+    if (group < config::kMaxGroups) scene_stop_at(Targets{ 0, 1u << group }, fade_ms);
 }
 
 int fixture_scene(size_t ch, size_t fixture) {
     if (ch >= config::kNumChannels || fixture >= config::kMaxFixtures) return -1;
-    PlayLock lock;
-    const int8_t p = g_owner[ch][fixture];
-    return p < 0 ? -1 : g_plays[p].scene;
+    OnBoard b;
+    if (!b) return -1;
+    const int8_t p = b->owner[ch][fixture];
+    return p < 0 ? -1 : b->plays[p].scene;
 }
 
 size_t active_plays(PlayInfo* out, size_t cap) {
-    PlayLock lock;
+    OnBoard b;
+    if (!b) return 0;
     size_t n = 0;
-    for (size_t p = 0; p < kMaxPlays; ++p)
-        if (g_plays[p].scene >= 0) {
-            if (n < cap) out[n] = PlayInfo{ g_plays[p].scene, g_plays[p].group };
+    for (const auto& p : b->plays)
+        if (p.scene != logic::kNoScene) {
+            if (n < cap) out[n] = PlayInfo{ p.scene, p.group };
             ++n;
         }
     return n;
 }
 
-uint32_t scene_fade_ms() {
-    const int32_t desk = g_dmx_fade_ms.load(std::memory_order_relaxed);
-    return desk >= 0 ? static_cast<uint32_t>(desk) : config::get_global().scene_fade_ms;
-}
-
-void scene_start(uint8_t scene_index) {
-    scene_start_on(scene_index, kAllOutputs);
-}
-
-void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
-    if (scene_index >= config::num_scenes()) return;
-    config::Scene scene;
-    config::copy_scene(scene_index, scene);
-    const uint8_t mask = outputs & config::scene_mask(scene);
-    {
-        PlayLock lock;  // the outputs it takes show it whole: their fixtures too
-        release_locked(mask, [](const Play&) { return false; }, fade_len(fade_ms));
-    }
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if ((mask >> o) & 1) assign_output(o, static_cast<int8_t>(scene_index), fade_ms);
-    // Started everywhere, its parts on groups play too, over the outputs — and
-    // a later part over an earlier one where their groups share a fixture.
-    if (outputs != kAllOutputs) return;
-    for (size_t k = 0; k < scene.num_parts; ++k)
-        if (const int g = config::part_group(scene.parts[k]); g >= 0)
-            group_play(scene_index, static_cast<uint8_t>(g), fade_ms);
-}
-
-void scene_stop() {
-    scene_stop_on(kAllOutputs);
-}
-
-void scene_stop_on(uint8_t outputs, int32_t fade_ms) {
-    {
-        PlayLock lock;
-        release_locked(outputs, [](const Play&) { return false; }, fade_len(fade_ms));
-    }
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if ((outputs >> o) & 1) assign_output(o, -1, fade_ms);
-}
-
-void scene_stop_scene(uint8_t scene_index) {
-    {
-        PlayLock lock;
-        release_locked(
-            0, [scene_index](const Play& p) { return p.scene == static_cast<int8_t>(scene_index); },
-            fade_len(kDefaultFade));
-    }
-    scene_stop_on(scene_outputs(scene_index));
-}
-
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b) {
-    {
-        PlayLock lock;  // plays follow their scene too (a deleted one stops)
-        for (auto& p : g_plays)
-            if (p.scene >= 0)
-                p.scene = static_cast<int8_t>(config::remap_scene_index(p.scene, op, a, b));
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            for (size_t f = 0; f < config::kMaxFixtures; ++f)
-                if (g_owner[o][f] >= 0 && g_plays[g_owner[o][f]].scene < 0) g_owner[o][f] = -1;
-        collect_plays_locked();
-    }
-    for (size_t o = 0; o < config::kNumChannels; ++o) {
-        g_scene_out[o].store(static_cast<int8_t>(config::remap_scene_index(
-                                 g_scene_out[o].load(std::memory_order_relaxed), op, a, b)),
-                             std::memory_order_relaxed);
-        g_fade_from[o].store(static_cast<int8_t>(config::remap_scene_index(
-                                 g_fade_from[o].load(std::memory_order_relaxed), op, a, b)),
-                             std::memory_order_relaxed);
-    }
+    if (OnBoard board; board) board->scenes_edited(op, a, b);
+    note_show_change();
+}
+
+void effect_list_edited(config::SceneEdit op, size_t a, size_t b) {
+    const logic::Fade f = fade_of(kDefaultFade);
+    if (OnBoard board; board) board->effects_edited(op, a, b, f);
+    note_show_change();
+}
+
+void palette_list_edited(config::SceneEdit op, size_t a, size_t b) {
+    const logic::Fade f = fade_of(kDefaultFade);
+    if (OnBoard board; board) board->palettes_edited(op, a, b, f);
+    note_show_change();
 }
 
 int scene_on_output(size_t ch) {
     if (ch >= config::kNumChannels) return -1;
-    return g_scene_out[ch].load(std::memory_order_relaxed);
+    OnBoard b;
+    return b ? b->outputs[ch].now.scene : -1;
 }
 
 uint8_t scene_outputs(uint8_t index) {
     uint8_t mask = 0;
     for (size_t o = 0; o < config::kNumChannels; ++o)
-        if (g_scene_out[o].load(std::memory_order_relaxed) == static_cast<int8_t>(index))
-            mask |= static_cast<uint8_t>(1u << o);
+        if (scene_on_output(o) == index) mask |= static_cast<uint8_t>(1u << o);
     return mask;
 }
 
 int active_scene() {
-    for (size_t o = 0; o < config::kNumChannels; ++o) {
-        const int sc = g_scene_out[o].load(std::memory_order_relaxed);
-        if (sc >= 0) return sc;
-    }
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        if (const int sc = scene_on_output(o); sc >= 0) return sc;
     return -1;
+}
+
+// ── Live controls ────────────────────────────────────────────────────────────
+
+void live_ride(Targets on, const OverrideEdit& e, int32_t fade_ms) {
+    const logic::Fade f = fade_of(fade_ms);
+    if (OnBoard b; b) b->ride(on, e, f);
+    note_show_change();
+}
+
+void live_clear(Targets on) {
+    const logic::Fade f = fade_of(kDefaultFade);
+    if (OnBoard b; b) b->clear_ride(on, f);
+    note_show_change();
+}
+
+void live_view(LiveView& out) {
+    out = LiveView{};
+    OnBoard b;
+    if (!b) return;
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        out.outputs[o] = b->outputs[o].now.ride;
+    for (size_t g = 0; g < config::kMaxGroups; ++g)
+        out.groups[g] = b->groups[g].now;
+    out.holds = b->num_holds;
+}
+
+namespace {
+
+// With the board locked: what its holds add to the blackouts and the strobes.
+void publish_holds(const logic::Board& b) {
+    uint32_t dark                      = 0;
+    uint32_t gdark                     = 0;
+    uint8_t hz10[config::kNumChannels] = {};
+    uint8_t ghz10[config::kMaxGroups]  = {};
+    const auto fastest                 = [](uint8_t& at, uint8_t v) { at = v > at ? v : at; };
+    for (size_t i = 0; i < b.num_holds; ++i) {
+        const Hold& h      = b.holds[i];
+        const uint8_t outs = h.on.everywhere() ? kAllOutputs : h.on.outputs;
+        if (h.dark) {
+            dark  |= outs;
+            gdark |= h.on.groups;
+        }
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            if ((outs >> o) & 1) fastest(hz10[o], h.strobe_hz10);
+        for (size_t g = 0; g < config::kMaxGroups; ++g)
+            if ((h.on.groups >> g) & 1) fastest(ghz10[g], h.strobe_hz10);
+    }
+    g_hold_blackout.store(dark, std::memory_order_relaxed);
+    g_hold_gblackout.store(gdark, std::memory_order_relaxed);
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        g_hold_strobe[o].store(hz10[o], std::memory_order_relaxed);
+    for (size_t g = 0; g < config::kMaxGroups; ++g)
+        g_hold_gstrobe[g].store(ghz10[g], std::memory_order_relaxed);
+}
+
+}  // namespace
+
+void hold(const Hold& h) {
+    if (OnBoard b; b) {
+        b->hold(h);
+        publish_holds(*b);
+    }
+    note_show_change();
+}
+
+void hold_release(uint16_t id) {
+    if (OnBoard b; b && b->release_hold(id)) publish_holds(*b);
+    note_show_change();
+}
+
+void tempo_set(uint16_t bpm10) {
+    g_tempo.store(bpm10 > kTempoMax ? kTempoMax : bpm10, std::memory_order_relaxed);
+    note_show_change();
+}
+
+uint16_t tempo() {
+    return static_cast<uint16_t>(g_tempo.load(std::memory_order_relaxed));
+}
+
+void tempo_beat() {
+    g_beat.store(1, std::memory_order_relaxed);
+}
+
+void freeze_set(bool on) {
+    g_frozen.store(on ? 1 : 0, std::memory_order_relaxed);
+    note_show_change();
+}
+
+bool frozen() {
+    return g_frozen.load(std::memory_order_relaxed) != 0;
 }
 
 // ── Show control ─────────────────────────────────────────────────────────────
 
+void grand_set(uint16_t level) {
+    g_grand.store(level, std::memory_order_relaxed);
+    note_show_change();
+}
+
+uint16_t grand_master() {
+    return g_grand.load(std::memory_order_relaxed);
+}
+
 void master_set(uint8_t outputs, uint16_t level) {
     for (size_t o = 0; o < config::kNumChannels; ++o)
         if ((outputs >> o) & 1) g_local_master[o].store(level, std::memory_order_relaxed);
+    note_show_change();
 }
 
 uint16_t master_local(size_t ch) {
@@ -974,7 +1042,18 @@ uint16_t master_effective(size_t ch) {
     if (ch >= config::kNumChannels) return kMasterFull;
     const uint32_t l = g_local_master[ch].load(std::memory_order_relaxed);
     const uint32_t d = g_dmx_master[ch].load(std::memory_order_relaxed);
-    return static_cast<uint16_t>(l * d / kMasterFull);
+    return static_cast<uint16_t>(l * d / kMasterFull * grand_master() / kMasterFull);
+}
+
+void group_master_set(uint32_t groups, uint16_t level) {
+    for (size_t g = 0; g < config::kMaxGroups; ++g)
+        if ((groups >> g) & 1) g_local_gmaster[g].store(level, std::memory_order_relaxed);
+    note_show_change();
+}
+
+uint16_t group_master_local(size_t group) {
+    return group < config::kMaxGroups ? g_local_gmaster[group].load(std::memory_order_relaxed)
+                                      : kMasterFull;
 }
 
 void blackout_set(uint8_t outputs, bool on) {
@@ -982,6 +1061,7 @@ void blackout_set(uint8_t outputs, bool on) {
         g_local_blackout.fetch_or(outputs, std::memory_order_relaxed);
     else
         g_local_blackout.fetch_and(~static_cast<uint32_t>(outputs), std::memory_order_relaxed);
+    note_show_change();
 }
 
 void blackout_toggle(uint8_t outputs) {
@@ -995,13 +1075,38 @@ uint8_t blackout_local() {
 
 uint8_t blackout_effective() {
     return static_cast<uint8_t>(g_local_blackout.load(std::memory_order_relaxed) |
+                                g_hold_blackout.load(std::memory_order_relaxed) |
                                 g_dmx_blackout.load(std::memory_order_relaxed));
+}
+
+void group_blackout_set(uint32_t groups, bool on) {
+    if (on)
+        g_local_gblackout.fetch_or(groups, std::memory_order_relaxed);
+    else
+        g_local_gblackout.fetch_and(~groups, std::memory_order_relaxed);
+    note_show_change();
+}
+
+uint32_t group_blackout_local() {
+    return g_local_gblackout.load(std::memory_order_relaxed);
 }
 
 void strobe_set(uint8_t outputs, uint8_t hz10) {
     if (hz10 > logic::kStrobeMaxHz10) hz10 = logic::kStrobeMaxHz10;
     for (size_t o = 0; o < config::kNumChannels; ++o)
         if ((outputs >> o) & 1) g_local_strobe[o].store(hz10, std::memory_order_relaxed);
+    note_show_change();
+}
+
+void group_strobe_set(uint32_t groups, uint8_t hz10) {
+    if (hz10 > logic::kStrobeMaxHz10) hz10 = logic::kStrobeMaxHz10;
+    for (size_t g = 0; g < config::kMaxGroups; ++g)
+        if ((groups >> g) & 1) g_local_gstrobe[g].store(hz10, std::memory_order_relaxed);
+    note_show_change();
+}
+
+uint8_t group_strobe_local(size_t group) {
+    return group < config::kMaxGroups ? g_local_gstrobe[group].load(std::memory_order_relaxed) : 0;
 }
 
 uint8_t strobe_local(size_t ch) {
@@ -1010,9 +1115,12 @@ uint8_t strobe_local(size_t ch) {
 
 uint8_t strobe_effective(size_t ch) {
     if (ch >= config::kNumChannels) return 0;
-    const uint8_t l = g_local_strobe[ch].load(std::memory_order_relaxed);
-    const uint8_t d = g_dmx_strobe[ch].load(std::memory_order_relaxed);
-    return l > d ? l : d;
+    uint8_t hz10 = 0;  // the fastest wins
+    for (const uint8_t v : { g_local_strobe[ch].load(std::memory_order_relaxed),
+                             g_dmx_strobe[ch].load(std::memory_order_relaxed),
+                             g_hold_strobe[ch].load(std::memory_order_relaxed) })
+        if (v > hz10) hz10 = v;
+    return hz10;
 }
 
 // ── Control universe ─────────────────────────────────────────────────────────
@@ -1067,9 +1175,9 @@ void update_show_control() {
         // control universe being switched off.
         if (!config::get_control().enabled) {
             for (auto& o : g_ovr)
-                o = logic::EffectOverride{};
+                o = EffectOverride{};
             for (auto& o : g_govr)
-                o = logic::EffectOverride{};
+                o = EffectOverride{};
         }
         return;
     }
@@ -1125,7 +1233,7 @@ namespace {
 
 // The network's view of the output into `buf`: its pixels decoded from the
 // universes, or — in DMX control mode — its fixtures drawn from their channels.
-void decode_live(size_t ch, const config::ChannelConfig& cc, uint8_t* buf, uint64_t t) {
+void decode_live(size_t ch, const config::ChannelConfig& cc, uint8_t* buf) {
     auto universe = [](uint16_t u) { return universe_front_buffer_for(u); };
     // Its pixels, then its fixtures over them — or alone on a dark strip. An
     // output driven neither way shows nothing of its own (scenes still play).
@@ -1136,18 +1244,19 @@ void decode_live(size_t ch, const config::ChannelConfig& cc, uint8_t* buf, uint6
         std::memset(buf, 0, logic::channel_total_bytes(cc));
     if (config::fixture_controlled(cc))
         logic::render_fixtures(
-            buf, kMaxBytesPerChan, cc, config::get_profiles(), t, universe,
+            buf, kMaxBytesPerChan, cc, config::get_profiles(),
+            logic::FrameTime{ g_wall_ms, g_show_ms }, universe,
             [](size_t index, config::Effect& e) { return config::copy_effect(index, e); }, pixels,
             g_fix_fx[ch], g_fx_scratch);
 }
 
 // The desk's pick of a look on an output or a group — its Effect (bank),
 // Generator and Palette channels — as a LookFade id, and back.
-int32_t desk_look(const logic::EffectOverride& o) {
+int32_t desk_look(const EffectOverride& o) {
     return static_cast<uint8_t>(o.bank + 1) | (static_cast<uint8_t>(o.generator + 1) << 8) |
            (static_cast<uint8_t>(o.palette + 1) << 16);
 }
-logic::EffectOverride with_look(logic::EffectOverride o, int32_t look) {
+EffectOverride with_look(EffectOverride o, int32_t look) {
     o.bank      = static_cast<int16_t>((look & 0xFF) - 1);
     o.generator = static_cast<int16_t>(((look >> 8) & 0xFF) - 1);
     o.palette   = static_cast<int16_t>(((look >> 16) & 0xFF) - 1);
@@ -1158,56 +1267,63 @@ uint16_t look_fade_ms() {
     return static_cast<uint16_t>(ms < 0xFFFF ? ms : 0xFFFF);
 }
 
-// Clock keys: a scene with the desk's look, and the failsafe scene. The
-// palette is not in it: colours fade over a motion that carries on.
-uint32_t scene_key(int src, int32_t look) {
-    return (static_cast<uint32_t>(src + 1) << 16) | static_cast<uint16_t>(look);
+// Where the motion `key` is in the place whose clocks are `own`. A place that
+// `joins` it with a new look, or left it a while ago, falls in step with the
+// first one already on it: speeds ridden before then did not take them apart.
+logic::FxTime place_time(logic::FxClock (&own)[4], uint32_t key, bool joins,
+                         const config::Effect& e) {
+    logic::FxClock& c = logic::clock_slot(own, 4, key);
+    const auto on_it  = [&](const logic::FxClock& at) {
+        return at.live && at.key == key && g_show_ms - at.at <= logic::kFxClockIdleMs;
+    };
+    const auto lead_of = [&](const auto& places) {
+        for (const auto& place : places)
+            for (const auto& at : place)
+                if (on_it(at)) return &at;
+        return static_cast<const logic::FxClock*>(nullptr);
+    };
+    if (joins || !on_it(c)) {
+        const logic::FxClock* lead = lead_of(g_out_clock);
+        if (!lead) lead = lead_of(g_play_clock);
+        if (lead) c = *lead;
+    }
+    return logic::clock_tick(c, key, e, g_show_ms);
 }
-constexpr uint32_t kFailsafeKey = 0x80000000u;
 
-// Scene `src`'s part on output `ch` into `buf`, in the desk's `look` with its
-// other overrides; false when the scene has no part there.
-bool draw_scene(size_t ch, const config::ChannelConfig& cc, int src, int32_t look, uint8_t* buf,
-                uint64_t t) {
-    // A copy: a list edit (memmove) on another task cannot tear the part or
-    // the effect being drawn.
-    config::Effect effect;
-    uint8_t mode;
-    const logic::EffectOverride o = with_look(g_ovr[ch], look);
-    if (!config::copy_scene_part(static_cast<size_t>(src), ch, effect, mode, o.bank, o.palette))
+// Output `ch` playing `look` into `buf`, in the desk's pick `desk` with its
+// other overrides over the live controls'; false when that is nothing.
+bool draw_look(size_t ch, const config::ChannelConfig& cc, const logic::Look& look, int32_t desk,
+               bool joins, uint8_t* buf) {
+    logic::Drawn d;
+    if (!logic::resolve(look.scene, look.part, ch, -1,
+                        layered(with_look(g_ovr[ch], desk), look.ride), d))
         return false;
-    logic::apply_effect_override(effect, o);
-    mode                   = logic::apply_mode_override(mode, o);
-    const uint32_t key     = scene_key(src, look);
-    const logic::FxTime at = logic::clock_tick(logic::clock_slot(g_out_clock[ch], 4, key), key,
-                                               effect, t);
     logic::fill_effect_on_channel(buf, kMaxBytesPerChan, cc, led::bytes_per_pixel(cc.protocol),
-                                  effect, mode, at);
+                                  d.effect, d.mode,
+                                  place_time(g_out_clock[ch], d.motion, joins, d.effect));
     return true;
 }
 
-// One source into `buf`: scene `src` (with the desk's overrides) when it is a
-// valid scene whose mask still holds the output, else the live path — FSEQ,
-// failsafe or the decoded universes.
-void render_source(size_t ch, const config::ChannelConfig& cc, int src, uint8_t* buf, uint64_t t) {
-    const uint8_t bpp = led::bytes_per_pixel(cc.protocol);
-    if (src >= 0 && static_cast<size_t>(src) < config::num_scenes()) {
-        const logic::LookFade& lf = g_out_look[ch];
-        if (draw_scene(ch, cc, src, lf.shown, buf, t)) {
-            const auto now = static_cast<uint32_t>(t);
-            if (logic::look_fading(lf, now) && g_fx_scratch &&
-                draw_scene(ch, cc, src, lf.from, g_fx_scratch, t))
-                logic::blend_into(buf, g_fx_scratch, static_cast<size_t>(cc.pixel_count) * bpp,
-                                  logic::fade_weight(now - lf.start, lf.len));
-            return;
-        }
+// One source into `buf`: the scene or the live look of `look` when it has
+// something for the output, else the live path — FSEQ, failsafe or the decoded
+// universes.
+void render_source(size_t ch, const config::ChannelConfig& cc, const logic::Look& look, bool joins,
+                   uint8_t* buf) {
+    const uint8_t bpp         = led::bytes_per_pixel(cc.protocol);
+    const auto now            = static_cast<uint32_t>(g_wall_ms);
+    const logic::LookFade& lf = g_out_look[ch];
+    if (draw_look(ch, cc, look, lf.shown, joins, buf)) {
+        if (logic::look_fading(lf, now) && draw_look(ch, cc, look, lf.from, joins, g_fx_scratch))
+            logic::blend_into(buf, g_fx_scratch, static_cast<size_t>(cc.pixel_count) * bpp,
+                              logic::fade_weight(now - lf.start, lf.len));
+        return;
     }
 
     // FSEQ playback: data is already in the universe banks via inject_universe().
     // Suppress the failsafe check while FSEQ is active so a seek/block-load
     // pause doesn't momentarily blackout channels that are being played back.
     if (g_fseq_active.load(std::memory_order_relaxed)) {
-        decode_live(ch, cc, buf, t);
+        decode_live(ch, cc, buf);
         return;
     }
 
@@ -1220,14 +1336,11 @@ void render_source(size_t ch, const config::ChannelConfig& cc, int src, uint8_t*
                             esp_timer_get_time(), g.failsafe_timeout_s)) {
         // Mode "scene": play the configured scene's effect on the lost channel —
         // only on the channels the scene targets; the others black out.
-        config::Effect effect;
-        uint8_t fx_mode;
+        logic::Drawn d;
         if (g.failsafe_mode == config::kFailsafeScene &&
-            config::copy_scene_part(g.failsafe_scene, ch, effect, fx_mode)) {
-            const uint32_t key     = kFailsafeKey | g.failsafe_scene;
-            const logic::FxTime at = logic::clock_tick(logic::clock_slot(g_out_clock[ch], 4, key),
-                                                       key, effect, t);
-            logic::fill_effect_on_channel(buf, kMaxBytesPerChan, cc, bpp, effect, fx_mode, at);
+            logic::resolve(g.failsafe_scene, logic::kPlainPart, ch, -1, EffectOverride{}, d)) {
+            logic::fill_effect_on_channel(buf, kMaxBytesPerChan, cc, bpp, d.effect, d.mode,
+                                          place_time(g_out_clock[ch], d.motion, joins, d.effect));
             return;
         }
         const uint8_t mode = g.failsafe_mode == config::kFailsafeScene ? config::kFailsafeBlackout
@@ -1238,58 +1351,88 @@ void render_source(size_t ch, const config::ChannelConfig& cc, int src, uint8_t*
         return;
     }
 
-    decode_live(ch, cc, buf, t);
+    decode_live(ch, cc, buf);
 }
 
-}  // namespace
-
-namespace {
-
-// Play `p` along its group's strip into `strip`, in the desk's `look` with its
-// other overrides on the group: the scene's part on that group. False when the
-// scene has no part.
-bool draw_play(size_t p, const Play& pl, size_t members, int32_t look, uint8_t* strip, uint64_t t) {
-    config::Effect effect;
-    uint8_t mode;
-    const logic::EffectOverride o = with_look(g_govr[pl.group], look);  // the desk, on this group
-    if (!config::copy_scene_look(static_cast<size_t>(pl.scene), pl.group, effect, mode, o.bank,
-                                 o.palette))
+// Play `p` along its group's strip into `strip`, ridden by `ride` under the
+// desk's overrides on that group, in its pick `desk`; false when the scene has
+// no part there.
+bool draw_play(size_t p, const EffectOverride& ride, int32_t desk, bool joins, uint8_t* strip) {
+    const logic::Play& pl = g_frame->plays[p];
+    logic::Drawn d;
+    if (!logic::resolve(pl.scene, pl.part, 0, pl.group,
+                        layered(with_look(g_govr[pl.group], desk), ride), d))
         return false;
-    logic::apply_effect_override(effect, o);
-    mode           = logic::apply_mode_override(mode, o);
-    const auto key = (static_cast<uint32_t>(pl.group) << 24) | scene_key(pl.scene, look);
-    return logic::render_group_strip(
-               strip, kMaxStripPx * 3, g_play_lens[p], members, effect, mode,
-               logic::clock_tick(logic::clock_slot(g_play_clock[p], 2, key), key, effect, t)) > 0;
+    return logic::render_group_strip(strip, kMaxStripPx * 3, g_play_lens[p], g_group_r[p].count,
+                                     d.effect, d.mode,
+                                     place_time(g_play_clock[p], d.motion, joins, d.effect)) > 0;
 }
 
-// Render task, once a frame: this frame's plays, owners and fade requests, the
-// fixture spans of every output, and each play's strip drawn once.
-void plays_frame_begin(uint64_t t) {
-    g_frame_ms = t;
-    ++g_frame_seq;
-    {
-        PlayLock lock;
-        std::memcpy(g_plays_r, g_plays, sizeof(g_plays));
-        std::memcpy(g_owner_r, g_owner, sizeof(g_owner));
-        std::memcpy(g_fade_req_r, g_fade_req, sizeof(g_fade_req));
-        for (auto& row : g_fade_req)
-            for (auto& r : row)
-                r = kNoFadeReq;
+// The same with the desk's last pick fading out of it.
+bool render_play(size_t p, const EffectOverride& ride, bool joins, size_t bytes, uint8_t* strip) {
+    const logic::LookFade& lf = g_play_look[p];
+    const auto now            = static_cast<uint32_t>(g_wall_ms);
+    if (!draw_play(p, ride, lf.shown, joins, strip)) return false;
+    if (logic::look_fading(lf, now) && draw_play(p, ride, lf.from, joins, g_play_scratch))
+        logic::blend_into(strip, g_play_scratch, bytes, logic::fade_weight(now - lf.start, lf.len));
+    return true;
+}
+
+// The wall clock, and the show clock at the tempo's pace from where it was —
+// the wall clock itself until somebody bends it.
+void tick_clocks() {
+    const auto wall = static_cast<uint64_t>(esp_timer_get_time() / 1000);
+    if (!g_show_runs || wall < g_wall_ms)
+        g_show_q16 = wall << 16;
+    else if (!frozen())
+        g_show_q16 += (wall - g_wall_ms) *
+                      ((static_cast<uint64_t>(tempo()) << 16) / kTempoAsStored);
+    g_show_runs = true;
+    g_wall_ms   = wall;
+    // A beat: the show clock on the nearest one, and every place in step with it.
+    if (g_beat.exchange(0, std::memory_order_relaxed)) {
+        constexpr uint64_t kBeat = 500ull << 16;  // at 120 BPM
+        g_show_q16               = (g_show_q16 + kBeat / 2) / kBeat * kBeat;
+        for (auto& place : g_out_clock)
+            for (auto& c : place)
+                c.live = false;
+        for (auto& place : g_play_clock)
+            for (auto& c : place)
+                c.live = false;
+        for (auto* fixtures : g_fix_fx)
+            for (size_t f = 0; f < config::kMaxFixtures; ++f)
+                for (auto& c : fixtures[f].clock)
+                    c.live = false;
     }
+    g_show_ms = g_show_q16 >> 16;
+}
+
+// Render task, at the first output a frame draws: its time, its copy of the
+// board with what is held down on it, the fixture spans of every output, and
+// each play's strip drawn once.
+void frame_begin() {
+    g_frame_due = false;
+    g_drawn     = 0;
+    {
+        OnBoard b;
+        tick_clocks();  // with the board locked: nothing on it is of later
+        *g_frame = *b;
+        b->frame_taken(static_cast<uint32_t>(g_wall_ms));
+    }
+    const auto now = static_cast<uint32_t>(g_wall_ms);
+    g_frame->apply_holds(now);
+
     for (size_t o = 0; o < config::kNumChannels; ++o)
         logic::fixture_spans_by_index(effective_channel(o), g_spans_r[o]);
     const auto& groups = config::get_groups();
-    const auto now     = static_cast<uint32_t>(t);
     for (size_t p = 0; p < kMaxPlays; ++p) {
-        g_play_ok[p]  = false;
-        const Play pl = g_plays_r[p];
-        if (pl.scene != g_play_was[p].scene || pl.group != g_play_was[p].group)
-            g_play_look[p] = logic::LookFade{};  // another play: no fade from the last one
+        const logic::Play& pl = g_frame->plays[p];
+        const bool joins      = pl.group != g_play_was[p].group ||
+                           !logic::same_source(pl, g_play_was[p]);
+        if (joins) g_play_look[p] = logic::LookFade{};  // no fade from the last play's
         g_play_was[p] = pl;
-        if (pl.scene < 0 || pl.group < 0 || pl.group >= groups.count || !g_play_strip[p] ||
-            static_cast<size_t>(pl.scene) >= config::num_scenes())
-            continue;
+        g_play_ok[p]  = false;
+        if (pl.scene == logic::kNoScene || pl.group < 0 || pl.group >= groups.count) continue;
         g_group_r[p]  = groups.groups[pl.group];
         const auto& g = g_group_r[p];
         uint32_t at   = 0;
@@ -1300,32 +1443,35 @@ void plays_frame_begin(uint64_t t) {
             at                += g_play_lens[p][m];
         }
         // The desk's look on this group, faded from the last over the scene
-        // fade time.
-        logic::LookFade& lf = g_play_look[p];
-        logic::look_tick(lf, desk_look(g_govr[pl.group]), look_fade_ms(), now);
-        g_play_ok[p] = draw_play(p, pl, g.count, lf.shown, g_play_strip[p], t);
-        if (g_play_ok[p] && logic::look_fading(lf, now) && g_play_scratch &&
-            draw_play(p, pl, g.count, lf.from, g_play_scratch, t))
-            logic::blend_into(g_play_strip[p], g_play_scratch, static_cast<size_t>(at) * 3,
-                              logic::fade_weight(now - lf.start, lf.len));
+        // fade time, and the live controls'.
+        logic::look_tick(g_play_look[p], desk_look(g_govr[pl.group]), look_fade_ms(), now);
+        const auto& ride     = g_frame->groups[pl.group];
+        const size_t bytes   = static_cast<size_t>(at) * 3;
+        const uint32_t since = now - ride.since;
+        g_play_ok[p]         = render_play(p, ride.now, joins, bytes, g_play_strip[p]);
+        if (g_play_ok[p] && since < ride.fade &&
+            render_play(p, ride.from, joins, bytes, g_play_from))
+            logic::blend_into(g_play_strip[p], g_play_from, bytes,
+                              logic::fade_weight(since, ride.fade));
     }
 }
 
 // The plays' slices over output `ch`, then the per-fixture crossfades from
-// what each changed fixture showed.
-void overlay_plays(size_t ch, uint8_t* dst, uint8_t bpp, uint8_t white, uint64_t t) {
-    const uint8_t* front = pixel_front_buffer(ch);
+// what each changed fixture showed (`last`: the output's last picture).
+void overlay_plays(size_t ch, uint8_t* dst, const uint8_t* last, uint8_t bpp, uint8_t white) {
+    const auto now = static_cast<uint32_t>(g_wall_ms);
     for (size_t f = 0; f < config::kMaxFixtures; ++f) {
         const logic::Span& sp = g_spans_r[ch][f];
         if (sp.count == 0) continue;
-        const size_t at    = static_cast<size_t>(sp.first) * bpp;
-        const size_t bytes = static_cast<size_t>(sp.count) * bpp;
-        if (g_fade_req_r[ch][f] != kNoFadeReq) {  // its owner changed: fade from what it shows
-            g_fix_fade_len[ch][f]   = g_fade_req_r[ch][f];
-            g_fix_fade_start[ch][f] = static_cast<uint32_t>(t);
-            if (front && g_fix_snap[ch]) std::memcpy(g_fix_snap[ch] + at, front + at, bytes);
+        const size_t at     = static_cast<size_t>(sp.first) * bpp;
+        const size_t bytes  = static_cast<size_t>(sp.count) * bpp;
+        const uint16_t fade = g_frame->fix_fade[ch][f];
+        if (fade != logic::kNoFadeReq) {  // its owner changed: fade from what it shows
+            g_fix_fade_len[ch][f]   = fade;
+            g_fix_fade_start[ch][f] = now;
+            std::memcpy(g_fix_snap[ch] + at, last + at, bytes);
         }
-        const int8_t p = g_owner_r[ch][f];
+        const int8_t p = g_frame->owner[ch][f];
         if (p >= 0 && g_play_ok[p]) {
             const auto& g = g_group_r[p];
             for (size_t m = 0; m < g.count; ++m)
@@ -1339,8 +1485,8 @@ void overlay_plays(size_t ch, uint8_t* dst, uint8_t bpp, uint8_t white, uint64_t
                 }
         }
         const uint16_t len = g_fix_fade_len[ch][f];
-        if (len && g_fix_snap[ch]) {
-            const uint32_t elapsed = static_cast<uint32_t>(t) - g_fix_fade_start[ch][f];
+        if (len) {
+            const uint32_t elapsed = now - g_fix_fade_start[ch][f];
             if (elapsed < len)
                 logic::blend_into(dst + at, g_fix_snap[ch] + at, bytes,
                                   logic::fade_weight(elapsed, len));
@@ -1372,35 +1518,37 @@ void overlay_identify(size_t ch, const config::ChannelConfig& cc, uint8_t* dst) 
         if ((which >> f) & 1) blink(g_spans_r[ch][f].first, g_spans_r[ch][f].count);
 }
 
-// A desk's group master / blackout over that group's bars on output `ch`.
-void dim_groups(size_t ch, uint8_t* dst, uint8_t bpp) {
-    const auto& groups = config::get_groups();
+// Dims `n` bytes at `at` of output `ch`, whose picture `dst` of `bytes` is kept
+// first: a crossfade starts from it, and a master over it would count twice.
+void dim(size_t ch, const uint8_t* dst, size_t bytes, uint8_t* at, size_t n, uint16_t level) {
+    if (level == kMasterFull) return;
+    if (!((g_dimmed >> ch) & 1)) {
+        std::memcpy(g_undimmed[ch], dst, bytes);
+        g_dimmed |= static_cast<uint8_t>(1u << ch);
+    }
+    logic::apply_master(at, n, level);
+}
+
+// The groups' levels, blackouts and strobes over their bars on output `ch`.
+void dim_groups(size_t ch, uint8_t* dst, size_t bytes, uint8_t bpp) {
+    const auto& groups  = config::get_groups();
+    const uint32_t dark = g_gblackout | g_local_gblackout.load(std::memory_order_relaxed) |
+                          g_hold_gblackout.load(std::memory_order_relaxed);
     for (size_t gi = 0; gi < groups.count; ++gi) {
-        const bool dark      = (g_gblackout >> gi) & 1;
-        const uint16_t level = dark ? 0 : g_gmaster[gi];
-        if (level == kMasterFull) continue;
+        const uint8_t live = g_local_gstrobe[gi].load(std::memory_order_relaxed);
+        const uint8_t held = g_hold_gstrobe[gi].load(std::memory_order_relaxed);
+        uint32_t level     = g_gmaster[gi];
+        level              = level * group_master_local(gi) / kMasterFull;
+        if (((dark >> gi) & 1) || !logic::strobe_lit(g_wall_ms, live > held ? live : held))
+            level = 0;
         const auto& g = groups.groups[gi];
         for (size_t m = 0; m < g.count; ++m) {
             if (g.members[m].output != ch) continue;
             const logic::Span& sp = g_spans_r[ch][g.members[m].fixture];
-            if (sp.count)
-                logic::apply_master(dst + static_cast<size_t>(sp.first) * bpp,
-                                    static_cast<size_t>(sp.count) * bpp, level);
+            dim(ch, dst, bytes, dst + static_cast<size_t>(sp.first) * bpp,
+                static_cast<size_t>(sp.count) * bpp, static_cast<uint16_t>(level));
         }
     }
-}
-
-}  // namespace
-
-namespace {
-
-// The time output `ch` draws its frame at: the swap's, once.
-uint64_t frame_ms(size_t ch) {
-    if (g_ch_seq[ch] != g_frame_seq) {
-        g_ch_seq[ch] = g_frame_seq;
-        return g_frame_ms;
-    }
-    return static_cast<uint64_t>(esp_timer_get_time() / 1000);
 }
 
 }  // namespace
@@ -1409,7 +1557,9 @@ bool decode_pixels_for_channel(size_t ch) {
     if (ch >= config::kNumChannels) return false;
     uint8_t* dst = pixel_back_buffer(ch);
     if (!dst) return false;
-    const config::ChannelConfig cc = effective_channel(ch);
+    if (g_frame_due || ((g_drawn >> ch) & 1)) frame_begin();
+    g_drawn                        |= static_cast<uint8_t>(1u << ch);
+    const config::ChannelConfig cc  = effective_channel(ch);
 
     // Identify blink: top priority — it answers "which strip is this?".
     if (identify_channel() == static_cast<int>(ch)) {
@@ -1444,37 +1594,38 @@ bool decode_pixels_for_channel(size_t ch) {
         return true;
     }
 
-    // Effects and strobe: 64-bit ms, no wrap in a lifetime. The fade keeps a
-    // 32-bit stamp — a difference, so its wrap is harmless.
-    const uint64_t t   = frame_ms(ch);
-    const size_t bytes = static_cast<size_t>(cc.pixel_count) * led::bytes_per_pixel(cc.protocol);
+    // The crossfades keep a 32-bit stamp — a difference, so its wrap is harmless.
+    const logic::Board::Output& out = g_frame->outputs[ch];
+    const auto now                  = static_cast<uint32_t>(g_wall_ms);
+    const uint8_t bpp               = led::bytes_per_pixel(cc.protocol);
+    const size_t bytes              = static_cast<size_t>(cc.pixel_count) * bpp;
+    const uint8_t* last  = (g_dimmed >> ch) & 1 ? g_undimmed[ch] : pixel_front_buffer(ch);
+    const uint32_t since = now - out.since;
+    const bool turned    = g_out_turn[ch] != out.turns;
+    g_out_turn[ch]       = out.turns;
+    if (since < out.fade && out.halfway && g_snap_turn[ch] != out.turns) {
+        std::memcpy(g_out_snap[ch], last, bytes);
+        g_snap_turn[ch] = out.turns;
+    }
     // The desk's look on this output, faded from the last over the scene fade.
-    logic::look_tick(g_out_look[ch], desk_look(g_ovr[ch]), look_fade_ms(),
-                     static_cast<uint32_t>(t));
-    render_source(ch, cc, g_scene_out[ch].load(std::memory_order_acquire), dst, t);
-
-    // Crossfade from what the output showed before its last scene change.
-    const uint16_t len = g_fade_len_ms[ch].load(std::memory_order_relaxed);
-    if (len) {
-        const uint32_t elapsed = static_cast<uint32_t>(t) -
-                                 g_fade_start_ms[ch].load(std::memory_order_relaxed);
-        if (elapsed < len && g_scratch) {
-            render_source(ch, cc, g_fade_from[ch].load(std::memory_order_relaxed), g_scratch, t);
-            logic::blend_into(dst, g_scratch, bytes, logic::fade_weight(elapsed, len));
-        } else {
-            g_fade_len_ms[ch].store(0, std::memory_order_relaxed);
-        }
+    logic::look_tick(g_out_look[ch], desk_look(g_ovr[ch]), look_fade_ms(), now);
+    render_source(ch, cc, out.now, turned, dst);
+    // Crossfade from what the output showed before.
+    if (since < out.fade) {
+        if (!out.halfway) render_source(ch, cc, out.from, false, g_scratch);
+        logic::blend_into(dst, out.halfway ? g_out_snap[ch] : g_scratch, bytes,
+                          logic::fade_weight(since, out.fade));
     }
 
     // Scenes on groups: their fixtures, over whatever the output shows.
-    overlay_plays(ch, dst, led::bytes_per_pixel(cc.protocol), config::white_mode(cc), t);
-    dim_groups(ch, dst, led::bytes_per_pixel(cc.protocol));
+    overlay_plays(ch, dst, last, bpp, config::white_mode(cc));
 
     // Show control last: it dims whatever the output renders.
-    if (((blackout_effective() >> ch) & 1) || !logic::strobe_lit(t, strobe_effective(ch)))
-        std::memset(dst, 0, bytes);
-    else
-        logic::apply_master(dst, bytes, master_effective(ch));
+    g_dimmed &= static_cast<uint8_t>(~(1u << ch));
+    dim_groups(ch, dst, bytes, bpp);
+    const bool dark = ((blackout_effective() >> ch) & 1) ||
+                      !logic::strobe_lit(g_wall_ms, strobe_effective(ch));
+    dim(ch, dst, bytes, dst, bytes, dark ? 0 : master_effective(ch));
     overlay_identify(ch, cc, dst);
     return true;
 }
@@ -1801,7 +1952,7 @@ bool wait_for_sync_or_period(uint32_t period_ticks) {
 }
 
 void swap_universes() {
-    plays_frame_begin(static_cast<uint64_t>(esp_timer_get_time() / 1000));
+    g_frame_due = true;
     // Nothing arrived since the last swap: keep presenting the current front.
     // Swapping here would re-present the other bank, one source frame behind,
     // which is what made a 10 Hz source flicker between its last two frames.

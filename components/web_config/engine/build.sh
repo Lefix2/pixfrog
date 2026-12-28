@@ -13,6 +13,7 @@ COMPONENTS=$(cd "$HERE/../.." && pwd)
 if [ -n "$EMSDK" ] && [ -z "$(command -v em++)" ]; then . "$EMSDK/emsdk_env.sh" >/dev/null 2>&1; fi
 em++ -std=c++17 -Oz -fno-exceptions -fno-rtti -Wall -Wextra \
     -I "$COMPONENTS/config_store/include" \
+    -I "$COMPONENTS/dmx_manager/include" \
     -I "$COMPONENTS/dmx_manager/src" \
     -I "$COMPONENTS/led_protocols/include" \
     -s STANDALONE_WASM -s PURE_WASI=0 -s INITIAL_MEMORY=262144 --no-entry \

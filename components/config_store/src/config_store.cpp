@@ -968,33 +968,45 @@ namespace {
 
 // Within read_banks(): the look of part `p`, with another effect or palette of
 // the banks in place of its own when there is one at `bank` / `palette`.
-void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t& mode) {
-    const size_t fx  = bank >= 0 && bank < g_fx.count ? static_cast<size_t>(bank) : p.effect;
-    const int own    = part_palette(p);
-    const int colour = palette >= 0 && palette < g_palettes.count ? palette : own;
-    effect           = fx < g_fx.count ? g_fx.effects[fx] : Effect{};
-    if (colour >= 0 && colour < g_palettes.count)
-        apply_palette(effect, g_palettes.palettes[colour]);
+void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t& mode,
+               uint8_t* which) {
+    const bool other  = bank == kPlainEffect || (bank >= 0 && bank < g_fx.count);
+    const uint8_t fx  = other ? static_cast<uint8_t>(bank) : p.effect;
+    const int own     = part_palette(p);
+    const int colour  = palette >= 0 && palette < g_palettes.count ? palette : own;
+    const bool tinted = colour >= 0 && colour < g_palettes.count;
+    effect            = fx < g_fx.count ? g_fx.effects[fx] : Effect{};
+    if (fx == kPlainEffect) {
+        std::memset(effect.colors, 255, sizeof(effect.colors));
+        effect.num_colors = tinted ? kSceneColorsMax : 1;
+    }
+    if (tinted) apply_palette(effect, g_palettes.palettes[colour]);
     mode = p.fixture_mode;
+    if (which) *which = fx;
 }
 
 }  // namespace
 
+void copy_part_look(const ScenePart& part, Effect& effect, uint8_t& fixture_mode, int bank,
+                    int palette, uint8_t* which) {
+    read_banks([&] { part_look(part, bank, palette, effect, fixture_mode, which); });
+}
+
 bool copy_scene_part(size_t i, size_t output, Effect& effect, uint8_t& fixture_mode, int bank,
-                     int palette) {
+                     int palette, uint8_t* which) {
     bool ok = false;
     read_banks([&] {
         const ScenePart* p = i < g_bank.count ? scene_part_for(g_bank.scenes[i], output) : nullptr;
         ok                 = p != nullptr;
         effect             = Effect{};
         fixture_mode       = kFixtureModeEach;
-        if (ok) part_look(*p, bank, palette, effect, fixture_mode);
+        if (ok) part_look(*p, bank, palette, effect, fixture_mode, which);
     });
     return ok;
 }
 
 bool copy_scene_look(size_t i, int group, Effect& effect, uint8_t& fixture_mode, int bank,
-                     int palette) {
+                     int palette, uint8_t* which) {
     bool ok = false;
     read_banks([&] {
         const ScenePart* p = i < g_bank.count ? scene_part_for_group(g_bank.scenes[i], group)
@@ -1002,7 +1014,7 @@ bool copy_scene_look(size_t i, int group, Effect& effect, uint8_t& fixture_mode,
         ok                 = p != nullptr;
         effect             = Effect{};
         fixture_mode       = kFixtureModeEach;
-        if (ok) part_look(*p, bank, palette, effect, fixture_mode);
+        if (ok) part_look(*p, bank, palette, effect, fixture_mode, which);
     });
     return ok;
 }

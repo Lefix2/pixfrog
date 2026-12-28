@@ -12,9 +12,12 @@
 #include <cstring>
 
 #include "config_store.h"
+#include "effect_override.h"
 #include "led_protocols.h"
 
 namespace pixfrog::dmx::logic {
+
+using dmx::EffectOverride;
 
 constexpr size_t kUniverseSize = 512;
 
@@ -390,7 +393,7 @@ inline size_t put_leds(const led::ChannelDesc& d, const uint8_t* px, uint8_t* ou
 // replayed at the new speed. With a speed that never changed both are the
 // same, so outputs playing the same look stay in step.
 struct FxTime {
-    uint64_t ms;   // wall clock: twinkle and fire drift on it besides their rate
+    uint64_t ms;   // the show clock: twinkle and fire drift on it besides their rate
     uint64_t gen;  // the generator's position, rate × ms
     uint64_t ph;   // the phaser's, ph_rate × ms
 };
@@ -819,7 +822,7 @@ inline void fill_generator(uint8_t* dst, size_t dst_capacity, uint16_t pixel_cou
     }
 }
 
-// The same at wall-clock `phase_ms`, the rate as it is.
+// The same at `phase_ms`, the rate as it is.
 inline void fill_generator(uint8_t* dst, size_t dst_capacity, uint16_t pixel_count,
                            uint8_t bytes_per_pixel, uint8_t generator, const Palette& p,
                            uint32_t rate, uint8_t param, uint64_t phase_ms) {
@@ -834,7 +837,18 @@ inline uint32_t effect_rate(const config::Effect& e) {
     return e.generator == config::kSceneFxSolid ? e.speed : 2u * e.speed;
 }
 
-// `e` at wall-clock `ms` with its speeds as they are: a look nobody rides.
+// The time a frame is drawn at, on two clocks: the wall clock for what keeps
+// real time — a fade, a shutter, a strobe — and the one the effects move on,
+// the show clock, which a tempo bends or stops (dmx::tempo_set).
+struct FrameTime {
+    uint64_t ms;
+    uint64_t show;
+    constexpr FrameTime(uint64_t t) : ms(t), show(t) {}
+    constexpr FrameTime(uint64_t t, uint64_t show_ms) : ms(t), show(show_ms) {}
+};
+
+// `e` at `ms` of the show clock with its speeds as they are: a look nobody
+// rides.
 inline FxTime wall_time(const config::Effect& e, uint64_t ms) {
     return FxTime{ ms, ms * effect_rate(e), ms * e.ph_rate };
 }
@@ -843,7 +857,7 @@ inline FxTime wall_time(const config::Effect& e, uint64_t ms) {
 // kept from frame to frame so a speed change carries on from where the look
 // is. `key` names the look drawn there: another one — or the same one again
 // after kFxClockIdleMs undrawn, a scene stopped and restarted — starts on the
-// wall clock, in step with every other place playing it.
+// show clock, in step with every other place playing it.
 struct FxClock {
     uint64_t gen    = 0;
     uint64_t ph     = 0;
@@ -2156,32 +2170,6 @@ inline int effect_from_dmx(uint8_t v) {
     return static_cast<int>((static_cast<uint32_t>(v) - 1) * config::kSceneFxCount / 255);
 }
 
-// Per-output scene overrides from the control universe (-1 = not overridden).
-// What a desk asks of the effect a scene plays; -1 = its own.
-struct EffectOverride {
-    int16_t bank      = -1;  // another effect of the bank altogether
-    int16_t palette   = -1;  // another palette of the bank
-    int16_t speed     = -1;
-    int16_t param     = -1;
-    int16_t generator = -1;
-    int16_t ph_wave   = -1;
-    int16_t ph_rate   = -1;
-    int16_t ph_spread = -1;
-    int16_t ph_width  = -1;
-    int16_t ph_attack = -1;
-    int16_t ph_decay  = -1;
-    int16_t block     = -1;
-    int16_t groups    = -1;
-    int16_t wings     = -1;
-    int8_t reverse    = -1;  // 0 forward, 1 from the far end
-    int8_t fix_mode   = -1;  // config::kFixtureMode*
-    int16_t color[config::kSceneColorsMax][3];
-    EffectOverride() {
-        for (auto& c : color)
-            c[0] = c[1] = c[2] = -1;
-    }
-};
-
 // A part's fixture-mode byte with the desk's Direction / Fixture mode on it.
 inline uint8_t apply_mode_override(uint8_t fixture_mode, const EffectOverride& o) {
     if (o.reverse < 0 && o.fix_mode < 0) return fixture_mode;
@@ -2356,7 +2344,7 @@ inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneCol
         if (v) o.reverse = v >= 128 ? 1 : 0;
         break;
     case config::CtlFn::FixMode:
-        if (v) o.fix_mode = static_cast<int8_t>(fix_mode_from_dmx(v));
+        if (v) o.fix_mode = static_cast<int16_t>(fix_mode_from_dmx(v));
         break;
     case config::CtlFn::Red:
     case config::CtlFn::Green:
@@ -2452,7 +2440,7 @@ inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx,
                 if (v) out.ovr[o].reverse = v >= 128 ? 1 : 0;
                 break;
             case config::CtlFn::FixMode:
-                if (v) out.ovr[o].fix_mode = static_cast<int8_t>(fix_mode_from_dmx(v));
+                if (v) out.ovr[o].fix_mode = static_cast<int16_t>(fix_mode_from_dmx(v));
                 break;
             case config::CtlFn::Red:
             case config::CtlFn::Green:
@@ -2599,18 +2587,18 @@ inline void decode_fixture(const config::Profile& p, const uint8_t* dmx, Fixture
 // pixels. With the bank channel at 0 they stay, under the fixture's dimmer
 // and shutter (its colour channels mean nothing next to pixel data); at 1-7
 // (kBankColour) or on an effect, what the desk asks replaces them. `clocks`: the fixture's two
-// (clock_tick: the look it shows and the one it fades from), nullptr for the wall clock.
+// (clock_tick: the look it shows and the one it fades from), nullptr for the show clock.
 template <typename GetEffect>
 inline void render_fixture(uint8_t* d, size_t cap, uint16_t n, uint8_t bpp, const FixtureFrame& f,
-                           bool reversed, uint64_t phase_ms, GetEffect get_effect,
+                           bool reversed, FrameTime t, GetEffect get_effect,
                            bool over_pixels = false, FxClock* clocks = nullptr, uint32_t seed = 0,
                            uint8_t white = config::kWhiteOff) {
     const size_t total = static_cast<size_t>(n) * bpp;
     if (total > cap || bpp == 0 || n == 0) return;
     // The dimmer under the shutter and the strobe: a closed or dark fixture
     // draws nothing at all.
-    const uint32_t lit = static_cast<uint32_t>(shutter_level(f.shutter, phase_ms, seed)) *
-                         shutter_level(f.strobe, phase_ms, seed) / 255u;
+    const uint32_t lit = static_cast<uint32_t>(shutter_level(f.shutter, t.ms, seed)) *
+                         shutter_level(f.strobe, t.ms, seed) / 255u;
     const auto level = static_cast<uint16_t>(static_cast<uint32_t>(f.dimmer) * lit / 255u);
     if (level == 0) {
         std::memset(d, 0, total);
@@ -2642,8 +2630,8 @@ inline void render_fixture(uint8_t* d, size_t cap, uint16_t n, uint8_t bpp, cons
     // bends the motion instead of jumping it.
     const auto key = static_cast<uint32_t>(f.bank + 1);
     fill_effect_run(d, cap, n, bpp, e,
-                    clocks ? clock_tick(clock_slot(clocks, 2, key), key, e, phase_ms)
-                           : wall_time(e, phase_ms));
+                    clocks ? clock_tick(clock_slot(clocks, 2, key), key, e, t.show)
+                           : wall_time(e, t.show));
     if (plain && bpp == 4 && f.white)
         for (uint16_t i = 0; i < n; ++i)
             d[static_cast<size_t>(i) * 4 + 3] = f.white;
@@ -2669,20 +2657,19 @@ struct FixtureFx {
 // output (`over_pixels`: `dst` holds the decoded pixels) they are left as
 // they are, and each fixture keeps its pixels until its channels ask for an
 // effect (render_fixture). `fx`: config::kMaxFixtures of them, one a fixture
-// in patch order — nullptr draws on the wall clock and cuts on every change.
+// in patch order — nullptr draws on the show clock and cuts on every change.
 // `scratch` (dst_capacity bytes) is where a fading fixture draws the look it
 // leaves; without it a change cuts.
 template <typename GetUniverse, typename GetEffect>
 inline void render_fixtures(uint8_t* dst, size_t dst_capacity, const config::ChannelConfig& cc,
-                            const config::ProfileBank& bank, uint64_t phase_ms,
-                            GetUniverse get_universe, GetEffect get_effect,
-                            bool over_pixels = false, FixtureFx* fx = nullptr,
+                            const config::ProfileBank& bank, FrameTime t, GetUniverse get_universe,
+                            GetEffect get_effect, bool over_pixels = false, FixtureFx* fx = nullptr,
                             uint8_t* scratch = nullptr) {
     const uint8_t bpp  = led::bytes_per_pixel(cc.protocol);
     const size_t total = static_cast<size_t>(cc.pixel_count) * bpp;
     if (total > dst_capacity || total == 0) return;
     if (!over_pixels) std::memset(dst, 0, total);
-    const auto now = static_cast<uint32_t>(phase_ms);
+    const auto now = static_cast<uint32_t>(t.ms);
     size_t k       = 0;  // the fixture's rank: its state
     for_each_fixture_patch(cc, bank, [&](const FixturePatch& p) {
         FixtureFx* st = fx ? &fx[k] : nullptr;
@@ -2710,13 +2697,13 @@ inline void render_fixtures(uint8_t* dst, size_t dst_capacity, const config::Cha
         const uint32_t seed = hash32(
             (static_cast<uint32_t>(config::fix_universe(cc) + p.uni_off) << 9) | p.slot);
         const uint8_t white = config::white_mode(cc);
-        render_fixture(d, total - at, n, bpp, frame, p.reversed, phase_ms, get_effect, over_pixels,
-                       clocks, seed, white);
+        render_fixture(d, total - at, n, bpp, frame, p.reversed, t, get_effect, over_pixels, clocks,
+                       seed, white);
         if (!fading) return;
         FixtureFrame old = frame;
         old.bank         = static_cast<int16_t>(st->fade.from);
-        render_fixture(scratch, dst_capacity, n, bpp, old, p.reversed, phase_ms, get_effect,
-                       over_pixels, clocks, seed, white);
+        render_fixture(scratch, dst_capacity, n, bpp, old, p.reversed, t, get_effect, over_pixels,
+                       clocks, seed, white);
         blend_into(d, scratch, len, fade_weight(now - st->fade.start, st->fade.len));
     });
 }

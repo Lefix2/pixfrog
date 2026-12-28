@@ -561,6 +561,9 @@ inline void apply_palette(Effect& e, const Palette& p) {
 // sends one effect of the bank to a set of outputs, or along a fixture group;
 // an output or a group belongs to one part at most.
 constexpr size_t kMaxSceneParts = 8;
+// In place of an effect of the bank: the colours alone, still — one over the
+// whole run, or several blended along it. White without a palette.
+constexpr uint8_t kPlainEffect = 0xFE;
 struct ScenePart {
     uint8_t mask;          // bit n = output n; 0 for a part on a group
     uint8_t effect;        // index in the effect bank; a missing effect renders black
@@ -1078,13 +1081,16 @@ bool copy_scene(size_t scene_index, Scene& out);
 // own) put another effect or palette of the banks in their place. Read in one
 // go, so a list edit on another task cannot pair a part with the wrong effect.
 // False when the scene leaves that output alone; a part whose effect is gone
-// gives a blank one.
+// gives a blank one. `which`: the effect's place in the bank, or kPlainEffect.
 bool copy_scene_part(size_t scene_index, size_t output, Effect& effect, uint8_t& fixture_mode,
-                     int bank = -1, int palette = -1);
+                     int bank = -1, int palette = -1, uint8_t* which = nullptr);
 // The same on a fixture group (scene_part_for_group). False, with `effect`
 // blanked, when the scene has no part.
 bool copy_scene_look(size_t scene_index, int group, Effect& effect, uint8_t& fixture_mode,
-                     int bank = -1, int palette = -1);
+                     int bank = -1, int palette = -1, uint8_t* which = nullptr);
+// And of a part that is in no scene (the live controls').
+void copy_part_look(const ScenePart& part, Effect& effect, uint8_t& fixture_mode, int bank = -1,
+                    int palette = -1, uint8_t* which = nullptr);
 bool set_scene(size_t scene_index, const Scene& scene);
 // Structural edits also remap boot_scene / failsafe_scene; a deleted
 // reference is cleared (boot → none, failsafe scene mode → blackout).

@@ -1,0 +1,498 @@
+// board_logic — what plays where: the scene or the live look on each output,
+// the plays on fixture groups, what the live controls ride on top of them, and
+// what somebody holds down.
+//
+// It has no lock and no clock of its own: dmx_manager.cpp keeps one Board under
+// its lock and draws every frame from a copy, with the holds applied to it. A
+// hold therefore leaves no trace when it ends — the board under it never moved.
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <initializer_list>
+
+#include "config_store.h"
+#include "dmx_logic.h"
+#include "dmx_manager.h"
+#include "effect_override.h"
+
+namespace pixfrog::dmx::logic {
+
+constexpr size_t kMaxPlays    = 16;
+constexpr size_t kMaxHolds    = 8;
+constexpr uint16_t kNoFadeReq = 0xFFFF;
+constexpr int8_t kNoScene     = -1;  // the live input; a free play slot
+
+// The start of a live look on a place that shows nothing.
+constexpr config::ScenePart kPlainPart{ 0, config::kPlainEffect, config::kFixtureModeEach, 0 };
+
+// When a change happens and how long it takes. 0 is at once: a scene cuts in,
+// a colour that is dragged follows the hand — inside whatever fade is still
+// running, unless `cut` ends that too.
+struct Fade {
+    uint32_t now;  // ms
+    uint16_t ms;
+    bool cut = false;
+};
+
+// What an output shows.
+struct Look {
+    int8_t scene           = kNoScene;    // of the list, kLiveLook, or the live input
+    config::ScenePart part = kPlainPart;  // kLiveLook: what the ride starts from
+    EffectOverride ride;                  // what the live controls ask of it
+};
+
+// A scene, or a live look, running along a fixture group.
+struct Play {
+    int8_t scene           = kNoScene;
+    int8_t group           = -1;
+    config::ScenePart part = kPlainPart;
+};
+
+// The same picture before any ride.
+template <typename A, typename B> inline bool same_source(const A& a, const B& b) {
+    return a.scene == b.scene &&
+           (a.scene != kLiveLook || std::memcmp(&a.part, &b.part, sizeof(a.part)) == 0);
+}
+
+// The fields a change of which is another look, faded in; the others are
+// ridden, and act at once.
+inline bool same_pick(const EffectOverride& a, const EffectOverride& b) {
+    for (const auto& f : kOverrideFields)
+        if ((f.flags & kRideShows) && a.*f.at != b.*f.at) return false;
+    return std::memcmp(a.color, b.color, sizeof(a.color)) == 0;
+}
+
+// What stays of a ride on a place where a scene starts.
+inline EffectOverride kept_ride(EffectOverride o) {
+    for (const auto& f : kOverrideFields)
+        if (!(f.flags & kRideStays)) o.*f.at = -1;
+    return o;
+}
+
+// What a place draws.
+struct Drawn {
+    config::Effect effect;
+    uint8_t mode;     // config::ScenePart::fixture_mode
+    uint32_t motion;  // the same effect moving: the key of its clock (FxClock)
+};
+
+// Of the part `scene` has on `output` — or on `group`, when it is not -1 —, or
+// of `part` for a live look, as `ride` asks. False when the scene has nothing
+// there. The colours are no part of the motion: they fade over it.
+inline bool resolve(int scene, const config::ScenePart& part, size_t output, int group,
+                    const EffectOverride& ride, Drawn& out) {
+    const auto n  = static_cast<size_t>(scene);
+    uint8_t which = config::kPlainEffect;
+    if (scene == kLiveLook)
+        config::copy_part_look(part, out.effect, out.mode, ride.bank, ride.palette, &which);
+    else if (scene < 0)
+        return false;
+    else if (!(group >= 0 ? config::copy_scene_look(n, group, out.effect, out.mode, ride.bank,
+                                                    ride.palette, &which)
+                          : config::copy_scene_part(n, output, out.effect, out.mode, ride.bank,
+                                                    ride.palette, &which)))
+        return false;
+    apply_effect_override(out.effect, ride);
+    out.mode   = apply_mode_override(out.mode, ride);
+    out.motion = which | (static_cast<uint32_t>(ride.generator + 1) << 8);
+    // The colours alone, still: one is a wash, several blend along the run.
+    if (which == config::kPlainEffect && ride.generator < 0)
+        out.effect.generator = config::effect_num_colors(out.effect) > 1 ? config::kSceneFxGradient
+                                                                         : config::kSceneFxSolid;
+    return true;
+}
+
+struct Board {
+    struct Output {
+        Look now, from;          // it crossfades from `from`,
+        uint32_t since = 0;      // since then (ms),
+        uint16_t fade  = 0;      // over this long; 0 = it does not
+        bool halfway   = false;  // `from` was still fading in: fade from the picture instead
+        uint32_t turns = 0;      // one more at each change of look
+    };
+    // What is ridden on the plays of a group, and the look it fades from.
+    struct GroupRide {
+        EffectOverride now, from;
+        uint32_t since = 0;
+        uint16_t fade  = 0;
+    };
+    Output outputs[config::kNumChannels];
+    GroupRide groups[config::kMaxGroups];
+    Play plays[kMaxPlays];
+    // Which play each fixture shows (-1 = its output's own source), and the
+    // crossfade asked for with its last change, until the next frame takes it.
+    int8_t owner[config::kNumChannels][config::kMaxFixtures];
+    uint16_t fix_fade[config::kNumChannels][config::kMaxFixtures];
+    Hold holds[kMaxHolds];
+    uint8_t num_holds = 0;
+
+    Board() {
+        std::memset(owner, -1, sizeof(owner));
+        frame_taken(0);
+    }
+
+    // A frame took the fixtures' changes; the fades that are over end here, so
+    // that their time stamps can wrap.
+    void frame_taken(uint32_t now) {
+        for (auto& row : fix_fade)
+            for (auto& r : row)
+                r = kNoFadeReq;
+        for (auto& o : outputs)
+            if (now - o.since >= o.fade) o.fade = 0;
+        for (auto& g : groups)
+            if (now - g.since >= g.fade) g.fade = 0;
+    }
+
+    bool idle() const {
+        for (const auto& o : outputs)
+            if (o.now.scene != kNoScene) return false;
+        for (const auto& p : plays)
+            if (p.scene != kNoScene) return false;
+        return true;
+    }
+
+    // ── Scenes ──────────────────────────────────────────────────────────────
+
+    // `scene` on the outputs of its parts, then on their groups, a later part
+    // over an earlier one; or on `on` alone: its parts on those outputs, and
+    // each of those groups. False when no play slot was left for a group.
+    bool start_scene(size_t scene, Targets on, Fade f) {
+        config::Scene sc;
+        if (!config::copy_scene(scene, sc)) return true;
+        const auto id      = static_cast<int8_t>(scene);
+        const bool all     = on.everywhere();
+        const uint8_t mask = config::scene_mask(sc) & (all ? kAllOutputs : on.outputs);
+        release([&](size_t o, const Play&) { return ((mask >> o) & 1) != 0; }, f.ms);
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            if ((mask >> o) & 1) show(o, Look{ id, kPlainPart, kept_ride(outputs[o].now.ride) }, f);
+        bool ok = true;
+        for (size_t k = 0; all && k < sc.num_parts; ++k)
+            if (const int g = config::part_group(sc.parts[k]); g >= 0)
+                ok = play_scene(id, static_cast<size_t>(g), f) && ok;
+        for (size_t g = 0; g < config::kMaxGroups; ++g)
+            if ((on.groups >> g) & 1) ok = play_scene(id, g, f) && ok;
+        return ok;
+    }
+
+    // Back to the live input on `on`; the fixtures of a stopped group show
+    // their output again.
+    void stop(Targets on, Fade f) {
+        const uint8_t outs = on.everywhere() ? kAllOutputs : on.outputs;
+        release(
+            [&](size_t o, const Play& p) {
+                return (((outs >> o) & 1) | ((on.groups >> p.group) & 1)) != 0;
+            },
+            f.ms);
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            if ((outs >> o) & 1) show_nothing(o, f);
+    }
+
+    void stop_scene(int scene, Fade f) {
+        release([&](size_t, const Play& p) { return p.scene == scene; }, f.ms);
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            if (outputs[o].now.scene == scene) show_nothing(o, f);
+    }
+
+    // ── The live controls ───────────────────────────────────────────────────
+
+    // Rides `on`. A look asked of a place makes the place show it: one named
+    // in `on` starts from what is seen there; everywhere, what plays takes it,
+    // and the outputs light up when nothing does. A live look nobody asks a
+    // look of any more is over.
+    void ride(Targets on, const OverrideEdit& e, Fade f) {
+        const bool all    = on.everywhere();
+        const bool lights = override_asks(e.to, kRideShows);
+        const bool wake   = lights && all && idle();
+        for (size_t o = 0; o < config::kNumChannels; ++o) {
+            if (!all && !((on.outputs >> o) & 1)) continue;
+            Look to = outputs[o].now;
+            if (wake) to.scene = kLiveLook;
+            if (lights && !all) take_output(o, to, f);
+            apply_edit(to.ride, e);
+            show(o, to, f);
+        }
+        for (size_t g = 0; g < config::kMaxGroups; ++g) {
+            if (!all && !((on.groups >> g) & 1)) continue;
+            EffectOverride to = groups[g].now;
+            const bool taken  = lights && !all && take_group(g, to, f);
+            apply_edit(to, e);
+            if (taken)
+                groups[g] = GroupRide{ to, to };  // its fixtures fade in, from what they show
+            else
+                ride_group(g, to, f);
+        }
+        end_bare_plays(f);
+    }
+
+    // Back to the scenes as they are.
+    void clear_ride(Targets on, Fade f) {
+        const bool all = on.everywhere();
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            if (all || ((on.outputs >> o) & 1))
+                show(o, Look{ outputs[o].now.scene, outputs[o].now.part, {} }, f);
+        for (size_t g = 0; g < config::kMaxGroups; ++g)
+            if (all || ((on.groups >> g) & 1)) ride_group(g, EffectOverride{}, f);
+        end_bare_plays(f);
+    }
+
+    // ── Holds ───────────────────────────────────────────────────────────────
+
+    void hold(const Hold& h) {
+        release_hold(h.id);
+        if (num_holds == kMaxHolds) release_hold(holds[0].id);  // the oldest makes room
+        holds[num_holds++] = h;
+    }
+    bool release_hold(uint16_t id) {
+        for (size_t i = 0; i < num_holds; ++i) {
+            if (holds[i].id != id) continue;
+            for (size_t k = i + 1; k < num_holds; ++k)
+                holds[k - 1] = holds[k];
+            holds[--num_holds] = Hold{};
+            return true;
+        }
+        return false;
+    }
+    // On the copy a frame is drawn from: what is held down, in the order it
+    // was pressed, cut in.
+    void apply_holds(uint32_t now) {
+        for (size_t i = 0; i < num_holds; ++i) {
+            const Hold h = holds[i];
+            const Fade cut{ now, 0, true };
+            if (h.scene >= 0) start_scene(static_cast<size_t>(h.scene), h.on, cut);
+            if (h.edit.any()) ride(h.on, h.edit, cut);
+        }
+    }
+
+    // ── The lists it points into were edited ────────────────────────────────
+
+    void scenes_edited(config::SceneEdit op, size_t a, size_t b) {
+        const auto follow = [&](int8_t& scene) {
+            scene = static_cast<int8_t>(config::remap_scene_index(scene, op, a, b));
+        };
+        for (auto& p : plays)
+            follow(p.scene);
+        for (auto& row : owner)
+            for (auto& p : row)
+                if (p >= 0 && plays[p].scene == kNoScene) p = -1;
+        collect();
+        for (auto& o : outputs) {
+            follow(o.now.scene);
+            follow(o.from.scene);
+        }
+        for (auto& h : holds)
+            follow(h.scene);
+    }
+    void effects_edited(config::SceneEdit op, size_t a, size_t b, Fade f) {
+        const auto follow = [&](int index, int gone) {
+            if (index < 0 || index == config::kPlainEffect) return index;
+            const int to = config::remap_scene_index(index, op, a, b);
+            return to < 0 ? gone : to;
+        };
+        each_look(
+            [&](config::ScenePart& p) {
+                p.effect = static_cast<uint8_t>(follow(p.effect, config::kPlainEffect));
+            },
+            [&](EffectOverride& o) { o.bank = static_cast<int16_t>(follow(o.bank, -1)); });
+        end_bare_looks(f);
+    }
+    void palettes_edited(config::SceneEdit op, size_t a, size_t b, Fade f) {
+        each_look(
+            [&](config::ScenePart& p) {
+                p.palette = static_cast<uint8_t>(
+                    config::remap_scene_index(config::part_palette(p), op, a, b) + 1);
+            },
+            [&](EffectOverride& o) {
+                o.palette = static_cast<int16_t>(config::remap_scene_index(o.palette, op, a, b));
+            });
+        end_bare_looks(f);
+    }
+
+  private:
+    // Output `o` shows `to`, crossfading from what it shows when it is another
+    // look.
+    void show(size_t o, Look to, Fade f) {
+        Output& out = outputs[o];
+        if (to.scene == kLiveLook && !override_asks(to.ride, kRideShows)) to.scene = kNoScene;
+        if (to.scene != kLiveLook) to.part = kPlainPart;
+        const bool other  = !same_source(out.now, to);
+        const bool ridden = to.scene != kNoScene && (f.ms || f.cut) &&
+                            !same_pick(out.now.ride, to.ride);
+        if (other || ridden) {
+            out.halfway = f.now - out.since < out.fade;
+            out.from    = out.now;
+            out.since   = f.now;
+            out.fade    = f.ms;
+            ++out.turns;
+        }
+        out.now = to;
+    }
+    void show_nothing(size_t o, Fade f) {
+        show(o, Look{ kNoScene, kPlainPart, kept_ride(outputs[o].now.ride) }, f);
+    }
+
+    // Rides `to` on group `g`. A change of look fades from the last one, or
+    // from the picture when that one was still fading in.
+    void ride_group(size_t g, const EffectOverride& to, Fade f) {
+        GroupRide& r = groups[g];
+        if ((f.ms || f.cut) && !same_pick(r.now, to)) {
+            const bool halfway = f.now - r.since < r.fade;
+            r.from             = r.now;
+            r.since            = f.now;
+            r.fade             = halfway ? uint16_t{ 0 } : f.ms;
+            for (size_t o = 0; halfway && o < config::kNumChannels; ++o)
+                for (size_t k = 0; k < config::kMaxFixtures; ++k)
+                    if (const int8_t p = owner[o][k];
+                        p >= 0 && plays[p].group == static_cast<int8_t>(g))
+                        fix_fade[o][k] = f.ms;
+        }
+        r.now = to;
+    }
+
+    bool play_scene(int8_t scene, size_t g, Fade f) {
+        const EffectOverride kept = kept_ride(groups[g].now);
+        const Play* there         = play_on(g);
+        if (there && there->scene == scene)
+            ride_group(g, kept, f);
+        else
+            groups[g] = GroupRide{ kept, kept };  // its fixtures fade in, from what they show
+        return play(Play{ scene, static_cast<int8_t>(g), kPlainPart }, f.ms);
+    }
+
+    const Play* play_on(size_t g) const {
+        for (const auto& p : plays)
+            if (p.scene != kNoScene && p.group == static_cast<int8_t>(g)) return &p;
+        return nullptr;
+    }
+
+    // `p` takes its group's fixtures. False when every slot is taken.
+    bool play(const Play& p, uint16_t fade) {
+        const auto& bank = config::get_groups();
+        if (static_cast<size_t>(p.group) >= bank.count) return true;
+        const config::FixtureGroup g = bank.groups[p.group];
+        int slot                     = -1;
+        for (size_t i = 0; i < kMaxPlays && slot < 0; ++i)
+            if (plays[i].scene == p.scene && plays[i].group == p.group) slot = static_cast<int>(i);
+        for (size_t i = 0; i < kMaxPlays && slot < 0; ++i)
+            if (plays[i].scene == kNoScene) slot = static_cast<int>(i);
+        if (slot < 0) return false;
+        plays[slot] = p;
+        for (size_t m = 0; m < g.count; ++m)
+            own(g.members[m].output, g.members[m].fixture, static_cast<int8_t>(slot), fade);
+        collect();
+        return true;
+    }
+
+    void own(size_t o, size_t f, int8_t play, uint16_t fade) {
+        if (owner[o][f] == play) return;
+        owner[o][f]    = play;
+        fix_fade[o][f] = fade;
+    }
+
+    // Plays left without a fixture free their slot.
+    void collect() {
+        uint32_t used = 0;
+        for (const auto& row : owner)
+            for (const int8_t p : row)
+                if (p >= 0) used |= 1u << p;
+        for (size_t p = 0; p < kMaxPlays; ++p)
+            if (!((used >> p) & 1)) plays[p] = Play{};
+    }
+
+    // Gives back to their output the fixtures for which `which(output, play)`.
+    template <typename Which> void release(Which which, uint16_t fade) {
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            for (size_t f = 0; f < config::kMaxFixtures; ++f)
+                if (const int8_t p = owner[o][f]; p >= 0 && which(o, plays[p])) own(o, f, -1, fade);
+        collect();
+    }
+
+    // What fixture `f` of output `o` shows, as the start of a look of its own.
+    Look shown_at(size_t o, size_t f) const {
+        const int8_t p     = owner[o][f];
+        const int8_t scene = p >= 0 ? plays[p].scene : outputs[o].now.scene;
+        Look look;
+        look.scene = kLiveLook;
+        look.ride  = p >= 0 ? groups[plays[p].group].now : outputs[o].now.ride;
+        config::Scene sc;
+        if (scene == kLiveLook) {
+            look.part = p >= 0 ? plays[p].part : outputs[o].now.part;
+        } else if (scene >= 0 && config::copy_scene(static_cast<size_t>(scene), sc)) {
+            const auto* part = p >= 0 ? config::scene_part_for_group(sc, plays[p].group)
+                                      : config::scene_part_for(sc, o);
+            if (part) look.part = *part;
+        }
+        look.part.mask         = 0;
+        const uint8_t mode     = look.part.fixture_mode;
+        look.part.fixture_mode = config::pack_scene_mode(config::scene_mode_of(mode),
+                                                         config::scene_reverse_of(mode), -1);
+        return look;
+    }
+
+    // Output `o` is about to show a look of its own, whole: `to`, what it shows
+    // now, starts from the plays that cover it when it has nothing else.
+    void take_output(size_t o, Look& to, Fade f) {
+        int covered = -1;
+        for (size_t k = 0; k < config::kMaxFixtures && covered < 0; ++k)
+            if (owner[o][k] >= 0) covered = static_cast<int>(k);
+        if (to.scene == kNoScene) {
+            const EffectOverride own = to.ride;
+            to                       = Look{ kLiveLook, kPlainPart, own };
+            if (covered >= 0) {
+                to      = shown_at(o, static_cast<size_t>(covered));
+                to.ride = layered(own, to.ride);
+            }
+        }
+        if (covered >= 0) release([&](size_t at, const Play&) { return at == o; }, f.ms);
+    }
+
+    // And a group: its play takes back the fixtures it lost, or a look starts
+    // from what its first fixture shows — true then, with what was ridden there
+    // under the group's own ride in `to`.
+    bool take_group(size_t g, EffectOverride& to, Fade f) {
+        const auto& bank = config::get_groups();
+        if (g >= bank.count || bank.groups[g].count == 0) return false;
+        if (const Play* there = play_on(g)) {
+            play(Play{ *there }, f.ms);
+            return false;
+        }
+        const config::FixtureRef first = bank.groups[g].members[0];
+        const Look look                = shown_at(first.output, first.fixture);
+        to                             = layered(to, look.ride);
+        play(Play{ kLiveLook, static_cast<int8_t>(g), look.part }, f.ms);
+        return true;
+    }
+
+    void end_bare_plays(Fade f) {
+        release(
+            [&](size_t, const Play& p) {
+                return p.scene == kLiveLook && !override_asks(groups[p.group].now, kRideShows);
+            },
+            f.ms);
+    }
+    void end_bare_looks(Fade f) {
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            show(o, Look{ outputs[o].now }, f);
+        end_bare_plays(f);
+    }
+
+    template <typename PartFn, typename RideFn> void each_look(PartFn part, RideFn ride) {
+        for (auto& o : outputs)
+            for (Look* l : { &o.now, &o.from }) {
+                part(l->part);
+                ride(l->ride);
+            }
+        for (auto& g : groups) {
+            ride(g.now);
+            ride(g.from);
+        }
+        for (auto& p : plays)
+            part(p.part);
+        for (auto& h : holds)
+            ride(h.edit.to);
+    }
+};
+
+}  // namespace pixfrog::dmx::logic

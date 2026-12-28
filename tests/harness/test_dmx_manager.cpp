@@ -913,12 +913,20 @@ TEST(a_speed_change_bends_the_motion_instead_of_jumping_it) {
     shim::advance_ms(100);
     EXPECT_EQ(head(), 50);
 
-    // Another scene starts on the wall clock, in step with any other output
-    // playing that look from scratch.
+    // Another scene with the same effect carries its motion on: a crossfade
+    // between them (the colours) does not show it twice.
     EXPECT_TRUE(config::set_scene(1, config::make_scene("Chase 2", 0x01, 0)));
     u[4] = 16;
     ctrl_frame(u, sizeof(u));
-    EXPECT_EQ(head(), (1'200'260 / 10) % 60);
+    EXPECT_EQ(head(), 50);
+    // Left alone for a while it starts over on the show clock.
+    u[4] = 0;
+    ctrl_frame(u, sizeof(u));
+    decode0();
+    shim::advance_ms(2000);
+    u[4] = 16;
+    ctrl_frame(u, sizeof(u));
+    EXPECT_EQ(head(), (1'202'260 / 10) % 60);
     reset_show();
     dmx::scene_stop();
 }
