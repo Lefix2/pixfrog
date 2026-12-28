@@ -74,7 +74,7 @@ Firmware for an 8-channel ArtNet → LED driver on ESP32-P4. Each channel drives
 ## Web configuration UI
 
 `components/web_config`: optional HTTP server (port 80) with an embedded SPA + REST API,
-one source per API area (`api_config/show/stage/status/fseq/system.cpp`, `web_push.cpp`,
+one source per API area (`api_config/show/live/midi/stage/status/fseq/system.cpp`, `web_push.cpp`,
 `web_mdns.cpp`; the map is at the top of `web_internal.h`).
 Controlled by `GlobalConfig::web_enabled` (NVS-backed, default **off**). No TCP socket is
 opened while the flag is off — opt-in only. Toggle from the Network submenu, via
@@ -102,7 +102,10 @@ behind the optional password):
   "path"|"ring"|"grid", arg, x1, y1, …],…]}`, whole or not at all; `StageItem` in
   `config_store.h`: fixture -1 = the LEDs of no fixture, lengths in LED pitches, y down)
 - fixture DMX profiles: `POST /api/profiles`, `GET /api/profile/{n}/fixture` (OFL profile)
-- show control: `POST /api/show`, `POST /api/control`, `GET /api/control/fixture` (OFL profile)
+- show control: `POST /api/show`, `POST /api/control`, `GET /api/control/fixture` (OFL profile);
+  what a MIDI controller and the keyboard do on the Live screen: `POST /api/midi`
+  (`{midi:["note:0:36 scene:3", "cc:0:7 level:all held", …]}`, the whole map, at most 128;
+  the grammar is at the top of `api_midi.cpp`)
 - FSEQ: `GET /api/fseq/files`, `POST /api/fseq/play` (`{filename, loop?}` or
   `{playlist:true}`), `POST /api/fseq/stop|upload`, `GET|POST /api/fseq/playlist`
   (`{loop, autostart, items:[{name, repeat}]}`, 16 items, own NVS blob, in the backup)
@@ -123,6 +126,13 @@ generated sources. The effect preview, a scene tried on the stage plan and the o
 demo all come out of it, never out of a JavaScript copy. After a change in either header,
 rebuild it (`docker run --rm -v "$PWD":/src -w /src -u "$(id -u):$(id -g)" emscripten/emsdk
 components/web_config/engine/build.sh`); `tests/web` compares it with the host firmware.
+
+**MIDI stays in the browser**: the box keeps the map (`config::MidiMap`), never hears a
+note. A browser gives MIDI to secure pages only, which a box's is not, so `web_ui.html`
+is also deployed as `https://lefix2.github.io/pixfrog/midi.html` (`pages.yml`; or saved as
+a file, for want of Internet): there it runs `linkPage()`, a small window that hands the
+controllers to the box's page by `postMessage`. What an APC mini does out of the box is
+`midiUsual()`.
 
 Multi-node: every box is `pixfrog-<last 4 hex of MAC>.local`; the alias
 `pixfrog.local` is published (delegated hostname) by one box at a time —

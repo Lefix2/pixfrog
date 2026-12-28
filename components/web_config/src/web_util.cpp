@@ -135,6 +135,30 @@ esp_err_t send_json(httpd_req_t* req, cJSON* root) {
     return r;
 }
 
+char* big_body_buffer() {
+    static char* buf = nullptr;
+    if (!buf) buf = static_cast<char*>(heap_caps_malloc(kBigBodyMax, MALLOC_CAP_SPIRAM));
+    if (!buf) buf = static_cast<char*>(malloc(kBigBodyMax));
+    return buf;
+}
+
+esp_err_t post_list(httpd_req_t* req, const char* name, bool (*set)(const cJSON*, const char**),
+                    cJSON* (*build)()) {
+    if (!require_auth(req)) return ESP_OK;
+    char* buf = big_body_buffer();
+    if (!buf) return send_err(req, 500, "out of memory");
+    if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
+    cJSON* j = cJSON_Parse(buf);
+    if (!j) return send_err(req, 400, "invalid JSON");
+    const char* why = nullptr;
+    const bool ok   = set(cJSON_GetObjectItemCaseSensitive(j, name), &why);
+    cJSON_Delete(j);
+    if (!ok) return send_err(req, 400, why);
+    cJSON* root = cJSON_CreateObject();
+    cJSON_AddItemToObject(root, name, build());
+    return send_json(req, root);
+}
+
 esp_err_t send_ok(httpd_req_t* req) {
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, "{\"ok\":true}");

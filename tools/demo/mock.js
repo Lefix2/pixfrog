@@ -52,6 +52,7 @@
   function upgradeLooks(c) {
     if (!c.palettes) c.palettes = clone(SNAP.config.palettes);
     if (!c.stage) c.stage = [];
+    if (!c.midi) c.midi = [];
     c.scenes.forEach(function (sc) {
       if (sc.group >= 0 && sc.parts.length) sc.parts = [Object.assign(sc.parts[0], { group: sc.group })];
       delete sc.group;
@@ -73,7 +74,7 @@
              channels: clone(c.channels), effects: clone(c.effects), palettes: clone(c.palettes),
              scenes: clone(c.scenes),
              control: clone(c.control), playlist: clone(S.playlist), groups: clone(c.groups || []),
-             profiles: clone(c.profiles || []), stage: clone(c.stage) };
+             profiles: clone(c.profiles || []), stage: clone(c.stage), midi: clone(c.midi) };
   }
   // A profile as the box exports it (OFL JSON, GET /api/profile/<n>/fixture):
   // the channels in order, each with its value ranges — the sketch the DMX
@@ -143,10 +144,27 @@
   function inUse(what, i) {
     return S.config.scenes.some(function (sc) { return sc.parts.some(function (p) { return p[what] === i; }); });
   }
-  // The scenes' parts follow what they play — an "effect", a "palette" —
-  // through an edit of its list.
-  function remapParts(what, fn) {
-    S.config.scenes.forEach(function (sc) { sc.parts.forEach(function (p) { p[what] = fn(p[what]); }); });
+  // What is numbered follows an edit of its list — a "scene", an "effect", a
+  // "palette": `fn` gives its new number, null when it is gone. The scenes'
+  // parts, and the MIDI map.
+  function renumber(what, fn) {
+    if (what !== 'scene') S.config.scenes.forEach(function (sc) { sc.parts.forEach(function (p) { if (p[what] >= 0) p[what] = fn(p[what]); }); });
+    S.config.midi = S.config.midi.map(function (l) {
+      var m = l.match(new RegExp('^(\\S+ ' + what + ':)(\\d+)(.*)$')), x = m && fn(+m[2]);
+      return !m ? l : x === null ? null : m[1] + x + m[3];
+    }).filter(Boolean);
+  }
+  function renumberScenes(fn) {
+    renumber('scene', fn);
+    return edit(function (b) {
+      function to(s) { var x = s >= 0 ? fn(s) : s; return x === null ? -1 : x; }
+      b.scenes = b.scenes.map(to);
+      b.plays = b.plays.map(function (pl) { return [to(pl[0]), pl[1]]; }).filter(function (pl) { return pl[0] !== -1; });
+    });
+  }
+  function without(i) { return function (x) { return x > i ? x - 1 : x === i ? null : x; }; }
+  function moved(a, b) {
+    return function (x) { return x === a ? b : a < b && x > a && x <= b ? x - 1 : b < a && x >= b && x < a ? x + 1 : x; };
   }
   // The two lists scenes are made from, edited alike: one entry, add, move.
   function bankRoute(p, body, list, what, blank, max) {
@@ -157,7 +175,7 @@
       if (m[2]) {
         if (inUse(what, i)) return bad(409, what + ' in use by a scene');
         list.splice(i, 1);
-        remapParts(what, function (x) { return x > i ? x - 1 : x; });
+        renumber(what, without(i));
         return ok();
       }
       Object.keys(body).forEach(function (k) { list[i][k] = body[k]; });
@@ -171,12 +189,7 @@
     var a = body.from, b = body.to;
     if (!(a in list) || !(b in list)) return bad(400, what + ' index');
     list.splice(b, 0, list.splice(a, 1)[0]);
-    remapParts(what, function (x) {
-      if (x === a) return b;
-      if (a < b && x > a && x <= b) return x - 1;
-      if (b < a && x >= b && x < a) return x + 1;
-      return x;
-    });
+    renumber(what, moved(a, b));
     return ok();
   }
   // ── what plays, and the live controls ─────────────────────────────────────
@@ -429,6 +442,7 @@
       return ok({ next_free: uni, universes: used, pool: 72 });
     }
     if (p === '/api/stage') { S.config.stage = clone(body.stage || []); return ok({ stage: S.config.stage }); }
+    if (p === '/api/midi') { S.config.midi = clone(body.midi || []); return ok({ midi: S.config.midi }); }
     if ((m = p.match(/^\/api\/effects?\/(.+)$/))) return bankRoute(m[1], body, S.config.effects, 'effect', { name: 'New effect', generator: FX_SOLID, colors: ['#ffffff'], speed: 0, param: 0 }, 31);
     if ((m = p.match(/^\/api\/palettes?\/(.+)$/))) return bankRoute(m[1], body, S.config.palettes, 'palette', { name: 'New palette', colors: ['#ffffff'] }, 31);
     if ((m = p.match(/^\/api\/scene\/(\d+)(\/(play|stop|delete))?$/))) {
@@ -442,10 +456,7 @@
       if (m[3] === 'stop') return ok();
       if (m[3] === 'delete') {
         S.config.scenes.splice(n, 1);
-        return edit(function (b) {
-          b.scenes = b.scenes.map(function (s) { return s > n ? s - 1 : s; });
-          b.plays.forEach(function (pl) { if (pl[0] > n) pl[0] -= 1; });
-        });
+        return renumberScenes(without(n));
       }
       Object.keys(body).forEach(function (k) { S.config.scenes[n][k] = body[k]; });
       tidyScene(S.config.scenes[n]);
@@ -463,7 +474,7 @@
       var a = body.from, b = body.to, list = S.config.scenes;
       if (!(a in list) || !(b in list)) return bad(400, 'scene index');
       list.splice(b, 0, list.splice(a, 1)[0]);
-      return ok();
+      return renumberScenes(moved(a, b));
     }
     if (p === '/api/scenes/stop') return edit(function (b) { stopThere(b, {}); });
     if (p === '/api/groups') {
@@ -499,7 +510,7 @@
       return ok();
     }
     if (p === '/api/restore') {
-      ['global', 'channels', 'effects', 'palettes', 'scenes', 'control', 'groups', 'profiles', 'stage'].forEach(function (k) {
+      ['global', 'channels', 'effects', 'palettes', 'scenes', 'control', 'groups', 'profiles', 'stage', 'midi'].forEach(function (k) {
         if (body[k]) S.config[k] = clone(body[k]);
       });
       upgradeLooks(S.config);

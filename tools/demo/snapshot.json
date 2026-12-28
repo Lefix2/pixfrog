@@ -717,6 +717,7 @@
   ],
   "identify_channel": -1,
   "link": true,
+  "midi": [],
   "ota_partition": "ota_0",
   "palettes": [
    {
@@ -1832,7 +1833,7 @@
    "loop.fseq"
   ]
  },
- "logs": "I (1001) WEB: log capture ring installed (8192 B)\nI (1001) WEB: HTTP server started on port 80\nI (1001) WEB: mDNS: pixfrog-3456.local\nI (1001) WEB: mDNS: pixfrog.local now points here\n",
+ "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\n",
  "playlist": {
   "autostart": false,
   "items": [

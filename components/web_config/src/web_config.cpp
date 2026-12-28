@@ -105,7 +105,7 @@ void start() {
     init_log_capture();  // ensure capture is on even if app_main didn't call it
 
     httpd_config_t cfg   = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 48;  // 45 routes today
+    cfg.max_uri_handlers = 48;  // 46 routes today
     cfg.max_open_sockets = kMaxClients;
     cfg.uri_match_fn     = httpd_uri_match_wildcard;
     cfg.stack_size       = 8192;  // esp_ota_* calls need headroom over the 4 kB default
@@ -150,6 +150,7 @@ void start() {
         route("/api/fseq/playlist", HTTP_POST, handle_post_playlist),
         route("/api/groups", HTTP_POST, handle_post_groups),
         route("/api/stage", HTTP_POST, handle_post_stage),
+        route("/api/midi", HTTP_POST, handle_post_midi),
         route("/api/profiles", HTTP_POST, handle_post_profiles),
         route("/api/profile/*", HTTP_GET, handle_profile_fixture),
         route("/api/fseq/play", HTTP_POST, handle_fseq_play),

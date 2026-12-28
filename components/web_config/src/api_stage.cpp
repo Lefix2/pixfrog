@@ -111,19 +111,7 @@ bool set_stage_json(const cJSON* j, const char** why) {
 // ── POST /api/stage ─────────────────────────────────────────────────────────
 // {"stage": [...]} replaces the whole plan.
 esp_err_t handle_post_stage(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    char* buf = big_body_buffer();
-    if (!buf) return send_err(req, 500, "out of memory");
-    if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(buf);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    const char* why = nullptr;
-    const bool ok   = set_stage_json(cJSON_GetObjectItemCaseSensitive(j, "stage"), &why);
-    cJSON_Delete(j);
-    if (!ok) return send_err(req, 400, why);
-    cJSON* root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "stage", build_stage_json());
-    return send_json(req, root);
+    return post_list(req, "stage", set_stage_json, build_stage_json);
 }
 
 }  // namespace pixfrog::web::impl

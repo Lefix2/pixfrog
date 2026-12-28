@@ -8,6 +8,7 @@
 //                   fixture profiles, effects, palettes, scenes
 //   api_live.cpp    /api/show: what plays, the masters, the live controls
 //   api_stage.cpp   /api/stage: where the strips and the fixtures hang
+//   api_midi.cpp    /api/midi: what a MIDI controller does on the Live screen
 //   api_status.cpp  /api/status, /api/diag, logs, log level, core dump
 //   api_fseq.cpp    FSEQ files, play/stop, upload, playlist
 //   api_system.cpp  OTA, rollback acknowledge, reboot, factory reset
@@ -98,6 +99,14 @@ esp_err_t send_json(httpd_req_t* req, cJSON* root);
 esp_err_t send_ok(httpd_req_t* req);
 esp_err_t send_err(httpd_req_t* req, int code, const char* msg);
 bool require_auth(httpd_req_t* req);
+// One body buffer for the large POSTs, in PSRAM, allocated once: the server
+// runs one handler at a time. nullptr when out of memory.
+constexpr size_t kBigBodyMax = 12288;
+char* big_body_buffer();
+// A POST that replaces one of the lists below: {"<name>": [...]}, answered with
+// the list as it is kept.
+esp_err_t post_list(httpd_req_t* req, const char* name, bool (*set)(const cJSON*, const char**),
+                    cJSON* (*build)());
 extern const char* const kProtoNames[];
 int lookup(const char* const* names, size_t count, const char* s);
 
@@ -127,17 +136,16 @@ void apply_channel_json(const cJSON* j, config::ChannelConfig& c, const char** w
 cJSON* build_playlist_json();  // api_fseq.cpp
 cJSON* build_groups_json();    // api_config.cpp
 cJSON* build_profiles_json();  // api_show.cpp
+cJSON* build_stage_json();     // api_stage.cpp
+cJSON* build_midi_json();      // api_midi.cpp
+// The lists that are replaced whole: from the JSON to the configuration, all
+// or nothing; `why` says what was refused.
+bool set_groups_json(const cJSON* j, const char** why);
+bool set_stage_json(const cJSON* j, const char** why);
+bool set_midi_json(const cJSON* j, const char** why);
 // `legacy_shutter`: a backup from before the Shutter was split (backup_version
 // < 3), whose "shutter" slots meant today's manual "strobe".
-bool apply_profiles_json(const cJSON* j, config::ProfileBank& b, const char** why,
-                         bool legacy_shutter = false);
-// One body buffer for the large POSTs (groups, profiles), in PSRAM, allocated
-// once: the server runs one handler at a time. nullptr when out of memory.
-constexpr size_t kBigBodyMax = 12288;
-char* big_body_buffer();
-bool apply_groups_json(const cJSON* j, config::GroupsConfig& g, const char** why);
-cJSON* build_stage_json();  // api_stage.cpp
-bool set_stage_json(const cJSON* j, const char** why);
+bool set_profiles_json(const cJSON* j, const char** why, bool legacy_shutter);
 bool apply_playlist_json(const cJSON* j, config::FseqPlaylist& p, const char** why);
 cJSON* build_status_json();  // api_status.cpp
 
@@ -181,6 +189,7 @@ esp_err_t handle_get_playlist(httpd_req_t* req);
 esp_err_t handle_post_playlist(httpd_req_t* req);
 esp_err_t handle_post_groups(httpd_req_t* req);
 esp_err_t handle_post_stage(httpd_req_t* req);
+esp_err_t handle_post_midi(httpd_req_t* req);
 esp_err_t handle_ota(httpd_req_t* req);
 esp_err_t handle_rollback_ack(httpd_req_t* req);
 esp_err_t handle_reboot(httpd_req_t* req);

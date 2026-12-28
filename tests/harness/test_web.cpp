@@ -84,7 +84,7 @@ TEST(every_route_fits_the_handler_table) {
     // esp_http_server refuses handlers past max_uri_handlers and start()
     // ignores the result: an overflow would silently lose the last routes.
     EXPECT_TRUE(shim::http_running());
-    EXPECT_EQ(shim::http_routes(), 45);
+    EXPECT_EQ(shim::http_routes(), 46);
     EXPECT_TRUE(post("/api/loglevel", "{\"level\":\"info\"}").handled);  // the last one
 }
 
@@ -416,6 +416,83 @@ TEST(stage_plan_round_trips_and_bad_plans_are_refused) {
     EXPECT_EQ(post("/api/stage", "{\"stage\":[]}").status, 401);
     config::set_web_password("");
     EXPECT_STREQ(post("/api/stage", "{\"stage\":[]}").body.c_str(), "{\"stage\":[]}");
+}
+
+// The MIDI map: one line of text a control, the same both ways, in the config
+// and the backup; a line that says nothing refuses the lot.
+TEST(midi_map_round_trips_and_bad_maps_are_refused) {
+    const std::string map =
+        "[\"note:9:36 scene:29 held\",\"note:0:0 scene:0\",\"cc:0:7 level:all\","
+        "\"cc:15:127 level:o7\",\"bend:3 level:g15\",\"apc:63 palette:30\",\"apc:115 palette:own\","
+        "\"apc:116 effect:-1\",\"apc:117 effect:own\",\"apc:0 effect:30 held\","
+        "\"key:44 beat\",\"key:5 dark:all\",\"key:4 bump:strobe\",\"key:6 wave:ramp_up\","
+        "\"key:7 mode:mirror\",\"key:8 pick:g0\",\"key:9 pick:all\",\"key:10 none\","
+        "\"key:11 flash\",\"key:12 reverse\",\"key:13 fade\",\"key:14 speed\"]";
+    const auto r = post("/api/midi", "{\"midi\":" + map + "}");
+    EXPECT_EQ(r.status, 200);
+    EXPECT_STREQ(r.body.c_str(), ("{\"midi\":" + map + "}").c_str());
+    const std::string kept = get("/api/config").body;
+    EXPECT_TRUE(kept.find("\"midi\":" + map) != std::string::npos);
+    const std::string backup = get("/api/backup").body;
+
+    for (const char* bad : { "1",
+                             "",
+                             "note",
+                             "note:0:36",
+                             "note:0:36 ",
+                             "note:0:36  scene:1",
+                             "note:0 scene:1",
+                             "note:16:0 scene:1",
+                             "note:0:128 scene:1",
+                             "note::1 scene:1",
+                             "bend:1:2 scene:1",
+                             "cc:0:99999999999 scene:1",
+                             "apc:1:2 beat",
+                             "drum:1 beat",
+                             "key:4 scene:30",
+                             "key:4 scene:own",
+                             "key:4 scene",
+                             "key:4 scene:1x",
+                             "key:4 scene:01",
+                             "key:4 level:o8",
+                             "key:4 level:g16",
+                             "key:4 level:own",
+                             "key:4 bump:blue",
+                             "key:4 bump:all",
+                             "key:4 beat:1",
+                             "key:4 beats",
+                             "key:4 bea",
+                             "key:4 beat held ",
+                             "key:4 beat hold",
+                             "key:4 effect:-2",
+                             "key:4 palette:-1" }) {
+        EXPECT_EQ(
+            post("/api/midi", std::string("{\"midi\":[\"key:99 beat\",\"") + bad + "\"]}").status,
+            400);
+    }
+    for (const char* bad : { "{}", "{\"midi\":{}}", "{\"midi\":[3]}", "{\"midi\":\"key:4 beat\"}",
+                             "{\"midi\":[\"key:4 beat\",\"key:4 stop\"]}", "{oops" })
+        EXPECT_EQ(post("/api/midi", bad).status, 400);
+    EXPECT_TRUE(get("/api/config").body == kept);
+
+    // As many as there is room for, and not one more.
+    std::string many = "{\"midi\":[\"cc:1:0 half\"";
+    for (int n = 1; n < 128; ++n)
+        many += ",\"cc:1:" + std::to_string(n) + " half\"";
+    EXPECT_EQ(post("/api/midi", many + "]}").status, 200);
+    EXPECT_EQ(post("/api/midi", many + ",\"cc:2:0 half\"]}").status, 400);
+    EXPECT_EQ(config::get_midi().count, 128);
+
+    config::reset_to_defaults();
+    EXPECT_EQ(config::get_midi().count, 0);
+    EXPECT_EQ(post("/api/restore", backup).status, 200);
+    EXPECT_TRUE(get("/api/config").body.find("\"midi\":" + map) != std::string::npos);
+    EXPECT_EQ(post("/api/restore", "{\"midi\":[\"key:4 nonsense\"]}").status, 200);
+    EXPECT_EQ(config::get_midi().count, 22);  // a map that says nothing is skipped
+    config::set_web_password("pa55");
+    EXPECT_EQ(post("/api/midi", "{\"midi\":[]}").status, 401);
+    config::set_web_password("");
+    EXPECT_STREQ(post("/api/midi", "{\"midi\":[]}").body.c_str(), "{\"midi\":[]}");
 }
 
 // A scene on a group: {"group": g} plays it there, the status lists it.

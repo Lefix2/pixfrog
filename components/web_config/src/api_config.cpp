@@ -276,6 +276,7 @@ esp_err_t handle_get_config(httpd_req_t* req) {
     cJSON_AddItemToObject(root, "groups", build_groups_json());
     cJSON_AddItemToObject(root, "profiles", build_profiles_json());
     cJSON_AddItemToObject(root, "stage", build_stage_json());
+    cJSON_AddItemToObject(root, "midi", build_midi_json());
     cJSON_AddItemToObject(root, "patch_clashes", build_patch_clashes_json());
     return send_json(req, root);
 }
@@ -329,6 +330,7 @@ esp_err_t handle_backup(httpd_req_t* req) {
     cJSON_AddItemToObject(root, "groups", build_groups_json());
     cJSON_AddItemToObject(root, "profiles", build_profiles_json());
     cJSON_AddItemToObject(root, "stage", build_stage_json());
+    cJSON_AddItemToObject(root, "midi", build_midi_json());
     static char disposition[96];  // httpd keeps the pointer until the send
     backup_filename(req, disposition, sizeof(disposition));
     httpd_resp_set_hdr(req, "Content-Disposition", disposition);
@@ -854,8 +856,8 @@ esp_err_t handle_restore(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // Full backup ≈ 3 kB + ~300 B per effect and ~70 B per palette (31 max) +
     // up to ~750 B per scene (30 max, 8 parts each) + up to ~400 B of fixtures
-    // per channel + the groups + the stage plan (9 kB max). In PSRAM, once:
-    // that much internal RAM is dear.
+    // per channel + the groups + the stage plan (9 kB max) + the MIDI map (4 kB
+    // max). In PSRAM, once: that much internal RAM is dear.
     constexpr size_t kRestoreMax = 65536;
     static char* buf             = nullptr;
     if (!buf) buf = static_cast<char*>(heap_caps_malloc(kRestoreMax, MALLOC_CAP_SPIRAM));
@@ -889,26 +891,28 @@ esp_err_t handle_restore(httpd_req_t* req) {
     // Groups: likewise all or nothing.
     cJSON* jgr = cJSON_GetObjectItemCaseSensitive(j, "groups");
     if (cJSON_IsArray(jgr)) {
-        static config::GroupsConfig gr;  // 2.4 kB: off the httpd stack
         const char* why = nullptr;
-        if (apply_groups_json(jgr, gr, &why)) config::set_groups(gr);
+        set_groups_json(jgr, &why);
     }
     // Profiles: likewise all or nothing, and before the channels whose
     // fixtures point at them.
     cJSON* jpr = cJSON_GetObjectItemCaseSensitive(j, "profiles");
     if (cJSON_IsArray(jpr)) {
-        static config::ProfileBank pb;
         const char* why = nullptr;
         // Before version 3 a profile's "shutter" was today's manual "strobe".
-        const cJSON* jv   = cJSON_GetObjectItemCaseSensitive(j, "backup_version");
-        const bool legacy = !cJSON_IsNumber(jv) || jv->valuedouble < 3;
-        if (apply_profiles_json(jpr, pb, &why, legacy)) config::set_profiles(pb);
+        const cJSON* jv = cJSON_GetObjectItemCaseSensitive(j, "backup_version");
+        set_profiles_json(jpr, &why, !cJSON_IsNumber(jv) || jv->valuedouble < 3);
     }
-    // The stage plan: likewise.
+    // The stage plan, and the MIDI map after the lists it points into: likewise.
     cJSON* jst = cJSON_GetObjectItemCaseSensitive(j, "stage");
     if (cJSON_IsArray(jst)) {
         const char* why = nullptr;
         set_stage_json(jst, &why);
+    }
+    cJSON* jmi = cJSON_GetObjectItemCaseSensitive(j, "midi");
+    if (cJSON_IsArray(jmi)) {
+        const char* why = nullptr;
+        set_midi_json(jmi, &why);
     }
     cJSON* jchs = cJSON_GetObjectItemCaseSensitive(j, "channels");
     if (cJSON_IsArray(jchs)) {
@@ -1169,11 +1173,12 @@ cJSON* build_groups_json() {
     return arr;
 }
 
-// All or nothing: a malformed group refuses the whole list (`g` untouched
-// only on success matters to the caller, which then stores it).
-bool apply_groups_json(const cJSON* j, config::GroupsConfig& g, const char** why) {
+// Shared by POST /api/groups and the restore. All or nothing: a malformed
+// group refuses the whole list.
+bool set_groups_json(const cJSON* j, const char** why) {
+    static config::GroupsConfig g;  // 2.4 kB: off the httpd stack
     if (!cJSON_IsArray(j) || cJSON_GetArraySize(j) > static_cast<int>(config::kMaxGroups)) {
-        if (why) *why = "groups: a list of at most 16";
+        *why = "groups: a list of at most 16";
         return false;
     }
     g = config::GroupsConfig{};
@@ -1183,7 +1188,7 @@ bool apply_groups_json(const cJSON* j, config::GroupsConfig& g, const char** why
         const cJSON* jm          = cJSON_GetObjectItemCaseSensitive(jg, "members");
         if (!cJSON_IsString(jn) || !cJSON_IsArray(jm) ||
             cJSON_GetArraySize(jm) > static_cast<int>(config::kMaxGroupMembers)) {
-            if (why) *why = "groups: {name, members: at most 64 [output, fixture]}";
+            *why = "groups: {name, members: at most 64 [output, fixture]}";
             return false;
         }
         std::strncpy(fg.name, jn->valuestring, config::kGroupNameMax - 1);
@@ -1193,7 +1198,7 @@ bool apply_groups_json(const cJSON* j, config::GroupsConfig& g, const char** why
             if (!cJSON_IsNumber(jo) || !cJSON_IsNumber(jf) || jo->valuedouble < 0 ||
                 jo->valuedouble >= config::kNumChannels || jf->valuedouble < 0 ||
                 jf->valuedouble >= config::kMaxFixtures) {
-                if (why) *why = "groups: member [output 0..7, fixture 0..31]";
+                *why = "groups: member [output 0..7, fixture 0..31]";
                 return false;
             }
             fg.members[fg.count++] = config::FixtureRef{ static_cast<uint8_t>(jo->valuedouble),
@@ -1201,34 +1206,14 @@ bool apply_groups_json(const cJSON* j, config::GroupsConfig& g, const char** why
         }
         ++g.count;
     }
+    config::set_groups(g);
     return true;
 }
 
 // ── POST /api/groups ────────────────────────────────────────────────────────
-// {"groups": [...]} replaces the whole list. Up to ~9 kB: in PSRAM, once.
-char* big_body_buffer() {
-    static char* buf = nullptr;
-    if (!buf) buf = static_cast<char*>(heap_caps_malloc(kBigBodyMax, MALLOC_CAP_SPIRAM));
-    if (!buf) buf = static_cast<char*>(malloc(kBigBodyMax));
-    return buf;
-}
-
+// {"groups": [...]} replaces the whole list.
 esp_err_t handle_post_groups(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    char* buf = big_body_buffer();
-    if (!buf) return send_err(req, 500, "out of memory");
-    if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(buf);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    static config::GroupsConfig g;  // 2.4 kB: off the httpd stack
-    const char* why = nullptr;
-    const bool ok   = apply_groups_json(cJSON_GetObjectItemCaseSensitive(j, "groups"), g, &why);
-    cJSON_Delete(j);
-    if (!ok) return send_err(req, 400, why);
-    config::set_groups(g);
-    cJSON* root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "groups", build_groups_json());
-    return send_json(req, root);
+    return post_list(req, "groups", set_groups_json, build_groups_json);
 }
 
 }  // namespace pixfrog::web::impl

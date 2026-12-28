@@ -548,8 +548,8 @@ cJSON* build_profiles_json() {
     return jps;
 }
 
-bool apply_profiles_json(const cJSON* j, config::ProfileBank& b, const char** why,
-                         bool legacy_shutter) {
+bool set_profiles_json(const cJSON* j, const char** why, bool legacy_shutter) {
+    static config::ProfileBank b;  // 548 B: off the httpd stack
     auto fail = [&](const char* msg) {
         *why = msg;
         return false;
@@ -610,27 +610,16 @@ bool apply_profiles_json(const cJSON* j, config::ProfileBank& b, const char** wh
     for (size_t i = 0; i < b.count; ++i)
         if (config::profile_footprint(b.profiles[i]) > 512)
             return fail("a profile cannot pass 512 channels");
+    config::set_profiles(b);
+    dmx::mark_global_dirty();  // footprints moved: the universe map follows
     return true;
 }
 
 esp_err_t handle_post_profiles(httpd_req_t* req) {
-    if (!require_auth(req)) return ESP_OK;
-    char* buf = big_body_buffer();  // 8 profiles of 24 slots: ~7 kB of JSON
-    if (!buf) return send_err(req, 500, "out of memory");
-    if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
-    cJSON* j = cJSON_Parse(buf);
-    if (!j) return send_err(req, 400, "invalid JSON");
-    static config::ProfileBank bank;  // 548 B: off the httpd stack
-    const char* why = nullptr;
-    const bool ok   = apply_profiles_json(cJSON_GetObjectItemCaseSensitive(j, "profiles"), bank,
-                                          &why);
-    cJSON_Delete(j);
-    if (!ok) return send_err(req, 400, why);
-    config::set_profiles(bank);
-    dmx::mark_global_dirty();  // footprints moved: the universe map follows
-    cJSON* root = cJSON_CreateObject();
-    cJSON_AddItemToObject(root, "profiles", build_profiles_json());
-    return send_json(req, root);
+    return post_list(
+        req, "profiles",
+        [](const cJSON* j, const char** why) { return set_profiles_json(j, why, false); },
+        build_profiles_json);
 }
 
 static const char* ofl_profile_base(const config::ProfileSlot& sl, char* buf, size_t cap) {

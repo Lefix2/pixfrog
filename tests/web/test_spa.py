@@ -73,8 +73,9 @@ def browser():
     if not os.path.exists(HOST_BIN):
         pytest.skip(f"api host not built: {HOST_BIN}")
     with sync_playwright() as p:
-        # pixfrog.local → this machine, so the hub tests can open the alias.
-        b = p.chromium.launch(args=["--host-resolver-rules=MAP pixfrog.local 127.0.0.1"])
+        # The names of the boxes → this machine: the alias the hub tests open,
+        # and an address a browser does not take for a secure one (Live's MIDI).
+        b = p.chromium.launch(args=["--host-resolver-rules=MAP *.local 127.0.0.1"])
         yield b
         b.close()
 
@@ -1135,8 +1136,9 @@ def showing(device, **want):
     return there()
 
 
-def pad(page, key):
-    return page.locator(f'[data-lv-pad="{key}"]')
+def act(page, name):
+    """What does this on the Live screen: "scene:1", "dark:o0", "beat"…"""
+    return page.locator(f'#lv [data-lv-act="{name}"]')
 
 
 def lv(page, key):
@@ -1157,45 +1159,45 @@ LIT = re.compile(r"\bon\b")
 def test_live_pads_play_and_colour_what_is_picked(page, device):
     nav(page, "live")
     scenes = device.get("/api/config")["scenes"]
-    expect(page.locator('[data-lv-pad^="scene:"]')).to_have_count(len(scenes))
+    expect(page.locator('[data-lv-act^="scene:"]')).to_have_count(len(scenes))
 
     # A tap plays a scene, another lets go of it — where the hand acts.
-    pad(page, "scene:1").click()
+    act(page, "scene:1").click()
     showing(device, scenes=[1] * 8)
-    expect(pad(page, "scene:1")).to_have_class(LIT)
-    expect(pad(page, "scene:1")).to_contain_text("all outputs")
-    page.locator('[data-lv-at="o2"]').click()
-    pad(page, "scene:1").click()
+    expect(act(page, "scene:1")).to_have_class(LIT)
+    expect(act(page, "scene:1")).to_contain_text("all outputs")
+    act(page, "pick:o2").click()
+    act(page, "scene:1").click()
     showing(device, scenes=[1, 1, -1, 1, 1, 1, 1, 1])
-    expect(pad(page, "scene:1")).not_to_have_class(LIT)  # not there any more
-    page.locator('[data-lv-at="all"]').click()
-    expect(pad(page, "scene:1")).to_have_class(LIT)
+    expect(act(page, "scene:1")).not_to_have_class(LIT)  # not there any more
+    act(page, "pick:all").click()
+    expect(act(page, "scene:1")).to_have_class(LIT)
 
     # A colour, on one output.
-    page.locator('[data-lv-at="o0"]').click()
-    pad(page, "palette:5").click()
+    act(page, "pick:o0").click()
+    act(page, "palette:5").click()
     showing(device, live=[{"outputs": 1, "groups": 0, "set": {"palette": 5}}])
-    expect(pad(page, "palette:5")).to_have_class(LIT)
-    pad(page, "palette:5").click()  # again: the scene's own
+    expect(act(page, "palette:5")).to_have_class(LIT)
+    act(page, "palette:5").click()  # again: the scene's own
     showing(device, live=[])
-    expect(pad(page, "palette:own")).to_have_class(LIT)
+    expect(act(page, "palette:own")).to_have_class(LIT)
 
     # Another effect, on a group; its pad says which is the scene's own.
-    page.locator('[data-lv-at="o0"]').click()
-    page.locator('[data-lv-at="g0"]').click()
-    pad(page, "effect:4").click()
+    act(page, "pick:o0").click()
+    act(page, "pick:g0").click()
+    act(page, "effect:4").click()
     showing(device, live=[{"outputs": 0, "groups": 1, "set": {"effect": 4}}], plays=[[-2, 0]])
-    page.locator('[data-lv-set="wave:sin"]').click()
-    page.locator('[data-lv-set="mode:mirror"]').click()
-    page.locator('[data-lv-set="reverse"]').click()
+    act(page, "wave:sin").click()
+    act(page, "mode:mirror").click()
+    act(page, "reverse").click()
     showing(device, live=[{"outputs": 0, "groups": 1,
                            "set": {"effect": 4, "wave": "sin", "mode": "mirror", "reverse": True}}])
-    pad(page, "effect:-1").click()  # steady: what tuned the last one goes with it
+    act(page, "effect:-1").click()  # steady: what tuned the last one goes with it
     showing(device, live=[{"outputs": 0, "groups": 1, "set": {"effect": -1, "mode": "mirror", "reverse": True}}])
-    page.locator('[data-lv-do="clear"]').click()
+    act(page, "clear").click()
     showing(device, live=[], plays=[])
-    page.locator('[data-lv-at="g0"]').click()
-    page.locator('[data-lv-do="stop"]').click()
+    act(page, "pick:g0").click()
+    act(page, "stop").click()
     showing(device, scenes=[-1] * 8)
 
 
@@ -1207,22 +1209,22 @@ def test_live_picks_on_the_stage(page, device):
     device.post("/api/groups", {"groups": [{"name": "Centre", "members": [[0, 0]]}]})
     page.reload()
     nav(page, "live")
-    expect(page.locator("[data-lv-at]")).to_have_count(3)  # everything, the one output that is on, the group
+    expect(page.locator('[data-lv-act^="pick:"]')).to_have_count(3)  # everything, the one output that is on, the group
     page.locator("#lv-stage").click()  # its middle: the one bar
-    expect(page.locator('[data-lv-at="o0"]')).to_have_class(LIT)
-    pad(page, "palette:0").click()
+    expect(act(page, "pick:o0")).to_have_class(LIT)
+    act(page, "palette:0").click()
     showing(device, live=[{"outputs": 1, "groups": 0, "set": {"palette": 0}}])
     page.locator("#lv-stage").click()
-    expect(page.locator('[data-lv-at="all"]')).to_have_class(LIT)
+    expect(act(page, "pick:all")).to_have_class(LIT)
     # Where a group plays, the bar is the group's.
-    page.locator('[data-lv-at="g0"]').click()
-    pad(page, "effect:-1").click()
+    act(page, "pick:g0").click()
+    act(page, "effect:-1").click()
     showing(device, plays=[[-2, 0]])
-    page.locator('[data-lv-at="all"]').click()
+    act(page, "pick:all").click()
     page.locator("#lv-stage").click()
-    expect(page.locator('[data-lv-at="g0"]')).to_have_class(LIT)
+    expect(act(page, "pick:g0")).to_have_class(LIT)
     page.locator("#lv-stage").click(position={"x": 5, "y": 5})  # beside everything: everywhere
-    expect(page.locator('[data-lv-at="all"]')).to_have_class(LIT)
+    expect(act(page, "pick:all")).to_have_class(LIT)
 
 
 @pytest.mark.device_args("--demo")
@@ -1237,28 +1239,28 @@ def test_live_flash_lasts_as_long_as_it_is_held(page, device):
 
     # What a held pad shows is on the outputs, not in what plays.
     until(lambda: sum(light(page, "#lv-stage")) > 0, "the stage draws")
-    page.locator('[data-lv-do="flash"]').click()
+    act(page, "flash").click()
     dark = sum(light(page, "#lv-stage"))
-    press(pad(page, "scene:0"))
+    press(act(page, "scene:0"))
     until(lambda: sum(light(page, "#lv-stage")) > 1.5 * dark, "the scene is on the stage")
-    expect(pad(page, "scene:0")).to_have_class(re.compile(r"\bheld\b"))
+    expect(act(page, "scene:0")).to_have_class(re.compile(r"\bheld\b"))
     page.mouse.up()
     until(lambda: sum(light(page, "#lv-stage")) < 1.5 * dark, "and gone with the hand")
     showing(device, scenes=before, live=[])
 
     # The white of everything, and all of it dark; the page left with a hand on
     # one lets go.
-    press(page.locator('[data-lv-bump="white"]'))
+    press(act(page, "bump:white"))
     until(lambda: sum(light(page, "#lv-stage")) > 2 * dark, "white")
     page.mouse.up()
-    press(page.locator('[data-lv-bump="dark"]'))
+    press(act(page, "bump:dark"))
     showing(device, blackout=255)
     page.evaluate("window.dispatchEvent(new Event('blur'))")
     showing(device, blackout=0)
     page.mouse.up()
     # Shift does the other one of the two.
     page.keyboard.down("Shift")
-    pad(page, "scene:1").click()
+    act(page, "scene:1").click()
     page.keyboard.up("Shift")
     showing(device, scenes=[1] * 8)
 
@@ -1266,7 +1268,7 @@ def test_live_flash_lasts_as_long_as_it_is_held(page, device):
 @pytest.mark.device_args("--demo")
 def test_live_sliders_say_what_the_box_does(page, device):
     nav(page, "live")
-    pad(page, "scene:1").click()
+    act(page, "scene:1").click()
     showing(device, scenes=[1] * 8)
 
     # The look: its own value is dim; a value of the hand's has a way back.
@@ -1277,16 +1279,16 @@ def test_live_sliders_say_what_the_box_does(page, device):
     showing(device, live=lambda v: v and v[0]["set"] == {"speed": 166})
     expect(field).to_have_value("× 1.99")
     expect(row).not_to_have_class(re.compile(r"\bown\b"))
-    row.locator("[data-lv-reset]").click()
+    row.locator(".sl-reset").click()
     showing(device, live=[])
     expect(field).to_have_value("× 1")
-    page.locator('[data-lv-set="wave:sin"]').click()
+    act(page, "wave:sin").click()
     type_in(lv(page, "rate")[1], "90 bpm")
     showing(device, live=lambda v: v and v[0]["set"] == {"wave": "sin", "rate": 30})
     expect(lv(page, "rate")[1]).to_have_value("1.50 Hz · 90 BPM")
 
     # The levels: an output's, a group's, the box's; the one set elsewhere is shown.
-    fader = page.locator('[data-lv="o1"]')
+    fader = page.locator('[data-lv="level:o1"]')
     fader.scroll_into_view_if_needed()
     b = fader.bounding_box()
     page.mouse.move(b["x"] + b["width"] / 2, b["y"] + 8)
@@ -1294,34 +1296,34 @@ def test_live_sliders_say_what_the_box_does(page, device):
     page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=6)
     page.mouse.up()
     showing(device, master_local=lambda m: 45 <= m[1] <= 55 and m[0] == 100)
-    type_in(lv(page, "g0")[1], "30")
+    type_in(lv(page, "level:g0")[1], "30")
     showing(device, group_master=[30])
-    type_in(lv(page, "grand")[1], "40")
+    type_in(lv(page, "level:all")[1], "40")
     showing(device, grand=40, master=lambda m: 18 <= m[1] <= 22)
     device.post("/api/show", {"outputs": 1, "master": 70})
-    expect(lv(page, "o0")[1]).to_have_value("70 %")
-    page.locator('[data-lv-dark="o0"]').click()
+    expect(lv(page, "level:o0")[1]).to_have_value("70 %")
+    act(page, "dark:o0").click()
     showing(device, blackout=1)
 
     # The time: a tempo typed or tapped, frozen, the strobe, the fade.
     type_in(lv(page, "bpm")[1], "90.5")
     showing(device, bpm=90.5)
-    page.locator('[data-lv-do="double"]').click()
+    act(page, "double").click()
     showing(device, bpm=181)
-    page.locator('[data-lv-reset="bpm"]').click()
+    act(page, "bpm").click()
     showing(device, bpm=120)
-    page.evaluate("""() => { const b = document.querySelector('[data-lv-do="beat"]'); let n = 0;
+    page.evaluate("""() => { const b = document.querySelector('[data-lv-act="beat"]'); let n = 0;
         const tap = () => { b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0, pointerId: 1}));
                             b.dispatchEvent(new MouseEvent('click', {bubbles: true})); if (++n < 5) setTimeout(tap, 400); };
         tap(); }""")
     showing(device, bpm=lambda v: 135 < v < 160)  # 150, as well as a page's clock taps
-    page.locator('[data-lv-do="freeze"]').click()
+    act(page, "freeze").click()
     showing(device, freeze=True)
     type_in(lv(page, "strobe")[1], "2.5")
     showing(device, strobe_hz=[2.5] * 8)
     type_in(lv(page, "fade")[1], "250 ms")
     showing(device, fade_ms=250)
-    page.locator('[data-lv-reset="fade"]').click()
+    act(page, "fade").click()
     showing(device, fade_ms=device.get("/api/config")["global"]["scene_fade_ms"])
     page.keyboard.press("Escape")
     page.locator("#lv-shape-of").click()
@@ -1332,23 +1334,23 @@ def test_live_sliders_say_what_the_box_does(page, device):
 @pytest.mark.device_args("--demo")
 def test_live_colours_by_hand_become_a_palette(page, device):
     nav(page, "live")
-    pad(page, "scene:1").click()
+    act(page, "scene:1").click()
     page.locator('[data-cols="live"] [data-col="0"] [data-role="sw"]').click()
     page.locator("[data-cp-hex]").fill("00ff80")
     page.locator("[data-cp-hex]").press("Enter")
     showing(device, live=lambda v: v and v[0]["set"]["colors"][0] == "#00ff80")
     page.keyboard.press("Escape")
     before = len(device.get("/api/config")["palettes"])
-    page.locator('[data-lv-do="keep"]').click()
+    act(page, "keep").click()
     showing(device, live=lambda v: v and v[0]["set"] == {"palette": before})
     assert device.get("/api/config")["palettes"][before]["colors"][0] == "#00ff80"
-    expect(pad(page, f"palette:{before}")).to_have_class(LIT)
+    expect(act(page, f"palette:{before}")).to_have_class(LIT)
 
     # What plays, with it, is a scene more.
-    page.locator('[data-lv-do="store"]').click()
+    act(page, "store").click()
     page.locator("#lv-name").fill("Mint chase")
-    page.locator('[data-lv-do="store-ok"]').click()
-    n = page.locator('[data-lv-pad^="scene:"]').count
+    page.locator('[data-lv-act="store-ok"]').click()
+    n = page.locator('[data-lv-act^="scene:"]').count
     until(lambda: n() == 9, "the scene has its pad")
     sc = device.get("/api/config")["scenes"][8]
     assert sc["name"] == "Mint chase" and [p["palette"] for p in sc["parts"]] == [before]
@@ -1360,12 +1362,371 @@ def test_live_colours_by_hand_become_a_palette(page, device):
     assert device.get("/api/config")["scenes"][8]["parts"][0]["effect"] == -1
 
 
+# ── Live on a controller, and on the keyboard ────────────────────────────────
+
+# A browser's MIDI as a page sees it, secure pages only: plug("name", …) plugs
+# controllers in, midi(port, bytes…) is one of them talking, `heard` all they
+# have been told. A "Midi Through" says back what it hears.
+FAKE_MIDI = """(() => {
+  if (!isSecureContext) return;
+  const acc = { inputs: new Map(), outputs: new Map(), onstatechange: null };
+  window.heard = [];
+  window.midi = (i, ...bytes) => acc.inputs.get('i' + i).onmidimessage({ data: Uint8Array.from(bytes) });
+  window.plug = (...names) => {
+    acc.inputs.clear(); acc.outputs.clear();
+    names.forEach((name, i) => {
+      acc.inputs.set('i' + i, { id: 'i' + i, name, state: 'connected' });
+      acc.outputs.set('o' + i, { id: 'o' + i, name, state: 'connected', send(d) {
+        heard.push([i, ...d]); if (/Through/.test(name)) setTimeout(() => midi(i, ...d), 5); } });
+    });
+    if (acc.onstatechange) acc.onstatechange({});
+  };
+  Object.defineProperty(navigator, 'requestMIDIAccess', { value: () => Promise.resolve(acc) });
+})()"""
+
+
+@pytest.fixture
+def desk(browser, device):
+    """A browser with that MIDI; the box's page on its Live screen."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+    ctx.add_init_script(FAKE_MIDI)
+    ctx.set_default_timeout(8000)
+    errors = []
+    ctx.on("weberror", lambda e: errors.append(str(e.error)))
+    pg = ctx.new_page()
+    pg.goto(device.url + "/")
+    nav(pg, "live")
+    expect(act(pg, "pick:all")).to_have_class(LIT)
+    yield pg
+    ctx.close()
+    assert not errors, f"JavaScript errors: {errors}"
+
+
+def plug(pg, *names):
+    pg.evaluate("n => plug(...n)", list(names))
+    pg.locator('.lv-corner [data-midi="map"]').click()
+    if pg.locator('[data-midi="connect"]').count():
+        pg.locator('[data-midi="connect"]').click()
+    expect(pg.locator("#lv-midi")).to_contain_text(names[0])
+    pg.locator('#lv-midi [data-midi="map"]').click()
+
+
+def midi(pg, *msgs):
+    pg.evaluate("ms => ms.forEach(m => midi(...m))", [list(m) for m in msgs])
+
+
+def lamp(pg, note):
+    """How an APC mini has been told to light it: the status byte, the colour."""
+    return pg.evaluate("n => { const m = heard.filter(h => h[2] === n && h[1] < 0xB0).pop(); return m && [m[1], m[3]]; }", note)
+
+
+def lamps(pg, **want):
+    until(lambda: all(lamp(pg, int(n[1:])) == v for n, v in want.items()),
+          f"{want}: {({n: lamp(pg, int(n[1:])) for n in want})}")
+
+
+@pytest.mark.device_args("--demo")
+def test_an_apc_mini_plays_live_as_it_comes(desk, device):
+    plug(desk, "APC mini mk2 Control", "APC mini mk2 Notes")
+    # From the top: scenes, palettes, effects, each pad in its colour, dim.
+    lamps(desk, n57=[0x90, 96], n32=[0x90, 5], n17=[0x90, 3], n40=[0x90, 0])
+    midi(desk, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
+    showing(device, scenes=[1] * 8)
+    lamps(desk, n57=[0x96, 96], n17=[0x96, 3])  # it plays, and so does its effect
+    midi(desk, (1, 0x90, 58, 127), (0, 0x90, 47, 127))  # its keyboard port, and a pad with no scene: nothing
+    midi(desk, (0, 0x90, 57, 127), (0, 0x90, 57, 0))
+    showing(device, scenes=[-1] * 8)
+    lamps(desk, n57=[0x90, 96])
+    midi(desk, (0, 0x90, 57, 127), (0, 0x90, 57, 0))
+    showing(device, scenes=[1] * 8)
+
+    # Under the faders the places, as on the screen: a round button picks one.
+    midi(desk, (0, 0x90, 100, 127), (0, 0x90, 100, 0), (0, 0x90, 33, 127), (0, 0x90, 33, 0))
+    showing(device, live=[{"outputs": 1, "groups": 0, "set": {"palette": 1}}])
+    expect(act(desk, "pick:o0")).to_have_class(LIT)
+    lamps(desk, n100=[0x90, 1], n101=[0x90, 0], n33=[0x96, 9])
+    midi(desk, (0, 0x90, 113, 127), (0, 0x90, 113, 0))
+    expect(act(desk, "pick:all")).to_have_class(LIT)
+
+    # A fader has its value once it has met it; it says where it is until then.
+    level = desk.locator('[data-lv="level:o1"]')
+    midi(desk, (0, 0xB0, 49, 30), (0, 0xB0, 49, 40))
+    expect(desk.locator("#lv-say")).to_contain_text("raise it to 100 %")
+    expect(level).to_have_class(re.compile(r"\bwait\b"))
+    midi(desk, (0, 0xB0, 49, 100), (0, 0xB0, 49, 125), (0, 0xB0, 49, 64))
+    showing(device, master_local=lambda m: m[1] == 50 and m[0] == 100)
+    expect(level).not_to_have_class(re.compile(r"\bwait\b"))
+    time.sleep(0.7)
+    device.post("/api/show", {"outputs": 2, "master": 90})  # moved by something else: lost again
+    expect(level).to_have_class(re.compile(r"\bwait\b"))
+    midi(desk, (0, 0xB0, 49, 60))
+    time.sleep(0.2)
+    showing(device, master_local=lambda m: m[1] == 90)
+
+    # With Shift: the look on the faders, and pads that last as long as they are held.
+    midi(desk, (0, 0x90, 122, 127), (0, 0xB0, 55, 64), (0, 0xB0, 55, 90))
+    showing(device, live=lambda v: v and v[-1]["set"].get("speed") == 181)
+    midi(desk, (0, 0x90, 60, 127))
+    expect(act(desk, "scene:4")).to_have_class(re.compile(r"\bheld\b"))
+    lamps(desk, n60=[0x96, 3])
+    midi(desk, (0, 0x80, 60, 0), (0, 0x80, 122, 0))
+    expect(act(desk, "scene:4")).not_to_have_class(re.compile(r"\bheld\b"))
+    showing(device, scenes=[1] * 8)
+
+    # Any screen will do; unplugged with a finger on a pad, it lets go of it.
+    nav(desk, "effects")
+    midi(desk, (0, 0x90, 7, 127), (0, 0x80, 7, 0))
+    showing(device, blackout=255)
+    lamps(desk, n7=[0x96, 5])
+    midi(desk, (0, 0x90, 7, 127), (0, 0x80, 7, 0), (0, 0x90, 2, 127))
+    showing(device, blackout=255, blackout_local=0)
+    desk.evaluate("plug()")
+    showing(device, blackout=0)
+
+    # The first model: other numbers, three colours.
+    desk.evaluate("heard.length = 0; plug('APC MINI')")
+    lamps(desk, n57=[0x90, 1], n56=[0x90, 5], n32=[0x90, 3], n83=[0x90, 1])
+    midi(desk, (0, 0x90, 89, 127), (0, 0x80, 89, 0))  # Stop all clips
+    showing(device, scenes=[-1] * 8)
+
+
+@pytest.mark.device_args("--demo")
+def test_what_a_control_does_is_learned(desk, device):
+    plug(desk, "nanoKONTROL2")
+    learned = lambda: device.get("/api/config")["midi"]
+    panel = desk.locator("#lv-midi")
+    desk.locator('.lv-corner [data-midi="map"]').click()
+    expect(panel.locator(".apc")).to_have_count(0)  # drawn when there is one
+
+    # The screen, then the controller; or the other way round. What moves with
+    # the map open plays nothing.
+    desk.locator('.sl:has([data-lv="level:all"])').click()
+    expect(panel).to_contain_text("Master")
+    midi(desk, *[(0, 0xB0, 7, v) for v in range(0, 90, 6)])
+    until(lambda: learned() == ["cc:0:7 level:all"], "the fader has the master")
+    midi(desk, (0, 0x99, 36, 100), (0, 0x89, 36, 0))
+    act(desk, "scene:0").click()
+    until(lambda: learned()[1:] == ["note:9:36 scene:0"], "the pad has its scene")
+    expect(act(desk, "scene:0")).to_have_attribute("data-tag", "N36 (10) · 1")
+    panel.locator('[data-midi="held"]').click()
+    until(lambda: learned()[1:] == ["note:9:36 scene:0 held"], "only while held")
+    act(desk, "reverse").click()
+    desk.keyboard.press("q")
+    until(lambda: learned()[2:] == ["key:20 reverse"], "a key of the keyboard")
+    desk.keyboard.press("b")
+    panel.locator('[data-midi="none"]').click()
+    until(lambda: learned()[3:] == ["key:5 none"], "B does nothing any more")
+    showing(device, grand=100, blackout=0, live=[])
+    panel.locator('[data-midi="map"]').click()
+
+    # They do it, after a reload too.
+    desk.reload()
+    nav(desk, "live")
+    plug(desk, "nanoKONTROL2")
+    act(desk, "scene:1").click()
+    showing(device, scenes=[1] * 8)
+    midi(desk, (0, 0x99, 36, 100))
+    expect(act(desk, "scene:0")).to_have_class(re.compile(r"\bheld\b"))
+    midi(desk, (0, 0x89, 36, 0))
+    showing(device, scenes=[1] * 8)
+    midi(desk, (0, 0xB0, 7, 110), (0, 0xB0, 7, 127), (0, 0xB0, 7, 32))
+    showing(device, grand=25)
+    desk.keyboard.press("b")
+    desk.keyboard.press("q")
+    showing(device, blackout=0, live=lambda v: v and v[0]["set"] == {"reverse": True})
+    # A fader with a motor, a ring of lights: told what something else has set.
+    time.sleep(0.7)
+    device.post("/api/show", {"master": 80})
+    until(lambda: desk.evaluate("heard.filter(h => h[1] === 0xB0 && h[2] === 7).pop()") == [0, 0xB0, 7, 102], "the fader is told")
+
+    # Back to what it does by itself, or to nothing.
+    desk.locator('.lv-corner [data-midi="map"]').click()
+    panel.locator('.lv-map[data-midi="key:5"]').click()
+    expect(panel.locator('[data-midi="drop"]')).to_have_text("As it usually is")
+    panel.locator('[data-midi="drop"]').click()
+    until(lambda: len(learned()) == 3, "B is itself again")
+    desk.on("dialog", lambda d: d.accept())
+    panel.locator('[data-midi="drop-all"]').click()
+    until(lambda: learned() == [], "all forgotten")
+
+
+@pytest.mark.device_args("--demo")
+def test_a_port_that_answers_with_what_it_is_told(desk, device):
+    # Linux has one that passes on what it hears: the light of a pad must not
+    # press the pad.
+    device.post("/api/midi", {"midi": ["note:0:40 scene:1"]})
+    desk.reload()
+    nav(desk, "live")
+    plug(desk, "Midi Through Port-0")
+    midi(desk, (0, 0x90, 40, 90), (0, 0x80, 40, 0))
+    until(lambda: desk.evaluate("heard.some(h => h[1] === 0x90 && h[2] === 40 && h[3] === 127)"), "its light is on")
+    time.sleep(0.4)
+    showing(device, scenes=[1] * 8)
+
+
+@pytest.mark.device_args("--demo")
+def test_the_keyboard_plays_live(page, device):
+    nav(page, "live")
+    act(page, "pick:all").click()
+    page.keyboard.press("2")
+    showing(device, scenes=[1] * 8)
+    page.keyboard.down("Shift")
+    page.keyboard.down("Digit3")
+    expect(act(page, "scene:2")).to_have_class(re.compile(r"\bheld\b"))
+    page.keyboard.up("Shift")
+    page.keyboard.up("Digit3")
+    expect(act(page, "scene:2")).not_to_have_class(re.compile(r"\bheld\b"))
+    showing(device, scenes=[1] * 8)
+    page.keyboard.press("b")
+    showing(device, blackout=255)
+    page.keyboard.press("b")
+    showing(device, blackout=0)
+    act(page, "palette:3").click()  # the space bar taps, whatever was clicked last
+    for _ in range(5):
+        page.keyboard.press(" ")
+        page.wait_for_timeout(400)
+    showing(device, bpm=lambda v: 130 < v < 160, live=lambda v: v and v[0]["set"] == {"palette": 3})
+    # Not what is typed in a field, nor on another screen.
+    type_in(lv(page, "level:all")[1], "42")
+    showing(device, grand=42, scenes=[1] * 8)
+    page.locator("#lv-shape-of").click()
+    nav(page, "effects")
+    page.keyboard.press("b")
+    page.keyboard.press("3")
+    time.sleep(0.3)
+    showing(device, blackout=0, scenes=[1] * 8)
+
+
+SITE = "https://lefix2.github.io/pixfrog/midi.html"
+
+
+@pytest.mark.device_args("--demo")
+def test_the_link_window_brings_midi_to_a_box(desk, device):
+    # By its name on the network a box's page is not a secure one, and gets no
+    # MIDI: the page of the site has it, and hands it over once it has been told to.
+    ctx = desk.context
+    html = urllib.request.urlopen(device.url + "/").read()
+    if html[:2] == b"\x1f\x8b":
+        import gzip
+        html = gzip.decompress(html)
+    ctx.route("https://lefix2.github.io/**", lambda r: r.fulfill(body=html, content_type="text/html")
+              if r.request.url == SITE else r.abort())
+    box = f"http://pixbox.local:{device.port}"
+    pg = ctx.new_page()
+    pg.goto(box + "/")
+    assert pg.evaluate("isSecureContext") is False
+    nav(pg, "live")
+    pg.locator('.lv-corner [data-midi="map"]').click()
+    with ctx.expect_page() as opened:
+        pg.locator('[data-midi="connect"]').click()
+    link = opened.value
+    assert link.url == SITE
+    link.evaluate("plug('APC mini mk2')")
+    expect(link.locator("#link-txt")).to_contain_text(f"({box}) asks for the MIDI controllers")
+    expect(pg.locator("#lv-midi")).not_to_contain_text("APC mini mk2")
+    link.locator("#link-go").click()
+    expect(pg.locator("#lv-midi")).to_contain_text("APC mini mk2")
+    expect(link.locator("#link-txt")).to_have_text("APC mini mk2 → pixfrog-stage")
+    pg.locator('#lv-midi [data-midi="map"]').click()
+    midi(link, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
+    showing(device, scenes=[1] * 8)
+    lamps(link, n57=[0x96, 96])
+    # The box's page opened again finds it by itself; the window gone, it knows.
+    pg.reload()
+    nav(pg, "live")
+    expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
+    midi(link, (0, 0x90, 58, 127), (0, 0x80, 58, 0))
+    showing(device, scenes=[2] * 8)
+    link.close()
+    expect(pg.locator('.lv-corner [data-midi="map"]')).not_to_have_class(re.compile(r"\bnear\b"))
+    # Nobody else's page gets the controllers, nor plays the box.
+    ctx.route("https://elsewhere.example/**", lambda r: r.fulfill(body="<p>hello</p>", content_type="text/html"))
+    other = ctx.new_page()
+    other.goto("https://elsewhere.example/")
+    with ctx.expect_page() as opened:
+        other.evaluate(f"void (window.w = open('{SITE}'))")
+    asked = opened.value
+    expect(asked.locator("#link-txt")).to_contain_text("Waiting for the page of the box")
+    other.evaluate("""() => { window.got = []; addEventListener('message', e => got.push(e.data));
+        setInterval(() => w.postMessage({pf: 'midi', box: 'x', lang: 'en'}, '*'), 100); }""")
+    expect(asked.locator("#link-txt")).to_contain_text("(https://elsewhere.example) asks")
+    asked.evaluate("plug('APC mini mk2')")
+    time.sleep(1.2)
+    assert not [m for m in other.evaluate("got") if "ports" in m or "in" in m]
+    with ctx.expect_page() as opened:
+        other.evaluate(f"void (window.b = open('{box}/'))")
+    mine = opened.value
+    nav(mine, "live")
+    other.evaluate("""() => { b.postMessage({pf: 'midi', here: 1}, '*'); b.postMessage({pf: 'midi', ports: [['a', 'APC mini mk2']]}, '*');
+        b.postMessage({pf: 'midi', in: ['a', 0x90, 59, 127]}, '*'); }""")
+    time.sleep(0.5)
+    showing(device, scenes=[2] * 8)
+    expect(mine.locator('.lv-corner [data-midi="map"]')).not_to_have_class(re.compile(r"\bnear\b"))
+
+
+@pytest.mark.device_args("--demo")
+def test_a_saved_page_links_midi_without_internet(desk, device, tmp_path):
+    ctx = desk.context
+    box = f"http://pixbox.local:{device.port}"
+    pg = ctx.new_page()
+    pg.goto(box + "/")
+    nav(pg, "live")
+    pg.locator('.lv-corner [data-midi="map"]').click()
+    with pg.expect_download() as d:
+        pg.locator('[data-midi="file"]').click()
+    d.value.save_as(tmp_path / d.value.suggested_filename)
+    pg.close()
+    link = ctx.new_page()
+    link.goto((tmp_path / "pixfrog-midi.html").as_uri())
+    link.evaluate("plug('APC mini mk2')")
+    expect(link.locator("#link-go")).to_have_text(f"Open {box}")
+    asked = []
+    ctx.on("dialog", lambda dlg: (asked.append(dlg.message), dlg.accept()))
+    with ctx.expect_page() as opened:
+        link.locator("#link-go").click()
+    pg = opened.value
+    nav(pg, "live")
+    expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
+    assert asked == ["A page saved on this computer offers its MIDI controllers to this pixfrog. Use them?"]
+    midi(link, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
+    showing(device, scenes=[1] * 8)
+    lamps(link, n57=[0x96, 96])
+    pg.reload()  # asked once
+    nav(pg, "live")
+    expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
+    assert len(asked) == 1
+
+
+def test_the_link_page_stays_without_internet(browser, tmp_path):
+    import functools
+    import http.server
+    import shutil
+    import threading
+    shutil.copy(os.path.join(REPO, "components", "web_config", "src", "web_ui.html"), tmp_path / "midi.html")
+    shutil.copy(os.path.join(REPO, ".github", "pages", "midi-sw.js"), tmp_path)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    ctx = browser.new_context()
+    try:
+        pg = ctx.new_page()
+        pg.goto(f"http://127.0.0.1:{srv.server_port}/midi.html")
+        expect(pg.locator("#link-txt")).to_contain_text("This page links a MIDI controller to a pixfrog")
+        pg.evaluate("navigator.serviceWorker.ready.then(() => 1)")
+        until(lambda: pg.evaluate("caches.match('midi.html').then(r => !!r)"), "the page is kept")
+        srv.shutdown()
+        srv.server_close()
+        pg.goto(f"http://127.0.0.1:{srv.server_port}/midi.html?again")
+        expect(pg.locator("#link-txt")).to_contain_text("This page links a MIDI controller to a pixfrog")
+    finally:
+        ctx.close()
+
+
 @pytest.mark.device_args("--demo")
 def test_what_is_set_by_hand_shows_on_every_screen(page, device):
     chip = page.locator("#hdr-show")
     expect(chip).to_be_hidden()
     nav(page, "live")
-    type_in(lv(page, "grand")[1], "60")
+    type_in(lv(page, "level:all")[1], "60")
     showing(device, grand=60)
     nav(page, "effects")
     expect(chip).to_have_text("Master 60 %")
@@ -1374,7 +1735,7 @@ def test_what_is_set_by_hand_shows_on_every_screen(page, device):
     chip.click()
     expect(page.locator('[data-screen="live"]')).to_be_visible()
     expect(chip).to_be_hidden()  # it says so itself
-    page.locator('[data-action="blackout"]').click()
+    page.locator("#sh-bo").click()
     showing(device, blackout=0)
 
 
@@ -1408,10 +1769,10 @@ def test_the_page_on_a_phone(browser, device):
             box = pg.locator("#sh-bo").bounding_box()
             assert box["y"] + box["height"] < 844
         # A finger that scrolls over the pads plays nothing; a tap does.
-        pad(pg, "scene:4").tap()
+        act(pg, "scene:4").tap()
         showing(device, scenes=[4] * 8)
         pg.locator('[data-lv-tab="levels"]').tap()
-        type_in(lv(pg, "o2")[1], "25")
+        type_in(lv(pg, "level:o2")[1], "25")
         showing(device, master_local=lambda m: m[2] == 25)
         pg.locator("#sh-bo").tap()
         showing(device, blackout=255)
@@ -1847,14 +2208,14 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         until(lambda: sum(light(pg, "#st-cv")) > 0, "the simulated outputs show")
         # Its show answers to the hand: a scene, a colour over it, both kept as a scene.
         nav(pg, "live")
-        pad(pg, "scene:1").click()
-        expect(pad(pg, "scene:1")).to_have_class(LIT)
-        pad(pg, "palette:3").click()
-        expect(pad(pg, "palette:3")).to_have_class(LIT)
-        scenes = pg.locator('[data-lv-pad^="scene:"]').count()
-        pg.locator('[data-lv-do="store"]').click()
-        pg.locator('[data-lv-do="store-ok"]').click()
-        expect(pg.locator('[data-lv-pad^="scene:"]')).to_have_count(scenes + 1)
+        act(pg, "scene:1").click()
+        expect(act(pg, "scene:1")).to_have_class(LIT)
+        act(pg, "palette:3").click()
+        expect(act(pg, "palette:3")).to_have_class(LIT)
+        scenes = pg.locator('[data-lv-act^="scene:"]').count()
+        act(pg, "store").click()
+        pg.locator('[data-lv-act="store-ok"]').click()
+        expect(pg.locator('[data-lv-act^="scene:"]')).to_have_count(scenes + 1)
         # The effect bank and the scenes' parts are editable on the simulated box.
         nav(pg, "effects")
         bank = pg.locator("[data-fx-row]").count()

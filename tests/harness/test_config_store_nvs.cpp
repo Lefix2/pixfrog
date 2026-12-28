@@ -900,6 +900,87 @@ TEST(groups_and_the_stage_plan_are_stored_to_their_last_item) {
     EXPECT_EQ(shim::nvs_raw(kNs, "stage").size(), offsetof(StageConfig, data));
 }
 
+// The MIDI map: kept to its last link; a pad stays on its scene, its effect or
+// its palette when the list is edited, and goes with it when it is deleted.
+TEST(the_midi_map_follows_what_it_points_at) {
+    fresh_boot();
+    EXPECT_EQ(get_midi().count, 0);
+    const auto on = [](MidiDo d, uint8_t arg) {
+        return MidiLink{ static_cast<uint8_t>(static_cast<uint8_t>(MidiFrom::Note) << 4 | 9), arg,
+                         static_cast<uint8_t>(d), arg };
+    };
+    const auto key = [](uint8_t number, MidiDo d, uint8_t arg) {
+        return MidiLink{ static_cast<uint8_t>(static_cast<uint8_t>(MidiFrom::Key) << 4), number,
+                         static_cast<uint8_t>(static_cast<uint8_t>(d) | kMidiHeld), arg };
+    };
+    MidiMap m{};
+    EXPECT_TRUE(midi_add(m, on(MidiDo::Scene, 1)));
+    EXPECT_TRUE(midi_add(m, on(MidiDo::Scene, 2)));
+    EXPECT_TRUE(midi_add(m, key(30, MidiDo::Scene, 3)));
+    EXPECT_TRUE(midi_add(m, key(31, MidiDo::Effect, 2)));
+    EXPECT_TRUE(midi_add(m, key(32, MidiDo::Effect, kSteadyEffect)));
+    EXPECT_TRUE(midi_add(m, key(33, MidiDo::Palette, 12)));
+    EXPECT_TRUE(midi_add(m, key(34, MidiDo::Palette, kMidiAll)));
+    EXPECT_TRUE(midi_add(m, key(35, MidiDo::Level, 2)));
+    EXPECT_FALSE(midi_add(m, key(35, MidiDo::Level, 3)));  // that key has its job
+    EXPECT_TRUE(set_midi(m));
+    EXPECT_EQ(shim::nvs_raw(kNs, "midi").size(), offsetof(MidiMap, links) + 8 * sizeof(MidiLink));
+
+    EXPECT_TRUE(move_scene(3, 0));    // 3 comes first, 1 and 2 go down one
+    EXPECT_TRUE(delete_scene(2));     // what was 1
+    EXPECT_TRUE(move_effect(2, 5));   // the steady look is no index
+    EXPECT_TRUE(delete_palette(11));  // the one before: 12 becomes 11
+    EXPECT_TRUE(move_palette(11, 4));
+    init();  // reboot: the edits kept the stored map up to date
+    const MidiMap& r = get_midi();
+    EXPECT_EQ(r.count, 7);
+    EXPECT_EQ(r.links[0].number, 2);
+    EXPECT_EQ(r.links[0].arg, 2);  // scene 2, moved to 3, then up again
+    EXPECT_EQ(r.links[1].arg, 0);
+    EXPECT_EQ(r.links[1].does, static_cast<uint8_t>(MidiDo::Scene) | kMidiHeld);
+    EXPECT_EQ(r.links[2].arg, 5);
+    EXPECT_EQ(r.links[3].arg, kSteadyEffect);
+    EXPECT_EQ(r.links[4].arg, 4);
+    EXPECT_EQ(r.links[5].arg, kMidiAll);
+    EXPECT_EQ(r.links[6].arg, 2);  // an output is no list item
+    EXPECT_EQ(r.links[7].does, 0);
+
+    // An edit that moves no link leaves the stored map alone.
+    shim::nvs_put_raw(kNs, "midi", "gone", 4);
+    EXPECT_TRUE(move_scene(4, 5));
+    EXPECT_EQ(shim::nvs_raw(kNs, "midi").size(), 4u);
+    reset_to_defaults();
+    EXPECT_EQ(get_midi().count, 0);
+    EXPECT_EQ(shim::nvs_raw(kNs, "midi").size(), offsetof(MidiMap, links));
+}
+
+TEST(a_damaged_midi_map_keeps_its_good_links) {
+    fresh_boot();
+    MidiMap m{};
+    m.count = 200;  // more than there are
+    for (MidiLink& l : m.links)
+        l = { 0x00, 36, 0x01, 3 };
+    m.links[0]   = { 0x00, 36, 0x01, 29 };  // note 36: the last scene. The next ones: note 36 again
+    m.links[2]   = { 0x00, 128, 0x01, 3 };  // no such note
+    m.links[3]   = { 0x00, 37, 0x01, 30 };  // no such scene
+    m.links[4]   = { 0x00, 38, 0x01, 0xFF };      // a scene has no "own"
+    m.links[5]   = { 0x21, 1, 0x04, 0xFF };       // a bend has no number
+    m.links[6]   = { 0x31, 1, 0x04, 0xFF };       // an APC mini has no channel
+    m.links[7]   = { 0x50, 1, 0x04, 0xFF };       // no such kind of control
+    m.links[8]   = { 0x10, 7, 0x7E, 0 };          // no such action
+    m.links[9]   = { 0x10, 8, 0x0A, 1 };          // a speed takes no argument
+    m.links[10]  = { 0x2F, 0, 0x04, 0xFF };       // the bend of channel 16: everything's level
+    m.links[127] = { 0x40, 5, 0x80 | 0x06, 23 };  // key B: group 16 dark while held
+    shim::nvs_put_raw(kNs, "midi", &m, sizeof(m));
+    init();
+    const MidiMap& r = get_midi();
+    EXPECT_EQ(r.count, 3);
+    EXPECT_EQ(r.links[0].arg, 29);
+    EXPECT_EQ(r.links[1].from, 0x2F);
+    EXPECT_EQ(r.links[2].arg, 23);
+    EXPECT_EQ(r.links[3].from, 0);
+}
+
 TEST(factory_reset_restores_the_control_default) {
     fresh_boot();
     ControlConfig c = get_control();

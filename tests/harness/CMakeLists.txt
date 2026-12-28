@@ -181,6 +181,7 @@ set(WEB_SOURCES
     ${REPO}/components/web_config/src/api_live.cpp
     ${REPO}/components/web_config/src/api_config.cpp
     ${REPO}/components/web_config/src/api_stage.cpp
+    ${REPO}/components/web_config/src/api_midi.cpp
     ${REPO}/components/web_config/src/api_status.cpp
     ${REPO}/components/web_config/src/web_push.cpp
     ${REPO}/components/web_config/src/api_system.cpp
@@ -256,6 +257,7 @@ pixfrog_harness(harness_boot
     ${REPO}/components/web_config/src/api_live.cpp
     ${REPO}/components/web_config/src/api_config.cpp
     ${REPO}/components/web_config/src/api_stage.cpp
+    ${REPO}/components/web_config/src/api_midi.cpp
     ${REPO}/components/web_config/src/api_status.cpp
     ${REPO}/components/web_config/src/web_push.cpp
     ${REPO}/components/web_config/src/api_system.cpp

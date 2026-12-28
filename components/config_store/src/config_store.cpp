@@ -34,7 +34,8 @@ ProfileBank g_profiles{};
 // In PSRAM, unlike the rest: only the web UI reads it. Null when there was no
 // memory for it — the plan then reads empty and refuses to be set.
 StageConfig* g_stage = nullptr;
-bool g_nvs_ok        = false;
+MidiMap g_midi{};
+bool g_nvs_ok = false;
 
 // The config lock (see ScopedLock). Created by init(); before that (and if
 // creation failed) locking is a no-op — boot is single-threaded until then.
@@ -61,6 +62,7 @@ constexpr const char* kKeyPlaylist = "playlist";
 constexpr const char* kKeyGroups   = "groups";
 constexpr const char* kKeyProfiles = "profiles";
 constexpr const char* kKeyStage    = "stage";
+constexpr const char* kKeyMidi     = "midi";
 
 GlobalConfig make_default_global() {
     GlobalConfig g{};
@@ -267,10 +269,15 @@ bool save_stage() {
     return save_one(kKeyStage, g_stage, offsetof(StageConfig, data) + g_stage->bytes);
 }
 
+void save_midi(nvs_handle_t h) {
+    nvs_save_blob(h, kKeyMidi, &g_midi, offsetof(MidiMap, links) + g_midi.count * sizeof(MidiLink));
+}
+
 // Persists what an edit touched: a bank, and what refers to it when the edit
-// moved those references (the scenes' parts, the global config's scenes). RAM
-// is already updated; false = not persisted.
-constexpr unsigned kSaveEffects = 1, kSavePalettes = 2, kSaveScenes = 4, kSaveGlobal = 8;
+// moved those references (the scenes' parts, the global config's scenes, the
+// MIDI map). RAM is already updated; false = not persisted.
+constexpr unsigned kSaveEffects = 1, kSavePalettes = 2, kSaveScenes = 4, kSaveGlobal = 8,
+                   kSaveMidi = 16;
 bool persist(unsigned what) {
     if (!g_nvs_ok) return false;
     nvs_handle_t h;
@@ -279,6 +286,7 @@ bool persist(unsigned what) {
     if (what & kSavePalettes) save_palettes(h);
     if (what & kSaveScenes) save_scenes(h);
     if (what & kSaveGlobal) nvs_save_blob(h, kKeyGlobal, &g_global, sizeof(g_global));
+    if (what & kSaveMidi) save_midi(h);
     nvs_commit(h);
     nvs_close(h);
     return true;
@@ -407,6 +415,7 @@ void fill_ram_defaults() {
     fill_default_scenes();
     fill_default_palettes();
     if (g_stage) *g_stage = StageConfig{};
+    g_midi = MidiMap{};
 }
 
 }  // namespace
@@ -555,6 +564,10 @@ void init() {
         if (!nvs_load_blob(h, kKeyStage, g_stage, sizeof(*g_stage))) *g_stage = StageConfig{};
         sanitize_stage(*g_stage);
     }
+
+    // MIDI map: absent before it existed — nothing mapped.
+    if (!nvs_load_blob(h, kKeyMidi, &g_midi, sizeof(g_midi))) g_midi = MidiMap{};
+    sanitize_midi(g_midi);
 
     nvs_commit(h);
     nvs_close(h);
@@ -826,7 +839,8 @@ bool delete_effect(size_t i) {
         list_remove(g_fx.effects, g_fx.count, i);
         scenes_changed = remap_parts(&ScenePart::effect, 0, SceneEdit::Delete, i, 0);
     }
-    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0));
+    const bool midi = remap_midi(g_midi, MidiDo::Effect, SceneEdit::Delete, i, 0);
+    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -840,7 +854,8 @@ bool move_effect(size_t from, size_t to) {
         list_move(g_fx.effects, from, to);
         scenes_changed = remap_parts(&ScenePart::effect, 0, SceneEdit::Move, from, to);
     }
-    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0));
+    const bool midi = remap_midi(g_midi, MidiDo::Effect, SceneEdit::Move, from, to);
+    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -915,7 +930,8 @@ bool delete_palette(size_t i) {
         list_remove(g_palettes.palettes, g_palettes.count, i);
         scenes_changed = remap_parts(&ScenePart::palette, 1, SceneEdit::Delete, i, 0);
     }
-    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0));
+    const bool midi = remap_midi(g_midi, MidiDo::Palette, SceneEdit::Delete, i, 0);
+    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -929,7 +945,8 @@ bool move_palette(size_t from, size_t to) {
         list_move(g_palettes.palettes, from, to);
         scenes_changed = remap_parts(&ScenePart::palette, 1, SceneEdit::Move, from, to);
     }
-    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0));
+    const bool midi = remap_midi(g_midi, MidiDo::Palette, SceneEdit::Move, from, to);
+    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1053,7 +1070,8 @@ bool delete_scene(size_t i) {
         list_remove(g_bank.scenes, g_bank.count, i);
     }
     const bool refs = remap_global_scene_refs(SceneEdit::Delete, i, 0);
-    persist(kSaveScenes | (refs ? kSaveGlobal : 0));
+    const bool midi = remap_midi(g_midi, MidiDo::Scene, SceneEdit::Delete, i, 0);
+    persist(kSaveScenes | (refs ? kSaveGlobal : 0) | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1066,7 +1084,8 @@ bool move_scene(size_t from, size_t to) {
         list_move(g_bank.scenes, from, to);
     }
     const bool refs = remap_global_scene_refs(SceneEdit::Move, from, to);
-    persist(kSaveScenes | (refs ? kSaveGlobal : 0));
+    const bool midi = remap_midi(g_midi, MidiDo::Scene, SceneEdit::Move, from, to);
+    persist(kSaveScenes | (refs ? kSaveGlobal : 0) | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1105,6 +1124,7 @@ void reset_to_defaults() {
     nvs_save_blob(h, kKeyControl, &g_control, sizeof(g_control));
     nvs_save_blob(h, kKeyPlaylist, &g_playlist, sizeof(g_playlist));
     nvs_save_blob(h, kKeyProfiles, &g_profiles, sizeof(g_profiles));
+    save_midi(h);
     nvs_commit(h);
     nvs_close(h);
     save_groups();
@@ -1155,6 +1175,17 @@ bool set_stage(const StageConfig& s) {
     *g_stage = s;
     sanitize_stage(*g_stage);
     return save_stage();
+}
+
+const MidiMap& get_midi() {
+    return g_midi;
+}
+
+bool set_midi(const MidiMap& m) {
+    ScopedLock lock;
+    g_midi = m;
+    sanitize_midi(g_midi);
+    return persist(kSaveMidi);
 }
 
 const FseqPlaylist& get_playlist() {

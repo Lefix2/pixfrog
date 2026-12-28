@@ -57,6 +57,9 @@ jobs:
           cp -r .github/pages/. site/
           # The web UI demo: the SPA as embedded + a simulated box (tools/demo).
           python3 tools/demo/build.py site/demo
+          # The same page again, as the window that links a MIDI controller to a
+          # box: browsers give MIDI to secure pages only, which a box's is not.
+          cp components/web_config/src/web_ui.html site/midi.html
           # Technical docs, rendered client-side by docs-{en,fr}.html.
           mkdir -p site/docs
           cp docs/ARCHITECTURE.md site/docs/architecture.md

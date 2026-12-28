@@ -11,6 +11,7 @@
 //   GroupsConfig   : ordered sets of fixtures, on any outputs
 //   ProfileBank    : the DMX channels a fixture answers to
 //   StageConfig    : where the strips and the fixtures hang
+//   MidiMap        : what a MIDI controller's pads and faders do on the web UI
 //
 // init() loads everything into a RAM cache. get_*() return references into
 // that cache (no NVS access, safe from the render path); set_*() update the
@@ -1707,6 +1708,151 @@ inline void sanitize_stage(StageConfig& s) {
 // it in place.
 const StageConfig& get_stage();
 bool set_stage(const StageConfig& s);
+
+// ── MIDI map ────────────────────────────────────────────────────────────────
+// What a pad, a button or a fader of a MIDI controller — or a key of the
+// computer — does on the web UI's Live screen, where it is not what that
+// screen gives it by itself. The browser has the controller; the box keeps the
+// map, so that any computer finds it, the backup carries it, and a pad stays
+// on its scene when the list is reordered. Own NVS blob, absent on an upgrade
+// (= nothing mapped). Both enums are persisted: append only.
+enum class MidiFrom : uint8_t {
+    Note,     // the MIDI messages, on a channel
+    Control,  // a control change
+    Bend,     // the pitch bend: the faders of some desks
+    Apc,      // an APC mini's own numbers, the same for both models
+    Key,      // the key's USB HID usage
+    Count
+};
+enum class MidiDo : uint8_t {
+    None,  // nothing: takes away what the screen would give it
+    // On an item of a list, or kMidiAll for the scene's own again
+    Scene,
+    Palette,
+    Effect,
+    // At a place: an output, kNumChannels + a group, or kMidiAll
+    Level,
+    Pick,
+    Dark,
+    // One of a few
+    Bump,
+    Wave,
+    Mode,
+    // The sliders
+    Speed,
+    Param,
+    Rate,
+    Spread,
+    Width,
+    Attack,
+    Decay,
+    Block,
+    Groups,
+    Wings,
+    Bpm,
+    Strobe,
+    Fade,
+    // The buttons
+    Reverse,
+    Beat,
+    Half,
+    Double,
+    Freeze,
+    Clear,
+    Stop,
+    Flash,
+    Count
+};
+constexpr uint8_t kMidiAll     = 0xFF;  // MidiLink::arg
+constexpr uint8_t kMidiHeld    = 0x80;  // in MidiLink::does: only while it is held
+constexpr uint8_t kMidiBumps   = 3;     // white, strobe, dark
+constexpr size_t kMaxMidiLinks = 128;
+struct MidiLink {
+    uint8_t from;    // MidiFrom << 4 | the MIDI channel, 0 where there is none
+    uint8_t number;  // 0..127, 0 for a bend
+    uint8_t does;    // MidiDo, with kMidiHeld
+    uint8_t arg;     // 0 for an action that takes none
+};
+struct MidiMap {
+    uint8_t count;
+    uint8_t reserved[3];
+    MidiLink links[kMaxMidiLinks];
+};
+static_assert(sizeof(MidiMap) == 4 + kMaxMidiLinks * 4, "MidiMap is packed");
+
+// How many arguments an action takes besides kMidiAll, 0 = none at all.
+inline uint8_t midi_args(MidiDo d) {
+    switch (d) {
+    case MidiDo::Scene: return kMaxScenes;
+    case MidiDo::Palette: return kMaxPalettes;
+    case MidiDo::Effect: return kMaxEffects;
+    case MidiDo::Level:
+    case MidiDo::Pick:
+    case MidiDo::Dark: return kNumChannels + kMaxGroups;
+    case MidiDo::Bump: return kMidiBumps;
+    case MidiDo::Wave: return kPhaserWaveCount;
+    case MidiDo::Mode: return kFixtureModeCount;
+    default: return 0;
+    }
+}
+inline bool midi_link_valid(const MidiLink& l) {
+    const uint8_t from = l.from >> 4, channel = l.from & 0x0F, does = l.does & 0x7F;
+    if (from >= static_cast<uint8_t>(MidiFrom::Count) ||
+        does >= static_cast<uint8_t>(MidiDo::Count))
+        return false;
+    if (l.number > 127 || (channel && from > static_cast<uint8_t>(MidiFrom::Bend))) return false;
+    if (l.number && from == static_cast<uint8_t>(MidiFrom::Bend)) return false;
+    const auto d       = static_cast<MidiDo>(does);
+    const uint8_t args = midi_args(d);
+    if (l.arg < args || (args == 0 && l.arg == 0)) return true;
+    if (d == MidiDo::Effect && l.arg == kSteadyEffect) return true;
+    // The scenes have no "own": what stops them is an action of its own.
+    return l.arg == kMidiAll && d >= MidiDo::Palette && d <= MidiDo::Dark;
+}
+
+// Adds a link. False, the map unchanged, when it is not one, does not fit or
+// is about a control the map has already.
+inline bool midi_add(MidiMap& m, const MidiLink& l) {
+    if (!midi_link_valid(l) || m.count >= kMaxMidiLinks) return false;
+    for (size_t i = 0; i < m.count; ++i)
+        if (m.links[i].from == l.from && m.links[i].number == l.number) return false;
+    m.links[m.count++] = l;
+    return true;
+}
+
+// Drops what is not a link, or repeats one; zeroes the rest.
+inline void sanitize_midi(MidiMap& m) {
+    MidiMap kept{};
+    for (size_t i = 0; i < m.count && i < kMaxMidiLinks; ++i)
+        midi_add(kept, m.links[i]);
+    m = kept;
+}
+
+// Follows the links to an item of a list through an edit of it; the links to a
+// deleted one go with it. True when the map changed.
+inline bool remap_midi(MidiMap& m, MidiDo list, SceneEdit op, size_t a, size_t b) {
+    bool changed = false;
+    size_t keep  = 0;
+    for (size_t i = 0; i < m.count; ++i) {
+        MidiLink l = m.links[i];
+        if (static_cast<MidiDo>(l.does & 0x7F) == list && l.arg < midi_args(list)) {
+            const int to  = remap_scene_index(l.arg, op, a, b);
+            changed      |= to != l.arg;
+            if (to < 0) continue;
+            l.arg = static_cast<uint8_t>(to);
+        }
+        m.links[keep++] = l;
+    }
+    for (size_t i = keep; i < m.count; ++i)
+        m.links[i] = MidiLink{};
+    m.count = static_cast<uint8_t>(keep);
+    return changed;
+}
+
+// The map (empty until set). A reader holds the config lock: a set, or an edit
+// of the scenes, effects and palettes, changes it in place.
+const MidiMap& get_midi();
+bool set_midi(const MidiMap& m);
 
 // Restore defaults (factory reset). Does NOT reboot.
 void reset_to_defaults();

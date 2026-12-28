@@ -287,7 +287,7 @@ ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/sc
           "GET /api/fseq/files", "GET /api/logs", "/api/show", "/api/control",
           "GET /api/control/fixture", "/api/effect", "/api/effects/add", "/api/effects/move",
           "/api/groups", "/api/profiles", "GET /api/profile/2/fixture",
-          "/api/stage", "/api/palette", "/api/palettes/add", "/api/palettes/move"]
+          "/api/stage", "/api/palette", "/api/palettes/add", "/api/palettes/move", "/api/midi"]
 R = {r: i for i, r in enumerate(ROUTES)}
 WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
@@ -352,6 +352,8 @@ WEB = [
     (R["/api/effect"], 1, '{"phaser":{"wave":"pwm","width":100,"attack":64,"decay":255}}'),
     (R["/api/stage"], 0, '{"stage":[[0,0,"path",0,0,60,0,0],[0,-1,"path",1,0,0,12.5,-3,40,0],'
                          '[2,3,"ring",1,120,34,120,11.25],[7,31,"grid",138,-8,0,8,0,-8,12]]}'),
+    (R["/api/midi"], 0, '{"midi":["note:9:36 scene:3 held","cc:0:7 level:all","bend:3 level:g1",'
+                        '"apc:116 effect:-1","apc:115 palette:own","key:44 beat","key:6 wave:sin"]}'),
     # The live controls: a ride, a scene on groups, a flash held then let go, the
     # levels and the clock of the box; what plays stored as a scene.
     (R["/api/show"], 0, '{"outputs":3,"groups":1,"set":{"effect":-1,"palette":4,"speed":200,'

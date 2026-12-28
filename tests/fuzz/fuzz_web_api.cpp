@@ -56,6 +56,7 @@ const Route kRoutes[] = {
     { "POST", "/api/palette", true },
     { "POST", "/api/palettes/add", false },
     { "POST", "/api/palettes/move", false },
+    { "POST", "/api/midi", false },
 };
 constexpr size_t kRouteCount = sizeof(kRoutes) / sizeof(kRoutes[0]);
 
