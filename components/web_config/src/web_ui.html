@@ -118,6 +118,13 @@
   .tile-3{grid-column:span 3;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:15px 16px 14px;display:flex;flex-direction:column;gap:9px}
   .mono-12{font:500 12px 'DM Mono';color:var(--fg-3)}
   .range-grow{flex:1;accent-color:var(--accent)}
+  /* A slider: its name and its value on a line, then the track. The value is
+     a field (see slTyped): the dotted line says it can be typed over. */
+  .sl-top{display:flex;align-items:baseline;justify-content:space-between;gap:9px;margin-bottom:6px}
+  .sl-track{display:block;width:100%;margin:0;accent-color:var(--accent);cursor:pointer}
+  .val-in{background:transparent;border:0;border-bottom:1px dotted var(--line-hover);border-radius:0;color:var(--fg-2);font:500 12px 'DM Mono';text-align:right;padding:1px 2px;min-width:0;cursor:text}
+  .val-in:hover{color:var(--fg);border-bottom-color:var(--fg-3)}
+  .val-in:focus{color:var(--fg);background:var(--well);border-bottom-style:solid}
   .check-label{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
   .btn-sm-pri{display:inline-flex;align-items:center;gap:6px;background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);border-radius:0;padding:7px 11px;font:500 12px 'DM Mono';cursor:pointer}
   .btn-sm-sec{display:inline-flex;align-items:center;gap:6px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:7px 11px;font:500 12px 'DM Mono';cursor:pointer}
@@ -267,8 +274,8 @@
 
           <div id="show-card" style="grid-column:span 12;background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:14px 18px;display:grid;grid-template-columns:auto 1fr 1fr auto auto;align-items:center;gap:20px">
             <span class="eyebrow" data-i18n="SHOW">SHOW</span>
-            <label class="meta-row"><span data-i18n="Master">Master</span><input class="range-grow" id="sh-master" type="range" min="0" max="100" step="1" value="100"/><span id="sh-master-val" style="width:46px;text-align:right;color:var(--fg)">100%</span></label>
-            <label class="meta-row"><span data-i18n="Strobe">Strobe</span><input id="sh-strobe" type="range" min="0" max="25" step="1" value="0" style="flex:1;accent-color:var(--warn)"/><span id="sh-strobe-val" style="width:46px;text-align:right;color:var(--fg)">—</span></label>
+            <div class="meta-row sl"><label for="sh-master" data-i18n="Master">Master</label><input class="range-grow" id="sh-master" type="range" min="0" max="100" step="1" value="100"/><input id="sh-master-val" class="val-in" data-val inputmode="decimal" autocomplete="off" size="6" value="100%"/></div>
+            <div class="meta-row sl"><label for="sh-strobe" data-i18n="Strobe">Strobe</label><input id="sh-strobe" type="range" min="0" max="25" step="0.1" value="0" style="flex:1;accent-color:var(--warn)"/><input id="sh-strobe-val" class="val-in" data-val inputmode="decimal" autocomplete="off" size="6" value="—"/></div>
             <span id="sh-ctl" style="display:inline-flex;align-items:center;gap:6px;font:500 11px 'DM Mono';color:var(--fg-4);background:rgba(255,255,255,.04);border:1px solid var(--line-2);padding:5px 9px">DMX ctrl · off</span>
             <button class="btn-dng" id="sh-bo" data-action="blackout" style="display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--danger-line);color:var(--danger);border-radius:0;padding:10px 16px;font:700 12.5px 'DM Mono';letter-spacing:.08em;cursor:pointer"><i data-lucide="square" class="ic14"></i><span data-i18n="BLACKOUT">BLACKOUT</span></button>
           </div>
@@ -599,7 +606,7 @@
           <div class="stack-16">
             <div class="card" id="spk-card" style="display:none">
               <span class="eyebrow" data-i18n="SPEAKER">SPEAKER</span>
-              <label class="meta-row"><span data-i18n="Volume">Volume</span><input class="range-grow" id="spk-vol" type="range" min="0" max="100" step="5" value="0"/><span id="spk-vol-val" style="width:46px;text-align:right;color:var(--fg)">Off</span></label>
+              <div class="meta-row sl"><label for="spk-vol" data-i18n="Volume">Volume</label><input class="range-grow" id="spk-vol" type="range" min="0" max="100" step="1" value="0"/><input id="spk-vol-val" class="val-in" data-val inputmode="decimal" autocomplete="off" size="6" value="Off"/></div>
               <div class="row-between-c" style="gap:12px"><span class="hint" data-live="audio-state">—</span><button class="btn-sec" data-action="audio-test" style="display:inline-flex;align-items:center;gap:8px;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:9px 14px;font:500 12.5px 'DM Mono';cursor:pointer"><i data-lucide="play" class="ic14"></i><span data-i18n="Play test sound">Play test sound</span></button></div>
             </div>
           </div>
@@ -622,7 +629,7 @@
           </div>
           <div class="card" style="gap:16px">
               <div class="row-9"><i data-lucide="shield" class="ic20 fg-warn"></i><span style="font-size:14px;font-weight:700" data-i18n="Failsafe (signal loss)">Failsafe (signal loss)</span></div>
-              <div><label class="f-label" data-i18n="Trigger delay">Trigger delay</label><div class="row-9"><input class="range-grow" id="a-fsdelay" type="range" min="0" max="30" value="5"/><span id="a-fsdelay-val" style="font:500 13px 'DM Mono';color:var(--accent);width:74px;text-align:right">5 s</span></div></div>
+              <div class="sl"><label class="f-label" for="a-fsdelay" data-i18n="Trigger delay">Trigger delay</label><div class="row-9"><input class="range-grow" id="a-fsdelay" type="range" min="0" max="30" data-hard="3600" value="5"/><input id="a-fsdelay-val" class="val-in" data-val inputmode="decimal" autocomplete="off" size="9" value="5 s"/></div></div>
               <div><label class="f-label" data-i18n="Behavior">Behavior</label><select class="field field-text" id="a-fsmode"><option value="1" data-i18n="Full blackout">Full blackout</option><option value="0" data-i18n="Hold last look">Hold last look</option><option value="2" data-i18n="Solid color">Solid color</option><option value="3" data-i18n="Play a scene">Play a scene</option></select></div>
               <div id="a-fsscene-row" style="display:none"><label class="f-label" data-i18n="Failsafe scene">Failsafe scene</label><select class="field field-text" id="a-fsscene"></select></div>
             </div>
@@ -1135,7 +1142,7 @@ var FR={
   'No part: this scene plays nowhere':'Aucune partie : cette scène ne joue nulle part',
   'Each part plays one effect on its outputs; an output belongs to one part.':'Chaque partie joue un effet sur ses sorties ; une sortie n’appartient qu’à une partie.',
   'Scene added':'Scène ajoutée','Scene deleted':'Scène supprimée','Scene moved':'Scène déplacée','Scene duplicated':'Scène dupliquée',
-  'Add a color':'Ajouter une couleur','Remove this color':'Retirer cette couleur','Drag to reorder':'Glisser pour réordonner',
+  'Add a color':'Ajouter une couleur','Remove this color':'Retirer cette couleur','Drag to reorder':'Glisser pour réordonner','Type a value':'Saisir une valeur',
   'Color 2 flashes at the strobe rate':'La couleur 2 flashe au rythme du stroboscope',
   'Empty scene — click to name':'Scène vide — cliquer pour nommer','COLOR':'COULEUR','SPEED':'VITESSE',
   'Factory reset':'Réinitialisation usine',
@@ -1161,7 +1168,6 @@ var FR={
 function t(s){ return LANG==='fr' ? (FR[s]||s) : s; }
 var tr=t;  // for handlers whose local `t` is the event target
 // Speaker: volume 0 = off, the test button waits for a volume.
-function spkVolLabel(){ var v=el('spk-vol'); if(v) setLive2('spk-vol-val',+v.value?v.value+'%':t('Off')); }
 function spkButtons(){ var v=el('spk-vol'), card=el('spk-card'); var on=!!card&&card.style.display!=='none'&&!!v&&+v.value>0;
   document.querySelectorAll('[data-action="audio-test"]').forEach(function(b){ b.disabled=!on; b.style.opacity=on?'1':'.45'; b.title=on?'':t('Turn the volume up first'); }); }
 function locale(){ return LANG==='fr'?'fr-FR':'en-US'; }
@@ -1187,7 +1193,6 @@ function nf(n){ try{ return Number(n).toLocaleString(locale()); }catch(_){ retur
 function fmtFr(n,d){ return LANG==='fr'?n.toFixed(d).replace('.',','):n.toFixed(d); }
 function fmtMs(ms){ var s=Math.floor((ms||0)/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function fmtUptime(sec){ sec=Math.floor(sec||0); var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),s=sec%60; return (d>0?d+t('day')+' ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); }
-function fsLabel(v){ v=parseInt(v,10)||0; return v>0?(v+' s'):t('disabled'); }
 
 /* ─────────── api ─────────── */
 var authHdr=null;
@@ -1264,32 +1269,100 @@ var FX=[
 var MAX_COLORS=4, MAX_SCENES=30, MAX_EFFECTS=31, MAX_PARTS=8;
 var RAINBOW_BG='linear-gradient(135deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f)';
 function fxOf(e){ return FX[e.gen]||FX[0]; }
-function speedText(e){ if(e.gen===0) return e.speed?(e.speed*60/255).toFixed(1)+' Hz':t('off'); return String(e.speed); }
-function paramText(e){ return e.param?String(e.param):t('auto'); }
 function swatchBg(cols){ return cols.length>1?'linear-gradient(135deg,'+cols.join(',')+')':cols[0]; }
 // The look of effect `e` as a swatch background; a missing effect is black.
 function fxSwatch(e){ return !e?'#000':(fxOf(e).nocol?RAINBOW_BG:swatchBg(e.colors)); }
 // The dimmer phaser: waveform ids as the API names them.
 var PH_WAVES=[['none','No phaser'],['sin','Sine'],['cos','Cosine'],['ramp_up','Ramp up'],['ramp_down','Ramp down'],['triangle','Triangle'],['pwm','PWM'],['bump','Bump']];
-// rate counts 1/20 Hz (3 BPM a step), spread 1/16 cycle along the run, width and floor n/255.
-var PH_KEYS={phrate:['rate',function(e){ return e.ph.rate?(e.ph.rate/20).toFixed(2)+' Hz · '+(e.ph.rate*3)+' BPM':t('still'); }],
-  phspread:['spread',function(e){ return e.ph.spread?(+(e.ph.spread/16).toFixed(2))+' '+t(e.ph.spread===16?'cycle':'cycles'):t('in phase'); }],
-  phwidth:['width',function(e){ return e.ph.width?Math.round(e.ph.width*100/255)+' %':t('auto'); }],
-  phlow:['low',function(e){ return Math.round(e.ph.low*100/255)+' %'; }],
-  phattack:['attack',function(e){ return e.ph.attack?Math.round(e.ph.attack*100/255)+' %':t('hard edge'); }],
-  phdecay:['decay',function(e){ return e.ph.decay?Math.round(e.ph.decay*100/255)+' %':t('hard edge'); }]};
+/* An effect's sliders: where each value sits in the effect (o: its sub-object,
+   k: its name), its text, and how many steps a typed number is worth (see
+   slTyped). rate counts 1/20 Hz (3 BPM a step), spread 1/16 cycle along the
+   run, width, floor, attack and decay n/255. */
+function pctText(v){ return Math.round(v*100/255)+' %'; }
+function pctSteps(n){ return n*255/100; }
+function mxText(unit){ return function(v){ return v>1?v+' '+t(unit):t('off'); }; }
+var FXS={
+  speed:{k:'speed',txt:function(v,e){ return e.gen!==0?String(v):(v?(v*60/255).toFixed(1)+' Hz':t('off')); },steps:function(n,u,e){ return e.gen===0?n*255/60:n; }},
+  param:{k:'param',txt:function(v){ return v?String(v):t('auto'); }},
+  phrate:{o:'ph',k:'rate',txt:function(v){ return v?(v/20).toFixed(2)+' Hz · '+(v*3)+' BPM':t('still'); },steps:function(n,u){ return u==='bpm'?n/3:n*20; }},
+  phspread:{o:'ph',k:'spread',txt:function(v){ return v?(+(v/16).toFixed(2))+' '+t(v===16?'cycle':'cycles'):t('in phase'); },steps:function(n,u){ return u==='°'||u==='deg'?n*16/360:n*16; }},
+  phwidth:{o:'ph',k:'width',txt:function(v){ return v?pctText(v):t('auto'); },steps:pctSteps},
+  phlow:{o:'ph',k:'low',txt:pctText,steps:pctSteps},
+  phattack:{o:'ph',k:'attack',txt:function(v){ return v?pctText(v):t('hard edge'); },steps:pctSteps},
+  phdecay:{o:'ph',k:'decay',txt:function(v){ return v?pctText(v):t('hard edge'); },steps:pctSteps},
+  mxblock:{o:'mx',k:'block',txt:mxText('px')},
+  mxgroups:{o:'mx',k:'groups',txt:mxText('px')},
+  mxwings:{o:'mx',k:'wings',txt:mxText('parts')}
+};
+function fxsIn(kind,e){ return FXS[kind].o?e[FXS[kind].o]:e; }
+// One of them: `max` is the end of the track — the value itself goes to 255.
+function slider(kind,e,label,max){
+  var v=fxsIn(kind,e)[FXS[kind].k];
+  return '<div class="sl"><div class="sl-top"><span class="eyebrow-sm" style="margin:0">'+t(label)+'</span>'+valField('data-fx-'+kind+'val="'+e.n+'"',FXS[kind].txt(v,e),t(label))+'</div>'
+    +'<input type="range" class="sl-track" min="0" max="'+Math.max(max,v)+'" data-hard="255" value="'+v+'" aria-label="'+esc(t(label))+'" data-fx-'+kind+'="'+e.n+'"/></div>';
+}
+function fxSlide(kind,r){
+  var n=+r.getAttribute('data-fx-'+kind), e=EFFECTS[n-1], d=FXS[kind], v=parseInt(r.value,10)||0;
+  if(d.o==='mx'&&v===1) v=0;  // a block of one, one wing: none
+  fxsIn(kind,e)[d.k]=v; slText(r,d.txt(v,e)); markDirty('fx'+(n-1));
+}
+/* The page's other sliders, by id. */
+var SLS={
+  'sh-master':{txt:function(v){ return v+'%'; }},
+  'sh-strobe':{txt:function(v){ return v?v+' Hz':'—'; }},
+  'spk-vol':{txt:function(v){ return v?v+'%':t('Off'); }},
+  'a-fsdelay':{txt:function(v){ return v>0?v+' s':t('disabled'); },steps:function(n,u){ return u==='min'?n*60:n; }}
+};
+function valField(attr,txt,label){ return '<input class="val-in" data-val '+attr+' inputmode="decimal" autocomplete="off" size="'+Math.max(6,txt.length)+'" value="'+esc(txt)+'" aria-label="'+esc(label)+'" title="'+esc(t('Type a value'))+'"/>'; }
+function slField(r){ return r.closest('.sl').querySelector('[data-val]'); }
+function slText(r,txt){ var f=slField(r); f.value=txt; f.setAttribute('data-was',txt); f.size=Math.max(6,txt.length); }
+// A value from the box; left alone while its slider or its field is in use.
+function slSet(id,v){
+  var r=el(id); if(!r||r===document.activeElement||slField(r)===document.activeElement) return;
+  if(v>+r.max) r.max=v;
+  r.value=v; slText(r,SLS[id].txt(v));
+}
+/* What is typed in a readout moves the slider. A number counts in the unit
+   shown, or in one it names — "2 Hz" or "120 bpm", "0.5" cycle or "180°" —
+   and "%" is a share of the range. It may pass the end of the track, up to
+   data-hard. Anything else puts the value back. */
+function slTyped(f){
+  var r=f.closest('.sl').querySelector('input[type=range]'), d=SLS[r.id], e=null, was=f.getAttribute('data-was');
+  if(!d) for(var k in FXS) if(r.hasAttribute('data-fx-'+k)){ d=FXS[k]; e=EFFECTS[+r.getAttribute('data-fx-'+k)-1]; }
+  if(f.value===was) return;
+  var m=/^\s*(\d*[.,]?\d+)\s*([^\d\s·]*)/.exec(f.value), v;
+  if(m){ var n=parseFloat(m[1].replace(',','.')), u=m[2].toLowerCase(); v=u==='%'&&e?pctSteps(n):(d.steps?d.steps(n,u,e):n); }
+  else if(f.value.trim().toLowerCase()===d.txt(0,e).toLowerCase()) v=0;  // "off", "auto"…
+  else { f.value=was; return; }
+  slMove(r,v);
+}
+// Moves a slider as if dragged there, past the end of its track if need be.
+function slMove(r,v){
+  var step=+r.step||1; v=+(Math.round(Math.max(+r.min,Math.min(+(r.getAttribute('data-hard')||r.max),v))/step)*step).toFixed(3);
+  if(v>+r.max) r.max=v;
+  r.value=v;
+  ['input','change'].forEach(function(ev){ r.dispatchEvent(new Event(ev,{bubbles:true})); });
+}
+// In a readout: Enter takes the value and keeps the field ready for another,
+// the arrows step it (Shift: by ten), Escape puts it back.
+function slKey(e){
+  var f=e.target; if(!f.hasAttribute||!f.hasAttribute('data-val')) return;
+  if(e.key==='Enter'){ slTyped(f); f.select(); }
+  else if(e.key==='Escape'){ f.value=f.getAttribute('data-was'); f.blur(); }
+  else if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+    var r=f.closest('.sl').querySelector('input[type=range]');
+    e.preventDefault(); slMove(r,+r.value+(+r.step||1)*(e.shiftKey?10:1)*(e.key==='ArrowUp'?1:-1)); f.select();
+  }
+}
+function slFocus(e){ var f=e.target; if(f.hasAttribute&&f.hasAttribute('data-val')){ f.setAttribute('data-was',f.value); f.select(); } }
 // Block / Groups / Wings, on the pixels of the run the effect is drawn on.
-function mxText(v,unit){ return v>1?v+' '+t(unit):t('off'); }
-var MX_KEYS={mxblock:['block','px'],mxgroups:['groups','px'],mxwings:['wings','parts']};
 function matricksHTML(e){
-  var one=function(kind,label){ var v=e.mx[MX_KEYS[kind][0]]; return slider(kind,e,label,Math.max(32,v),v,mxText(v,MX_KEYS[kind][1])); };
   return '<div style="display:flex;flex-direction:column;gap:8px;padding-top:14px;border-top:1px solid var(--line)">'
     +'<div class="eyebrow-sm" style="margin:0">'+t('BLOCK / GROUPS / WINGS')+'</div>'
-    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px">'+one('mxblock','BLOCK')+one('mxgroups','GROUPS')+one('mxwings','WINGS')+'</div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:11px">'+slider('mxblock',e,'BLOCK',32)+slider('mxgroups',e,'GROUPS',32)+slider('mxwings',e,'WINGS',32)+'</div>'
     +'<div class="hint">'+esc(t('Block: neighbouring pixels share a value. Groups: the pattern repeats every N. Wings: the run splits in N mirrored parts.'))+'</div>'
     +'</div>';
 }
-function phText(e,kind){ return PH_KEYS[kind][1](e); }
 function toggleRow(attr,on,title,hint){
   return '<label style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--well);border:1px solid var(--line);border-radius:0;padding:10px 12px;cursor:pointer"><div><div class="h-sm">'+esc(t(title))+'</div>'+(hint?'<div class="hint">'+esc(t(hint))+'</div>':'')+'</div><span class="sw"><input '+attr+' type="checkbox"'+(on?' checked':'')+'/><span></span></span></label>';
 }
@@ -1299,11 +1372,11 @@ function phaserHTML(e){
   return '<div style="display:flex;flex-direction:column;gap:11px;padding-top:14px;border-top:1px solid var(--line)">'
     +'<div><div class="eyebrow-sm">'+t('DIMMER PHASER')+'</div><select data-fx-wave="'+e.n+'" style="'+SEL_STYLE+'">'+opts+'</select></div>'
     +(on?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:11px">'
-      +slider('phrate',e,'RATE',255,e.ph.rate,phText(e,'phrate'))
-      +slider('phspread',e,'SPREAD',Math.max(64,e.ph.spread),e.ph.spread,phText(e,'phspread'))
-      +slider('phwidth',e,e.ph.wave==='pwm'?'LIT SHARE':'WAVE WIDTH',255,e.ph.width,phText(e,'phwidth'))
-      +slider('phlow',e,'FLOOR',255,e.ph.low,phText(e,'phlow'))
-      +(e.ph.wave==='pwm'?slider('phattack',e,'ATTACK',255,e.ph.attack,phText(e,'phattack'))+slider('phdecay',e,'DECAY',255,e.ph.decay,phText(e,'phdecay')):'')+'</div>'
+      +slider('phrate',e,'RATE',255)
+      +slider('phspread',e,'SPREAD',64)
+      +slider('phwidth',e,e.ph.wave==='pwm'?'LIT SHARE':'WAVE WIDTH',255)
+      +slider('phlow',e,'FLOOR',255)
+      +(e.ph.wave==='pwm'?slider('phattack',e,'ATTACK',255)+slider('phdecay',e,'DECAY',255):'')+'</div>'
       +(e.ph.wave==='pwm'?'<div class="hint">'+esc(t('Attack and decay soften the edges of the lit part: the share of it spent fading in, and out.'))+'</div>':'')
       +toggleRow('data-fx-phrev="'+e.n+'"',e.ph.reverse,'Reverse','The wave travels towards the start of the run'):'')
     +toggleRow('data-fx-invert="'+e.n+'"',e.invert,'Dimmer invert','Lit becomes dark, dark takes color 1')
@@ -1353,10 +1426,6 @@ function scDragEnd(){
   renderEffect(d.n);
 }
 function sqBtn(attr,icon,title){ return '<button class="btn-sec" '+attr+' title="'+esc(t(title))+'" style="width:30px;height:30px;border-radius:0;background:rgba(237,238,234,.04);border:1px solid var(--line-3);color:var(--fg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0"><i data-lucide="'+icon+'" class="ic14"></i></button>'; }
-function slider(kind,e,label,max,val,txt){
-  return '<div><div class="eyebrow-sm">'+t(label)+'</div>'
-    +'<div class="row-9"><input type="range" min="0" max="'+max+'" value="'+val+'" data-fx-'+kind+'="'+e.n+'" style="flex:1;accent-color:var(--accent);cursor:pointer"/><span data-fx-'+kind+'val="'+e.n+'" style="font:500 12px \'DM Mono\';color:var(--fg-2);min-width:52px;text-align:right">'+txt+'</span></div></div>';
-}
 var SEL_STYLE='width:100%;background:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:9px 12px;font:500 13px \'Figtree\'';
 var NAME_STYLE='width:100%;background:transparent;border:none;color:var(--fg);font:700 16px \'Figtree\';padding:2px 0;outline:none';
 function cardFooter(dup,del,exp){
@@ -1422,8 +1491,7 @@ function effectCardHTML(e){
     colsHtml='<div><div class="eyebrow-sm">'+t('COLORS')+'</div><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+chips+'</div>'
       +(e.gen===0?'<div style="font:500 11px \'DM Mono\';color:var(--fg-5);margin-top:6px">'+t('Color 2 flashes at the strobe rate')+'</div>':'')+'</div>';
   }
-  var sliders=slider('speed',e,fx.sp,255,e.speed,speedText(e))
-    +(fx.pr?slider('param',e,fx.pr,Math.max(fx.pm,e.param),e.param,paramText(e)):'<div></div>');
+  var sliders=slider('speed',e,fx.sp,255)+(fx.pr?slider('param',e,fx.pr,fx.pm):'<div></div>');
   var users=fxUsers(e.n-1);
   return '<div data-fx-card="'+e.n+'" style="background:var(--panel);border:1px solid var(--line-2);border-radius:0;padding:17px 18px;display:flex;flex-direction:column;gap:14px">'
     +'<div class="row-12">'
@@ -2592,7 +2660,7 @@ function reloadConfig(){
     if(el('a-sacn')) el('a-sacn').checked=!!g.sacn_enabled; if(el('a-fpp')) el('a-fpp').checked=!!g.fpp_remote;
     if(el('a-merge')) el('a-merge').checked=(g.merge_mode===1);
     if(el('a-fsmode')) el('a-fsmode').value=String(g.failsafe_mode!=null?g.failsafe_mode:0);
-    if(el('a-fsdelay')){ el('a-fsdelay').value=g.failsafe_timeout_s||0; var fv=el('a-fsdelay-val'); if(fv) fv.textContent=fsLabel(g.failsafe_timeout_s||0); }
+    slSet('a-fsdelay',g.failsafe_timeout_s||0);
     if(el('s-refresh')) el('s-refresh').value=String(g.refresh_hz||60);
     if(el('s-home')) el('s-home').value=g.home_timeout_s||0;
     if(el('s-bright')) el('s-bright').value=g.tft_brightness||100;
@@ -2600,7 +2668,7 @@ function reloadConfig(){
     if(el('s-dimdelay')) el('s-dimdelay').value=g.tft_dim_delay_s||0;
     if(el('s-boot')) el('s-boot').value=String(g.boot_scene||0);
     if(el('s-fade')) el('s-fade').value=((g.scene_fade_ms||0)/1000).toFixed(1);
-    if(el('spk-vol')){ el('spk-vol').value=g.speaker_volume||0; spkVolLabel(); spkButtons(); }
+    slSet('spk-vol',g.speaker_volume||0); spkButtons();
     if(d.profiles && !dirty.has('profiles')){ PROFILES=d.profiles.map(function(p){ return {name:p.name||'',slots:(p.slots||[]).map(function(sl){ return {fn:sl.fn,index:sl.index||0,fine:!!sl.fine}; })}; }); }
     if(d.groups && !dirty.has('groups')){ GROUPS=d.groups.map(function(g){ return {name:g.name,members:g.members.map(function(m){ return [m[0],m[1]]; })}; }); if(curGroup>=GROUPS.length) curGroup=GROUPS.length-1; }
     if(d.control && !dirty.has('control')){ CTL={enabled:!!d.control.enabled,mapped:d.control.mapped!==false,pool:d.control.pool||72,universe:d.control.universe,address:d.control.address,slots:(d.control.slots||[]).map(function(sl){ return {fn:sl.fn,mask:sl.mask,index:sl.index||0,fine:!!sl.fine,group:sl.group!=null?sl.group:-1}; })}; }
@@ -2873,16 +2941,13 @@ var SHOW={master:100,blackout:0,strobe:0}, PLAYING={}, PLAYING_G={};
 function applyShow(sh){
   if(!sh) return;
   var ml=(sh.master_local&&sh.master_local.length)?Math.round(sh.master_local[0]):100;
-  var mEl=el('sh-master'); if(mEl&&document.activeElement!==mEl){ mEl.value=ml; setLive2('sh-master-val',ml+'%'); }
-  var sEl=el('sh-strobe'), sh0=(sh.strobe_hz&&sh.strobe_hz.length)?Math.round(sh.strobe_hz[0]):0;
-  if(sEl&&document.activeElement!==sEl){ sEl.value=sh0; setLive2('sh-strobe-val',sh0?sh0+' Hz':'—'); }
+  slSet('sh-master',ml); slSet('sh-strobe',(sh.strobe_hz&&sh.strobe_hz[0])||0);
   SHOW.blackout=sh.blackout||0;
   var bo=el('sh-bo'); if(bo){ var on=!!SHOW.blackout; bo.style.background=on?'var(--danger-2)':'transparent'; bo.style.color=on?'#1a0908':'var(--danger)'; bo.style.borderColor=on?'var(--danger-2)':'var(--danger-line)'; bo.classList.toggle('btn-dng',!on); }
   CTL_STATE=sh.control||'off'; renderCtlState();
   var pl={}; (sh.scenes||[]).forEach(function(sc,o){ if(sc>=0){ pl[sc]=(pl[sc]||0)|(1<<o); } }); PLAYING=pl;
   var pg={}; (sh.plays||[]).forEach(function(p){ (pg[p[0]]=pg[p[0]]||[]).push(p[1]); }); PLAYING_G=pg;
 }
-function setLive2(id,v){ var e=el(id); if(e) e.textContent=v; }
 function outsText(mask){ var a=[]; for(var o=0;o<8;o++) if((mask>>o)&1) a.push(o+1); return a.length===8?t('all outputs'):(t('out')+' '+a.join(',')); }
 
 // Resolves true once every pending change is on the box, false when one is refused.
@@ -3216,6 +3281,7 @@ function onClick(e){
 }
 function onInput(e){
   var t=e.target;
+  if(t.hasAttribute&&t.hasAttribute('data-val')){ if(e.type==='change') slTyped(t); return; }
   if(t.hasAttribute&&t.hasAttribute('data-sc-name')){ var n=+t.getAttribute('data-sc-name'); SCENES[n-1].name=t.value; markDirty('scene'+(n-1)); renderSceneList(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pt-fx')){ SCENES[curScene].parts[+t.getAttribute('data-pt-fx')].effect=parseInt(t.value,10)||0; markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(t.hasAttribute&&t.hasAttribute('data-sc-group')){ var gs=+t.getAttribute('data-sc-group'); SCENES[gs-1].group=parseInt(t.value,10); markDirty('scene'+(gs-1)); renderScene(gs); return; }
@@ -3223,13 +3289,10 @@ function onInput(e){
   if(t.hasAttribute&&t.hasAttribute('data-pt-mode')){ SCENES[curScene].parts[+t.getAttribute('data-pt-mode')].mode=t.value; markDirty('scene'+curScene); renderScene(curScene+1); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-pvsize')){ FXP.px=parseInt(t.value,10)||60; return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-name')){ var en=+t.getAttribute('data-fx-name'); EFFECTS[en-1].name=t.value; markDirty('fx'+(en-1)); renderEffectList(); return; }
-  if(t.hasAttribute&&t.hasAttribute('data-fx-speed')){ var sn=+t.getAttribute('data-fx-speed'); EFFECTS[sn-1].speed=parseInt(t.value,10)||0; var sv=document.querySelector('[data-fx-speedval="'+sn+'"]'); if(sv) sv.textContent=speedText(EFFECTS[sn-1]); markDirty('fx'+(sn-1)); return; }
-  if(t.hasAttribute&&t.hasAttribute('data-fx-param')){ var pn=+t.getAttribute('data-fx-param'); EFFECTS[pn-1].param=parseInt(t.value,10)||0; var pv=document.querySelector('[data-fx-paramval="'+pn+'"]'); if(pv) pv.textContent=paramText(EFFECTS[pn-1]); markDirty('fx'+(pn-1)); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-wave')){ var wn=+t.getAttribute('data-fx-wave'); EFFECTS[wn-1].ph.wave=t.value; markDirty('fx'+(wn-1)); renderEffect(wn); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-phrev')){ var rn=+t.getAttribute('data-fx-phrev'); EFFECTS[rn-1].ph.reverse=t.checked; markDirty('fx'+(rn-1)); return; }
   if(t.hasAttribute&&t.hasAttribute('data-fx-invert')){ var vn=+t.getAttribute('data-fx-invert'); EFFECTS[vn-1].invert=t.checked; markDirty('fx'+(vn-1)); return; }
-  for(var mk in MX_KEYS){ if(t.hasAttribute&&t.hasAttribute('data-fx-'+mk)){ var mn=+t.getAttribute('data-fx-'+mk), me=EFFECTS[mn-1], mv=parseInt(t.value,10)||0; me.mx[MX_KEYS[mk][0]]=mv===1?0:mv; var mo=document.querySelector('[data-fx-'+mk+'val="'+mn+'"]'); if(mo) mo.textContent=mxText(me.mx[MX_KEYS[mk][0]],MX_KEYS[mk][1]); markDirty('fx'+(mn-1)); return; } }
-  for(var pk in PH_KEYS){ if(t.hasAttribute&&t.hasAttribute('data-fx-'+pk)){ var kn=+t.getAttribute('data-fx-'+pk), ke=EFFECTS[kn-1]; ke.ph[PH_KEYS[pk][0]]=parseInt(t.value,10)||0; var kv=document.querySelector('[data-fx-'+pk+'val="'+kn+'"]'); if(kv) kv.textContent=phText(ke,pk); markDirty('fx'+(kn-1)); return; } }
+  for(var sk in FXS){ if(t.hasAttribute&&t.hasAttribute('data-fx-'+sk)){ fxSlide(sk,t); return; } }
   if(t.hasAttribute&&t.hasAttribute('data-fx-gen')){ var fn=+t.getAttribute('data-fx-gen'); EFFECTS[fn-1].gen=parseInt(t.value,10)||0; markDirty('fx'+(fn-1)); renderEffect(fn); return; }
   if(t.id==='pf-name'){ var pn2=PROFILES[curProfile]; if(pn2){ pn2.name=t.value.slice(0,15); markDirty('profiles'); renderProfileList(); var ol=document.querySelector('[data-pf-ofl]'); if(ol){ ol.style.opacity='.4'; ol.style.pointerEvents='none'; } } return; }
   if(t.hasAttribute&&t.hasAttribute('data-pf-fn')){ var fs=PROFILES[curProfile].slots[+t.getAttribute('data-pf-fn')]; fs.fn=t.value; fs.index=0; fs.fine=false; pfTouch(); return; }
@@ -3244,12 +3307,13 @@ function onInput(e){
   if(t.id&&t.id.indexOf('cd-')===0){ readChanEditor(); markDirty('ch'+curChan); if(t.id==='cd-proto'||t.id==='cd-on') updateChanVis(); if(t.id==='cd-pack'||t.id==='cd-pixmap'||t.id==='cd-fixctl'||(CHANS[curChan].fc&&t.id.indexOf('cd-lay-')!==0)) renderGaps(); else updatePatchVis(); return; }
   if(['n-ip','n-mask','n-gw','n-host','n-long','n-fallback','n-hub'].indexOf(t.id)>=0){ markDirty('network'); return; }
   if(['a-merge','a-sacn','a-fpp','a-fsmode','a-fsscene'].indexOf(t.id)>=0){ if(t.id==='a-fsmode') setFsSceneVis(); markDirty('artnet'); return; }
-  if(t.id==='a-fsdelay'){ var fv=el('a-fsdelay-val'); if(fv) fv.textContent=fsLabel(t.value); markDirty('artnet'); return; }
+  if(SLS[t.id]) slText(t,SLS[t.id].txt(+t.value));
+  if(t.id==='a-fsdelay'){ markDirty('artnet'); return; }
   if(['s-refresh','s-home','s-boot','s-bright','s-dim','s-dimdelay','s-fade'].indexOf(t.id)>=0){ markDirty('sysgen'); return; }
-  if(t.id==='spk-vol'){ spkVolLabel(); spkButtons(); if(e.type==='change') api('POST','/api/global',{speaker_volume:+t.value}).then(function(){ toast(tr('✓ saved')); }).catch(function(er){ toast(er.message,true); }); return; }
+  if(t.id==='spk-vol'){ spkButtons(); if(e.type==='change') api('POST','/api/global',{speaker_volume:+t.value}).then(function(){ toast(tr('✓ saved')); }).catch(function(er){ toast(er.message,true); }); return; }
   if(t.id==='fseq-uni'){ var fu=parseInt(t.value,10); if(e.type==='change' && fu>=1 && fu<=32767) api('POST','/api/global',{fseq_universe:fu}).then(function(){ toast(tr('✓ saved')); }).catch(function(er){ toast(er.message,true); }); return; }
-  if(t.id==='sh-master'){ setLive2('sh-master-val',t.value+'%'); if(e.type==='change') api('POST','/api/show',{master:+t.value}).then(applyShow); return; }
-  if(t.id==='sh-strobe'){ setLive2('sh-strobe-val',+t.value?t.value+' Hz':'—'); if(e.type==='change') api('POST','/api/show',{strobe_hz:+t.value}).then(applyShow); return; }
+  if(t.id==='sh-master'){ if(e.type==='change') api('POST','/api/show',{master:+t.value}).then(applyShow); return; }
+  if(t.id==='sh-strobe'){ if(e.type==='change') api('POST','/api/show',{strobe_hz:+t.value}).then(applyShow); return; }
   if(t.id==='ct-en'){ CTL.enabled=t.checked; markDirty('control'); renderControl(); return; }
   if(t.id==='ct-uni'){ CTL.universe=Math.max(0,Math.min(32767,parseInt(t.value,10)||0)); markDirty('control'); renderControl(); return; }
   if(t.id==='ct-addr'){ CTL.address=Math.max(1,Math.min(512,parseInt(t.value,10)||1)); markDirty('control'); renderControl(); return; }
@@ -3277,6 +3341,8 @@ function init(){
   app.addEventListener('pointerdown',gmDragStart);
   app.addEventListener('input',onInput);
   app.addEventListener('change',onInput);
+  app.addEventListener('focusin',slFocus);
+  app.addEventListener('keydown',slKey);
   el('ota-file').addEventListener('change',otaUpload);
   el('restore-file').addEventListener('change',restoreUpload);
   el('fx-file').addEventListener('change',effectImport);

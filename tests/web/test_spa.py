@@ -337,12 +337,12 @@ def test_dimmer_phaser_and_invert(page, device):
     expect(page.locator("[data-fx-phrate]")).to_have_count(0)  # no phaser: no phaser sliders
     page.locator("[data-fx-wave]").select_option("sin")
     page.locator("[data-fx-phrate]").fill("20")
-    expect(page.locator("[data-fx-phrateval]")).to_contain_text("1.00 Hz · 60 BPM")
+    expect(page.locator("[data-fx-phrateval]")).to_have_value("1.00 Hz · 60 BPM")
     page.locator("[data-fx-phspread]").fill("16")
-    expect(page.locator("[data-fx-phspreadval]")).to_contain_text("1 cycle")
+    expect(page.locator("[data-fx-phspreadval]")).to_have_value("1 cycle")
     page.locator("[data-fx-phwidth]").fill("128")
     page.locator("[data-fx-phlow]").fill("51")
-    expect(page.locator("[data-fx-phlowval]")).to_contain_text("20 %")
+    expect(page.locator("[data-fx-phlowval]")).to_have_value("20 %")
     page.locator("[data-fx-phrev]").check(force=True)
     page.locator("[data-fx-invert]").check(force=True)
     save(page)
@@ -358,9 +358,9 @@ def test_dimmer_phaser_and_invert(page, device):
     # A PWM gets its attack and decay: the edges of the lit part.
     expect(page.locator("[data-fx-phattack]")).to_have_count(0)
     page.locator("[data-fx-wave]").select_option("pwm")
-    expect(page.locator("[data-fx-phattackval]")).to_contain_text("hard edge")
+    expect(page.locator("[data-fx-phattackval]")).to_have_value("hard edge")
     page.locator("[data-fx-phattack]").fill("64")
-    expect(page.locator("[data-fx-phattackval]")).to_contain_text("25 %")
+    expect(page.locator("[data-fx-phattackval]")).to_have_value("25 %")
     page.locator("[data-fx-phdecay]").fill("128")
     save(page)
     ph = device.get("/api/config")["effects"][0]["phaser"]
@@ -375,19 +375,88 @@ def test_dimmer_phaser_and_invert(page, device):
 
 def test_block_groups_wings(page, device):
     nav(page, "effects")
-    expect(page.locator("[data-fx-mxblockval]")).to_have_text("off")
+    expect(page.locator("[data-fx-mxblockval]")).to_have_value("off")
     page.locator("[data-fx-mxblock]").fill("3")
-    expect(page.locator("[data-fx-mxblockval]")).to_have_text("3 px")
+    expect(page.locator("[data-fx-mxblockval]")).to_have_value("3 px")
     page.locator("[data-fx-mxgroups]").fill("4")
     page.locator("[data-fx-mxwings]").fill("2")
-    expect(page.locator("[data-fx-mxwingsval]")).to_have_text("2 parts")
+    expect(page.locator("[data-fx-mxwingsval]")).to_have_value("2 parts")
     save(page)
     assert device.get("/api/config")["effects"][0]["matricks"] == {"block": 3, "groups": 4, "wings": 2}
     expect(page.locator("[data-fx-mxgroups]")).to_have_value("4")  # reloaded from the box
     page.locator("[data-fx-mxwings]").fill("1")  # one part is no wings at all
-    expect(page.locator("[data-fx-mxwingsval]")).to_have_text("off")
+    expect(page.locator("[data-fx-mxwingsval]")).to_have_value("off")
     save(page)
     assert device.get("/api/config")["effects"][0]["matricks"]["wings"] == 0
+
+
+def test_every_slider_takes_a_typed_value(page, device):
+    nav(page, "effects")
+    page.locator("[data-fx-wave]").select_option("pwm")
+
+    def typed(kind, text, shown, steps):
+        page.locator(f"[data-fx-{kind}val]").fill(text)
+        page.locator(f"[data-fx-{kind}val]").press("Enter")
+        expect(page.locator(f"[data-fx-{kind}val]")).to_have_value(shown)
+        assert page.locator(f"[data-fx-{kind}]").input_value() == str(steps), (kind, text)
+
+    # A number counts in the unit shown, or in another one by name.
+    typed("phrate", "2", "2.00 Hz · 120 BPM", 40)
+    typed("phrate", "90 bpm", "1.50 Hz · 90 BPM", 30)
+    typed("phspread", "0,5", "0.5 cycles", 8)  # a comma is a decimal point too
+    typed("phspread", "360°", "1 cycle", 16)
+    typed("phspread", "10", "10 cycles", 160)  # past the end of the track (4 cycles)
+    typed("phwidth", "75", "75 %", 191)
+    typed("phlow", "20%", "20 %", 51)
+    typed("phattack", "100", "100 %", 255)
+    typed("phdecay", "hard edge", "hard edge", 0)  # the word for 0
+    typed("mxblock", "40", "40 px", 40)
+    typed("mxwings", "3", "3 parts", 3)
+    typed("speed", "2.5 Hz", "2.6 Hz", 11)  # a solid colour's speed is its strobe rate
+    typed("speed", "999", "60.0 Hz", 255)   # held to the most it takes
+    typed("speed", "nonsense", "60.0 Hz", 255)  # not a value: what was there
+    page.locator("[data-fx-gen]").select_option(label="Stripes")
+    typed("speed", "30", "30", 30)
+    typed("speed", "50 %", "128", 128)
+    typed("param", "100", "100", 100)
+
+    # The arrows step the value, Escape leaves it as it was.
+    field = page.locator("[data-fx-paramval]")
+    field.press("ArrowUp")
+    expect(field).to_have_value("101")
+    field.press("Shift+ArrowDown")
+    expect(field).to_have_value("91")
+    field.fill("7")
+    field.press("Escape")
+    expect(field).to_have_value("91")
+    save(page)
+    e = device.get("/api/config")["effects"][0]
+    assert e["speed"] == 128 and e["param"] == 91
+    assert e["phaser"] == {"wave": "pwm", "rate": 30, "spread": 160, "width": 191, "low": 51,
+                           "attack": 255, "decay": 0, "reverse": False}
+    assert e["matricks"] == {"block": 40, "groups": 0, "wings": 3}
+
+    # The dashboard's and the settings' sliders too.
+    nav(page, "dashboard")
+    page.locator("#sh-master-val").fill("35")
+    page.locator("#sh-master-val").press("Enter")
+    page.locator("#sh-strobe-val").fill("2.5")
+    page.locator("#sh-strobe-val").press("Enter")
+    expect(page.locator("#sh-strobe-val")).to_have_value("2.5 Hz")
+    for _ in range(40):
+        show = device.get("/api/status")["show"]
+        if show["master_local"][0] == 35 and show["strobe_hz"][0] == 2.5:
+            break
+        time.sleep(0.05)
+    assert show["master_local"][0] == 35 and show["strobe_hz"][0] == 2.5
+    nav(page, "auto")
+    page.locator("#a-fsdelay-val").fill("2 min")
+    page.locator("#a-fsdelay-val").press("Tab")
+    expect(page.locator("#a-fsdelay-val")).to_have_value("120 s")
+    save(page)
+    assert device.get("/api/config")["global"]["failsafe_timeout_s"] == 120
+    # A timeout past the track stays what it is when the page saves again.
+    expect(page.locator("#a-fsdelay")).to_have_value("120")
 
 
 # ── channels ─────────────────────────────────────────────────────────────────
@@ -734,11 +803,11 @@ def test_a_fixture_keeps_its_profile_through_the_layout_editor(page, device):
 def test_speaker_volume_and_test_button(page, device):
     nav(page, "system")
     expect(page.locator("#spk-card")).to_be_visible()  # the host box reports a speaker
-    expect(page.locator("#spk-vol-val")).to_have_text("Off")  # off by default
+    expect(page.locator("#spk-vol-val")).to_have_value("Off")  # off by default
     expect(page.locator('[data-action="audio-test"]')).to_be_disabled()
     page.locator("#spk-vol").fill("60")
     page.locator("#spk-vol").dispatch_event("change")
-    expect(page.locator("#spk-vol-val")).to_have_text("60%")
+    expect(page.locator("#spk-vol-val")).to_have_value("60%")
     expect(page.locator('[data-action="audio-test"]')).to_be_enabled()
     expect(page.locator('[data-live="save-state"]')).to_contain_text("saved")
     assert device.get("/api/config")["global"]["speaker_volume"] == 60
