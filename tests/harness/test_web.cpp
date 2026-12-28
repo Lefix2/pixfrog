@@ -819,6 +819,71 @@ TEST(scene_endpoints_manage_the_list) {
     EXPECT_EQ(config::num_scenes(), n);
 }
 
+// A part whose effect crosses the stage says how, and only then: the setting
+// goes in and out by the same names, backups included.
+TEST(scenes_cross_the_stage_through_the_api) {
+    const std::string initial = get("/api/backup").body;  // put back at the end
+    const auto part           = [](const Json& cfg, int k) {
+        return cJSON_GetArrayItem(
+            cJSON_GetObjectItem(cJSON_GetArrayItem(cfg["scenes"], 0), "parts"), k);
+    };
+    EXPECT_EQ(post("/api/scene/0",
+                   "{\"parts\":[{\"mask\":15,\"effect\":1,\"across\":\"sweep\",\"turn\":315},"
+                   "{\"mask\":240,\"effect\":2,\"fixture_mode\":\"mirror\",\"across\":\"radar\","
+                   "\"turn\":90,\"x\":0,\"y\":255,\"phaser_only\":true},"
+                   "{\"group\":3,\"effect\":0,\"across\":\"off\",\"turn\":45,\"x\":9}]}")
+                  .status,
+              200);
+    const config::Across& first = config::get_scene(0).parts[0].across;
+    EXPECT_EQ(config::across_shape(first), config::kAcrossSweep);
+    EXPECT_EQ(config::across_turn(first), 315);
+    EXPECT_EQ(config::across_x(first), 128);  // left out: the middle
+    EXPECT_EQ(config::across_shape(config::get_scene(0).parts[2].across), config::kAcrossOff);
+    Json cfg(get("/api/config").body);
+    EXPECT_STREQ(cJSON_GetObjectItem(part(cfg, 0), "across")->valuestring, "sweep");
+    EXPECT_TRUE(cJSON_IsFalse(cJSON_GetObjectItem(part(cfg, 0), "phaser_only")));
+    const cJSON* radar = part(cfg, 1);
+    EXPECT_STREQ(cJSON_GetObjectItem(radar, "across")->valuestring, "radar");
+    EXPECT_EQ(cJSON_GetObjectItem(radar, "turn")->valueint, 90);
+    EXPECT_EQ(cJSON_GetObjectItem(radar, "x")->valueint, 0);
+    EXPECT_EQ(cJSON_GetObjectItem(radar, "y")->valueint, 255);
+    EXPECT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(radar, "phaser_only")));
+    EXPECT_STREQ(cJSON_GetObjectItem(radar, "fixture_mode")->valuestring, "mirror");
+    for (const char* key : { "across", "turn", "x", "y", "phaser_only" })
+        EXPECT_TRUE(cJSON_GetObjectItem(part(cfg, 2), key) == nullptr);
+
+    for (const char* bad : { "\"across\":\"spiral\"", "\"across\":1", "\"turn\":360", "\"turn\":-1",
+                             "\"turn\":\"up\"", "\"x\":256", "\"y\":-1", "\"y\":\"top\"" })
+        EXPECT_EQ(
+            post("/api/scene/0", std::string("{\"parts\":[{\"mask\":1,\"effect\":0,") + bad + "}]}")
+                .status,
+            400);
+    EXPECT_EQ(config::get_scene(0).num_parts, 3);
+
+    // Every scene the box can hold, eight parts each, all of it said: it fits a
+    // request, the backup of the box too, and comes back the same.
+    std::string parts;
+    for (int k = 0; k < 8; ++k)
+        parts += std::string(k ? "," : "") + "{\"mask\":" + std::to_string(1 << k) +
+                 ",\"group\":-1,\"effect\":7,\"palette\":15,\"fixture_mode\":\"mirror\","
+                 "\"reverse\":false,\"across\":\"circles\",\"turn\":" +
+                 std::to_string(300 + k) + ",\"x\":200,\"y\":" + std::to_string(100 + k) +
+                 ",\"phaser_only\":false}";
+    parts = "{\"name\":\"Everything everywhere\",\"parts\":[" + parts + "]}";
+    for (size_t i = 0; i < config::num_scenes(); ++i)
+        EXPECT_EQ(post("/api/scene/" + std::to_string(i), parts).status, 200);
+    while (config::num_scenes() < config::kMaxScenes)
+        EXPECT_EQ(post("/api/scenes/add", parts).status, 200);
+    const std::string full = get("/api/backup").body;
+    Json before(full);
+    config::reset_to_defaults();
+    EXPECT_EQ(post("/api/restore", full).status, 200);
+    EXPECT_EQ(config::num_scenes(), config::kMaxScenes);
+    Json after(get("/api/backup").body);
+    EXPECT_TRUE(cJSON_Compare(before["scenes"], after["scenes"], true));
+    EXPECT_EQ(post("/api/restore", initial).status, 200);
+}
+
 TEST(profile_endpoints_edit_the_bank_and_export_a_fixture) {
     const std::string initial = get("/api/backup").body;  // put back at the end
     Json cfg(get("/api/config").body);
@@ -1529,6 +1594,46 @@ TEST(live_controls_ride_the_looks) {
     EXPECT_TRUE(at(none, "scenes", 0) == -1);
     EXPECT_EQ(cJSON_GetArraySize(none["plays"]), 0);
     post("/api/groups", "{\"groups\":[]}");
+}
+
+// Over the stage as well, one field at a time; and the look stored as a scene
+// crosses it the same.
+TEST(live_controls_cross_the_stage) {
+    const auto play = [](const char* set) {
+        return Json(post("/api/show", std::string("{\"outputs\":1,\"set\":{") + set + "}}").body);
+    };
+    Json r(play("\"effect\":1,\"across\":\"sweep\",\"turn\":359"));
+    EXPECT_STREQ(ridden(r, 0, "across")->valuestring, "sweep");
+    EXPECT_TRUE(ridden(r, 0, "turn")->valuedouble == 359);
+    EXPECT_TRUE(ridden(r, 0, "x") == nullptr);
+    Json moved(play("\"across\":\"circles\",\"x\":0,\"y\":255,\"phaser_only\":false"));
+    EXPECT_STREQ(ridden(moved, 0, "across")->valuestring, "circles");
+    EXPECT_TRUE(ridden(moved, 0, "y")->valuedouble == 255);
+    EXPECT_TRUE(cJSON_IsFalse(ridden(moved, 0, "phaser_only")));
+    for (const char* bad :
+         { "\"across\":\"round\"", "\"across\":2", "\"turn\":360", "\"x\":-1", "\"y\":256" })
+        EXPECT_EQ(post("/api/show", std::string("{\"outputs\":1,\"set\":{") + bad + "}}").status,
+                  400);
+
+    Json kept(post("/api/scenes/add", "{\"name\":\"Over it\",\"from\":\"live\"}").body);
+    const auto n               = static_cast<size_t>(kept["index"]->valueint);
+    const config::ScenePart& p = config::get_scene(n).parts[0];
+    EXPECT_EQ(config::across_shape(p.across), config::kAcrossCircles);
+    EXPECT_EQ(config::across_turn(p.across), 359);
+    EXPECT_EQ(config::across_x(p.across), 0);
+    EXPECT_EQ(config::across_y(p.across), 255);
+
+    // A mode asked for alone brings it back on its fixtures.
+    Json back(play("\"mode\":\"strip\""));
+    EXPECT_TRUE(ridden(back, 0, "across") == nullptr);
+    EXPECT_STREQ(ridden(back, 0, "mode")->valuestring, "strip");
+    // Unless the phaser alone crosses: the pattern has its mode besides.
+    Json both(play("\"across\":\"radar\",\"phaser_only\":true"));
+    Json still(play("\"mode\":\"chain\""));
+    EXPECT_STREQ(ridden(still, 0, "across")->valuestring, "radar");
+    EXPECT_STREQ(ridden(still, 0, "mode")->valuestring, "chain");
+    post("/api/scene/" + std::to_string(n) + "/delete");
+    post("/api/show", "{\"clear\":true}");
 }
 
 TEST(live_controls_play_scenes_and_hold_them) {

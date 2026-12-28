@@ -800,9 +800,9 @@ static esp_err_t send_index(httpd_req_t* req, int idx) {
 }
 
 // An effect, palette or scene body (a name and 4 colours + the phaser, or a
-// name and up to 8 parts). Static, off the httpd stack — the server runs one
-// handler at a time.
-static char g_scene_body[1024];
+// name and up to 8 parts of ~170 B). Static, off the httpd stack — the server
+// runs one handler at a time.
+static char g_scene_body[2048];
 
 // The posted JSON, in the shared buffer; nullptr once the error is answered.
 static cJSON* read_scene_body(httpd_req_t* req) {

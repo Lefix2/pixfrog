@@ -466,6 +466,13 @@ TEST(scene_commands_manage_the_list) {
     EXPECT_TRUE(run("scene"));
     EXPECT_TRUE(has("scene0 name=Warm white mask=ff "
                     "parts=ff:3:mirror:rev:pal=12,g15:2:each,g4:1:chain"));
+    // Over the stage, in any order; what is left out is in the middle, rightwards.
+    EXPECT_TRUE(run("scene part 0 ff 3 turn=315 across=sweep rev"));
+    EXPECT_TRUE(run("scene part 0 g4 1 chain across=radar turn=90 x=0 y=255 phaser_only pal=2"));
+    EXPECT_TRUE(run("scene part 0 g15 2 across=off turn=90"));  // along its fixtures
+    EXPECT_TRUE(run("scene"));
+    EXPECT_TRUE(has("parts=ff:3:each:rev:across=sweep:turn=315:x=128:y=128,"
+                    "g4:1:chain:pal=2:across=radar:turn=90:x=0:y=255:phaser_only,g15:2:each"));
     EXPECT_TRUE(run("scene clear 0"));
     EXPECT_TRUE(run("scene part 0 ff 3 rev"));  // the mode left out: each
     EXPECT_EQ(config::get_scene(0).parts[0].fixture_mode, config::kSceneReverseBit);
@@ -484,7 +491,10 @@ TEST(scene_commands_manage_the_list) {
          { "scene part 0 ff", "scene part 0 00 1", "scene part 0 zz 1", "scene part 0 ff 99",
            "scene part 99 ff 0", "scene part 0 ff 0 sideways", "scene part 0 g16 0",
            "scene part 0 gx 0", "scene part 0 ff 0 pal=99", "scene part 0 ff 0 each rev pal=1 x",
-           "scene group 0 1", "scene clear", "scene clear 99" })
+           "scene part 0 ff 0 across=spiral", "scene part 0 ff 0 across=sweep turn=360",
+           "scene part 0 ff 0 across=circles x=256", "scene part 0 ff 0 across=circles y=up",
+           "scene part 0 ff 0 across", "scene part 0 ff 0 turns=9", "scene group 0 1",
+           "scene clear", "scene clear 99" })
         EXPECT_FALSE(run(bad));
 
     EXPECT_TRUE(run("scene play 0"));
@@ -769,6 +779,13 @@ TEST(show_look_rides_what_plays) {
     EXPECT_TRUE(has("look_out0=effect:steady colors:ff0000,0000ff"));
     EXPECT_FALSE(has("look_out1="));
     EXPECT_TRUE(run("show look colors off 01"));
+    EXPECT_TRUE(run("show look effect off 01"));
+    EXPECT_TRUE(run("show look across circles 01"));
+    EXPECT_TRUE(run("show look turn 359 01"));
+    EXPECT_TRUE(run("show look x 0 01"));
+    EXPECT_TRUE(run("show look phaser_only 1 01"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("look_out0=across:circles turn:359 x:0 phaser_only:1"));
     EXPECT_TRUE(run("show look clear"));
     EXPECT_TRUE(run("show"));
     EXPECT_FALSE(has("look_"));
@@ -784,7 +801,8 @@ TEST(show_look_rides_what_plays) {
          { "show look", "show look speed", "show look speed 256", "show look speed 10 zz",
            "show look speed 10 00", "show look speed 10 g16", "show look tint 3",
            "show look wave sine", "show look effect 99", "show look palette 99",
-           "show look colors zz", "show look colors 00", "show look clear 01 02 03" })
+           "show look colors zz", "show look colors 00", "show look clear 01 02 03",
+           "show look across spiral", "show look turn 360", "show look x 256" })
         EXPECT_FALSE(run(bad));
     run("scene stop");
     EXPECT_TRUE(run("show"));

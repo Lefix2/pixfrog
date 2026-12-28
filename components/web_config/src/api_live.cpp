@@ -216,7 +216,7 @@ const char* parse_ridden(const cJSON* js, const cJSON* it, dmx::OverrideEdit& e)
     } else if (f.name) {
         for (int k = 0; cJSON_IsString(it) && k <= f.max && v < 0; ++k)
             if (std::strcmp(it->valuestring, f.name(static_cast<uint8_t>(k))) == 0) v = k;
-        if (v < 0) return "set: no such wave or mode";
+        if (v < 0) return "set: no such wave, mode or shape";
     } else if (f.max == 1 && cJSON_IsBool(it)) {
         v = cJSON_IsTrue(it);
     } else if (f.at == &dmx::EffectOverride::bank) {

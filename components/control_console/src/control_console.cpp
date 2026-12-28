@@ -1209,8 +1209,9 @@ int cmd_scene(int argc, char** argv) {
         printf("\n");
         for (size_t i = 0; i < config::num_scenes(); ++i) {
             const auto& sc = config::get_scene(i);
-            // parts: <outputs-hex or g<group>>:<effect>:<fixture mode>[:rev][:pal=<palette>],
-            // comma-separated; the effect `steady` = the colours alone
+            // parts: <outputs-hex or g<group>>:<effect>:<fixture mode>[:rev][:pal=<palette>]
+            // [:across=<shape>:turn=<degrees>:x=<x>:y=<y>[:phaser_only]], comma-separated;
+            // the effect `steady` = the colours alone
             printf("scene%u name=%s mask=%02x parts=", static_cast<unsigned>(i), sc.name,
                    config::scene_mask(sc));
             for (size_t k = 0; k < sc.num_parts; ++k) {
@@ -1224,6 +1225,11 @@ int cmd_scene(int argc, char** argv) {
                 printf(":%s%s", config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)),
                        config::scene_reverse_of(p.fixture_mode) ? ":rev" : "");
                 if (config::part_palette(p) >= 0) printf(":pal=%d", config::part_palette(p));
+                if (const uint8_t shape = config::across_shape(p.across))
+                    printf(":across=%s:turn=%d:x=%u:y=%u%s", config::across_id(shape),
+                           config::across_turn(p.across), config::across_x(p.across),
+                           config::across_y(p.across),
+                           config::across_phaser_only(p.across) ? ":phaser_only" : "");
             }
             printf("\n");
         }
@@ -1273,15 +1279,19 @@ int cmd_scene(int argc, char** argv) {
     }
     if (strcmp(argv[1], "part") == 0) {
         // scene part <n> <outputs-hex|g<group>> <effect|steady> [mode] [rev]
-        // [pal=<palette>] — those outputs, or that fixture group, play that effect;
+        // [pal=<palette>] [across=<shape>] [turn=<degrees>] [x=<x>] [y=<y>]
+        // [phaser_only] — those outputs, or that fixture group, play that effect;
         // they leave the part they were in. `steady`: the colours alone. `rev`: from
-        // the far end. `pal`: in that palette.
+        // the far end. `pal`: in that palette. `across`: over the stage plan rather
+        // than along the fixtures, or only its phaser.
         config::ScenePart part{};
-        uint32_t fx = 0, g = 0;
-        int mode = config::kFixtureModeEach;
-        if (argc < 5 || argc > 8 || !parse_scene_index(argv[2], n))
+        uint32_t fx = 0, g = 0, turn = 0, x = 128, y = 128;
+        int mode = config::kFixtureModeEach, shape = config::kAcrossOff;
+        if (argc < 5 || !parse_scene_index(argv[2], n))
             return err("usage: scene part <n> <outputs-hex|g<group>> <effect|steady> "
-                       "[each|strip|chain|mirror] [rev] [pal=<palette>]");
+                       "[each|strip|chain|mirror] [rev] [pal=<palette>] "
+                       "[across=<sweep|circles|radar> [turn=<0..359>] [x=<0..255>] "
+                       "[y=<0..255>] [phaser_only]]");
         const bool on_group = argv[3][0] == 'g';
         if (on_group && !parse_u32_in(argv[3] + 1, 0, config::kMaxGroups - 1, g))
             return err("group: g0..g15");
@@ -1289,27 +1299,50 @@ int cmd_scene(int argc, char** argv) {
             return err("outputs: 2-digit hex, 01..ff");
         if (!parse_look_effect(argv[4], fx))
             return err("effect: an existing index (see `fx`), or steady");
-        bool rev = false;
+        bool rev = false, phaser_only = false;
         for (int a = 5; a < argc; ++a) {
-            if (strcmp(argv[a], "rev") == 0) {
+            const char* v   = nullptr;  // of `<key>=<value>`
+            const auto is   = [&](const char* word) { return strcmp(argv[a], word) == 0; };
+            const auto with = [&](const char* key) {
+                const size_t len = strlen(key);
+                v = strncmp(argv[a], key, len) == 0 && argv[a][len] == '=' ? argv[a] + len + 1
+                                                                           : nullptr;
+                return v != nullptr;
+            };
+            if (is("rev")) {
                 rev = true;
-                continue;
-            }
-            if (strncmp(argv[a], "pal=", 4) == 0) {
+            } else if (is("phaser_only")) {
+                phaser_only = true;
+            } else if (with("pal")) {
                 uint32_t p = 0;
-                if (!parse_palette_index(argv[a] + 4, p))
+                if (!parse_palette_index(v, p))
                     return err("pal: an existing index (see `palette`)");
                 part.palette = static_cast<uint8_t>(p + 1);
-                continue;
+            } else if (with("across")) {
+                shape = -1;
+                for (uint8_t k = 0; k < config::kAcrossCount; ++k)
+                    if (strcmp(v, config::across_id(k)) == 0) shape = k;
+                if (shape < 0) return err("across: off|sweep|circles|radar");
+            } else if (with("turn")) {
+                if (!parse_u32_in(v, 0, config::kAcrossTurns - 1, turn))
+                    return err("turn: 0..359 degrees, clockwise from the right");
+            } else if (with("x")) {
+                if (!parse_u32_in(v, 0, 255, x)) return err("x: 0..255, left to right");
+            } else if (with("y")) {
+                if (!parse_u32_in(v, 0, 255, y)) return err("y: 0..255, top to bottom");
+            } else {
+                mode = -1;
+                for (uint8_t m = 0; m < config::kFixtureModeCount; ++m)
+                    if (is(config::fixture_mode_id(m))) mode = m;
+                if (mode < 0) return err("mode: each|strip|chain|mirror");
             }
-            mode = -1;
-            for (uint8_t m = 0; m < config::kFixtureModeCount; ++m)
-                if (strcmp(argv[a], config::fixture_mode_id(m)) == 0) mode = m;
-            if (mode < 0) return err("mode: each|strip|chain|mirror");
         }
         part.effect       = static_cast<uint8_t>(fx);
         part.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode), rev,
                                                     on_group ? static_cast<int>(g) : -1);
+        part.across       = config::make_across(static_cast<uint8_t>(shape), static_cast<int>(turn),
+                                                static_cast<uint8_t>(x), static_cast<uint8_t>(y),
+                                                phaser_only);
         config::ScopedLock lock;
         auto sc = config::get_scene(n);
         if (config::scene_set_part(sc, sc.num_parts, part) < 0) return err("scene parts full (8)");
@@ -1644,7 +1677,9 @@ int cmd_show_look(int argc, char** argv) {
                         : f.at == &dmx::EffectOverride::palette
                             ? parse_palette_index(argv[3], v)
                             : parse_u32_in(argv[3], 0, f.max, v);
-        if (!good) return err("value: out of range (0..255, or an existing index)");
+        if (!good)
+            return err("value: out of range (0..255, 0..359 for a turn, or an existing "
+                       "index)");
         at = static_cast<int>(v);
     }
     e.fields   = 1u << n;

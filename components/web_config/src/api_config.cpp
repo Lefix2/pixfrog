@@ -118,6 +118,13 @@ static cJSON* build_scenes_json() {
             cJSON_AddStringToObject(jp, "fixture_mode",
                                     config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)));
             cJSON_AddBoolToObject(jp, "reverse", config::scene_reverse_of(p.fixture_mode));
+            if (const uint8_t shape = config::across_shape(p.across)) {
+                cJSON_AddStringToObject(jp, "across", config::across_id(shape));
+                cJSON_AddNumberToObject(jp, "turn", config::across_turn(p.across));
+                cJSON_AddNumberToObject(jp, "x", config::across_x(p.across));
+                cJSON_AddNumberToObject(jp, "y", config::across_y(p.across));
+                cJSON_AddBoolToObject(jp, "phaser_only", config::across_phaser_only(p.across));
+            }
             cJSON_AddItemToArray(jparts, jp);
         }
         cJSON_AddItemToArray(jscenes, js);
@@ -692,7 +699,8 @@ void apply_effect_json(const cJSON* je, config::Effect& e) {
 
 // One part: {"mask"} or {"group"}, "effect" (-1 = none, the colours alone), and
 // optionally "palette" (-1 = the effect's own colours), "fixture_mode" and
-// "reverse". nullptr, or the reason it is refused.
+// "reverse"; and "across" the stage, with its "turn", "x", "y" and
+// "phaser_only". nullptr, or the reason it is refused.
 static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
     auto field = [&](const char* key) { return cJSON_GetObjectItemCaseSensitive(jp, key); };
     // An optional index, -1 = none; false when it is out of range.
@@ -705,7 +713,19 @@ static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
         out = static_cast<int>(n->valuedouble);
         return true;
     };
+    // An optional name, one of the `count` first of `name`; false for another.
+    auto named = [&](const char* key, uint8_t count, const char* (*name)(uint8_t), int& out) {
+        const cJSON* n = field(key);
+        if (!n) return true;
+        for (uint8_t k = 0; cJSON_IsString(n) && k < count; ++k)
+            if (std::strcmp(n->valuestring, name(k)) == 0) {
+                out = k;
+                return true;
+            }
+        return false;
+    };
     int group = -1, effect = -1, palette = -1, mode = config::kFixtureModeEach;
+    int across = config::kAcrossOff, turn = 0, x = 128, y = 128;
     const cJSON* jm = field("mask");
     if (!index("group", config::kMaxGroups, group)) return "part group: 0..15 (-1 = its outputs)";
     if (group < 0 && !jm) return "part mask: 0..255";
@@ -715,17 +735,19 @@ static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
         return "part effect: an index in the effect bank (-1 = the colours alone)";
     if (!index("palette", config::kMaxPalettes, palette))
         return "part palette: an index in the palette bank (-1 = the effect's colours)";
-    if (const cJSON* jo = field("fixture_mode")) {
-        mode = -1;
-        for (uint8_t m = 0; cJSON_IsString(jo) && m < config::kFixtureModeCount; ++m)
-            if (std::strcmp(jo->valuestring, config::fixture_mode_id(m)) == 0) mode = m;
-        if (mode < 0) return "part fixture_mode: each, strip, chain or mirror";
-    }
+    if (!named("fixture_mode", config::kFixtureModeCount, config::fixture_mode_id, mode))
+        return "part fixture_mode: each, strip, chain or mirror";
+    if (!named("across", config::kAcrossCount, config::across_id, across))
+        return "part across: off, sweep, circles or radar";
+    if (!index("turn", config::kAcrossTurns, turn) || turn < 0) return "part turn: 0..359";
+    if (!index("x", 256, x) || !index("y", 256, y) || x < 0 || y < 0) return "part x, y: 0..255";
     p.mask         = jm ? static_cast<uint8_t>(jm->valuedouble) : 0;
     p.effect       = effect < 0 ? config::kSteadyEffect : static_cast<uint8_t>(effect);
     p.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode),
                                              cJSON_IsTrue(field("reverse")), group);
     p.palette      = static_cast<uint8_t>(palette + 1);
+    p.across = config::make_across(static_cast<uint8_t>(across), turn, static_cast<uint8_t>(x),
+                                   static_cast<uint8_t>(y), cJSON_IsTrue(field("phaser_only")));
     return nullptr;
 }
 
@@ -857,10 +879,10 @@ void add_network_applied(cJSON* resp, const config::GlobalConfig& g) {
 esp_err_t handle_restore(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // Full backup ≈ 3 kB + ~300 B per effect and ~70 B per palette (31 max) +
-    // up to ~750 B per scene (30 max, 8 parts each) + up to ~400 B of fixtures
+    // up to ~1.4 kB per scene (30 max, 8 parts each) + up to ~400 B of fixtures
     // per channel + the groups + the stage plan (9 kB max) + the MIDI map (4 kB
     // max). In PSRAM, once: that much internal RAM is dear.
-    constexpr size_t kRestoreMax = 65536;
+    constexpr size_t kRestoreMax = 98304;
     static char* buf             = nullptr;
     if (!buf) buf = static_cast<char*>(heap_caps_malloc(kRestoreMax, MALLOC_CAP_SPIRAM));
     if (!buf) buf = static_cast<char*>(malloc(kRestoreMax));
