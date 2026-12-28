@@ -315,9 +315,25 @@ struct Targets {
     uint32_t groups = 0;  // bit g = group g
     bool everywhere() const { return outputs == 0 && groups == 0; }
 };
-// The same two on both at once.
-void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms = kDefaultFade);
+
+// The larger stage this box's rig is a part of, when several boxes play as one:
+// the corners of it all on this box's own plan, in quarters of an LED pitch as
+// the plan's. What plays on the outputs crosses it all (config::Across), each
+// box lighting its part: with the same look and the same clocks a wave leaves
+// one rig and enters the next. On a group it stays within the group.
+struct Outline {
+    static constexpr size_t kMost = 16;
+    int16_t corner[kMost][2]      = {};
+    uint16_t count                = 0;  // 0 = this box's rig alone
+};
+
+// The same two on both at once. A scene is started with the stage it crosses:
+// whoever starts one without saying so has it on this box's rig alone.
+void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms = kDefaultFade,
+                    const Outline& within = {});
 void scene_stop_at(Targets on, int32_t fade_ms = kDefaultFade);
+void outline_set(const Outline& within);  // of what plays already
+Outline outline();
 // Only where that scene plays; whatever else plays there goes on.
 void scene_stop_scene(uint8_t scene_index, Targets on = {}, int32_t fade_ms = kDefaultFade);
 

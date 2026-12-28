@@ -1727,6 +1727,11 @@ TEST(a_refused_live_command_changes_nothing) {
                               "{\"set\":{\"effect\":\"No such\"}}",
                               "{\"groups\":[\"No such\"]}",
                               "{\"groups\":[],\"scene\":0}",
+                              "{\"within\":[]}",
+                              "{\"within\":[1,2,3]}",
+                              "{\"within\":[1,\"2\"]}",
+                              "{\"within\":[8192,0]}",
+                              "{\"within\":{\"x\":1}}",
                               "{\"clock\":[1]}",
                               "{\"clock\":[-1,0]}",
                               "{\"boxes\":{}}",
@@ -1746,6 +1751,45 @@ TEST(a_refused_live_command_changes_nothing) {
               200);  // no such group
     EXPECT_EQ(dmx::active_plays(nullptr, 0), 0u);
     post("/api/show", "{\"clear\":true}");
+}
+
+// The stage a box's looks cross when its rig is a part of a larger one.
+TEST(a_live_command_says_how_far_the_stage_goes) {
+    Json r(post("/api/show", "{\"within\":[-12.25,0,40,0.5,8191.75,-8192]}").body);
+    EXPECT_EQ(cJSON_GetArraySize(r["within"]), 6);
+    EXPECT_TRUE(cJSON_GetArrayItem(r["within"], 0)->valuedouble == -12.25);
+    EXPECT_TRUE(cJSON_GetArrayItem(r["within"], 3)->valuedouble == 0.5);
+    const dmx::Outline o = dmx::outline();
+    EXPECT_EQ(o.count, 3);
+    EXPECT_EQ(o.corner[0][0], -49);
+    EXPECT_EQ(o.corner[2][0], 32767);
+    EXPECT_EQ(o.corner[2][1], -32768);
+    post("/api/show", "{\"set\":{\"palette\":1}}");
+    EXPECT_EQ(dmx::outline().count, 3);
+    // A scene has it said each time.
+    post("/api/show", "{\"scene\":0,\"within\":[0,0,9,9]}");
+    EXPECT_EQ(dmx::outline().count, 2);
+    Json own(post("/api/show", "{\"scene\":0}").body);
+    EXPECT_EQ(dmx::outline().count, 0);
+    EXPECT_TRUE(own["within"] == nullptr);
+    std::string full = "{\"within\":[0";
+    for (int k = 1; k < 32; ++k)
+        full += "," + std::to_string(k);
+    EXPECT_EQ(post("/api/show", full + "]}").status, 200);
+    EXPECT_EQ(dmx::outline().count, 16);
+    EXPECT_EQ(post("/api/show", full + ",32,33]}").status, 400);
+    EXPECT_EQ(dmx::outline().count, 16);
+    // From another box, even when nothing is asked of the places this one has.
+    const auto told = [](const std::string& json) {
+        web::follow_show(json.data(), json.size(), 0x0A000005);
+    };
+    told("{\"groups\":[\"Right\"],\"scene\":0,\"within\":[1,1,2,2,3,3]}");
+    EXPECT_EQ(dmx::outline().count, 3);
+    told("{\"within\":[1,1,2],\"set\":{}}");
+    EXPECT_EQ(dmx::outline().count, 3);
+    told("{\"within\":null}");
+    EXPECT_EQ(dmx::outline().count, 0);
+    post("/api/show", "{\"scene\":null,\"clear\":true}");
 }
 
 // Lists differ from one box to the next: a name says it for all of them.

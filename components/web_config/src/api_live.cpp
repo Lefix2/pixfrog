@@ -112,6 +112,8 @@ cJSON* build_show_json() {
         cJSON_AddItemToArray(jpl, p);
     }
     cJSON_AddItemToObject(js, "live", build_rides_json());
+    if (const dmx::Outline o = dmx::outline(); o.count)
+        list("within", o.count * 2u, [&o](size_t i) { return o.corner[i / 2][i % 2] * 0.25; });
     return js;
 }
 
@@ -119,6 +121,11 @@ cJSON* build_show_json() {
 // A scene, an effect or a group goes by its place in its list, or by its name.
 // {"outputs":3,"groups":1}      where: bit masks, or a list of groups;
 //                               neither = everywhere
+//  "within": [x0,y0,x1,y1,…]    the stage the looks on the outputs cross, when
+//                               this rig is a part of a larger one: the corners
+//                               of it all, 1 to 16 points in LED pitches on this
+//                               box's own plan. null = this rig alone, as for a
+//                               scene started without a word of it
 //  "stop": scene                that scene alone, where it plays there
 //  "scene": scene | null        play it there | stop what plays there
 //  "set": {"palette":2,…}       ride the look there: the fields of
@@ -147,6 +154,8 @@ struct ShowCommand {
     bool scene = false, clear = false, now = false, beat = false;
     int scene_index = -1;  // -1 = stop
     int stop        = -1;
+    bool within     = false;
+    dmx::Outline outline;
     dmx::OverrideEdit set;
     int hold = -1, release = -1;
     int master                                                    = -1;
@@ -190,6 +199,19 @@ int listed_group(const cJSON* it) {
     return listed(it, config::get_groups().count, [](size_t i, Name to) {
         return std::snprintf(to, sizeof(to), "%s", config::get_groups().groups[i].name) > 0;
     });
+}
+
+bool parse_outline(const cJSON* j, dmx::Outline& o) {
+    const int n = cJSON_IsArray(j) ? cJSON_GetArraySize(j) : 0;
+    if (n < 2 || n % 2 || n > static_cast<int>(dmx::Outline::kMost * 2)) return false;
+    int k = 0;
+    for (const cJSON* it = j->child; it; it = it->next, ++k) {
+        if (!number_in(it, INT16_MIN / 4.0, INT16_MAX / 4.0)) return false;
+        const double q         = it->valuedouble * 4;
+        o.corner[k / 2][k % 2] = static_cast<int16_t>(q < 0 ? q - 0.5 : q + 0.5);
+    }
+    o.count = static_cast<uint16_t>(n / 2);
+    return true;
 }
 
 // One field of "set": nullptr, or why not.
@@ -286,6 +308,14 @@ const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
         c.scene       = c.scene_index >= 0 || cJSON_IsNull(it);
         if (!c.scene) refuse("scene: one of the scene list, or null");
     }
+    if (const cJSON* it = field("within")) {
+        dmx::Outline o;
+        c.within = cJSON_IsNull(it) || parse_outline(it, o);
+        if (c.within)
+            c.outline = o;
+        else
+            refuse("within: 1 to 16 points, x and y in LED pitches, or null");
+    }
     if (const cJSON* js = field("set")) {
         if (!cJSON_IsObject(js)) refuse("set: an object");
         for (const cJSON* it = cJSON_IsObject(js) ? js->child : nullptr; it; it = it->next)
@@ -365,7 +395,7 @@ void run_there(const ShowCommand& c) {
     if (c.hold >= 0) return run_hold(c);
     if (c.stop >= 0) dmx::scene_stop_scene(static_cast<uint8_t>(c.stop), c.on, fade);
     if (c.scene && c.scene_index >= 0)
-        dmx::scene_start_at(static_cast<uint8_t>(c.scene_index), c.on, fade);
+        dmx::scene_start_at(static_cast<uint8_t>(c.scene_index), c.on, fade, c.outline);
     else if (c.scene)
         dmx::scene_stop_at(c.on, fade);
     if (c.set.any()) dmx::live_ride(c.on, c.set, fade);
@@ -449,6 +479,7 @@ const char* apply_show_json(const cJSON* j, bool afar) {
     // The time first: what follows fades over it.
     if (c.fade) dmx::fade_set(c.fade_ms);
     if (c.release >= 0) dmx::hold_release(static_cast<uint16_t>(c.release));
+    if (c.within) dmx::outline_set(c.outline);
     if (!c.nowhere) run_there(c);
     if (c.bpm10 >= 0) dmx::tempo_set(static_cast<uint16_t>(c.bpm10));
     if (c.beat) dmx::tempo_beat();

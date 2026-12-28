@@ -283,6 +283,15 @@ PF_EXPORT void pf_box(int place) {
     std::memcpy(g_out, box, sizeof(box));
 }
 
+// The corners of the rig, x and y in LED pitches at pf_out() as floats, clockwise
+// from the right: those of a stage with others beside it are among theirs.
+// Returns how many.
+PF_EXPORT int pf_corners() {
+    const dmx::stage::Reach& rig = stage_now().rig;
+    std::memcpy(g_out, rig.corner, sizeof(rig.corner));
+    return rig.some ? static_cast<int>(dmx::stage::Reach::kWays) : 0;
+}
+
 // Nothing plays. Then, in the order a scene starts its parts, the effect just
 // described on a place: an output (0..7) or a group (8..23), spread over the
 // fixtures as `mode` says or across the stage. `key` names the look there: while

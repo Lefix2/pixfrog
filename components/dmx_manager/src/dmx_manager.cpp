@@ -163,6 +163,7 @@ uint16_t g_fix_fade_len[config::kNumChannels][config::kMaxFixtures];
 // they are drawn on. PSRAM.
 stage::Stage* g_stage = nullptr;
 bool g_stage_due      = true;
+Outline g_within;  // the larger one it stands in
 stage::Lines* g_lines = nullptr;
 
 // ── Effect clocks and look transitions (render task only) ──
@@ -857,11 +858,24 @@ void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
                    fade_ms);
 }
 
-void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms) {
+void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms, const Outline& within) {
     if (scene_index >= config::num_scenes()) return;
     const logic::Fade f = fade_of(fade_ms);
-    if (OnBoard b; b) warn_no_slot(b->start_scene(scene_index, on, f));
+    if (OnBoard b; b) {
+        b->within = within;
+        warn_no_slot(b->start_scene(scene_index, on, f));
+    }
     note_show_change();
+}
+
+void outline_set(const Outline& within) {
+    if (OnBoard b; b) b->within = within;
+    note_show_change();
+}
+
+Outline outline() {
+    OnBoard b;
+    return b ? b->within : Outline{};
 }
 
 void scene_stop() {
@@ -1391,7 +1405,12 @@ logic::FxTime place_time(logic::FxClock (&own)[4], uint32_t key, bool joins,
 // lock, held for as long as a flash write: one being replaced right now reads as
 // a mix of both for a moment, until its change is signalled.
 const stage::Stage* stage_now() {
+    const bool other = std::memcmp(&g_within, &g_frame->within, sizeof(g_within)) != 0;
     if (g_stage_due) stage::build(*g_stage, effective_channel, config::get_stage());
+    if (g_stage_due || other) {
+        g_within = g_frame->within;
+        stage::stand_within(*g_stage, g_within.corner, g_within.count);
+    }
     g_stage_due = false;
     return g_stage;
 }

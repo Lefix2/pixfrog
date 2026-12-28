@@ -1710,6 +1710,12 @@ int cmd_show(int argc, char** argv) {
                static_cast<unsigned long>(dmx::scene_fade_ms()),
                config::get_global().scene_fade_ms);
         printf("bpm10=%u\nfreeze=%d\n", dmx::tempo(), dmx::frozen());
+        if (const auto o = dmx::outline(); o.count) {  // a part of a larger stage
+            printf("within=");
+            for (size_t k = 0; k < o.count; ++k)
+                printf("%s%g,%g", k ? "," : "", o.corner[k][0] * 0.25, o.corner[k][1] * 0.25);
+            printf("\n");
+        }
         static dmx::LiveView live;  // 1.4 kB, and one console
         dmx::live_view(live);
         for (size_t o = 0; o < config::kNumChannels; ++o)

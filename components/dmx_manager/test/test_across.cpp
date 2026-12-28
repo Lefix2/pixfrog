@@ -958,6 +958,138 @@ static void test_a_line_is_drawn_once_a_frame() {
     EXPECT_EQ(std::memcmp(lines->colors(a, at(a, 100), c), fresh, sizeof(fresh)), 0);
 }
 
+// ── A stage of several rigs ─────────────────────────────────────────────────
+
+// Four bars and a ring; some of them hung as another box's plan has them, that
+// box's rig standing `dx`, `dy` further on the stage.
+static void some_of_a_stage(Rig& r, int first, int count, float dx, float dy) {
+    static const float kBars[4][4] = {
+        { 0, 0, 0, 30 }, { 20, 5, 45, 24 }, { 100, 30, 100, 0 }, { 118, 3, 147, 3 }
+    };
+    for (int k = first; k < first + count; ++k) {
+        const int o = k - first;
+        r.strip(o, 30);
+        if (k < 4)
+            r.bar(o, -1, kBars[k][0] - dx, kBars[k][1] - dy, kBars[k][2] - dx, kBars[k][3] - dy);
+        else
+            r.hang(o, -1, cfg::kStageRing, 0, { 130 - dx, 18 - dy, 141.5f - dx, 18 - dy });
+    }
+    r.ready();
+}
+// Tells it where the corners of the whole stage are.
+static void stand(Rig& r, const Reach& whole, float dx, float dy) {
+    int16_t corner[Reach::kWays][2];
+    for (size_t k = 0; k < Reach::kWays; ++k) {
+        corner[k][0] = static_cast<int16_t>(std::lround(whole.corner[k].x * 4) - dx * 4);
+        corner[k][1] = static_cast<int16_t>(std::lround(whole.corner[k].y * 4) - dy * 4);
+    }
+    dmx::stage::stand_within(*r.stage, corner, Reach::kWays);
+}
+
+// Two boxes draw what one with both their rigs would: a wave leaves the first
+// where it enters the second.
+static void test_rigs_that_stand_on_one_stage() {
+    constexpr float kX = 60.25f, kY = -7.5f;  // of the second
+    Rig all, left, right;
+    some_of_a_stage(all, 0, 5, 0, 0);
+    some_of_a_stage(left, 0, 2, 0, 0);
+    some_of_a_stage(right, 2, 3, kX, kY);
+    const Reach whole = all.stage->whole;
+    stand(all, whole, 0, 0);
+    stand(left, whole, 0, 0);
+    stand(right, whole, kX, kY);
+
+    cfg::Effect pulse  = effect(cfg::kSceneFxGradient, 0, 1, { 0xFF0000, 0x00FF00 });
+    pulse.ph_wave      = cfg::kPhaserSin;
+    pulse.ph_rate      = 20;
+    pulse.ph_spread    = 40;
+    cfg::Effect folded = effect(cfg::kSceneFxFire, 90, 0, { 0xFF4000 });
+    folded.wings       = 2;
+    const std::vector<cfg::Effect> looks = {
+        effect(cfg::kSceneFxRainbow, 40),
+        effect(cfg::kSceneFxGradient, 0, 1, { 0xFF0000, 0x0000FF, 0x00FF00 }),
+        effect(cfg::kSceneFxFire, 90, 0, { 0xFF4000, 0xFFFF80 }),
+        effect(cfg::kSceneFxBlobs, 60, 90, { 0xFF0000, 0x0000FF }),
+        pulse,
+        folded,
+    };
+    size_t leds = 0, off = 0;
+    for (const auto& e : looks)
+        for (const uint8_t shape : { cfg::kAcrossSweep, cfg::kAcrossCircles, cfg::kAcrossRadar })
+            for (const int turn : { 0, 35, 90, 220 })
+                for (const bool alone : { false, true }) {
+                    const auto a = cfg::make_across(shape, turn, 60, 190, alone);
+                    const auto t = at(e, 7'340);
+                    auto one = all.play_all(e, a, t), two = left.play_all(e, a, t);
+                    const auto rest = right.play_all(e, a, t);
+                    two.insert(two.end(), rest.begin(), rest.end());
+                    EXPECT_EQ(one.size(), two.size());
+                    for (size_t k = 0; k < one.size(); ++k)
+                        off += apart(one[k].rgb, two[k].rgb) > 24;
+                    leds += one.size();
+                }
+    EXPECT_EQ(leds, 6u * 3 * 4 * 2 * 150);
+    // An LED that hangs just between two cells of the line may take either.
+    EXPECT_TRUE(off * 1000 < leds);
+
+    // Alone, each runs over its own rig: not the same.
+    const cfg::Effect e = looks[1];
+    const auto a        = cfg::make_across(cfg::kAcrossSweep);
+    const auto part     = right.play_all(e, a, at(e, 0));
+    dmx::stage::stand_within(*right.stage, nullptr, 0);
+    const auto own = right.play_all(e, a, at(e, 0));
+    EXPECT_TRUE(apart(part[0].rgb, own[0].rgb) > 60);
+    EXPECT_EQ(own[0].rgb, 0xFF0000);  // the colour it starts with
+    right.ready();
+    EXPECT_EQ(right.play_all(e, a, at(e, 0))[40].rgb, own[40].rgb);
+}
+
+// Each has its own sparks, whose LEDs go by the same numbers; a group its own
+// stage as ever; and what is beyond the corners a box was told is at the end.
+static void test_what_does_not_go_from_rig_to_rig() {
+    Rig left, right;
+    some_of_a_stage(left, 0, 2, 0, 0);
+    some_of_a_stage(right, 0, 2, 0, 0);  // two rigs alike, side by side
+    Reach whole = left.stage->whole;
+    for (const Point& p : left.stage->whole.corner)
+        whole.add(Point{ p.x + 80, p.y });
+    const cfg::Effect sparks = effect(cfg::kSceneFxTwinkle, 100, 200);
+    const auto sweep         = cfg::make_across(cfg::kAcrossSweep);
+    const auto same          = [&] {
+        size_t n = 0;
+        for (uint64_t ms = 0; ms < 2000; ms += 100) {
+            const auto a = left.play_all(sparks, sweep, at(sparks, ms)),
+                       b = right.play_all(sparks, sweep, at(sparks, ms));
+            for (size_t k = 0; k < a.size(); ++k)
+                n += a[k].rgb == b[k].rgb;
+        }
+        return n;
+    };
+    EXPECT_EQ(same(), 20u * 60);
+    stand(left, whole, 0, 0);
+    stand(right, whole, 80, 0);
+    EXPECT_TRUE(same() < 20u * 60 * 2 / 3);
+
+    Rig bars;
+    six_bars(bars);
+    bars.member(0, 1);
+    bars.member(1, 0);
+    const cfg::Effect e       = effect(cfg::kSceneFxGradient, 0, 1, { 0xFF0000, 0x0000FF });
+    const auto before         = bars.play_group(e, sweep, at(e, 0));
+    const int16_t far[2][2]   = { { 0, 0 }, { 1200, 120 } },
+                  tight[2][2] = { { 80, 0 }, { 240, 120 } };
+    dmx::stage::stand_within(*bars.stage, far, 2);
+    const auto after = bars.play_group(e, sweep, at(e, 0));
+    for (size_t k = 0; k < before.size(); ++k)
+        EXPECT_EQ(before[k].rgb, after[k].rgb);
+    dmx::stage::stand_within(*bars.stage, tight, 2);  // the bars 2 to 4
+    const auto six = bars.play_all(e, sweep, at(e, 0));
+    EXPECT_EQ(six[0].rgb, six[30].rgb);
+    EXPECT_TRUE(six[30].rgb != six[60].rgb && six[60].rgb != six[90].rgb);
+    EXPECT_EQ(six[120].rgb, six[90].rgb);
+    EXPECT_EQ(six[150].rgb, six[90].rgb);
+}
+
 // ── The edges ───────────────────────────────────────────────────────────────
 
 // An RGBW output lights its white die for what the box draws, as without a
@@ -1066,6 +1198,8 @@ int main() {
     test_a_pattern_follows_the_arrow();
     test_twinkle_is_each_leds_own();
     test_a_line_is_drawn_once_a_frame();
+    test_rigs_that_stand_on_one_stage();
+    test_what_does_not_go_from_rig_to_rig();
     test_white_and_capacity();
     test_the_extremes_of_a_stage();
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);

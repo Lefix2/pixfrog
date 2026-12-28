@@ -759,6 +759,62 @@ void expect_same_when_played(const char* name, bool wider = false) {
     EXPECT_EQ(other, 0u);
 }
 
+// Without a plan the outputs hang in rows, 6 LED pitches apart. A gradient down
+// them goes from red to blue and back.
+TEST(a_rig_shows_its_part_of_a_larger_stage) {
+    config::Effect e = effect(config::kSceneFxGradient, Rgb{ 250, 0, 0 });
+    e.num_colors     = 2;
+    e.colors[1][2]   = 250;
+    config::set_effect(kFxChase, e);
+    config::Scene sc    = config::get_scene(kSceneChase);
+    sc.parts[0].across  = config::make_across(config::kAcrossSweep, 90);
+    sc.parts[0].palette = config::kNoPalette;
+    config::set_scene(kSceneChase, sc);
+    const auto red  = [](size_t ch) { return px(ch, 30).r; };
+    const auto blue = [](size_t ch) { return px(ch, 30).b; };
+
+    dmx::scene_start(kSceneChase);
+    frame();
+    EXPECT_EQ(dmx::outline().count, 0);
+    EXPECT_EQ(red(0), 250);
+    EXPECT_TRUE(blue(1) > 200 && red(2) > 200);
+
+    // As much again above them, for another box: these are the second half.
+    dmx::Outline o;
+    o.count = 4;
+    for (size_t k = 0; k < 4; ++k) {
+        o.corner[k][0] = k % 2 ? 60 * 4 : 0;
+        o.corner[k][1] = k < 2 ? -12 * 4 : 12 * 4;
+    }
+    dmx::outline_set(o);
+    frame();
+    EXPECT_EQ(dmx::outline().count, 4);
+    EXPECT_TRUE(blue(0) > 200 && red(0) < 50);
+    EXPECT_TRUE(blue(1) > 100 && red(1) > 100);
+    EXPECT_TRUE(red(2) > 200 && blue(2) < 50);
+    const Rgb middle = px(1, 30);
+    // While something else is held, and through a ride, it stays.
+    dmx::Hold h;
+    h.id    = 3;
+    h.scene = kSceneRed;
+    dmx::hold(h);
+    dmx::hold_release(3);
+    dmx::live_ride(kAll, edit({ { "speed", 0 } }));
+    frame();
+    EXPECT_TRUE(px(1, 30) == middle);
+    // A scene is on this rig alone unless it is started on the larger one.
+    dmx::scene_start(kSceneChase);
+    frame();
+    EXPECT_EQ(dmx::outline().count, 0);
+    EXPECT_EQ(red(0), 250);
+    dmx::scene_start_at(kSceneChase, kAll, 0, o);
+    frame();
+    EXPECT_TRUE(px(1, 30) == middle);
+    dmx::outline_set(dmx::Outline{});
+    frame();
+    EXPECT_EQ(red(0), 250);
+}
+
 TEST(what_plays_is_stored_as_a_scene) {
     dmx::scene_start(kSceneBlue);
     dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "palette", kPalGreen } }));
@@ -930,6 +986,7 @@ TEST(every_change_of_the_show_is_counted) {
     counts([] { dmx::tempo_set(900); });
     counts([] { dmx::freeze_set(true); });
     counts([] { dmx::fade_set(100); });
+    counts([] { dmx::outline_set(dmx::Outline{}); });
     counts([] { dmx::scene_stop(); });
     frame();
     EXPECT_EQ(dmx::show_revision(), rev);

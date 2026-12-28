@@ -107,7 +107,9 @@ struct Stage {
     // fixtures of an output that has some and out of the plan too.
     Point at[config::kNumChannels][led::kMaxPixelsPerChannel];
     Place place[config::kNumChannels][config::kMaxFixtures + 1];
-    Reach whole;
+    Reach rig;      // all of it
+    Reach whole;    // what an effect on the outputs crosses: the same, or stand_within()
+    uint32_t salt;  // for the sparks of two rigs of one stage to be each its own
     Unit units[kMaxUnits];
     size_t num_units;
 };
@@ -155,7 +157,20 @@ template <typename Chan> inline void build(Stage& s, Chan chan, const config::St
             whole.add(p.reach, p.placed);
         first += units;
     }
-    s.whole = whole.reach();
+    s.rig = s.whole = whole.reach();
+    s.salt          = 0;
+}
+
+// Makes the rig a part of a larger stage, whose corners are these `count` points
+// of its own plan, in quarters of an LED pitch; none = it stands alone again.
+inline void stand_within(Stage& s, const int16_t (*corner)[2], size_t count) {
+    s.whole = count ? Reach{} : s.rig;
+    s.salt  = 0;
+    for (size_t k = 0; k < count; ++k) {
+        s.whole.add(Point{ corner[k][0] * 0.25f, corner[k][1] * 0.25f });
+        const auto x = static_cast<uint16_t>(corner[k][0]), y = static_cast<uint16_t>(corner[k][1]);
+        s.salt = logic::hash32(s.salt ^ (static_cast<uint32_t>(x) << 16 | y));
+    }
 }
 
 // What an effect on group `g` crosses.
@@ -536,9 +551,9 @@ inline void cross(uint8_t* dst, uint8_t bpp, const Stage& stage, const Pixels& o
             } else if (spots) {
                 own = blobs.at(static_cast<float>(v * m.block), side * c.wide);
             } else {
-                const uint32_t px = on.first + i * static_cast<uint32_t>(on.step);
-                own = logic::fx::twinkle_at(static_cast<uint32_t>(on.output) << 16 | px / m.block,
-                                            pal, e.param, ticks);
+                const uint32_t px  = on.first + i * static_cast<uint32_t>(on.step),
+                               led = static_cast<uint32_t>(on.output) << 16 | px / m.block;
+                own                = logic::fx::twinkle_at(led ^ stage.salt, pal, e.param, ticks);
             }
             logic::set_px(dst, bpp, k, own);
         }

@@ -824,6 +824,23 @@ TEST(show_tempo_and_freeze) {
     EXPECT_TRUE(run("show tempo 120"));
 }
 
+TEST(show_says_how_far_a_larger_stage_goes) {
+    EXPECT_TRUE(run("show"));
+    EXPECT_FALSE(has("within="));
+    dmx::Outline o;
+    o.count        = 2;
+    o.corner[0][0] = -49;
+    o.corner[1][0] = 160;
+    o.corner[1][1] = 2;
+    dmx::outline_set(o);
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("within=-12.25,0,40,0.5\n"));
+    EXPECT_TRUE(run("scene play 0"));  // on this rig alone
+    EXPECT_TRUE(run("show"));
+    EXPECT_FALSE(has("within="));
+    run("scene stop");
+}
+
 // The bank under a look moves: the look stays what it was.
 TEST(a_live_look_follows_the_banks) {
     run("scene stop");

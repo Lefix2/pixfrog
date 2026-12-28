@@ -191,6 +191,7 @@ struct Board {
     };
     Held holds[kMaxHolds];
     uint8_t num_holds = 0;
+    Outline within;  // the stage that looks on the outputs cross
 
     Board() {
         std::memset(owner, -1, sizeof(owner));
