@@ -2454,7 +2454,8 @@ def plan(pg, name):
 def along(pg, b):
     b.post("/api/global", {"follow_live": True})
     pg.locator(".lv-plan-h button", has_text="Rack B").click()
-    expect(plan(pg, "Rack B").locator(".lv-plan-s")).to_be_empty()
+    expect(plan(pg, "Rack B")).to_have_count(1)
+    expect(plan(pg, "Rack B").locator(".lv-note")).to_have_count(0)
 
 
 def test_a_box_goes_along_once_it_is_allowed_to(boxes):
@@ -2675,6 +2676,268 @@ def test_the_hand_on_another_stage(boxes):
     act(pg, "scene:1").click()
     showing(a, plays=[[1, 0]])
     showing(b, plays=[[1, 0]])
+
+
+def within(*devices):
+    """What each has been told of a larger stage than its own rig."""
+    return [d.get("/api/status")["show"].get("within") for d in devices]
+
+
+def one_stage(pg):
+    """The rig of Rack B hangs on the stage of Rack A, or on its own again."""
+    pg.locator('#lv-stages [data-lv-rig^="one:"]').click()
+
+
+def hangs(pg):
+    """Where it hangs there: [x, y, whether it does]."""
+    return pg.evaluate("JSON.parse(localStorage.getItem('pf-stage'))['30eda0000002']")
+
+
+def pull_rig(pg, dx, dy, let_go=True):
+    """Pulls it by its name: the middle of what is filled behind it."""
+    find = """c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, x = [], y = [];
+        for (let i = 0; i < d.length; i += 4) if (d[i] === 18 && d[i + 1] === 20 && d[i + 2] === 18) { x.push(i / 4 % c.width); y.push(Math.floor(i / 4 / c.width)); }
+        if (x.length < 500) return null;
+        const r = c.getBoundingClientRect(), mid = v => v.sort((p, q) => p - q)[v.length >> 1];
+        return [r.left + mid(x) * r.width / c.width, r.top + mid(y) * r.height / c.height]; }"""
+    cv = pg.locator("#lv-stage")
+    until(lambda: cv.evaluate(find), "the name is there to pull")
+    at = cv.evaluate(find)
+    pg.mouse.move(*at)
+    pg.mouse.down()
+    pg.mouse.move(at[0] + dx, at[1] + dy, steps=6)
+    if let_go:
+        pg.mouse.up()
+
+
+def test_a_look_goes_from_the_rig_of_a_box_to_the_next(boxes):
+    """On one stage, two boxes show what one with the two rigs would."""
+    pg, a, b = boxes
+    for d in (a, b):
+        small_stage(d)
+        d.post("/api/fseq/stop", {})
+        d.post("/api/effect/0", {"name": "Still", "generator": 2, "colors": ["#ff2200"], "speed": 0, "param": 0})
+        d.post("/api/scene/0", {"name": "Across", "parts": [{"mask": 7, "effect": 0, "palette": -1, "across": "sweep", "turn": 20}]})
+    pg.reload()
+    nav(pg, "live")
+    along(pg, b)
+    here, there = a.get("/api/config"), b.get("/api/config")
+    pg.evaluate("""async at => { window.e = window.pfEngine(); await e.load(); window.sent = [];
+        for (const [i, url] of at.entries()) { const w = new WebSocket(url.replace('http', 'ws') + '/api/ws'); w.binaryType = 'arraybuffer';
+          w.onmessage = m => { if (m.data instanceof ArrayBuffer && new Uint8Array(m.data)[0] === 76) sent[i] = [...new Uint8Array(m.data)]; };
+          await new Promise(ok => w.onopen = ok); w.send('leds 1'); } }""", [a.url, b.url])
+
+    def outs(frame):
+        at, out = 2, []
+        for _ in range(frame[1]):
+            n = frame[at + 2] | frame[at + 3] << 8
+            out.append(frame[at + 4:at + 4 + 3 * n])
+            at += 4 + 3 * n
+        return out
+
+    def shown():
+        return [outs(f)[:3] for f in pg.evaluate("sent")]
+
+    def drawn(**part):
+        """One box with both, as they hang: the rig of Rack B on its outputs 4 to 6."""
+        x = hangs(pg)
+        plan = here["stage"] + [[it[0] + 3] + it[1:4] + [v + x[k % 2] for k, v in enumerate(it[4:])] for it in there["stage"]]
+        frame = pg.evaluate("""([channels, plan, fx, part]) => { e.rig(channels, []); e.stage(plan); e.effect(fx); e.stop();
+            for (let o = 0; o < 6; o++) e.play(o, 'each', false, 1, part);
+            return [...e.frame(0, 512)]; }""", [here["channels"][:3] + there["channels"][:3] + here["channels"][6:], plan, here["effects"][0], part])
+        return [outs(frame)[:3], outs(frame)[3:6]]
+
+    def same(want):
+        got = shown()
+        return all(len(x) == len(y) and max(abs(p - q) for p, q in zip(x, y)) <= 2
+                   for g, w in zip(got, want) for x, y in zip(g, w))
+
+    act(pg, "scene:0").click()
+    until(lambda: len(shown()) == 2 and max(shown()[0][0]) > 100 and shown()[0] == shown()[1], "each on its own rig")
+    assert within(a, b) == [None, None]
+    expect(pg.locator("#lv-stages .lv-plan")).to_have_count(2)
+
+    one_stage(pg)
+    expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
+    until(lambda: same(drawn(across="sweep", turn=20)), "one sweep over both")
+    assert shown()[0] != shown()[1]
+    assert hangs(pg) == [66, 0, 1]  # beside this one's, that is 60 wide
+
+    # Pulled elsewhere: the look goes with it, before it is let go.
+    pull_rig(pg, -60, 25, let_go=False)
+    until(lambda: hangs(pg)[0] < 60 and hangs(pg)[1] > 0 and same(drawn(across="sweep", turn=20)), "it follows the rig")
+    pg.mouse.up()
+    # What is asked for next, too. Its point is a share of the two.
+    act(pg, "across:circles").click()
+    until(lambda: same(drawn(across="circles", x=128, y=128)), "circles from the middle of both")
+    type_in(lv(pg, "x")[1], "100")
+    until(lambda: same(drawn(across="circles", x=255, y=128)), "from the right end of Rack B")
+
+    # Its own stage again: each on its own rig.
+    one_stage(pg)
+    until(lambda: within(a, b) == [None, None] and shown()[0] == shown()[1], "each on its own again")
+
+
+def test_one_stage_for_two_boxes_is_kept(boxes):
+    pg, a, b = boxes
+    for d in (a, b):
+        small_stage(d)
+    pg.reload()
+    nav(pg, "live")
+    along(pg, b)
+    one_stage(pg)
+    until(lambda: None not in within(a, b), "both know of it")
+    # Near the line of the other's, it is on it; with Alt it is where the hand is.
+    pull_rig(pg, 40, 6)
+    x, y, on = hangs(pg)
+    assert x > 66 and [y, on] == [0, 1]
+    pg.keyboard.down("Alt")
+    pull_rig(pg, 0, 6)
+    pg.keyboard.up("Alt")
+    until(lambda: within(a, b)[1] and within(a, b)[1][1::2] == [v - hangs(pg)[1] for v in within(a, b)[0][1::2]], "the same corners")
+    x, y, _ = hangs(pg)
+    ours, theirs = within(a, b)
+    assert 0 < y < 6 and theirs[::2] == [v - x for v in ours[::2]]
+
+    # A scene started without a word of it is on that rig alone; opening the page
+    # changes nothing of what plays, and the next pad is on them both again.
+    a.post("/api/show", {"scene": 2})
+    assert within(a, b) == [None, theirs]
+    pg.reload()
+    nav(pg, "live")
+    expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
+    expect(plan(pg, "Rack B").locator('[data-lv-rig^="one:"]')).to_have_class(LIT)
+    pg.wait_for_timeout(1500)
+    assert within(a, b) == [None, theirs]
+    act(pg, "scene:1").click()
+    until(lambda: within(a, b) == [ours, theirs], "a pad says how far it goes")
+
+    # In a window of its own the stage is the same one.
+    alone = pg.context.new_page()
+    alone.goto(a.url + "/?view=stage")
+    expect(alone.locator("#pf-full .lv-plan-h")).to_have_text("Rack A+ Rack B")
+    expect(alone.locator("#pf-full canvas")).to_have_count(1)
+
+    # A box that no longer goes along has its rig to itself, and so has this one.
+    plan(pg, "Rack B").locator("[data-lv-rig^=drop]").click()
+    until(lambda: within(a, b) == [None, None], "nothing of it is left")
+    expect(alone.locator("#pf-full .lv-plan-h")).to_have_text("Rack A")
+    along(pg, b)
+    until(lambda: within(a, b) == [ours, theirs], "back where it was")
+
+    # It begins to follow: what plays on this rig alone goes over them both.
+    b.post("/api/global", {"follow_live": False})
+    a.post("/api/show", {"scene": 2})
+    pg.reload()
+    nav(pg, "live")
+    expect(plan(pg, "Rack B").locator(".lv-note")).to_have_text("It does not follow yet")
+    assert within(a) == [None]
+    b.post("/api/global", {"follow_live": True})
+    showing(b, scenes=[2] * 8)
+    until(lambda: within(a, b) == [ours, theirs], "this one is told, too")
+
+
+def switched_on(b, a):
+    """Rack B with its power back: it has forgotten what it played."""
+    b.proc = Device("--demo", "--mac", "30eda0000002", "--peer", f"Rack A,{a.port},30eda0000001,0", port=b.port).proc
+    b.post("/api/global", {"follow_live": True, "scene_fade_ms": 0})
+    b.post("/api/show", {"scene": None})
+
+
+def test_a_box_without_power_keeps_its_place(boxes):
+    """What the others play goes on as it was."""
+    pg, a, b = boxes
+    for d in (a, b):
+        small_stage(d)
+    pg.clock.install()  # the search is every ten seconds
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
+    along(pg, b)
+    one_stage(pg)
+    act(pg, "scene:2").click()
+    showing(b, scenes=[2] * 8)
+    until(lambda: None not in within(a, b), "on one stage")
+    ours, theirs = within(a, b)
+
+    def off():
+        me = [d for d in a.get("/api/peers") if d["self"]]
+        pg.route("**/api/peers", lambda r: r.fulfill(json=me))
+        b.close()
+        for _ in range(2):
+            pg.clock.fast_forward(10000)
+            pg.wait_for_timeout(200)
+        expect(pg.locator("#pf-fleet")).to_be_hidden()
+        expect(plan(pg, "Rack B").locator(".lv-note")).to_have_text("offline")
+
+    off()
+    assert within(a) == [ours]
+    act(pg, "scene:1").click()
+    showing(a, scenes=[1] * 8)
+    assert within(a) == [ours]
+
+    switched_on(b, a)
+    small_stage(b)
+    pg.unroute("**/api/peers")
+    pg.clock.fast_forward(10000)
+    showing(b, scenes=[1] * 8)
+    until(lambda: within(a, b) == [ours, theirs], "it is told of the stage again")
+    expect(plan(pg, "Rack B").locator(".lv-note")).to_have_count(0)
+
+    # It can be taken off the stage while it is not there.
+    off()
+    plan(pg, "Rack B").locator("[data-lv-rig^=drop]").click()
+    until(lambda: within(a) == [None], "this rig alone")
+    expect(pg.locator("#lv-stages .lv-plan-h")).to_be_empty()
+
+
+def test_a_box_switched_on_during_the_show_goes_along(boxes):
+    pg, a, b = boxes
+    along(pg, b)
+    b.close()
+    pg.clock.install()
+    pg.reload()
+    nav(pg, "live")
+    act(pg, "scene:2").click()
+    showing(a, scenes=[2] * 8)
+    switched_on(b, a)
+    showing(b, scenes=[-1] * 8)
+    pg.clock.fast_forward(60000)  # the page was open long before
+    showing(b, scenes=[2] * 8)
+
+
+def test_the_hand_on_a_rig_of_one_stage(boxes):
+    pg, a, b = boxes
+    for d in (a, b):
+        small_stage(d)
+        d.post("/api/fseq/stop", {})
+    pg.reload()
+    nav(pg, "live")
+    along(pg, b)
+    one_stage(pg)
+    # Its name, under the rig or in the corner: the whole of that box.
+    corner = pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack B")
+    pull_rig(pg, 0, 0)
+    expect(corner).to_have_class(LIT)
+    act(pg, "effect:-1").click()
+    act(pg, "palette:0").click()  # red, the only light there is
+    showing(b, scenes=[-2] * 8)
+    showing(a, scenes=[-1] * 8)
+    corner.click()
+    expect(corner).not_to_have_class(LIT)
+    expect(act(pg, "pick:all")).to_have_class(LIT)
+    # A bar of that rig: its output there.
+    cv = pg.locator("#lv-stage")
+    top = """c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60) return [i / 4 % c.width * c.clientWidth / c.width, Math.floor(i / 4 / c.width) * c.clientHeight / c.height]; }"""
+    until(lambda: cv.evaluate(top), "it is lit")
+    x, y = cv.evaluate(top)
+    cv.click(position={"x": x + 1, "y": y + 1})
+    expect(act(pg, "pick:all")).not_to_have_class(LIT)
+    act(pg, "scene:1").click()
+    playing = showing(b, scenes=lambda v: 1 in v)["scenes"]
+    assert sorted(playing) == [-2] * 7 + [1]
+    showing(a, scenes=[-1] * 8)
 
 
 def test_a_box_that_lacks_a_scene_takes_the_show(boxes):

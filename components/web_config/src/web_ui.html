@@ -206,15 +206,19 @@
   /* The stages of the boxes that go along beside this one's, each with its name
      and, below, what is wrong with it. */
   .lv-stages{display:flex;gap:6px}
-  .lv-plan{position:relative;flex:1;min-width:0}
+  .lv-plan{position:relative;flex:1;min-width:0;container-type:inline-size}
   .lv-plan-h,.lv-plan-s{position:absolute;left:8px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
   .lv-plan-h{top:8px;max-width:calc(100% - 16px)}
-  .lv-plan-s{right:8px;bottom:8px;align-items:center;gap:6px 10px;color:var(--warn);font:500 11.5px 'DM Mono'}
-  .lv-plan-s>span{padding:5px 7px;background:rgba(18,20,18,.8)}
+  .lv-plan:last-child .lv-plan-h{max-width:calc(100% - 140px)}
+  @container (max-width:360px){ .lv-plan-h [data-lv-rig^=one] span{display:none} }
+  .lv-plan-s{right:8px;bottom:8px;align-items:center}
+  .lv-note{padding:5px 7px;background:rgba(18,20,18,.8);color:var(--warn);font:500 11.5px 'DM Mono'}
   .lv-plan button{pointer-events:auto;overflow:hidden}
+  .lv-box{display:inline-flex}
+  .lv-box button+button{margin-left:-1px}
   .lv-plan button[data-lv-rig^=box]{color:var(--fg)}
   .lv-plan.on .lv-stage{border-color:var(--accent)}
-  .lv-plan.on button[data-lv-rig^=box]{color:var(--accent);border-color:rgba(63,212,99,.5)}
+  .lv-plan button.on{position:relative;color:var(--accent);border-color:rgba(63,212,99,.5)}
   .lv-plan.far .lv-stage{opacity:.35}
   .lv .pad.miss::after{content:"";position:absolute;right:0;top:0;border:5px solid;border-color:var(--warn) var(--warn) transparent transparent}
   .lv-corner .near{color:var(--accent)}
@@ -338,7 +342,9 @@
     .lv-main,.lv-side,.lv-two,.lv-col,.lv-top{display:contents}
     .lv-stages{order:1;position:sticky;top:-12px;z-index:3}
     .lv-stage{height:128px}
-    .lv-corner,.lv-plan-h [data-lv-rig^=with]{display:none}
+    .lv-plan.one .lv-stage{height:164px}
+    .lv-corner,.lv-plan-h [data-lv-rig^=with],.lv-plan-h [data-lv-rig^=one] span{display:none}
+    .lv-plan:last-child .lv-plan-h{max-width:calc(100% - 16px)}
     .lv-chip.lv-phone{display:inline-flex;align-self:flex-start}
     #lv-midi{order:1;flex-direction:column}
     .lv.map [data-tag]::after{top:-1px}
@@ -1206,7 +1212,7 @@
   </div>
 </div>
 
-<div id="pf-full"><div class="lv-plan"><canvas id="st-full-cv" class="stage-cv"></canvas><span class="lv-plan-h" data-live="node-name"></span></div></div>
+<div id="pf-full"><div class="lv-plan"><canvas id="st-full-cv" class="stage-cv"></canvas><span class="lv-plan-h"><span data-live="node-name"></span><span id="st-full-with"></span></span></div></div>
 <script>
 (function(){
 "use strict";
@@ -1235,6 +1241,7 @@ var PF_ICONS = {
   'trash-2':'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
   'pause':'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
   'info':'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  'link':'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   'cable':'<path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/>',
   'shield':'<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   'wand-2':'<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>',
@@ -1368,6 +1375,8 @@ var FR={
   'The browser did not give the controllers: allow MIDI for this page, beside its address, then reload it.':'Le navigateur n’a pas donné accès aux contrôleurs : autorisez le MIDI pour cette page, à côté de son adresse, puis rechargez-la.',
   'Keep this window open: it is the link.':'Gardez cette fenêtre ouverte : c’est elle qui fait la liaison.',
   'Play it along with this one':'Le faire jouer avec celui-ci','This box alone':'Ce boîtier seul','No longer along with this one':'Ne plus le faire jouer avec celui-ci',
+  'One stage':'Un seul plan','Hang its rig on this stage, beside this one: a look crosses them both':'Accrocher son installation sur ce plan, à côté de celle-ci : un effet traverse les deux','Its own stage again':'Lui rendre son propre plan',
+  'Pull “{n}” on the stage to where it hangs':'Tirez « {n} » sur le plan jusqu’à sa place',
   'Its firmware is too old to go along':'Son firmware est trop ancien pour suivre','It does not follow yet':'Il ne suit pas encore','Allow it…':'L’autoriser…','Its Network screen: "Follow another pixfrog"':'Son écran Réseau : « Suivre un autre pixfrog »',
   '1 scene is missing there':'1 scène n’y est pas','{n} scenes are missing there':'{n} scènes n’y sont pas','not on':'absent de','Copy…':'Copier…',
   'Its Maintenance screen, to take the effects, palettes and scenes of this box':'Son écran Maintenance, pour y reprendre les effets, palettes et scènes de ce boîtier',
@@ -1765,7 +1774,8 @@ function Engine(){
     // a fixture `f` of output `o`, or what the output has outside them (f -1);
     // `item` its place as the plan writes it, `led` its LEDs' positions on the
     // strip and `xy` where they hang. `across`: the box an effect that crosses
-    // the stage runs over, then the one it does on each group.
+    // the stage runs over, then the one it does on each group; `corners`: of the
+    // first, as points. `ch`: its output in a frame (ledFrame).
     stage:function(plan){
       X.pf_plan();
       (plan||[]).forEach(function(it){
@@ -1776,7 +1786,7 @@ function Engine(){
       for(var k=0;k<n;k++){
         var u=v.subarray(k*FIELDS), it=[u[0],u[1],SHAPES[u[2]],u[3]];
         for(var j=0;j<u[4]*2;j++) it.push(u[7+j]/4);
-        units.push({o:u[0],f:u[1],item:it,placed:!!u[5],led:new Uint16Array(u[6]),xy:new Float32Array(u[6]*2),box:null});
+        units.push({o:u[0],f:u[1],ch:u[0],item:it,placed:!!u[5],led:new Uint16Array(u[6]),xy:new Float32Array(u[6]*2),box:null});
       }
       var at=units.map(function(){ return 0; });
       function grow(b,x,y){ if(!b) return [x,y,x,y]; if(x<b[0]) b[0]=x; if(y<b[1]) b[1]=y; if(x>b[2]) b[2]=x; if(y>b[3]) b[3]=y; return b; }
@@ -1790,7 +1800,8 @@ function Engine(){
       });
       units.forEach(function(u){ u.pitch=u.led.length>1?Math.hypot(u.xy[2]-u.xy[0],u.xy[3]-u.xy[1]):1; });
       for(var across=[],g=0;g<17;g++){ X.pf_box(g?7+g:0); across.push([].slice.call(new Float32Array(X.memory.buffer,X.pf_out(),4))); }
-      return {units:units,box:box||[0,0,1,1],across:across};
+      for(var m=X.pf_corners(),e=new Float32Array(X.memory.buffer,X.pf_out(),m*2),corners=[],i=0;i<m;i++) corners.push([e[i*2],e[i*2+1]]);
+      return {units:units,box:box||[0,0,1,1],across:across,corners:corners};
     },
     // An effect (its API body), in `colors` when given: what play() or run()
     // draws next.
@@ -1822,15 +1833,16 @@ var ENGINE=Engine(), ENGINE2=Engine();
 window.pfEngine=Engine;
 /* What the LEDs show, one frame: 'L', the output count, then per output its LED
    count, a sample count n (16 bits, low byte first) and n RGB triplets, in
-   strip order. LED p shows sample p·n/LEDs; both are 0 for an output off. */
+   strip order. LED p shows sample p·n/LEDs; both are 0 for an output off. An
+   output here: those two, the bytes `b` and where its samples are in them. */
 function ledFrame(b){
   if(b.length<2||b[0]!==76) return null;
   var outs=[], at=2;
   for(var o=0;o<b[1]&&at+4<=b.length;o++){
     var leds=b[at]|b[at+1]<<8, n=b[at+2]|b[at+3]<<8; at+=4; if(at+n*3>b.length) break;
-    outs.push({leds:leds,n:n,at:at}); at+=n*3;
+    outs.push({b:b,leds:leds,n:n,at:at}); at+=n*3;
   }
-  return {b:b,outs:outs};
+  return {outs:outs};
 }
 /* Across the stage: a look runs over the plan, not along its fixtures. By the
    API's names, on a part as on what the hand asks for (acrossOf): the shape, the
@@ -3257,10 +3269,11 @@ function selfKey(){ var me=DEVICES.filter(function(d){ return d.self; })[0]; ret
 function fleetList(){
   return DEVICES.slice().sort(function(a,b){ return (a.name||'').localeCompare(b.name||'') || devKey(a).localeCompare(devKey(b)); });
 }
-function fleetLabel(d){
+function fleetName(d){
   var dup=DEVICES.filter(function(x){ return x.name===d.name; }).length>1;
-  return esc(d.name||d.ip)+(dup&&d.host?' · '+esc(d.host.replace(/^pixfrog-/,'')):'');
+  return (d.name||d.ip)+(dup&&d.host?' · '+d.host.replace(/^pixfrog-/,''):'');
 }
+function fleetLabel(d){ return esc(fleetName(d)); }
 
 // The boxes are looked for by multicast, where an answer can get lost: one that
 // is not in the list is still there as long as it answers its own address.
@@ -3335,7 +3348,7 @@ function pollFleet(){
   for(var k in BOXES) BOXES[k].keep();
   DEVICES.forEach(function(d){
     (d.self?api('GET','/api/status'):peerGet(peerBase(d),'/api/status')).then(function(st){ fleetData[devKey(d)]={online:true,s:st}; boxSays(devKey(d),st); })
-      .catch(function(){ fleetData[devKey(d)]={online:false}; lvStages(); }).then(function(){ renderFleetBar(); if(FLEET_TAB==='all') renderHub(); });
+      .catch(function(){ var k=devKey(d); fleetData[k]={online:false}; if(BOXES[k]) BOXES[k].lost(); lvStages(); }).then(function(){ renderFleetBar(); if(FLEET_TAB==='all') renderHub(); });
   });
   lvClock();
 }
@@ -3356,11 +3369,12 @@ function boxLink(d){
   function listen(){
     var ws=b.ws=new WebSocket(base.replace(/^http/,'ws')+'/api/ws'); ws.binaryType='arraybuffer'; b.tried=performance.now();
     ws.onopen=function(){ ws.send('leds 1'); };
-    ws.onmessage=function(ev){ if(typeof ev.data==='string') boxSays(k,JSON.parse(ev.data)); else b.leds=ledFrame(new Uint8Array(ev.data))||b.leds; };
-    ws.onclose=function(){ if(b.ws===ws){ b.ws=null; b.leds=null; } };
+    ws.onmessage=function(ev){ if(b.ws!==ws) return; if(typeof ev.data==='string') boxSays(k,JSON.parse(ev.data)); else b.leds=ledFrame(new Uint8Array(ev.data))||b.leds; };
+    ws.onclose=function(){ if(b.ws===ws) b.lost(); };
   }
   b.ask=function(){ b.seen=performance.now(); if(b.seen-b.read>10000) read(); if(!b.ws&&b.seen-b.tried>2000) listen(); };
-  b.keep=function(){ if(b.ws&&performance.now()-b.seen>3000) b.ws.close(); };  // every poll: the stream only runs while a view is on screen
+  b.lost=function(){ var ws=b.ws; b.ws=b.leds=null; if(ws) ws.close(); };  // a box without power never closes it
+  b.keep=function(){ if(b.ws&&performance.now()-b.seen>3000) b.lost(); };  // every poll: the stream only runs while a view is on screen
   return b;
 }
 function rigOf(cfg){
@@ -3703,7 +3717,9 @@ var STAGE_ONLY=/[?&]view=stage\b/.test(location.search);
      mark(unit)   how a unit stands out: {on: outlined, n: its number} or null
      labels       names beside the units
      over(ctx,v)  drawn on top (the editor's handles)
-     hands(v)     the looks that cross the stage, to turn and move (handsOn) */
+     hands(v)     the looks that cross the stage, to turn and move (handsOn)
+     lie()        what lies on it: down to where at the top, and how far in from
+                  the sides there; how much of the bottom is taken. In CSS pixels */
 var VIEWS=[], viewRaf=0;
 function StageView(cv,opt){
   this.cv=cv; this.opt=opt||{}; this.base=document.createElement('canvas'); this.glow=document.createElement('canvas');
@@ -3734,12 +3750,16 @@ StageView.prototype={
     if(w===this.cv.width&&h===this.cv.height&&d===this.d) return false;
     this.d=d; this.cv.width=this.base.width=w; this.cv.height=this.base.height=h; return true;
   },
-  // The whole rig, as large as it goes below what lies on the top of the canvas.
+  // The whole rig, as large as it goes; below what lies on the top of the canvas
+  // when it would be under it.
   fit:function(){
-    var b=this.rig.box, d=this.d, pad=(this.opt.labels?34:16)*d, top=Math.max(pad,this.opt.top?this.opt.top()*d:0), w=this.cv.width, h=this.cv.height-top-pad;
-    this.k=Math.min((w-2*pad)/Math.max(1,b[2]-b[0]),h/Math.max(1,b[3]-b[1]),22*d);
+    var b=this.rig.box, d=this.d, names=this.opt.labels, pad=(names?34:16)*d, lie=this.opt.lie?this.opt.lie():[0,0,0], W=this.cv.width, w=Math.max(1,b[2]-b[0]), h=Math.max(1,b[3]-b[1]), top=pad, room;
+    function k(cv){ room=cv.height-top-Math.max(pad,lie[2]*d); return Math.min((W-2*pad)/w,room/h,22*d); }
+    var low=Math.min((lie[0]+(names?19:6))*d,this.cv.height*.4);
+    this.k=k(this.cv);
+    if(W-w*this.k<2*(lie[1]+12)*d&&top+(room-h*this.k)/2<low){ top=Math.max(pad,low); this.k=k(this.cv); }
     if(!(this.k>0)) this.k=1;
-    this.x=w/2-(b[0]+b[2])/2*this.k; this.y=top+h/2-(b[1]+b[3])/2*this.k; this.zoomed=false; this.stale=true;
+    this.x=W/2-(b[0]+b[2])/2*this.k; this.y=top+room/2-(b[1]+b[3])/2*this.k; this.zoomed=false; this.stale=true;
   },
   zoom:function(f,at){
     var c=at||[this.cv.width/2,this.cv.height/2], k=Math.max(.05,Math.min(60*this.d,this.k*f)); f=k/this.k;
@@ -3803,17 +3823,17 @@ StageView.prototype={
     var c=this.cv.getContext('2d'); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='source-over'; c.drawImage(this.base,0,0);
     if(f) this.paintLit(c,f);
     if(this.opt.over) this.opt.over(c,this);
-    if(this.opt.hands){ var v=this; this.opt.hands(this).sort(function(a,b){ return !!b.dim-!!a.dim; }).forEach(function(h){ handDraw(c,v,h); }); }
+    if(this.opt.hands){ var v=this, deep=function(h){ return h.tag?2:h.dim?1:0; }; this.opt.hands(this).sort(function(a,b){ return deep(b)-deep(a); }).forEach(function(h){ handDraw(c,v,h); }); }
   },
   // The lit LEDs, and the light they spread: added up in cells of a few
   // pixels, blurred, laid over.
   paintLit:function(c,f){
     var d=this.d, k=this.k, cell=9*d, gw=Math.ceil(this.cv.width/cell)+2, gh=Math.ceil(this.cv.height/cell)+2, need=gw*gh*3;
     if(!this.sum||this.sum.length!==need){ this.sum=new Float32Array(need); this.tmp=new Float32Array(need); }
-    var sum=this.sum, b=f.b, vx=this.x, vy=this.y, W=this.cv.width, H=this.cv.height, last=-1; sum.fill(0);
+    var sum=this.sum, vx=this.x, vy=this.y, W=this.cv.width, H=this.cv.height, last=-1; sum.fill(0);
     for(var ui=0;ui<this.rig.units.length;ui++){
-      var u=this.rig.units[ui], out=f.outs[u.o]; if(!out||!out.n) continue;
-      var r=this.radius(u), w=Math.min(1,u.pitch*k/cell)*.55, step=out.n/out.leds, seen=seenAt((this.rig.gamma||[])[u.o]);
+      var u=this.rig.units[ui], out=f.outs[u.ch]; if(!out||!out.n) continue;
+      var r=this.radius(u), w=Math.min(1,u.pitch*k/cell)*.55, step=out.n/out.leds, b=out.b, seen=seenAt((this.rig.gamma||[])[u.ch]);
       for(var i=0;i<u.led.length;i++){
         var s=Math.min(out.n-1,Math.floor(u.led[i]*step)), q=out.at+s*3, R=seen[b[q]], G=seen[b[q+1]], B=seen[b[q+2]];
         if(!(R|G|B)) continue;
@@ -3856,13 +3876,19 @@ function seenAt(gamma){
      on    the box around what it plays on: the arrow of a sweep is there
      box   the box its point is a share of (the rig's `across`)
      dim   another one is being looked at
-     set   takes what the pointer makes of it, {turn} or {x, y} */
+     set   takes what the pointer makes of it, {turn} or {x, y}
+   Or the name of one of the rigs there, under it, to pull it to its place by:
+     tag   the name; `on` its box is picked, `off` it does not play along
+     box   the box around the rig
+     at    where it hangs: set takes another place, and how near is in line.
+           Without it the rig stays where it is */
 function handAt(v,h){  // on the canvas: its middle, the way it points, how far
   var d=v.d, sweep=h.a.across==='sweep', b=sweep?h.on:h.box, w=(h.a.turn+(sweep&&h.back?180:0))*Math.PI/180;
   return {w:w,L:Math.max(34*d,Math.min((sweep?.42:.3)*v.k*Math.min(b[2]-b[0],b[3]-b[1]),110*d)),
     c:sweep?v.px((b[0]+b[2])/2,(b[1]+b[3])/2):v.px(b[0]+(b[2]-b[0])*(h.a.x-1)/254,b[1]+(b[3]-b[1])*(h.a.y-1)/254)};
 }
 function handDraw(c,v,h){
+  if(h.tag) return tagDraw(c,v,h);
   var d=v.d, p=handAt(v,h), C=p.c, L=p.L, w=p.w, shape=h.a.across, g=v.grab&&v.grab.h.key===h.key?v.grab.what:'', green='#3fd463', dark='rgba(5,6,5,.7)';
   function at(a,r){ return [C[0]+Math.cos(a)*r,C[1]+Math.sin(a)*r]; }
   function pen(dash,draw){ c.beginPath(); draw(); c.strokeStyle=dark; c.lineWidth=5*d; c.stroke(); c.setLineDash(dash?[4*d,5*d]:[]); c.strokeStyle=green; c.lineWidth=(dash?1.4:2)*d; c.stroke(); c.setLineDash([]); }
@@ -3885,6 +3911,25 @@ function handDraw(c,v,h){
   }
   c.restore();
 }
+function tagAt(v,h){  // on the canvas, in whole pixels: [x, y, width, height]
+  var d=v.d, c=v.cv.getContext('2d'), H=22*d; c.font='500 '+11.5*d+"px 'DM Mono',monospace";
+  var W=c.measureText(h.tag).width+(h.at?33:0)*d;
+  return [Math.max(4*d,Math.min(v.cv.width-W-4*d,h.box[0]*v.k+v.x)),Math.max(4*d,Math.min(v.cv.height-H-3*d,h.box[3]*v.k+v.y+Math.min(8*d,.4*v.k)+7*d)),W,H].map(Math.round);
+}
+function tagDraw(c,v,h){
+  var d=v.d, r=tagAt(v,h), held=v.grab&&v.grab.h.key===h.key, ink=h.off?'#e8b23a':held||h.on?'#3fd463':h.at?'#edeeea':'#a5a8a0';
+  c.save();
+  if(h.at){
+    c.fillStyle='#121412'; c.fillRect(r[0],r[1],r[2],r[3]); c.strokeStyle=held||h.on?ink:'#3a3d38'; c.lineWidth=d; c.strokeRect(r[0]+d/2,r[1]+d/2,r[2]-d,r[3]-d);
+  }
+  c.translate(r[0],r[1]+r[3]/2); c.fillStyle=c.strokeStyle=ink; c.textBaseline='middle'; c.fillText(h.tag,(h.at?25:0)*d,d);
+  if(h.at){
+    c.translate(13*d,0); c.lineWidth=1.3*d; c.lineCap=c.lineJoin='round'; c.beginPath();
+    for(var q=0;q<4;q++){ c.moveTo(0,0); c.lineTo(6*d,0); c.moveTo(4*d,-2*d); c.lineTo(6*d,0); c.lineTo(4*d,2*d); c.rotate(Math.PI/2); }
+    c.stroke();
+  }
+  c.restore();
+}
 /* The pointer on them. The arrow is taken anywhere along it and keeps to the
    hand, its angle to the eighths of a turn and the point to the middle, unless
    Alt is held. A press that goes nowhere is the click it would have been. */
@@ -3893,13 +3938,20 @@ function handsOn(v){
   function under(e){  // the look there, and what of it
     var q=v.pos(e), near=(e.pointerType==='touch'?22:11)*v.d, best=null;
     if(v.rig) v.opt.hands(v).forEach(function(h){
+      if(h.tag){  // over all the rest
+        if(!h.at) return;
+        var r=tagAt(v,h), up=near-11*v.d;
+        if(q[0]>=r[0]-up&&q[0]<=r[0]+r[2]+up&&q[1]>=r[1]-up&&q[1]<=r[1]+r[3]+up) best={h:h,what:'tag',q:q,at:h.at};
+        return;
+      }
       var p=handAt(v,h), x=q[0]-p.c[0], y=q[1]-p.c[1], s=Math.cos(p.w), n=Math.sin(p.w), along=x*s+y*n, sweep=h.a.across==='sweep';
       var what=!sweep&&Math.hypot(x,y)<=Math.max(near,h.a.across==='circles'?p.L/2:0)?'move':h.a.across!=='circles'&&Math.abs(y*s-x*n)<=near&&along<=p.L+near&&along>=(sweep?-p.L-near:0)?'turn':'';
       if(what&&(!best||best.h.dim&&!h.dim)) best={h:h,what:what,q:q,c:p.c,off:what==='move'?[-x,-y]:Math.hypot(x,y)<14*v.d?0:Math.atan2(y,x)-p.w};
     });
     return best;
   }
-  function done(){ if(!D) return; D=v.grab=null; v.held=false; cv.style.cursor=''; v.again(); }
+  function done(){ if(!D) return; if(D.what==='tag'&&moved) v.rig=null; D=v.grab=null; v.held=false; cv.style.cursor=''; v.again(); }
+  v.under=under;
   cv.addEventListener('pointerdown',function(e){
     moved=false; if(e.button||!(D=under(e))) return;
     v.held=true; cv.setPointerCapture(e.pointerId);
@@ -3909,6 +3961,7 @@ function handsOn(v){
     var q=v.pos(e), h=D.h, a=h.a, to;
     if(!moved&&Math.hypot(q[0]-D.q[0],q[1]-D.q[1])<3*v.d) return;
     moved=true; v.grab=D; cv.style.cursor='grabbing';
+    if(D.what==='tag'){ h.set([D.at[0]+(q[0]-D.q[0])/v.k,D.at[1]+(q[1]-D.q[1])/v.k],e.altKey?0:7*v.d/v.k); v.again(); return; }
     if(D.what==='turn'){
       var x=q[0]-D.c[0], y=q[1]-D.c[1]; if(Math.hypot(x,y)<8*v.d) return;
       var g=(Math.atan2(y,x)-D.off)*180/Math.PI-(a.across==='sweep'&&h.back?180:0), near=Math.round(g/45)*45;
@@ -4261,8 +4314,8 @@ function initStages(){
   var gv=new StageView(el('grp-stage'),{labels:true,live:true,frame:liveFrame,mark:function(u){ var g=GROUPS[curGroup], k=g?memberAt(g,u):-1; return k>=0?{on:true,n:k+1}:null; }});
   gv.cv.addEventListener('click',function(e){ var u=gv.unitAt(e); if(u) groupPick(u); });
   gv.cv.addEventListener('pointermove',function(e){ gv.cv.style.cursor=gv.unitAt(e)?'pointer':''; });
-  new StageView(el('st-full-cv'),{live:true,frame:liveFrame});
-  window.addEventListener('storage',function(e){ if(STAGE_ONLY&&e.key==='pf-with'){ LV.with=JSON.parse(e.newValue||'[]'); lvStages(); } });
+  new StageView(el('st-full-cv'),{live:true,rig:lvRigsLive,frame:lvFrames});
+  window.addEventListener('storage',function(e){ if(STAGE_ONLY&&/^pf-(with|stage)$/.test(e.key)){ lvKept(); lvStages(); } });
 }
 function partHas(p,u){ return p.group>=0?memberAt(GROUPS[p.group]||{members:[]},u)>=0:!!((p.mask>>u.o)&1); }
 function memberAt(g,u){ for(var k=0;k<g.members.length;k++) if(g.members[k][0]===u.o&&g.members[k][1]===u.f) return k; return -1; }
@@ -4348,7 +4401,7 @@ function ctlBody(){ return {enabled:!!CTL.enabled,universe:CTL.universe,address:
    "scene:3", "palette:own", "dark:o1", "speed", "beat"… (ACTS, LVS, BUMPS).
    A place is "all", "o" and an output, or "g" and a group. */
 var PLAYING={}, PLAYING_G={};  // scene → the outputs, the groups it plays on
-var LV={sh:{scenes:[],plays:[],live:[]},on:{},boxes:[],with:[],told:0,  // what the box says; where the hand acts, there; the boxes that go along
+var LV={sh:{scenes:[],plays:[],live:[]},on:{},boxes:[],with:[],told:0,one:{},hung:[],said:{},  // what the box says; where the hand acts, there; the boxes that go along, on one stage with this one
   flash:false,shift:false,press:{},held:{},id:Math.floor(Math.random()*65000),down:null,  // what is held down
   looks:[],lead:null,lit:{},own:{},at:{},sent:{},hand:{colors:['#ffffff']},now:'',taps:[],thumbs:[],clock:0,drawn:0,raf:0};
 
@@ -4365,7 +4418,8 @@ function show(cmd,key){
 function showNext(){
   if(showBusy||!showQ.length) return;
   showBusy=true;
-  api('POST','/api/show',showBody(showQ.shift().cmd)).then(applyShow).catch(function(e){ toast(t('Error: ')+e.message,true); })
+  var cmd=showQ.shift().cmd;
+  api('POST','/api/show',showBody(typeof cmd==='function'?cmd():cmd)).then(applyShow).catch(function(e){ toast(t('Error: ')+e.message,true); })
     .then(function(){ soon(function(){ showBusy=false; showNext(); }); });
 }
 // A command of the screen as the API has it. Its `on` says where it acts: box →
@@ -4376,8 +4430,9 @@ function showBody(cmd){
   var c=Object.assign({},cmd), on=c.on, sh=LV.sh, m=on&&(on==='lit'?lvLit(sh):on['']), o=m&&m!==true?m:[255,0], to; delete c.on;
   if(c.blackout==='toggle') c.blackout=(sh.blackout_local&o[0])!==o[0]||(sh.group_blackout&o[1])!==o[1];
   if(c.freeze==='toggle') c.freeze=!sh.freeze;
-  to=c.boxes||lvWith().map(function(d){ var s=showFor(c,on,d); return s&&{ip:d.ip,show:s}; }).filter(Boolean);
+  to=c.boxes||[].concat.apply([],lvWith().map(function(d){ return lvFor(c,on,d); }));
   if(on&&!m) c={}; else if(o===m){ c.outputs=m[0]; c.groups=m[1]; }
+  if(m=lvSay('',c)) c.within=m;
   if(to.length){ c.boxes=to; LV.told=performance.now(); }
   return c;
 }
@@ -4462,7 +4517,7 @@ function lvOver(l){ var a=lvAcross(l); return a.across!=='off'&&!a.phaser_only; 
 // A place of a box more, or less (none: the box whole); the last one again, or
 // "all", is everywhere.
 function lvPick(p,k){
-  var m=LV.on[k=k||''];
+  var m=LV.on[k=k||'']; if(k&&!devByKey(k)) return;
   if(p==='all') LV.on={};
   else {
     if(!p) m=m===true?0:true;
@@ -4475,11 +4530,12 @@ function lvPick(p,k){
 function lvHas(g,u){ return u.f>=0&&!!g&&memberAt(g,u)>=0; }
 function lvBox(k){ return LV.boxes.filter(function(w){ return w.k===k; })[0]; }
 function lvPickUnit(u,k){
-  var g=-1, w=lvBox(k); if(w) (w.sh.plays||[]).forEach(function(p){ if(lvHas(w.groups[p[1]],u)) g=p[1]; });
+  var g=-1, w=lvBox(k=u.k||k); if(w) (w.sh.plays||[]).forEach(function(p){ if(lvHas(w.groups[p[1]],u)) g=p[1]; });
   lvPick(g>=0?'g'+g:'o'+u.o,k);
 }
 function lvMark(k){ return function(u){
-  var w=lvBox(k); return w&&!lvAll()&&LV.on[k]!==true&&((w.at[0]>>u.o)&1||bitsOf(w.at[1]).some(function(g){ return lvHas(w.groups[g],u); }))?{on:true}:null; }; }
+  var w=lvBox(u.k||k); if(!w||lvAll()) return null;
+  return (LV.on[w.k]===true?!k&&LV.hung.length:(w.at[0]>>u.o)&1||bitsOf(w.at[1]).some(function(g){ return lvHas(w.groups[g],u); }))?{on:true}:null; }; }
 // What the pads say: `lit` by the hand, `own` of the scene. Of this box, or of
 // the places picked.
 function lvThink(){
@@ -4577,14 +4633,19 @@ function lvUnder(k,v){
 // A value as it is about to be: what the hand on it says, or else the box.
 function lvHeldAt(k){ var at=lvAt(k); return at&&(performance.now()-(LV.at[k]||-1e9)<600&&LV.sent[k]!=null?LV.sent[k]:at[0]); }
 // The look the hand acts on, on the stage of box `k`: to turn and move there
-// when it crosses it.
+// when it crosses it. With the rigs that hang there beside this box's.
 function lvHands(k){ return function(v){
-  var l=LV.lead, a=l&&lvAcross(l), w=l&&l.at.w, g=l&&l.at.g; if(!l||w.k!==k||!crosses(a,lvWave(l))) return [];
+  var l=LV.lead, a=l&&lvAcross(l), w=l&&l.at.w, g=l&&l.at.g, tags=k?[]:lvTags(), box=w&&(v.rig.of?v.rig.of[w.k]:w.k===k&&v.rig.across), on;
+  if(!box||!crosses(a,lvWave(l))) return tags;
+  on=v.rig.units.filter(function(u){ var q=g==null?lvBox(u.k||k):w; return g==null?!!q&&(q.at[0]>>u.o)&1:(u.k||k)===w.k&&lvHas(w.groups[g],u); });
+  if(!on.length) return tags;
   for(var n in WAYS) a[n]=lvHeldAt(n);
-  var on=v.rig.units.filter(function(u){ return g==null?(w.at[0]>>u.o)&1:lvHas(w.groups[g],u); });
-  return on.length?[{key:0,a:a,back:!!(l.set.reverse!=null?l.set.reverse:l.part.rev)!==(a.phaser_only&&l.fx.ph.reverse),on:boxOf(on),box:v.rig.across[g==null?0:g+1],set:function(to){
+  // On the outputs it crosses what its box says, which may be more than its rig.
+  var far=g==null&&w.sh.within, at=!k&&w.k?LV.hung.filter(function(h){ return h.k===w.k; }).map(function(h){ return LV.one[h.id]; })[0]:[0,0];
+  function ends(f){ return [0,1].map(function(i){ return f.apply(null,far.filter(function(_,j){ return j%2===i; })); }); }
+  return [{key:0,a:a,back:!!(l.set.reverse!=null?l.set.reverse:l.part.rev)!==(a.phaser_only&&l.fx.ph.reverse),on:boxOf(on),box:far?boxAt(ends(Math.min).concat(ends(Math.max)),at):box[g==null?0:g+1],set:function(to){
     if(to.turn!=null) lvMove('turn',to.turn); else { for(var n in to) lvUnder(n,to[n]); show(lvOn({set:to}),'xy'); }
-  }}]:[];
+  }}].concat(tags);
 }; }
 function lvReset(k){ LV.at[k]=0; show(k==='bpm'?{bpm:120}:k==='fade'?{fade_ms:null}:k==='strobe'?{strobe_hz:0}:LVS[k]?lvRide(k)(null):lvDef(k).cmd(100)); }
 
@@ -4709,7 +4770,8 @@ function lvStore(){
    A box whose stage is beside this one's goes along with it: this box passes on
    to it what is done here ("boxes", api_live.cpp), as far as it follows. In
    names and colours, not in numbers: its lists are its own. */
-try{ LV.with=JSON.parse(localStorage.getItem('pf-with')||'[]'); }catch(e){}
+function lvKept(){ try{ LV.with=JSON.parse(localStorage.getItem('pf-with')||'[]'); LV.one=JSON.parse(localStorage.getItem('pf-stage')||'{}'); }catch(e){} }
+lvKept();
 function withId(d){ return d.mac||devKey(d); }  // its address may change
 function lvWith(){ return fleetOn()?fleetList().filter(function(d){ return !d.self&&LV.with.indexOf(withId(d))>=0; }):[]; }
 // A command for box `d`, null when it has nothing to do there.
@@ -4727,6 +4789,12 @@ function showFor(c,on,d){
   }
   if(s.fade_ms===null) s.fade_ms=FADE_MS;
   return s;
+}
+// The same as entries of "boxes": with the stage it is on, in one of its own
+// when there is no room for both (artnet::kCommandTextMax).
+function lvFor(c,on,d){
+  var s=showFor(c,on,d), w=s&&lvSay(devKey(d),s), both=w&&Object.assign({},s,{within:w});
+  return (!s?[]:!w?[s]:JSON.stringify(both).length<400?[both]:[s,{within:w}]).map(function(q){ return {ip:d.ip,show:q}; });
 }
 // Its clock drifts from this one's: told the time now and then.
 function lvClock(){ var w=lvWith(); if(w.length&&curScreen==='live'&&performance.now()-LV.told>9000) show({boxes:w.map(function(d){ return {ip:d.ip}; })},'clock'); }
@@ -4750,14 +4818,17 @@ function lvJoin(d){
     if(k&&(other||JSON.stringify(k.set)!==JSON.stringify(l.set))){ q.clear=true; q.set=k.set; }
     return Object.keys(q).length?Object.assign(q,{on:{'':[0,1<<g]}}):null;
   }).filter(Boolean));
-  show({boxes:all.map(function(q){ var on=q.on; delete q.on; return {ip:d.ip,show:showFor(q,on,d)}; }).filter(function(q){ return q.show; })});
+  LV.said['']=LV.said[devKey(d)]=null;  // the stage they are on is said again
+  show({boxes:[].concat.apply([],all.map(function(q){ var on=q.on; delete q.on; return lvFor(q,on,d); }))});
 }
 // What a box says of itself. One that goes along is brought to what plays here
-// when it is taken along, when it begins to follow, and when it was restarted.
+// when it is taken along, when it begins to follow, and when it was started since
+// it was last heard, or since this page was opened.
 function boxSays(k,s){
-  var d=devByKey(k), b=BOXES[k], was=b&&b.st, on=(s.show||{}).follow; if(!d||!b) return;
+  var d=devByKey(k), b=BOXES[k], was=b&&b.st, on=(s.show||{}).follow, born=performance.now()/1000-s.uptime_s; if(!d||!b) return;
   b.st=s; if(lvWith().indexOf(d)<0) return;
-  if(was&&(!(was.show||{}).follow||s.uptime_s+5<was.uptime_s)) b.join=true;
+  if(was&&!(was.show||{}).follow||born>(b.born||0)+10) b.join=true;  // 0: as this page was opened
+  b.born=born;
   if(b.join&&on&&!STAGE_ONLY&&LV.sh.grand!=null){ b.join=false; lvJoin(d); }
   lvStages(); if(curScreen==='live') lvThink();
 }
@@ -4769,48 +4840,184 @@ function lvTake(d,on){
   lvStages(); lvThink(); touchViews();
 }
 function lvRig(a){
-  var i=a.indexOf(':'), what=a.slice(0,i), k=a.slice(i+1), d=devByKey(k);
-  if(what==='box') lvPick(null,k); else if(!d) return; else if(what==='with'||what==='drop') lvTake(d,what==='with'); else selectFleetTab(k,what==='net'?'network':'show='+withId(devByKey(selfKey())));
+  var i=a.indexOf(':'), what=a.slice(0,i), k=a.slice(i+1), h=LV.hung.filter(function(h){ return h.k===k; })[0], d=devByKey(k)||h&&h.d;
+  if(what==='box') lvPick(null,k); else if(!d) return; else if(what==='with'||what==='drop') lvTake(d,what==='with'); else if(what==='one') lvHang(d); else selectFleetTab(k,what==='net'?'network':'show='+withId(devByKey(selfKey())));
 }
+
+/* ── on one stage with other boxes ──
+   The rig of a box that goes along can hang on this one's plan, beside it: a
+   look on the outputs then crosses them all, a wave leaves one and enters the
+   next. Each box is told where that stage ends on its own plan ("within",
+   api_live.cpp), with what it is to play and when it changes. LV.one: where the
+   plan of each has its 0, 0 on this one's, and whether it hangs there, [x, y, 1
+   or 0]; LV.hung: those that do; LV.said: what each was told last. */
+function boxAt(b,at){ return [b[0]+at[0],b[1]+at[1],b[2]+at[0],b[3]+at[1]]; }
+// All of them as one rig. A unit of another box has its key, `k`, and its
+// outputs after this one's in a frame. `of`: the `across` of each box; `corners`:
+// where the stage ends, once every rig is known.
+function lvRigs(){
+  if(!RIG||!LV.hung.length) return RIG;
+  var key=[RIG].concat.apply([RIG],LV.hung.map(function(h){ return [h.b.rig,LV.one[h.id]]; })), was=LV.rig;
+  if(was&&was.key.length===key.length&&was.key.every(function(x,i){ return x===key[i]; })) return was;
+  var r=LV.rig={key:key,units:RIG.units,gamma:RIG.gamma.slice(),of:{'':RIG.across}}, ends=RIG.corners;
+  LV.hung.forEach(function(h,i){
+    var g=h.b.rig, at=LV.one[h.id]; if(!g){ ends=null; return; }
+    r.units=r.units.concat(g.units.map(function(u){ return Object.assign({},u,{k:h.k,ch:u.o+8*(i+1),box:u.box&&boxAt(u.box,at),xy:u.xy.map(function(v,n){ return v+at[n&1]; })}); }));
+    g.gamma.forEach(function(v,o){ r.gamma[o+8*(i+1)]=v; }); r.of[h.k]=g.across.map(function(b){ return boxAt(b,at); });
+    ends=ends&&ends.concat(g.corners.map(function(p){ return [p[0]+at[0],p[1]+at[1]]; }));
+  });
+  r.box=boxOf(r.units); r.corners=ends&&ends.length?farthest(ends):null;
+  return r;
+}
+// Of these points, the ones a box makes the reach of a stage of: the farthest
+// in 16 directions (dmx::stage::Reach), to a quarter of a pitch.
+function farthest(points){
+  var a=[]; for(var w=0;w<16;w++){
+    var x=Math.cos(w*Math.PI/8), y=Math.sin(w*Math.PI/8), far=-Infinity, p=null;
+    points.forEach(function(q){ var f=q[0]*x+q[1]*y; if(f>far+1e-3){ far=f; p=q; } });
+    p=[q4(p[0]),q4(p[1])]; if(!a.some(function(q){ return q[0]===p[0]&&q[1]===p[1]; })) a.push(p);
+  }
+  return a;
+}
+function lvRigsLive(){ LV.hung.forEach(function(h){ h.b.ask(); }); return lvRigs(); }
+// What they show, each as it last said: the same object until one says more.
+function lvFrames(){
+  if(!LV.hung.length) return LEDS;
+  var all=[LEDS].concat(LV.hung.map(function(h){ return h.b.leds; })), was=LV.frame, outs=[];
+  if(was&&was.of.length===all.length&&was.of.every(function(f,i){ return f===all[i]; })) return was;
+  all.forEach(function(f,i){ if(f) f.outs.forEach(function(o,k){ outs[8*i+k]=o; }); });
+  return LV.frame={of:all,outs:outs};
+}
+// Where the stage ends on the plan of box `k` ('' = this one), as "within" has
+// it; null = with its own rig.
+function lvWithin(k){
+  var r=LV.hung.length&&lvRigs(), at=k?LV.hung.filter(function(h){ return h.k===k; }).map(function(h){ return LV.one[h.id]; })[0]:[0,0];
+  return r&&r.corners&&at?[].concat.apply([],r.corners.map(function(p){ return [p[0]-at[0],p[1]-at[1]]; })):null;
+}
+// The same with a look that goes there; no word of it puts a scene on the rig alone.
+function lvSay(k,c){
+  if(c.scene==null&&!c.set) return null;
+  var w=lvWithin(k); if(w||c.scene!=null||!(k in LV.said)) LV.said[k]=w;
+  return w;
+}
+// Those it is no longer what they were told: box → what to tell. What this page
+// finds as it opens is taken for told: it changes nothing of what plays.
+function lvLate(){
+  var late={}; if(!RIG||!DEVICES.length||LV.hung.length&&!lvRigs().corners) return late;
+  [''].concat(Object.keys(LV.said),lvWith().map(devKey)).forEach(function(k){
+    var w=lvWithin(k);
+    if(!(k in LV.said)) LV.said[k]=w; else if((!k||devByKey(k))&&JSON.stringify(w)!==JSON.stringify(LV.said[k])) late[k]=w;
+  });
+  return late;
+}
+function lvTell(){
+  if(!STAGE_ONLY&&Object.keys(lvLate()).length) show(function(){
+    var late=lvLate(), c={boxes:[]};
+    for(var k in late){ LV.said[k]=late[k]; if(k) c.boxes.push({ip:devByKey(k).ip,show:{within:late[k]}}); else c.within=late[k]; }
+    return c;
+  },'within');
+}
+// Hangs the rig of a box there, or gives it its own stage again. The first time
+// it goes to the right of the others.
+function lvHang(d){
+  var id=withId(d), at=LV.one[id], g=boxLink(d).rig, b; if(!g||!RIG) return;
+  if(!at){ b=lvRigs().box; at=[q4(b[2]+6-g.box[0]),q4((b[1]+b[3]-g.box[1]-g.box[3])/2),0]; toast(t('Pull “{n}” on the stage to where it hangs').replace('{n}',fleetName(d))); }
+  LV.one[id]=[at[0],at[1],at[2]?0:1]; lvHangs(); lvStages(); lvThink(); touchViews();
+}
+function lvHangs(){ try{ localStorage.setItem('pf-stage',JSON.stringify(LV.one)); }catch(e){} }
+// The names under the rigs, to pull those of the other boxes by.
+function lvTags(){
+  var me=devByKey(selfKey()); if(!LV.hung.length||!me) return [];
+  return [{tag:fleetName(me),box:RIG.box,on:LV.on['']===true}].concat(LV.hung.filter(function(h){ return h.b.rig; }).map(function(h){
+    var at=LV.one[h.id];
+    return {key:'rig:'+h.k,k:h.k,tag:fleetName(h.d),at:at,box:boxAt(h.b.rig.box,at),on:LV.on[h.k]===true,off:lvFar(h.d),
+      set:function(p,near){ LV.one[h.id]=lvInLine(h,p,near).concat(1); lvHangs(); lvTell(); }};
+  }));
+}
+// Where a rig comes when it is pulled to `p`: in line with another whose edge or
+// middle is `near` its own.
+function lvInLine(h,p,near){
+  var mine=h.b.rig.box, others=[RIG.box].concat(LV.hung.filter(function(o){ return o.k!==h.k&&o.b.rig; }).map(function(o){ return boxAt(o.b.rig.box,LV.one[o.id]); }));
+  return p.map(function(v,i){
+    var best=near, to=v;
+    others.forEach(function(b){ [[1,0],[.5,.5],[0,1]].forEach(function(s){
+      var gap=(b[i]-mine[i])*s[0]+(b[i+2]-mine[i+2])*s[1]-v; if(Math.abs(gap)<best){ best=Math.abs(gap); to=v+gap; } }); });
+    return q4(to);
+  });
+}
+function lvFar(d){ var st=boxLink(d).st; return (fleetData[devKey(d)]||{}).online===false||!!st&&!(st.show||{}).follow; }
+
 // Whether it is new.
 function lvPut(m,html){ if(!m||m.pfHtml===html) return false; m.pfHtml=html; m.innerHTML=html; createIcons(m); return true; }
+// The names of its boxes in the left corner; in the right one, on the last
+// stage, two buttons; and the names under the rigs. One beside another is as
+// large as that one: below them all.
+function lvLie(cv,k){
+  var h=cv.nextElementSibling, p=cv.parentNode, c=document.querySelector('.lv-corner').offsetWidth; if(STAGE_ONLY) return [0,0,0];
+  c=c&&!p.nextElementSibling?c+8:0;
+  return [Math.max(h.offsetHeight&&h.offsetHeight+8,c&&35),p.parentNode.children.length>1?1e4:Math.max(h.offsetWidth&&h.offsetWidth+8,c),!k&&LV.hung.length?34:0];
+}
 function lvStage(cv,k,opt){
-  var v=new StageView(cv,Object.assign({get labels(){ return cv.clientWidth>500; },mark:lvMark(k),top:function(){ return !STAGE_ONLY&&cv.nextElementSibling.offsetHeight?40:0; }},STAGE_ONLY?{}:{hands:lvHands(k)},opt));
-  if(!STAGE_ONLY) cv.addEventListener('click',function(e){ var u=v.unitAt(e); if(u) lvPickUnit(u,k); else lvPick('all'); });
+  var v=new StageView(cv,Object.assign({get labels(){ return cv.clientWidth>500; },mark:lvMark(k),lie:function(){ return lvLie(cv,k); }},STAGE_ONLY?{}:{hands:lvHands(k)},opt));
+  if(!STAGE_ONLY) cv.addEventListener('click',function(e){ var u=v.unitAt(e), h=v.under(e); if(h&&h.what==='tag') lvPick(null,h.h.k); else if(u) lvPickUnit(u,k); else lvPick('all'); });
   return v;
 }
-// The stages: this box's, those of the boxes that go along; the others are a
-// name to tap.
+// The stages: this box's, with the rigs that hang there, those of the other boxes
+// that go along; the rest are a name to tap.
 function lvStages(){
-  var m=STAGE_ONLY?el('pf-full'):curScreen==='live'&&el('lv-stages'), w=lvWith(), me=devByKey(selfKey()); if(!m) return;
-  function btn(what,k,icon,txt,tip){ return '<button data-lv-rig="'+what+':'+esc(k)+'" title="'+esc(t(tip))+'">'+(icon?'<i data-lucide="'+icon+'" class="ic14"></i>':'')+txt+'</button>'; }
+  var m=STAGE_ONLY?el('pf-full'):curScreen==='live'&&el('lv-stages'), w=lvWith(), me=devByKey(selfKey());
+  // One that is no longer there keeps its place: what plays goes on as it is.
+  LV.hung=w.map(function(d){ return {k:devKey(d),id:withId(d),d:d,b:boxLink(d)}; })
+    .concat(LV.hung.filter(function(h){ return !w.some(function(d){ return withId(d)===h.id; }); }))
+    .filter(function(h){ return LV.with.indexOf(h.id)>=0&&(LV.one[h.id]||[])[2]; })
+    .sort(function(a,b){ return fleetName(a.d).localeCompare(fleetName(b.d))||(a.id<b.id?-1:1); });
+  if(!m) return;
+  function btn(what,k,icon,txt,tip,on){ return '<button data-lv-rig="'+what+':'+esc(k)+'"'+(on?' class="on"':'')+' title="'+esc(t(tip))+'">'+(icon?'<i data-lucide="'+icon+'" class="ic14"></i>':'')+txt+'</button>'; }
+  // Its name, how it goes along.
+  function head(d,one){
+    var k=devKey(d);
+    return '<span class="lv-box">'+btn('box',k,'',fleetLabel(d),'This box alone')
+      +(boxLink(d).rig?btn('one',k,'link',one?'':'<span>'+esc(t('One stage'))+'</span>',one?'Its own stage again':'Hang its rig on this stage, beside this one: a look crosses them both',one):'')
+      +btn('drop',k,'x','','No longer along with this one')+'</span>';
+  }
+  // What is wrong with it.
+  function trouble(d){
+    var k=devKey(d), b=boxLink(d), on=b.st&&(b.st.show||{}).follow, n=0;
+    if((fleetData[k]||{}).online===false) return ['offline'];
+    if(b.st&&on==null) return ['Its firmware is too old to go along'];
+    if(b.st&&!on) return ['It does not follow yet',btn('net',k,'settings',esc(t('Allow it…')),'Its Network screen: "Follow another pixfrog"')];
+    if(b.cfg) SCENES.forEach(function(sc){ if(named(b.cfg.scenes,sc)<0) n++; });
+    return n?[n>1?'{n} scenes are missing there':'1 scene is missing there',btn('show',k,'copy',esc(t('Copy…')),'Its Maintenance screen, to take the effects, palettes and scenes of this box'),n]:[];
+  }
+  function say(d){ var s=trouble(d); return s[0]?'<span class="lv-note">'+esc(t(s[0]).replace('{n}',s[2]))+'</span>'+(s[1]||''):''; }
   var more=fleetOn()?fleetList().filter(function(d){ return !d.self&&w.indexOf(d)<0; }).map(function(d){ return btn('with',devKey(d),'plus',fleetLabel(d),'Play it along with this one'); }).join(''):'';
   Object.keys(LV.on).forEach(function(k){ if(k&&!w.some(function(d){ return devKey(d)===k; })) delete LV.on[k]; });
   if(!STAGE_ONLY){
-    if(lvPut(el('lv-plan').querySelector('.lv-plan-h'),(w.length&&me?btn('box','','',fleetLabel(me),'This box alone'):'')+more)) LV.view.rig=null;
+    el('lv-plan').classList.toggle('one',!!LV.hung.length);
+    if(lvPut(el('lv-plan').querySelector('.lv-plan-h'),((w.length||LV.hung.length)&&me?btn('box','','',fleetLabel(me),'This box alone'):'')+LV.hung.map(function(h){ return head(h.d,true)+say(h.d); }).join('')+more)) LV.view.rig=null;
     lvPut(el('lv-more-boxes'),more.replace(/<button /g,'<button class="lv-chip lv-phone" '));
-  }
-  var was=[].slice.call(m.children,1), now=w.map(function(d){
-    var k=devKey(d), b=boxLink(d), p=b.plan, on=b.st&&(b.st.show||{}).follow, off=(fleetData[k]||{}).online===false, n=0, say='';
+  } else el('st-full-with').textContent=LV.hung.map(function(h){ return '+ '+fleetName(h.d); }).join(' ');
+  var was=[].slice.call(m.children,1), now=w.filter(function(d){ return !LV.hung.some(function(h){ return h.d===d; }); }).map(function(d){
+    var k=devKey(d), b=boxLink(d), p=b.plan;
     if(!p){
       p=b.plan=document.createElement('div'); p.className='lv-plan'; p.innerHTML='<canvas class="stage-cv lv-stage"></canvas><div class="lv-plan-h"></div><div class="lv-plan-s"></div>';
       b.stage=lvStage(p.firstChild,k,{rig:function(){ b.ask(); return b.rig; },frame:function(){ return b.leds; }});
     }
     if(STAGE_ONLY) p.children[1].textContent=d.name||d.ip;
-    else {
-      if(b.cfg) SCENES.forEach(function(sc){ if(named(b.cfg.scenes,sc)<0) n++; });
-      if(off) say='<span>'+esc(t('offline'))+'</span>';
-      else if(b.st&&on==null) say='<span>'+esc(t('Its firmware is too old to go along'))+'</span>';
-      else if(b.st&&!on) say='<span>'+esc(t('It does not follow yet'))+'</span>'+btn('net',k,'settings',esc(t('Allow it…')),'Its Network screen: "Follow another pixfrog"');
-      else if(n) say='<span>'+esc((n>1?t('{n} scenes are missing there'):t('1 scene is missing there')).replace('{n}',n))+'</span>'+btn('show',k,'copy',esc(t('Copy…')),'Its Maintenance screen, to take the effects, palettes and scenes of this box');
-      lvPut(p.children[1],btn('box',k,'',fleetLabel(d),'This box alone')+btn('drop',k,'x','','No longer along with this one'));
-      lvPut(p.children[2],say); p.classList.toggle('far',off||!!b.st&&!on);
-    }
+    else { lvPut(p.children[1],head(d)); lvPut(p.children[2],say(d)); p.classList.toggle('far',lvFar(d)); }
     if(VIEWS.indexOf(b.stage)<0) VIEWS.push(b.stage);
     return p;
   });
   if(was.length!==now.length||was.some(function(p,i){ return p!==now[i]; })){ was.forEach(function(p){ p.remove(); }); now.forEach(function(p){ m.appendChild(p); }); }
-  if(now.length) viewsRun();
+  if(w.length) viewsRun();
+  lvPicked(); lvTell();
+}
+// The names of the boxes that are picked whole, and the stage of one alone.
+function lvPicked(){
+  document.querySelectorAll('#lv-stages [data-lv-rig^="box:"]').forEach(function(b){
+    var on=LV.on[b.getAttribute('data-lv-rig').slice(4)]===true, p=b.closest('.lv-plan');
+    b.classList.toggle('on',on); p.classList.toggle('on',on&&!(LV.hung.length&&p.id));
+  });
 }
 // A pad that a box going along knows nothing of.
 function lvMissing(b,act){
@@ -4878,7 +5085,7 @@ function lvDraw(){
     if(sub) sub.textContent=playsText(i)||sceneSummary(SCENES[i]);
     if(lvIsPad(act)) lvMissing(b,act);
   });
-  document.querySelectorAll('#lv-stages [data-lv-rig^="box:"]').forEach(function(b){ b.closest('.lv-plan').classList.toggle('on',LV.on[b.getAttribute('data-lv-rig').slice(4)]===true); });
+  lvPicked();
   document.querySelectorAll('[data-lv-tab]').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-lv-tab')===el('lv').getAttribute('data-tab')); });
   document.querySelectorAll('#lv [data-lv]').forEach(function(r){ var k=r.getAttribute('data-lv'), at=lvAt(k); if(at) lvSet(r,k,at[0],at[1]); });
   lvDrawShape(l); VIEWS.forEach(function(v){ if(v.opt.hands) v.again(); });
@@ -4926,7 +5133,7 @@ function lvThumbs(now){
   });
 }
 function initLive(){
-  LV.view=lvStage(el('lv-stage'),'',{live:true,frame:liveFrame});
+  LV.view=lvStage(el('lv-stage'),'',{live:true,rig:lvRigsLive,frame:lvFrames});
   el('lv').addEventListener('contextmenu',function(e){ if(e.target.closest('.pad,.lv-hold')) e.preventDefault(); });
   ['pointerup','pointercancel'].forEach(function(n){ document.addEventListener(n,function(e){ lvLetGo('ptr'+e.pointerId); }); });
   document.addEventListener('click',function(e){ if(e.target.closest('[data-nav]')||!e.target.closest('#pf-side,#pf-menu-btn')) document.body.classList.remove('pf-menu'); });
