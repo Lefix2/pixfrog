@@ -166,7 +166,7 @@ written by a newer firmware is left alone.
 | `control_console` | the console on the USB port |
 | `ui` | screen, knob, menu, splash |
 | `audio` | the speaker, where there is one |
-| `boards/*.h` | the pins |
+| `boards` | the pins |
 | `main` | the boot, and the two tasks of the pipeline |
 
 **They meet in `main`.** `led_output` knows nothing of the network, `artnet` nothing of the
@@ -193,4 +193,4 @@ there is no cycle. Logic that can be tested without a board lives in headers wit
 | Whole frames in PSRAM | no interrupt to refill in time, so no deadline inside a frame |
 | Drawing and encoding on two cores | heavy looks at 60 Hz on 4096 LEDs |
 | No exceptions, no RTTI, nothing allocated after boot on the frame path | a frame never waits for memory |
-| Bits set and cleared across cores in 32-bit words only | on the ESP32-P4, a read-modify-write of 8 or 16 bits can clobber its neighbour (`tools/lint_atomics.py` checks) |
+| Bits set and cleared across cores in 32-bit words only | on the ESP32-P4, a read-modify-write of 8 or 16 bits can clobber its neighbour (`firmware/tools/lint_atomics.py` checks) |

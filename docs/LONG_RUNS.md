@@ -1,24 +1,25 @@
 # Long runs — 48 V distribution and a differential pixel link
 
-**Status: study (2026-10).** Nothing here is built yet. This document records
-the design agreed after a show where long cables between the controller and
-the strips caused voltage drop and corrupted data. It is the base for the
-KiCad schematics of a bi-mode shield and a strip node, and for the firmware
-work on the controller.
+**Status: study.** Nothing here is built yet. This document is the reasoning
+behind the V2 boards, after a show where long cables between the controller and
+the strips caused voltage drop and corrupted data. The boards are drawn:
+[the shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/pixfrog_shield),
+and [the lilypad cards](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/lilypad)
+of a bar and of its supply. Where they differ from this study, their pages are right.
 
 ---
 
 ## 1. Why the current wiring fails on long runs
 
 Today a channel leaves the shield as **single-ended 5 V logic** (74HCT245,
-`hardware/pixfrog_shield`) referenced to GND, and GND also carries the LED
+`hardware/pcb/V1/pixfrog_shield`) referenced to GND, and GND also carries the LED
 return current when the strip is powered through the cable (XLR4 pin 4).
 
 - **Voltage drop.** The loop resistance of the cable eats the strip supply:
   `ΔV = I × 2 × L × ρ / S` (ρ copper = 0.0172 Ω·mm²/m).
 - **Ground shift.** The same drop on the GND conductor lifts the strip's 0 V
   above the controller's. The data threshold moves with it and the 5 V signal
-  loses its margin. The satellite (`hardware/pixfrog_satellite`) re-squares
+  loses its margin. The satellite (`hardware/pcb/V1/pixfrog_satellite`) re-squares
   edges with a Schmitt trigger, but it cannot fix a shifted reference.
 
 Telling them apart on site:
@@ -89,8 +90,8 @@ CLOCK) or **differential** (D+/D−), chosen per output from the firmware.
 
 ```
                 ┌─ 74HCT125 (OE̅) ─ 249/34 Ω ─┐
-PARLIO DATA ────┤                            ├── XLR pin 2  (DATA  | D+)
-PARLIO CLOCK ───┼─ 74HCT125 (OE̅) ─ 33/18 Ω ──┼── XLR pin 3  (CLOCK | D−)
+PARLIO DATA ────┤                            ├── XLR pin 2  (DATA  | D−)
+PARLIO CLOCK ───┼─ 74HCT125 (OE̅) ─ 33/18 Ω ──┼── XLR pin 3  (CLOCK | D+)
                 └─ RS-485 DI ── driver (DE) ─┘
                                  ▲
 I2C expander bit n ──────────────┴── same net on both HCT OE̅
@@ -109,8 +110,8 @@ I2C expander bit n ──────────────┴── same net 
 - **The RS-485 driver sits on the pins directly**, without the 249 Ω series
   resistors (they would eat the differential swing). The 120 Ω termination is
   at the far end, in the node.
-- **Pinout unchanged** ([HARDWARE](HARDWARE.md#output-connectors)): 1 = GND, 2 = DATA / D+,
-  3 = CLOCK / D−.
+- **Pinout unchanged** ([HARDWARE](HARDWARE.md#output-connectors)): 1 = GND, 2 = DATA / D−,
+  3 = CLOCK / D+, the order of DMX512.
 - A wrong mode harms nothing: both stay within 0–5 V. A strip on a
   differential output shows garbage; a node on a classic output drops every
   frame on its CRC.
@@ -174,6 +175,21 @@ Whatever the connector: **switch the PSU off before (un)plugging a segment**.
 
 ## 5. Strip node
 
+**One design for every card of a run**: the strip node and the smart PSU board
+share the same core and the same firmware, in two populations.
+
+- **LED population**: the strip node below, in a bar's profile or in a
+  fixture's box.
+- **PSU population**: mounted with the run's 48 V PSU. There is no buck and no
+  strip output. The input protection becomes an 80 V hot-swap controller and
+  MOSFET, an 8 A breaker (4 A in half-power mode), with voltage and current
+  sensing. Connectors: XLR3 data in, XLR4 48 V + data out, and a PE terminal
+  for the downstream shield.
+
+Both populations fit the MCU, the ±60 V receiver and chain driver, the
+termination, the diagnostic LEDs and USB-C/SWD, and they run one firmware. A
+configuration strap tells the firmware which population it is on.
+
 ```
 48V in ─► eFuse ─► TVS + bulk ─┬─► buck (48→24/12V) ─► strip VCC
           (fuse, reverse,      ├─► buck 5V ─► LDO 3.3V
@@ -229,7 +245,7 @@ OneEightyOne, Valschermkade 27-28, 1059 CD Amsterdam —
 
 ## 6. Sizing — cables, bars per run, power supplies
 
-All figures come from `tools/power_budget.py` (`--markdown` prints these
+All figures come from `hardware/tools/power_budget.py` (`--markdown` prints these
 tables; `--bars --px --w-px --home …` checks one run of yours).
 
 ### Assumptions
@@ -349,8 +365,9 @@ the first Sceptron.
 
 Per segment, also:
 
-- **an 8 A fuse** at the PSU output (slow-blow) whenever the PSU can source
-  more than 8 A; the node's eFuse only protects the node;
+- **an 8 A fuse** at the PSU output (slow-blow), or the 8 A breaker of the PSU
+  population (§5), whenever the PSU can source more than 8 A. The node's eFuse
+  only protects the node;
 - **inrush**: every node's bulk capacitor charges at power-on; the eFuse
   soft-start spreads it, check the PSU's capacitive-load rating all the same;
 - a **local current limit** in the node (§5) caps each bar at a chosen power:
@@ -416,8 +433,10 @@ offset  size  field
 1. **Bi-mode shield**: 74HCT125 + RS-485 drivers + expander; the Link setting
    and the frame encoder in the firmware, testable on the bench with a
    receiver before any node exists.
-2. **Strip node**: RP2040, framed link with CRC, latch, chain, local current
-   limit, update over the link; 48 V eFuse + buck sized with §6.
+2. **Strip node and PSU board, one PCB** (§5): RP2040, framed link with CRC,
+   latch, chain, local current limit, update over the link. The LED
+   population adds a 48 V eFuse and a buck sized with §6. The PSU population
+   adds the 8 A breaker and the V/I sensing.
 
 There is no intermediate "dumb" node carrying NRZ as is: it would not carry
 clocked strips on one pair and would show corrupted frames, the two things the

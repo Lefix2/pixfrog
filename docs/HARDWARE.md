@@ -18,14 +18,14 @@ distribution and a differential link.
 | Part | Used for |
 |---|---|
 | [Waveshare ESP32-P4 Module DEV-KIT](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT/Resources-And-Documents) | processor at 360 MHz, 32 MB PSRAM, 16 MB flash, Ethernet, microSD, speaker amplifier |
-| [pixfrog shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_shield), or two 74HCT245 | the 5 V the strips expect |
+| [pixfrog shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_shield), or two 74HCT245 | the 5 V the strips expect |
 | NV3007 bar display, 428×142, 2.79" (ER-TFT2.79-1) | the screen |
 | Adafruit seesaw rotary encoder, #4991 | the knob |
 | 8 XLR connectors | the outputs |
 
 Screen and knob are optional: everything can be set from the web page or the console.
 Another ESP32-P4 board works if it has octal PSRAM and an Ethernet PHY: copy
-`boards/esp32_p4_devkit.h` and change the pins.
+`firmware/boards/esp32_p4_devkit.h` and change the pins.
 
 ## Pinout
 
@@ -57,7 +57,7 @@ schematic swaps the two pins of each row):
 | output 7 DATA | GPIO47 | 37 | | 38 | GPIO27 | screen RES |
 | | GND | 39 | | 40 | GPIO45 | card supply, leave it alone |
 
-`boards/esp32_p4_devkit.h` is where the firmware takes them from. Any free GPIO can carry
+`firmware/boards/esp32_p4_devkit.h` is where the firmware takes them from. Any free GPIO can carry
 any of these signals, with these exceptions:
 
 - **GPIO36** must be high at reset, or the board cannot be flashed over USB
@@ -96,7 +96,7 @@ round by default; `PIXFROG_NV3007_ROT180` undoes it.
 
 **Other panels.** An ST7789V or ILI9341 of 320×240 takes the same wires, an SSD1306 OLED
 of 128×64 (0x3C or 0x3D) shares the two wires of the knob. Each is
-[a build of its own](https://github.com/Lefix2/pixfrog#build-it). The wrong build still
+[a build of its own](https://github.com/Lefix2/pixfrog/tree/main/firmware#build). The wrong build still
 lights the panel but draws nothing sensible: look for `TFT: NV3007 428x142 ready` in the
 boot log.
 
@@ -106,10 +106,11 @@ boot log.
 and the chip reads it at reset: without the resistor, the firmware runs but USB flashing
 fails with `No serial data received`. The boot line tells: `boot:0x30f` is right,
 `boot:0x30b` or `0x31b` means that the pin is low. Until it is fitted, update over the
-network.
+network. The shield has it from V1.1 on.
 
-BL feeds the bare LEDs of the panel, 75 mA at full. Full brightness is the pin held high;
-dimming is a 20 kHz PWM, out of reach of ears and cameras.
+BL is an order, not a supply: the panel switches its LEDs itself and feeds them from VCC,
+about 75 mA. Full brightness is the pin held high; dimming is a 20 kHz PWM, out of reach of
+ears and cameras.
 
 | Setting | Range | |
 |---|---|---|
@@ -141,12 +142,12 @@ show. **The ground of the strips and of the box must be the same.**
 
 Every output leaves on an XLR, with the same order everywhere:
 
-| Pin | | NRZ strip | Clocked strip |
-|---:|---|---|---|
-| 1 | GND | ✓ | ✓ |
-| 2 | DATA | ✓ | ✓ |
-| 3 | CLOCK | | ✓ |
-| 4 | VCC, on XLR4 only | 12 or 24 V | 12 or 24 V |
+| Pin | | NRZ strip | Clocked strip | RS-485, on the V2 boards |
+|---:|---|---|---|---|
+| 1 | GND | ✓ | ✓ | ✓ |
+| 2 | DATA | ✓ | ✓ | D− |
+| 3 | CLOCK | | ✓ | D+ |
+| 4 | VCC, on XLR4 only | 12 or 24 V | 12 or 24 V | 48 V |
 
 - **XLR3** carries the signal. The order is that of DMX512, so a DMX cable does the job.
 - **XLR4** adds the supply of the strip. The two do not mate, which keeps the supply out of
@@ -185,14 +186,16 @@ A 1U case, 200 mm deep, with the eight XLR, the screen and the knob in front.
 
 | | |
 |---|---|
-| Case and assembly | [`hardware/pixfrog_rack`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_rack), Fusion 360 |
-| Shield | [`hardware/pixfrog_shield`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_shield), KiCad 10, with its production files |
+| Case and assembly | [`hardware/meca/pixfrog_rack`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_rack), Fusion 360 |
+| Shield | [`hardware/pcb/V1/pixfrog_shield`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_shield), KiCad 10 |
 
-The shield plugs on the header of the dev-kit. It brings the 16 lines to 5 V, clamps each
-one, and has a switch per line to choose the series resistor: 249 Ω for a short NRZ run,
-about 34 Ω for a long one, 33 or 18 Ω for a clock.
+The shield plugs on the header of the dev-kit. It brings the 16 lines to 5 V and clamps each
+one. The boards in service are V1.0, with a switch per line to choose the series resistor:
+249 Ω for a short NRZ run, about 34 Ω for a long one, 33 or 18 Ω for a clock. V1.1 is drawn
+and not built yet: 33 Ω everywhere, the resistor of the backlight on the board, and a
+connector for the screen.
 
-![The shield](img/pixfrog-shield.png)
+![The shield, V1.0](img/pixfrog-shield.png)
 
 ## Satellite
 
@@ -209,9 +212,10 @@ the supply inside, which can give 300 W.
 
 | | |
 |---|---|
-| Case and board | [`hardware/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pixfrog_satellite), Fusion 360 and KiCad 10 |
+| Case and assembly | [`hardware/meca/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_satellite), Fusion 360 |
+| Board | [`hardware/pcb/V1/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_satellite), KiCad 10 |
 
-The board repeats the two lines of one output through a Schmitt buffer. It exists for 12 V
-and for 24 V; the case is drawn around the 12 V one.
+The board repeats the two lines of one output through a Schmitt buffer. V1.0 takes 12 V only.
+V1.1, drawn and not built yet, takes 12 V or 24 V.
 
-![The board of the satellite](img/pixfrog-sat.png)
+![The board of the satellite, V1.0](img/pixfrog-sat.png)

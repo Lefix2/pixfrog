@@ -1,0 +1,71 @@
+(kicad_sch
+	(version 20250610)
+	(generator "konnect")
+	(generator_version "10.0")
+	(uuid "d301bd77-1c7f-4725-9c67-7e7ec4a62acc")
+	(paper "A3")
+	(lib_symbols
+	)
+  (sheet
+		(at 20 40)
+		(size 90 60)
+		(fields_autoplaced)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0)
+		)
+		(uuid "55269fd8-5239-4fd7-9005-fb1b83728e21")
+		(property "Sheetname" "L"
+			(at 20 39.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "L_leds.kicad_sch"
+			(at 20 100.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_pcb_led_60"
+				(path "/d301bd77-1c7f-4725-9c67-7e7ec4a62acc"
+					(page "2")
+				)
+			)
+		)
+	)
+  (sheet_instances
+    (path "/"
+      (page "1")
+    )
+  )
+  (embedded_fonts no)
+  (text "pixfrog pcb_led_60 - PCB LED 249.75 mm, 2 x 15 WS2815B, 60 px/m (rev A)"
+    (at 20 20 0)
+    (effects (font (size 4 4) (bold yes)) (justify left bottom))
+    (uuid "482a8460-68cf-47a8-88e1-06cfbd669fed")
+  )
+  (text "249.75 x 20.9 x 1.0 mm, 4 cartes par metre dans un profile LINEA20, LED face au diffuseur, deux rangees a 8 mm. 60 px/m : 15 pixels de deux WS2815B au pas de 16.667 mm.\nCote LED : les LED et un 100 nF par LED, entre les deux rangees. Au dos : IN 1x6 male coude (bord gauche), OUT 1x6 femelle coude (bord droit), FEED JST PH 6P couche ouvert vers l'interieur, et le condensateur de 10 uF entre IN et FEED.\nDeux rangees pilotees deux a deux : deux chaines DIN/DO paralleles ; BIN de chaque LED pris deux pixels en arriere. Brochage IN / OUT / FEED du haut : +12V +12V DATA BI GND GND.\nGenerateurs : common/gen/design_pcb_led.py (rev A), build.py, layout_pcb_led.py."
+    (at 20 120 0)
+    (effects (font (size 1.8 1.8)) (justify left bottom))
+    (uuid "08671efd-009c-45ab-90da-1b640ab986c8")
+  )
+)

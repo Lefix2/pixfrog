@@ -5,12 +5,12 @@ description: Flash the board over /dev/ttyACM0 (docker, root) and capture the bo
 
 Flash (root container — host user isn't in dialout):
 ```bash
-docker run --rm --device /dev/ttyACM0 -v "$PWD":/project -w /project espressif/idf:v5.5 idf.py -p /dev/ttyACM0 flash
+docker run --rm --device /dev/ttyACM0 -v "$PWD":/project -w /project/firmware espressif/idf:v5.5 idf.py -p /dev/ttyACM0 flash
 ```
 
 Afterwards reclaim build/ ownership:
 ```bash
-docker run --rm -v "$PWD":/project espressif/idf:v5.5 chown -R "$(id -u):$(id -g)" /project/build
+docker run --rm -v "$PWD":/project espressif/idf:v5.5 chown -R "$(id -u):$(id -g)" /project/firmware/build
 ```
 
 Boot log (idf.py monitor can't reset in non-interactive docker; pulse RTS=EN then read):

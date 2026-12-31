@@ -1,0 +1,192 @@
+(footprint "PinSocket_2x06_P2.54mm_Horizontal_SMD_PM254"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "2x6 female socket 2.54 mm, right angle (side entry), SMD legs, hanxia HX PM2.54-2x6P WT (LCSC C46635851); body 15.5 x 8.5 at y 4.95..13.45, openings on the +Y face; pin 1 at +X; odd pins = far pad row = upper contact row")
+	(property "Reference" ""
+		(at 0 -4.8 0)
+		(layer "F.SilkS")
+		(uuid "daf05d9b-938a-4cdc-a670-c38ff8302253")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Value" ""
+		(at 0 9 0)
+		(layer "F.Fab")
+		(uuid "04ad17b9-1747-46d1-a748-9fbc13369a74")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e1ff3b4a-0fe3-4702-b2aa-e45bbc5db090")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5218e3e7-e6fd-49b2-9730-96ba156678c7")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start 7.4 -3.5)
+		(end 7.4 -2.5)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "0d0ae610-aeea-4531-815e-86ba16ead5d3")
+	)
+	(fp_rect
+		(start -7.87 4.95)
+		(end 7.87 13.45)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "be6f47bb-feb7-4c79-a3f5-2d2312ea6da7")
+	)
+	(fp_rect
+		(start -8.1 -3.75)
+		(end 8.1 13.7)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "aa9a1db1-cf50-435d-ab59-5db413aa12f4")
+	)
+	(fp_rect
+		(start -7.75 4.95)
+		(end 7.75 13.45)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "11914f11-f46f-4fb3-824a-b848c53800fe")
+	)
+	(pad "1" smd rect
+		(at 6.35 -2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "7db56b95-262e-448b-9f18-8f1783543dd2")
+	)
+	(pad "2" smd rect
+		(at 6.35 2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "9e9aa559-5c91-46d4-945f-869e6477f8ed")
+	)
+	(pad "3" smd rect
+		(at 3.809999 -2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "f51efe7a-54c4-4956-ad29-ecc69718ee87")
+	)
+	(pad "4" smd rect
+		(at 3.809999 2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "1ce73377-2d7f-4307-9710-cb748c7e1ae7")
+	)
+	(pad "5" smd rect
+		(at 1.269999 -2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "76bd5b16-e9b3-486a-9479-59560c9cf436")
+	)
+	(pad "6" smd rect
+		(at 1.269999 2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "f47dd72e-99fa-43b6-b8bc-6f76a9541583")
+	)
+	(pad "7" smd rect
+		(at -1.27 -2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "5471b1bf-581f-4c34-a34b-6e2f699932de")
+	)
+	(pad "8" smd rect
+		(at -1.27 2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "eb46653f-7fea-4d5f-93c1-91e6fcb69057")
+	)
+	(pad "9" smd rect
+		(at -3.81 -2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "b022bd30-4ec5-457d-a938-992a5986da65")
+	)
+	(pad "10" smd rect
+		(at -3.81 2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "cbb3b4a1-c9e9-4280-9515-b5fe8a17d2ca")
+	)
+	(pad "11" smd rect
+		(at -6.35 -2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "5409847d-61d8-40d6-8f36-8bc5c724097e")
+	)
+	(pad "12" smd rect
+		(at -6.35 2.25)
+		(size 0.85 2.5)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(thermal_bridge_angle 45)
+		(uuid "55b39af7-bb99-4b32-b56e-156fda42e8ab")
+	)
+	(embedded_fonts no)
+	(model "${KIPRJMOD}/../common/lib/easyeda.3dshapes/PinSocket_2x06_PM254_box.step"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+)

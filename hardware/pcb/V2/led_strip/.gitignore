@@ -1,0 +1,10 @@
+# KiCad local state
+*.kicad_prl
+*-backups/
+.history/
+~*.lck
+fp-info-cache
+
+# 3D: JLCPCB / EasyEDA part models (common/gen/fetch_easyeda_models.py fetches them again) and board STEP exports
+common/lib/easyeda.3dshapes/
+*.step

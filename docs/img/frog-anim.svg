@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Animated Collecti'Frog logo. Single source for the web (about.html) and
-     the firmware splash (baked by tools/splashgen). Edit paths here. -->
+     the firmware splash (baked by firmware/tools/splashgen). Edit paths here. -->
 <svg
               viewBox="0 0 881 881"
               xmlns="http://www.w3.org/2000/svg"

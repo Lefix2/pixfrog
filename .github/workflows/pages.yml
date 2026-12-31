@@ -15,9 +15,9 @@ on:
       - '.github/pages/**'
       - 'docs/**'
       - '.github/workflows/pages.yml'
-      - 'components/web_config/src/web_ui.html'
-      - 'components/web_config/engine/**'
-      - 'tools/demo/**'
+      - 'firmware/components/web_config/src/web_ui.html'
+      - 'firmware/components/web_config/engine/**'
+      - 'firmware/tools/demo/**'
   # Chained off the Release workflow rather than `on: release`, because events
   # raised by GITHUB_TOKEN (which is how release.yml publishes) do not trigger
   # further workflows.
@@ -55,11 +55,11 @@ jobs:
           # redeploying). Copying the whole directory keeps EN/FR in lockstep —
           # no per-file list to forget.
           cp -r .github/pages/. site/
-          # The web UI demo: the SPA as embedded + a simulated box (tools/demo).
-          python3 tools/demo/build.py site/demo
+          # The web UI demo: the SPA as embedded + a simulated box (firmware/tools/demo).
+          python3 firmware/tools/demo/build.py site/demo
           # The same page again, as the window that links a MIDI controller to a
           # box: browsers give MIDI to secure pages only, which a box's is not.
-          cp components/web_config/src/web_ui.html site/midi.html
+          cp firmware/components/web_config/src/web_ui.html site/midi.html
           # Technical docs, rendered client-side by docs-{en,fr}.html.
           mkdir -p site/docs
           cp docs/PATCH.md        site/docs/patch.md

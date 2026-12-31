@@ -1,0 +1,278 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "9fa3bfff-4a6b-47d8-89be-07e957671424")
+	(paper "A3")
+	(lib_symbols)
+	(text "pixfrog lilypad PWR - carte alimentation de ligne"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 4 4)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "1a918db5-d737-4ece-999d-671d48fd6bde")
+	)
+	(text "Montee avec l alim 48 V 480 W : entree XLR3 (donnees), sortie XLR4 (48 V + donnees). Disjoncteur hot-swap LM5069 + MOSFET 100 V (8 A), fusible lent en secours, mesures V/I, borne PE, RP2040, deux RS-485."
+		(exclude_from_sim no)
+		(at 20 26 0)
+		(effects
+			(font
+				(size 1.8 1.8)
+			)
+			(justify left bottom)
+		)
+		(uuid "968f6dc6-2506-420d-bdde-0351e1fb1311")
+	)
+	(text "Meme coeur que la carte LED (RP2040, 2 x THVD2450, memes broches). Nets inter-feuilles : labels globaux. GND et +3V3 : symboles d alimentation."
+		(exclude_from_sim no)
+		(at 20 190 0)
+		(effects
+			(font
+				(size 1.8 1.8)
+			)
+			(justify left bottom)
+		)
+		(uuid "cba4679e-d749-4f77-8725-a47d96afa135")
+	)
+	(sheet
+		(at 220 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "18150e36-8ee4-47db-bd85-84c192d1afc3")
+		(property "Sheetname" "C"
+			(at 220 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "C_logic_supply.kicad_sch"
+			(at 220 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_pwr"
+				(path "/9fa3bfff-4a6b-47d8-89be-07e957671424"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 110)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "6c6aa64a-a443-4c5e-99d0-3d269810e79c")
+		(property "Sheetname" "D"
+			(at 20 109.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "D_mcu.kicad_sch"
+			(at 20 170.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_pwr"
+				(path "/9fa3bfff-4a6b-47d8-89be-07e957671424"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 120 110)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "71a0d742-3163-4329-8a5a-dca0dfc7ef5e")
+		(property "Sheetname" "E"
+			(at 120 109.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "E_rs485.kicad_sch"
+			(at 120 170.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_pwr"
+				(path "/9fa3bfff-4a6b-47d8-89be-07e957671424"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "731658a4-7e3f-40d0-9814-3caf92573df7")
+		(property "Sheetname" "A"
+			(at 20 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "A_bus48.kicad_sch"
+			(at 20 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_pwr"
+				(path "/9fa3bfff-4a6b-47d8-89be-07e957671424"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 120 30)
+		(size 90 60)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "c5cec824-2a6a-4c85-b23a-a4f24565107e")
+		(property "Sheetname" "B"
+			(at 120 29.365 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "B_protection.kicad_sch"
+			(at 120 90.635 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "pixfrog_lilypad_pwr"
+				(path "/9fa3bfff-4a6b-47d8-89be-07e957671424"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

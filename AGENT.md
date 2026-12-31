@@ -14,9 +14,9 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 
 - **Never commit to `main`.** Every change goes on a branch (`feat/…`, `fix/…`, `docs/…`,
   `chore/…`) and lands by pull request, with CI green.
-- **`./tools/ci-local.sh` is green before any push.** It replays every job of `ci.yml`.
+- **`firmware/tools/ci-local.sh` is green before any push.** It replays every job of `ci.yml`.
   Never push to let CI find out.
-- **Coverage never drops** by more than 0.1 point (`tools/coverage_gate.py`). Tests come with
+- **Coverage never drops** by more than 0.1 point (`firmware/tools/coverage_gate.py`). Tests come with
   the code. A deliberate drop is explained and takes the `coverage-drop-ok` label.
 - **No feature that is not in TODO.md.**
 - An IDF-bound refactor is proved by `idf.py build`, with IDF 5.5 or later.
@@ -33,7 +33,7 @@ For whoever works in this repository, human or not: the rules, the map, and the 
   write and at load. Nothing sets it.
 - **Buffers cross threads by atomic pointer swap**, as in `dmx_manager`, not under a mutex.
 - **Read-modify-write atomics are 32-bit** (`exchange`, `fetch_*`, `compare_exchange_*`). On
-  the ESP32-P4 a narrower one can clobber its neighbour. `tools/lint_atomics.py` checks.
+  the ESP32-P4 a narrower one can clobber its neighbour. `firmware/tools/lint_atomics.py` checks.
 - **Config writes take the config lock**, as every `config::set_*` does. A read-change-write
   goes under one `config::ScopedLock`. Never hold it while a service starts or stops:
   `web::stop` waits for handlers that may want it.
@@ -57,8 +57,12 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 
 ## Map
 
-| Path | |
+The firmware, the hardware and the documentation each have their folder.
+
+| In `firmware/` | |
 |---|---|
+| `sdkconfig.defaults`, `partitions.csv` | the settings of ESP-IDF, the flash |
+| `cmake/` | the correction of the I2C driver of ESP-IDF 5.5, gone by itself from 5.5.2 on |
 | `boards/esp32_p4_devkit.h` | the pins and I2C addresses, their only source |
 | `main/main.cpp` | the boot, `compose_task` on core 0, `render_task` on core 1 |
 | `components/led_protocols` | encoders and timings, pure C++ |
@@ -72,13 +76,18 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 | `components/control_console` | the console on UART0 |
 | `components/ui` | screens, encoder, menu, backlight |
 | `components/audio` | the speaker, on boards [modified for it](docs/HARDWARE.md#speaker) |
-| `tests/` | the host tests: [tests/README.md](tests/README.md) |
+| `tests/` | the host tests: [tests/README.md](firmware/tests/README.md) |
 | `tools/emulator` | the UI of the box on a PC |
 | `tools/hw_validate` | the regression suite on a real board |
 | `tools/uartctl.sh` | a console command from a shell |
-| `tools/demo`, `.github/pages` | the online demo, the site |
-| `hardware/pixfrog_rack`, `pixfrog_shield` | the rack: its case (Fusion), its board (KiCad) |
-| `hardware/pixfrog_satellite` | the satellite: its case (Fusion) and its board (KiCad) |
+| `tools/demo` | the online demo |
+
+| Elsewhere | |
+|---|---|
+| `hardware/meca/` | the cases, Fusion 360: the rack, the satellite |
+| `hardware/pcb/V1/` | the boards of the rack (`pixfrog_shield`) and of the satellite, KiCad 10 |
+| `hardware/pcb/V2/` | in development: LED bars on 48 V and RS-485. `lilypad/led`, the card of a bar, `lilypad/pwr`, the card of the supply, `led_strip`, the strips, `pixfrog_shield`, the shield that drives them |
+| `.github/pages` | the site |
 
 | Document | |
 |---|---|
@@ -107,7 +116,7 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 
 **Generated, never edited by hand:** `font_data.cpp`, `font_oled.cpp`, `splash_anim.cpp`,
 `splash_oled.cpp` (from `docs/img/frog-anim.svg`), `engine.wasm`, and the captures of
-`docs/img` (`tools/screenshots`, `tools/effects_gallery`). The 6×8 cell of the fonts is fixed
+`docs/img` (`firmware/tools/screenshots`, `firmware/tools/effects_gallery`). The 6×8 cell of the fonts is fixed
 in `fontgen.cpp` and in `font.h`: the menu counts on it.
 
 ## Traps
@@ -118,11 +127,11 @@ knob while a script sets the box up.
 
 **Page and engine.** The previews and the demo draw with `engine.wasm`, compiled from
 `dmx_logic.h`, `stage_logic.h` and `across_logic.h`. After a change in one of them, rebuild it
-and commit it; `tests/web` compares it with the firmware:
+and commit it; `firmware/tests/web` compares it with the firmware:
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src -u "$(id -u):$(id -g)" emscripten/emsdk \
-    components/web_config/engine/build.sh
+    firmware/components/web_config/engine/build.sh
 ```
 
 **Style of the page.** Colours are `var(--…)` of the `:root` palette, except in canvas and

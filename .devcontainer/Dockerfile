@@ -6,7 +6,7 @@ FROM espressif/idf:v5.5
 #  - clang-format 21 (pip, pinned) == what ubuntu-26.04 installs in the
 #    format-check job; the image's apt only carries an older major.
 #  - build-essential + cmake for the three host test suites.
-#  - libsdl2-dev for tools/emulator.
+#  - libsdl2-dev for firmware/tools/emulator.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
         cmake \

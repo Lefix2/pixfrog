@@ -153,12 +153,12 @@ then `OK`, or `ERR` and a reason.
 | `cal <n>` | test patterns on the 16 lines |
 | `loglevel <level>`, `reboot`, `factory-reset` | |
 
-`tools/uartctl.sh "status" "ch 0"` runs commands from a shell and exits with an error if
+`firmware/tools/uartctl.sh "status" "ch 0"` runs commands from a shell and exits with an error if
 one is refused. Opening the port restarts the board, and the script waits for it.
 
 ## For who works on the page
 
-- **One file**, `components/web_config/src/web_ui.html`. The server has one source per
+- **One file**, `firmware/components/web_config/src/web_ui.html`. The server has one source per
   area; the map is at the top of `web_internal.h`.
 - **It draws with the code of the firmware.** `engine/engine.cpp` compiles the effect and
   stage headers to `engine.wasm`, for the previews and for the online demo. There is no
