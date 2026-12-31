@@ -37,6 +37,8 @@ project(pixfrog
     LANGUAGES C CXX ASM
 )
 
+include(cmake/i2c_nack_timeout.cmake)
+
 # Strict C++17 across the project, no exceptions, no RTTI.
 # These flags are C++-only; applying them to C sources (e.g. mbedtls) fails
 # under -Werror with "option is valid for C++ ... but not for C".
