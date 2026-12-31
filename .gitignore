@@ -27,7 +27,7 @@ log/
 # Windows NTFS alternate-data-stream metadata (WSL downloads)
 *:Zone.Identifier
 
-# overlay local builds (tools/ci-local.sh)
+# overlay local builds (firmware/tools/ci-local.sh)
 build.oled/
 build.tft/
 build.lcdcam/

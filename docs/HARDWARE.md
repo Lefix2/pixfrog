@@ -25,7 +25,7 @@ distribution and a differential link.
 
 Screen and knob are optional: everything can be set from the web page or the console.
 Another ESP32-P4 board works if it has octal PSRAM and an Ethernet PHY: copy
-`boards/esp32_p4_devkit.h` and change the pins.
+`firmware/boards/esp32_p4_devkit.h` and change the pins.
 
 ## Pinout
 
@@ -57,7 +57,7 @@ schematic swaps the two pins of each row):
 | output 7 DATA | GPIO47 | 37 | | 38 | GPIO27 | screen RES |
 | | GND | 39 | | 40 | GPIO45 | card supply, leave it alone |
 
-`boards/esp32_p4_devkit.h` is where the firmware takes them from. Any free GPIO can carry
+`firmware/boards/esp32_p4_devkit.h` is where the firmware takes them from. Any free GPIO can carry
 any of these signals, with these exceptions:
 
 - **GPIO36** must be high at reset, or the board cannot be flashed over USB
@@ -96,7 +96,7 @@ round by default; `PIXFROG_NV3007_ROT180` undoes it.
 
 **Other panels.** An ST7789V or ILI9341 of 320×240 takes the same wires, an SSD1306 OLED
 of 128×64 (0x3C or 0x3D) shares the two wires of the knob. Each is
-[a build of its own](https://github.com/Lefix2/pixfrog#build-it). The wrong build still
+[a build of its own](https://github.com/Lefix2/pixfrog/tree/main/firmware#build). The wrong build still
 lights the panel but draws nothing sensible: look for `TFT: NV3007 428x142 ready` in the
 boot log.
 
@@ -108,8 +108,9 @@ fails with `No serial data received`. The boot line tells: `boot:0x30f` is right
 `boot:0x30b` or `0x31b` means that the pin is low. Until it is fitted, update over the
 network. The shield has it from V1.1 on.
 
-BL feeds the bare LEDs of the panel, 75 mA at full. Full brightness is the pin held high;
-dimming is a 20 kHz PWM, out of reach of ears and cameras.
+BL is an order, not a supply: the panel switches its LEDs itself and feeds them from VCC,
+about 75 mA. Full brightness is the pin held high; dimming is a 20 kHz PWM, out of reach of
+ears and cameras.
 
 | Setting | Range | |
 |---|---|---|

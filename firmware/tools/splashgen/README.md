@@ -1,7 +1,7 @@
 # splashgen
 
 Bakes the animated **Collecti'Frog logo**
-[`docs/img/frog-anim.svg`](../../docs/img/frog-anim.svg) into the boot-splash
+[`docs/img/frog-anim.svg`](../../../docs/img/frog-anim.svg) into the boot-splash
 frame strip consumed by `components/ui/src/splash.cpp`. The same SVG is embedded
 by the web About page (`.github/pages/about.html`), so the two never drift.
 
@@ -21,7 +21,7 @@ banner saying so. Regenerate it instead of touching it.
 
 ```bash
 cd tools/splashgen && cmake -B build && cmake --build build
-./build/splashgen ../../docs/img/frog-anim.svg \
+./build/splashgen ../../../docs/img/frog-anim.svg \
     ../../components/ui/src/splash_anim.cpp        # [outW] [fps] [durMs] are tunable
 ```
 
@@ -39,7 +39,7 @@ Quick visual check without writing the table: pass `preview` as the output path
 to dump a late frame as terminal ASCII shading.
 
 ```bash
-./build/splashgen ../../docs/img/frog-anim.svg preview
+./build/splashgen ../../../docs/img/frog-anim.svg preview
 ```
 
 The scene window, water-clip line and supersample factor are `constexpr` at the

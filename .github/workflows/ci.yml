@@ -8,12 +8,15 @@ on:
     # labeled/unlabeled: the coverage-drop-ok label re-runs the coverage gate.
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
+# Every command runs from firmware/, except where a job says otherwise. The
+# paths given to an action start at the root of the repository.
+defaults:
+  run:
+    working-directory: firmware
+
 jobs:
-  # Decide whether the code-building jobs need to run at all. A branch that
-  # only touches documentation (Markdown anywhere, docs/, the GitHub Pages
-  # site, LICENSE/.gitignore) produces code='false', so the heavy IDF/host
-  # builds are skipped. The filter is a "everything minus docs" allowlist so
-  # it fails safe: an unrecognised path still triggers a full build.
+  # The firmware jobs run when something they build or test has changed. A branch
+  # of documentation or of boards skips them, and the gate at the end lets it in.
   changes:
     name: Detect code changes
     runs-on: ubuntu-latest
@@ -26,13 +29,10 @@ jobs:
         with:
           filters: |
             code:
-              - '**/*'
-              - '!**/*.md'
-              - '!*.md'
-              - '!docs/**'
-              - '!.github/pages/**'
-              - '!LICENSE'
-              - '!.gitignore'
+              - 'firmware/**'
+              - '.github/workflows/ci.yml'
+              - '.github/codecov.yml'
+              - '.github/pages/midi-sw.js'  # tests/web runs it
 
   format-check:
     name: clang-format
@@ -100,11 +100,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: coverage-report
-          path: build/coverage/html/
+          path: firmware/build/coverage/html/
       - name: Upload to Codecov
         uses: codecov/codecov-action@v5
         with:
-          files: build/coverage/coverage.lcov
+          files: firmware/build/coverage/coverage.lcov
           # Only our report: the action's own gcov search would re-add system
           # headers and the test sources.
           disable_search: true
@@ -179,7 +179,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fuzz-artifacts
-          path: build/fuzz-artifacts/
+          path: firmware/build/fuzz-artifacts/
 
   web-ui:
     name: Web UI (SPA in Chromium against the host API)
@@ -234,7 +234,7 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
     steps:
       # Full history + tags: the firmware version is `git describe --tags`
-      # evaluated at CMake configure time (see top-level CMakeLists.txt).
+      # evaluated at CMake configure time (see firmware/CMakeLists.txt).
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
@@ -284,6 +284,9 @@ jobs:
     if: always()
     needs: [changes, format-check, host-tests, sanitizers, coverage, emulator, web-ui, fuzz, idf-build]
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .  # nothing is checked out here
     steps:
       - name: Verify no required job failed
         shell: bash
@@ -296,4 +299,4 @@ jobs:
               exit 1
             fi
           done
-          echo "All required jobs passed (or were skipped on a doc-only branch)."
+          echo "All required jobs passed (or were skipped, on a branch without firmware)."

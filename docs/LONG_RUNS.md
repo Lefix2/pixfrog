@@ -245,7 +245,7 @@ OneEightyOne, Valschermkade 27-28, 1059 CD Amsterdam —
 
 ## 6. Sizing — cables, bars per run, power supplies
 
-All figures come from `tools/power_budget.py` (`--markdown` prints these
+All figures come from `hardware/tools/power_budget.py` (`--markdown` prints these
 tables; `--bars --px --w-px --home …` checks one run of yours).
 
 ### Assumptions

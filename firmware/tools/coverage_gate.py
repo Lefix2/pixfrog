@@ -31,15 +31,16 @@ import time
 import urllib.error
 import urllib.request
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(FIRMWARE_DIR)
 API = "https://api.codecov.io/api/v2/github/Lefix2/repos/pixfrog"
 MAX_DROP = float(os.environ.get("COVERAGE_MAX_DROP", "0.1"))
 BRACE = re.compile(r"^\s*[{}]\s*(//.*)?$")
-IGNORED = ("tests/", "tools/")  # codecov.yml `ignore`
+IGNORED = ("tests/", "tools/")  # .github/codecov.yml `ignore`
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True,
+    return subprocess.run(["git", *args], cwd=FIRMWARE_DIR, capture_output=True, text=True,
                           check=True).stdout.strip()
 
 
@@ -85,7 +86,7 @@ def head_from_lcov(path):
         for raw in f:
             l = raw.strip()
             if l.startswith("SF:"):
-                cur = os.path.relpath(l[3:], REPO)
+                cur = os.path.relpath(os.path.join(REPO, l[3:]), FIRMWARE_DIR)
             elif l.startswith("DA:"):
                 n, h = l[3:].split(",")[:2]
                 e = lines[cur].setdefault(int(n), [0, 0, 0])
@@ -99,7 +100,7 @@ def head_from_lcov(path):
     for f, by_line in lines.items():
         if f.startswith(IGNORED) or "/test/" in f or "third_party" in f:
             continue
-        src = open(os.path.join(REPO, f)).read().split("\n")
+        src = open(os.path.join(FIRMWARE_DIR, f)).read().split("\n")
         for n, (h, branches, taken) in by_line.items():
             if n <= len(src) and BRACE.match(src[n - 1]):
                 continue

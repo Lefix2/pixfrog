@@ -13,29 +13,29 @@ target_compile_options(idf_shims PRIVATE -Wall -Wextra
     $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
 
 set(LED_PROTOCOLS_SRC
-    ${REPO}/components/led_protocols/src/led_protocols.cpp
-    ${REPO}/components/led_protocols/src/encoder_frame.cpp
-    ${REPO}/components/led_protocols/src/encoder_nrz.cpp
-    ${REPO}/components/led_protocols/src/encoder_spi.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/led_protocols.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/encoder_frame.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/encoder_nrz.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/encoder_spi.cpp
 )
 set(FIRMWARE_INCLUDES
-    ${REPO}/components/artnet/include
-    ${REPO}/components/sacn/include
-    ${REPO}/components/osc/include
-    ${REPO}/components/fseq_player/include
-    ${REPO}/components/control_console/include
-    ${REPO}/components/fpp_sync/include
-    ${REPO}/components/led_output/include
-    ${REPO}/components/ui/include
-    ${REPO}/components/web_config/include
-    ${REPO}/components/net/include
-    ${REPO}/components/audio/include
-    ${REPO}/components/web_config/src
-    ${REPO}/components/config_store/include
-    ${REPO}/components/led_protocols/include
-    ${REPO}/components/led_protocols/src
-    ${REPO}/components/dmx_manager/include
-    ${REPO}/components/dmx_manager/src
+    ${FIRMWARE_DIR}/components/artnet/include
+    ${FIRMWARE_DIR}/components/sacn/include
+    ${FIRMWARE_DIR}/components/osc/include
+    ${FIRMWARE_DIR}/components/fseq_player/include
+    ${FIRMWARE_DIR}/components/control_console/include
+    ${FIRMWARE_DIR}/components/fpp_sync/include
+    ${FIRMWARE_DIR}/components/led_output/include
+    ${FIRMWARE_DIR}/components/ui/include
+    ${FIRMWARE_DIR}/components/web_config/include
+    ${FIRMWARE_DIR}/components/net/include
+    ${FIRMWARE_DIR}/components/audio/include
+    ${FIRMWARE_DIR}/components/web_config/src
+    ${FIRMWARE_DIR}/components/config_store/include
+    ${FIRMWARE_DIR}/components/led_protocols/include
+    ${FIRMWARE_DIR}/components/led_protocols/src
+    ${FIRMWARE_DIR}/components/dmx_manager/include
+    ${FIRMWARE_DIR}/components/dmx_manager/src
 )
 
 function(pixfrog_harness name)
@@ -52,24 +52,24 @@ endfunction()
 
 pixfrog_harness(harness_config_store
     test_config_store_nvs.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
 )
 pixfrog_harness(harness_dmx_manager
     test_dmx_manager.cpp
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 pixfrog_harness(harness_live
     test_live.cpp
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 pixfrog_harness(harness_dmx_init
     test_dmx_init.cpp
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 # Failed inits leak their partial allocations by design (boot aborts on the
@@ -81,41 +81,41 @@ set_tests_properties(harness_dmx_init PROPERTIES ENVIRONMENT
 # seek, desk requests) and the FPP MultiSync receiver driving it.
 pixfrog_harness(harness_fseq
     test_fseq.cpp
-    ${REPO}/components/fseq_player/src/fseq_player.cpp
-    ${REPO}/components/fseq_player/third_party/zstddeclib.c
-    ${REPO}/components/fpp_sync/src/fpp_sync.cpp
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/fseq_player/src/fseq_player.cpp
+    ${FIRMWARE_DIR}/components/fseq_player/third_party/zstddeclib.c
+    ${FIRMWARE_DIR}/components/fpp_sync/src/fpp_sync.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
-target_include_directories(harness_fseq PRIVATE ${REPO}/components/fseq_player/src
-                                                ${REPO}/components/fseq_player/third_party)
-set_source_files_properties(${REPO}/components/fseq_player/third_party/zstddeclib.c PROPERTIES
+target_include_directories(harness_fseq PRIVATE ${FIRMWARE_DIR}/components/fseq_player/src
+                                                ${FIRMWARE_DIR}/components/fseq_player/third_party)
+set_source_files_properties(${FIRMWARE_DIR}/components/fseq_player/third_party/zstddeclib.c PROPERTIES
     COMPILE_OPTIONS "-w")
 
 # The PARLIO LED output backend against a recording PARLIO driver: what it
 # would put on the bus is decoded back to pixel bytes.
 # Both backends are compiled, as on the device; the Kconfig choice keeps one.
-set(LED_OUTPUT_SRC ${REPO}/components/led_output/src/parlio_output.cpp
-    ${REPO}/components/led_output/src/lcd_cam_output.cpp)
+set(LED_OUTPUT_SRC ${FIRMWARE_DIR}/components/led_output/src/parlio_output.cpp
+    ${FIRMWARE_DIR}/components/led_output/src/lcd_cam_output.cpp)
 pixfrog_harness(harness_output
     test_output.cpp
     ${LED_OUTPUT_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 # The legacy LCD_CAM backend against a recording RGB panel.
 pixfrog_harness(harness_output_lcdcam
     test_output_lcdcam.cpp
     ${LED_OUTPUT_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 target_compile_definitions(harness_output_lcdcam PRIVATE CONFIG_PIXFROG_LED_OUTPUT_PARLIO=0)
 foreach(t harness_output harness_output_lcdcam)
-    target_include_directories(${t} PRIVATE ${REPO}/components/led_output/src)
+    target_include_directories(${t} PRIVATE ${FIRMWARE_DIR}/components/led_output/src)
     # Each case re-inits the backend, which allocates its buffers once per boot
     # on the device (never freed by design): no leak check here.
     set_tests_properties(${t} PROPERTIES ENVIRONMENT
@@ -126,20 +126,20 @@ pixfrog_harness(harness_receivers
     test_receivers.cpp
     fakes/fseq_fake.cpp
     fakes/net_fake.cpp
-    ${REPO}/components/artnet/src/artnet.cpp
-    ${REPO}/components/sacn/src/sacn.cpp
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/artnet/src/artnet.cpp
+    ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
-set(OSC_SRC ${REPO}/components/osc/src/osc.cpp ${REPO}/components/osc/src/osc_commands.cpp)
+set(OSC_SRC ${FIRMWARE_DIR}/components/osc/src/osc.cpp ${FIRMWARE_DIR}/components/osc/src/osc_commands.cpp)
 pixfrog_harness(harness_osc
     test_osc.cpp
     fakes/fseq_fake.cpp
     fakes/modules_fake.cpp
     ${OSC_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 pixfrog_harness(harness_console
@@ -147,11 +147,11 @@ pixfrog_harness(harness_console
     fakes/fseq_fake.cpp
     fakes/net_fake.cpp
     fakes/modules_fake.cpp
-    ${REPO}/components/control_console/src/control_console.cpp
-    ${REPO}/components/sacn/src/sacn.cpp
+    ${FIRMWARE_DIR}/components/control_console/src/control_console.cpp
+    ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 
@@ -171,10 +171,10 @@ foreach(file src/web_ui.html engine/engine.wasm)
         OUTPUT ${WEB_GZ_DIR}/${name}.o
         COMMAND ${Python3_EXECUTABLE} -c
                 "import gzip,sys; open(sys.argv[2],'wb').write(gzip.compress(open(sys.argv[1],'rb').read(),9,mtime=0))"
-                ${REPO}/components/web_config/${file} ${WEB_GZ_DIR}/${name}.gz
+                ${FIRMWARE_DIR}/components/web_config/${file} ${WEB_GZ_DIR}/${name}.gz
         COMMAND ld -r -b binary -z noexecstack -o ${name}.o ${name}.gz
         WORKING_DIRECTORY ${WEB_GZ_DIR}
-        DEPENDS ${REPO}/components/web_config/${file}
+        DEPENDS ${FIRMWARE_DIR}/components/web_config/${file}
         VERBATIM)
     list(APPEND WEB_BLOBS ${WEB_GZ_DIR}/${name}.o)
 endforeach()
@@ -184,26 +184,26 @@ add_library(webui_blob STATIC ${WEB_BLOBS})
 set_target_properties(webui_blob PROPERTIES LINKER_LANGUAGE C)
 
 set(WEB_SOURCES
-    ${REPO}/components/artnet/src/artnet.cpp
+    ${FIRMWARE_DIR}/components/artnet/src/artnet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/fseq_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/net_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/modules_fake.cpp
-    ${REPO}/components/web_config/src/web_config.cpp
-    ${REPO}/components/web_config/src/web_util.cpp
-    ${REPO}/components/web_config/src/api_show.cpp
-    ${REPO}/components/web_config/src/api_live.cpp
-    ${REPO}/components/web_config/src/api_config.cpp
-    ${REPO}/components/web_config/src/api_stage.cpp
-    ${REPO}/components/web_config/src/api_midi.cpp
-    ${REPO}/components/web_config/src/api_status.cpp
-    ${REPO}/components/web_config/src/web_push.cpp
-    ${REPO}/components/web_config/src/api_system.cpp
-    ${REPO}/components/web_config/src/api_fseq.cpp
-    ${REPO}/components/web_config/src/web_mdns.cpp
-    ${REPO}/components/sacn/src/sacn.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_config.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_util.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_show.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_live.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_config.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_stage.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_midi.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_status.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_push.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_system.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_fseq.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_mdns.cpp
+    ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 pixfrog_harness(harness_web test_web.cpp ${WEB_SOURCES})
@@ -223,14 +223,14 @@ if(PIXFROG_FUZZ)
 endif()
 
 # The speaker: the real audio driver on the I2C + I2S shims, an ES8311 model.
-pixfrog_harness(harness_audio test_audio.cpp ${REPO}/components/audio/src/audio.cpp)
-target_include_directories(harness_audio PRIVATE ${REPO}/components/audio/src)
+pixfrog_harness(harness_audio test_audio.cpp ${FIRMWARE_DIR}/components/audio/src/audio.cpp)
+target_include_directories(harness_audio PRIVATE ${FIRMWARE_DIR}/components/audio/src)
 
 # The UI hardware layer (display, encoder, backlight drivers) and ui.cpp's task
 # loop, once per display Kconfig; menu.cpp is faked (the emulator covers it).
-set(UI_SRC ${REPO}/components/ui/src)
+set(UI_SRC ${FIRMWARE_DIR}/components/ui/src)
 set(UI_COMMON test_ui.cpp fakes/menu_fake.cpp fakes/audio_fake.cpp ${UI_SRC}/ui.cpp ${UI_SRC}/encoder_seesaw.cpp
-    ${UI_SRC}/splash.cpp ${REPO}/components/config_store/src/config_store.cpp)
+    ${UI_SRC}/splash.cpp ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp)
 set(UI_TFT ${UI_SRC}/canvas_tft.cpp ${UI_SRC}/backlight.cpp ${UI_SRC}/tft_backlight_pwm.cpp
     ${UI_SRC}/font_data.cpp ${UI_SRC}/splash_anim.cpp)
 pixfrog_harness(harness_ui_oled ${UI_COMMON} ${UI_SRC}/oled_ssd1306.cpp ${UI_SRC}/canvas_oled.cpp
@@ -257,37 +257,37 @@ endforeach()
 pixfrog_harness(harness_boot
     test_boot.cpp
     fakes/menu_fake.cpp
-    ${REPO}/main/main.cpp
-    ${REPO}/components/net/src/net.cpp
-    ${REPO}/components/artnet/src/artnet.cpp
-    ${REPO}/components/sacn/src/sacn.cpp
+    ${FIRMWARE_DIR}/main/main.cpp
+    ${FIRMWARE_DIR}/components/net/src/net.cpp
+    ${FIRMWARE_DIR}/components/artnet/src/artnet.cpp
+    ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
-    ${REPO}/components/fpp_sync/src/fpp_sync.cpp
-    ${REPO}/components/fseq_player/src/fseq_player.cpp
-    ${REPO}/components/fseq_player/third_party/zstddeclib.c
-    ${REPO}/components/control_console/src/control_console.cpp
-    ${REPO}/components/web_config/src/web_config.cpp
-    ${REPO}/components/web_config/src/web_util.cpp
-    ${REPO}/components/web_config/src/api_show.cpp
-    ${REPO}/components/web_config/src/api_live.cpp
-    ${REPO}/components/web_config/src/api_config.cpp
-    ${REPO}/components/web_config/src/api_stage.cpp
-    ${REPO}/components/web_config/src/api_midi.cpp
-    ${REPO}/components/web_config/src/api_status.cpp
-    ${REPO}/components/web_config/src/web_push.cpp
-    ${REPO}/components/web_config/src/api_system.cpp
-    ${REPO}/components/web_config/src/api_fseq.cpp
-    ${REPO}/components/web_config/src/web_mdns.cpp
-    ${REPO}/components/audio/src/audio.cpp
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/fpp_sync/src/fpp_sync.cpp
+    ${FIRMWARE_DIR}/components/fseq_player/src/fseq_player.cpp
+    ${FIRMWARE_DIR}/components/fseq_player/third_party/zstddeclib.c
+    ${FIRMWARE_DIR}/components/control_console/src/control_console.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_config.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_util.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_show.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_live.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_config.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_stage.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_midi.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_status.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_push.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_system.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_fseq.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/web_mdns.cpp
+    ${FIRMWARE_DIR}/components/audio/src/audio.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_OUTPUT_SRC}
     ${LED_PROTOCOLS_SRC}
     ${UI_SRC}/ui.cpp ${UI_SRC}/encoder_seesaw.cpp ${UI_SRC}/splash.cpp ${UI_SRC}/oled_ssd1306.cpp
     ${UI_SRC}/canvas_oled.cpp ${UI_SRC}/font_oled.cpp ${UI_SRC}/splash_oled.cpp
 )
-target_include_directories(harness_boot PRIVATE ${REPO}/boards ${REPO}/components/audio/src ${REPO}/components/led_output/src
-    ${REPO}/components/fseq_player/src ${REPO}/components/fseq_player/third_party ${UI_SRC}
+target_include_directories(harness_boot PRIVATE ${FIRMWARE_DIR}/boards ${FIRMWARE_DIR}/components/audio/src ${FIRMWARE_DIR}/components/led_output/src
+    ${FIRMWARE_DIR}/components/fseq_player/src ${FIRMWARE_DIR}/components/fseq_player/third_party ${UI_SRC}
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes)
 target_link_libraries(harness_boot PRIVATE cjson webui_blob)
 # app_main() runs once per case; the device runs it once per boot.

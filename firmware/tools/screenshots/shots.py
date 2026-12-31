@@ -24,11 +24,11 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-API_HOST = os.path.join(REPO, "build", "tests", "harness", "pixfrog_api_host")
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(HERE))
+API_HOST = os.path.join(FIRMWARE_DIR, "build", "tests", "harness", "pixfrog_api_host")
 EMULATORS = {
-    "nv3007": os.path.join(REPO, "tools", "emulator", "build", "pixfrog_emu"),
-    "st7789": os.path.join(REPO, "tools", "emulator", "build.st7789", "pixfrog_emu"),
+    "nv3007": os.path.join(FIRMWARE_DIR, "tools", "emulator", "build", "pixfrog_emu"),
+    "st7789": os.path.join(FIRMWARE_DIR, "tools", "emulator", "build.st7789", "pixfrog_emu"),
 }
 
 # What the site and the docs show, per UI language (index-{en,fr}.html,
@@ -126,7 +126,7 @@ def shoot_web(out, langs, every):
     def snap(page, stem, lang):
         path = os.path.join(out, f"web-{stem}{'' if lang == 'en' else '-' + lang}.png")
         page.screenshot(path=path)
-        print("wrote", os.path.relpath(path, REPO))
+        print("wrote", os.path.relpath(path, FIRMWARE_DIR))
 
     def shoot_screens(browser, lang):
         with Box(free_port()) as box:
@@ -182,14 +182,14 @@ def shoot_web(out, langs, every):
 def shoot_device(out, every):
     from PIL import Image
 
-    sys.path.insert(0, os.path.join(REPO, "tools", "emulator"))
+    sys.path.insert(0, os.path.join(FIRMWARE_DIR, "tools", "emulator"))
     from crawl import Emu, goto  # noqa: E402
 
     for panel, binary in EMULATORS.items():
         if not every and all(p != panel for p, _ in SITE_DEVICE):
             continue
         if not os.path.exists(binary):
-            print(f"skip {panel}: no emulator at {os.path.relpath(binary, REPO)}")
+            print(f"skip {panel}: no emulator at {os.path.relpath(binary, FIRMWARE_DIR)}")
             continue
         emu = Emu(binary)
         try:
@@ -204,14 +204,14 @@ def shoot_device(out, every):
                 png = os.path.join(out, f"ui-{panel}-{stem}.png")
                 Image.open(bmp).convert("RGB").save(png, optimize=True)
                 os.remove(bmp)
-                print("wrote", os.path.relpath(png, REPO))
+                print("wrote", os.path.relpath(png, FIRMWARE_DIR))
         finally:
             emu.close()
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", default=os.path.join(REPO, "docs", "img"))
+    ap.add_argument("--out", default=os.path.join(FIRMWARE_DIR, "..", "docs", "img"))
     ap.add_argument("--only", choices=["web", "device"])
     ap.add_argument("--lang", choices=["en", "fr"], help="web UI language (default both)")
     ap.add_argument("--all", action="store_true", help="every screen, not just the site's")

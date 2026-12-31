@@ -3,7 +3,7 @@ name: host-tests
 description: Build and run every host test suite (ctest) — plain, under ASan+UBSan, and with the whole-firmware coverage report; no IDF needed
 ---
 
-Every suite lives in one CMake project, `tests/CMakeLists.txt` (it aggregates
+Run everything from `firmware/`. Every suite lives in one CMake project, `tests/CMakeLists.txt` (it aggregates
 `components/*/test` plus the IDF-shim harness):
 
 ```bash

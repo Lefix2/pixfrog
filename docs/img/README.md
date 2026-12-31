@@ -14,16 +14,16 @@ Every figure of the docs and of the site. The site serves this folder as `/img/`
 | `level-shifter.svg` | 3.3 V to 5 V | HARDWARE |
 | `peripherals-wiring.svg` | the knob and an OLED on I2C | HARDWARE |
 | `logo.svg` | the frog | site |
-| `frog-anim.svg` | the frog, animated: also the source of the boot splash (`tools/splashgen`) | site |
+| `frog-anim.svg` | the frog, animated: also the source of the boot splash (`firmware/tools/splashgen`) | site |
 | `og-cover.svg` → `og-cover.png` | the cover of a shared link, exported with `rsvg-convert` | site |
 
 **Generated**, never retouched. Run the tool again after a change of interface or of effect:
 
 | | By | Used by |
 |---|---|---|
-| `web-*.png` | `tools/screenshots/shots.py`: the real page, on a simulated box | PATCH, SHOW_CONTROL, site |
+| `web-*.png` | `firmware/tools/screenshots/shots.py`: the real page, on a simulated box | PATCH, SHOW_CONTROL, site |
 | `ui-nv3007-home.png` | the same, from the emulator | site |
-| `effects/*.png` | `tools/effects_gallery/gallery.py`: the renderer of the firmware | SHOW_CONTROL |
+| `effects/*.png` | `firmware/tools/effects_gallery/gallery.py`: the renderer of the firmware | SHOW_CONTROL |
 
 **Photos and renders** (JPG, 1600 px wide at most):
 

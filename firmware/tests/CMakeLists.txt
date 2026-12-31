@@ -41,7 +41,7 @@ if(PIXFROG_COVERAGE)
 endif()
 
 enable_testing()
-set(REPO ${CMAKE_CURRENT_SOURCE_DIR}/..)
+set(FIRMWARE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 # component → executable its test directory builds
 set(PIXFROG_SUITES
@@ -59,7 +59,7 @@ foreach(entry IN LISTS PIXFROG_SUITES)
     string(REPLACE ":" ";" parts "${entry}")
     list(GET parts 0 component)
     list(GET parts 1 exe)
-    add_subdirectory(${REPO}/components/${component}/test ${CMAKE_BINARY_DIR}/${component})
+    add_subdirectory(${FIRMWARE_DIR}/components/${component}/test ${CMAKE_BINARY_DIR}/${component})
     add_test(NAME ${component} COMMAND ${exe})
 endforeach()
 

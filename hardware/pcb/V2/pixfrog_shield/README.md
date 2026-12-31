@@ -170,7 +170,7 @@ included**. The five that are left are the ones the devkit already loads: 24,
 | Not connected | 24 · 25 · 32 · 33 · 53 · 54 | 27 · 28 · 26 · 29 · 35 · 32 | used by the devkit, see below. The firmware holds 54 low |
 
 GPIO46, 47 and 48 are fed by the LDO VO4 of the ESP32-P4, about 1.2 V until the
-firmware sets it to 3.3 V (`docs/HARDWARE.md` §2.6). They are used as outputs
+firmware sets it to 3.3 V ([`HARDWARE.md`](../../../../docs/HARDWARE.md#pinout)). They are used as outputs
 only and pulled to ground: nothing puts 3.3 V on them before that.
 
 What this buys compared with V1:
@@ -457,8 +457,6 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
 - Backlight: the display module is taken to have its own switch behind BL
   (seen on the bench: with its supply unplugged, driving BL lights nothing),
   so GPIO36 drives BL directly and the LED current comes from pin 2 of J13.
-  `docs/HARDWARE.md` §5.1 still describes a bare LED string fed by the pad:
-  to be reconciled with the module actually fitted.
 - 3.3 V of the devkit: at most one LED per output is lit, the relay's in
   RS-485 or the optocoupler's in TTL with clock, about 6 mA each, so 50 mA for
   eight outputs, plus the display and its backlight (75 mA typical for the panel).
@@ -487,7 +485,7 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
   - the turn-round of D_n described above. Nothing of the RS-485 mode is in the
     firmware sources yet;
   - speaker: GPIO53 is the amplifier enable and nothing else. The probe of
-    `docs/HARDWARE.md` §2.7 is for V1.
+    [`HARDWARE.md`](../../../../docs/HARDWARE.md#speaker) is for V1.
 
 ## Files
 

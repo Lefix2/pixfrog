@@ -22,8 +22,9 @@ import shutil
 import subprocess
 import sys
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(REPO, "build", "coverage")
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(FIRMWARE_DIR)  # the paths of the report, as Codecov knows them
+OUT = os.path.join(FIRMWARE_DIR, "build", "coverage")
 BUILD_TESTS = os.path.join(OUT, "tests")
 BUILD_EMU = os.path.join(OUT, "emulator")
 
@@ -40,34 +41,34 @@ def run(cmd, **kw):
 
 def build_and_run():
     shutil.rmtree(OUT, ignore_errors=True)
-    run(["cmake", "-S", "tests", "-B", BUILD_TESTS, "-DPIXFROG_COVERAGE=ON"], cwd=REPO,
+    run(["cmake", "-S", "tests", "-B", BUILD_TESTS, "-DPIXFROG_COVERAGE=ON"], cwd=FIRMWARE_DIR,
         stdout=subprocess.DEVNULL)
-    run(["cmake", "--build", BUILD_TESTS, "--parallel"], cwd=REPO, stdout=subprocess.DEVNULL)
-    run(["ctest", "--test-dir", BUILD_TESTS, "--output-on-failure"], cwd=REPO)
+    run(["cmake", "--build", BUILD_TESTS, "--parallel"], cwd=FIRMWARE_DIR, stdout=subprocess.DEVNULL)
+    run(["ctest", "--test-dir", BUILD_TESTS, "--output-on-failure"], cwd=FIRMWARE_DIR)
     # The emulator compiles the real menu/canvas code: its scenarios count too,
     # on both panel layouts (each compiles its own branches of menu.cpp).
     env = dict(os.environ, SDL_VIDEODRIVER=os.environ.get("SDL_VIDEODRIVER", "dummy"))
-    emu_dir = os.path.join(REPO, "tools", "emulator")
+    emu_dir = os.path.join(FIRMWARE_DIR, "tools", "emulator")
     for panel, build in (("nv3007", BUILD_EMU), ("st7789", BUILD_EMU + "-st7789")):
         run(["cmake", "-S", "tools/emulator", "-B", build, "-DCMAKE_BUILD_TYPE=Debug",
              f"-DPIXFROG_EMU_PANEL={panel}", "-DCMAKE_CXX_FLAGS=--coverage -O0",
-             "-DCMAKE_EXE_LINKER_FLAGS=--coverage"], cwd=REPO, stdout=subprocess.DEVNULL)
-        run(["cmake", "--build", build, "--parallel"], cwd=REPO, stdout=subprocess.DEVNULL)
+             "-DCMAKE_EXE_LINKER_FLAGS=--coverage"], cwd=FIRMWARE_DIR, stdout=subprocess.DEVNULL)
+        run(["cmake", "--build", build, "--parallel"], cwd=FIRMWARE_DIR, stdout=subprocess.DEVNULL)
         emu = os.path.join(build, "pixfrog_emu")
         for script in sorted(os.listdir(emu_dir)):
             path = os.path.join("tools", "emulator", script)
             if script == "smoke.sh" or (script.startswith("scenario_") and script.endswith(".sh")):
-                run(["bash", path, emu], cwd=REPO, env=env)
+                run(["bash", path, emu], cwd=FIRMWARE_DIR, env=env)
             elif script.startswith("scenario_") and script.endswith(".py"):
-                run([sys.executable, path, emu], cwd=REPO, env=env)
+                run([sys.executable, path, emu], cwd=FIRMWARE_DIR, env=env)
         run([sys.executable, "tools/emulator/crawl.py", emu, "--no-golden", "--panel", panel],
-            cwd=REPO, env=env)
+            cwd=FIRMWARE_DIR, env=env)
 
 
 def code_lines(path):
     """Line numbers holding code (not blank, not a comment)."""
     lines, in_block = [], False
-    with open(os.path.join(REPO, path), errors="ignore") as f:
+    with open(os.path.join(FIRMWARE_DIR, path), errors="ignore") as f:
         for no, raw in enumerate(f, 1):
             s = raw.strip()
             if in_block:
@@ -84,7 +85,7 @@ def code_lines(path):
 
 
 def firmware_sources():
-    out = subprocess.run(["git", "ls-files", "components/*.cpp", "main/*.cpp"], cwd=REPO,
+    out = subprocess.run(["git", "ls-files", "components/*.cpp", "main/*.cpp"], cwd=FIRMWARE_DIR,
                          capture_output=True, text=True, check=True).stdout.split()
     return [p for p in out if not EXCLUDE.search(p)]
 
@@ -102,20 +103,26 @@ def report():
               "--merge-mode-functions=separate",
               BUILD_TESTS, BUILD_EMU, BUILD_EMU + "-st7789"]
     run([sys.executable, "-m", "gcovr", *common, "--lcov", lcov,
-         "--html-details", os.path.join(OUT, "html", "index.html")], cwd=REPO)
+         "--html-details", os.path.join(OUT, "html", "index.html")], cwd=FIRMWARE_DIR)
+
+    # gcovr writes absolute paths: Codecov gets those of the repository.
+    with open(lcov) as f:
+        text = f.read().replace("SF:%s/" % REPO, "SF:")
+    with open(lcov, "w") as f:
+        f.write(text)
 
     covered = set()
     with open(lcov) as f:
         for line in f:
             if line.startswith("SF:"):
-                covered.add(os.path.relpath(os.path.join(REPO, line[3:].strip()), REPO))
+                covered.add(os.path.relpath(os.path.join(REPO, line[3:].strip()), FIRMWARE_DIR))
 
     per = collections.defaultdict(lambda: [0, 0])  # component → [hit, total]
     with open(lcov) as f:
         cur = None
         for line in f:
             if line.startswith("SF:"):
-                cur = os.path.relpath(os.path.join(REPO, line[3:].strip()), REPO)
+                cur = os.path.relpath(os.path.join(REPO, line[3:].strip()), FIRMWARE_DIR)
             elif line.startswith("DA:") and cur:
                 _, hits = line[3:].split(",")[:2]
                 comp = cur.split("/")[1] if cur.startswith("components/") else "main"
@@ -129,7 +136,7 @@ def report():
             lines = code_lines(path)
             if not lines:
                 continue
-            f.write("TN:\nSF:%s\n" % path)
+            f.write("TN:\nSF:firmware/%s\n" % path)
             for no in lines:
                 f.write("DA:%d,0\n" % no)
             f.write("LH:0\nLF:%d\nend_of_record\n" % len(lines))

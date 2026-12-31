@@ -16,18 +16,18 @@ import shutil
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(HERE))
 
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    html = open(os.path.join(REPO, "components", "web_config", "src", "web_ui.html")).read()
+    html = open(os.path.join(FIRMWARE_DIR, "components", "web_config", "src", "web_ui.html")).read()
     snap = json.load(open(os.path.join(HERE, "snapshot.json")))
     with open(os.path.join(out, "demo-data.js"), "w") as f:
         f.write("window.PF_SNAPSHOT = " + json.dumps(snap, separators=(",", ":")) + ";\n")
     with open(os.path.join(HERE, "mock.js")) as src, open(os.path.join(out, "mock.js"), "w") as dst:
         dst.write(src.read())
-    shutil.copy(os.path.join(REPO, "components", "web_config", "engine", "engine.wasm"), out)
+    shutil.copy(os.path.join(FIRMWARE_DIR, "components", "web_config", "engine", "engine.wasm"), out)
     tags = ('<script src="demo-data.js"></script>\n<script src="mock.js"></script>\n'
             '<title>pixfrog — démo de l\'interface</title>\n')
     head = html.index("<head>") + len("<head>")
@@ -38,4 +38,4 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPO, "build", "demo"))
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(FIRMWARE_DIR, "build", "demo"))

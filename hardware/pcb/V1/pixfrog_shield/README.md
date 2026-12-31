@@ -21,7 +21,7 @@ boards in service, and the picture, are V1.0.
 | Mounting | H1–H4 | bare 3.2 mm holes, no copper under the screws: they are at the potential of the case, which is earth |
 
 The pins are those of
-[`boards/esp32_p4_devkit.h`](../../../../boards/esp32_p4_devkit.h). J1 is numbered like the
+[`esp32_p4_devkit.h`](../../../../firmware/boards/esp32_p4_devkit.h). J1 is numbered like the
 header seen from above: pin 1 is 3V3 at the top left, pin 2 is 5V at the top right. The
 strips take their power elsewhere, but their ground has to come back with the signal.
 

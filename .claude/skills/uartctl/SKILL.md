@@ -4,7 +4,7 @@ description: Control the running firmware over UART — get/set any config field
 ---
 
 ```bash
-./tools/uartctl.sh -q "status" "ch 0" "global"        # -q = suppress device logs
+firmware/tools/uartctl.sh -q "status" "ch 0" "global"        # -q = suppress device logs
 ```
 Handles the open-port auto-reset (syncs on the `pixfrog>` prompt, ~4 s), prints `key=value` lines per command, exit 1 on any `ERR`/timeout. `PORT=/dev/ttyACMx` overrides.
 
@@ -12,9 +12,9 @@ Commands: `version status stats chstat tasks` (`stats`: `render_decode_us`, `cpu
 
 End-to-end pipeline check (universe → decoded pixels):
 ```bash
-./tools/uartctl.sh -q "ch 0 universe 1" "dmxw 1 1 ff0000" "status" "pixr 0 0 3"   # expect data=ff0000
+firmware/tools/uartctl.sh -q "ch 0 universe 1" "dmxw 1 1 ff0000" "status" "pixr 0 0 3"   # expect data=ff0000
 ```
-`pixr` reflects an injection only after the **next frame is published** (compose draws a frame ahead, the encoder reads it: up to two frames; `tools/hw_validate/pixfrog_uart.py` waits 70 ms before each `pixr`) (~16-33 ms) decodes
+`pixr` reflects an injection only after the **next frame is published** (compose draws a frame ahead, the encoder reads it: up to two frames; `firmware/tools/hw_validate/pixfrog_uart.py` waits 70 ms before each `pixr`) (~16-33 ms) decodes
 universes into pixels — a `pixr` issued back-to-back with `dmxw` reads the
 pre-injection buffer and prints zeros. Put any command (e.g. `status`) between
 them, or read twice.

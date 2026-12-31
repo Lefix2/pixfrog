@@ -23,20 +23,20 @@ add_compile_options(-Wall -Wextra)
 
 find_package(SDL2 REQUIRED)
 
-set(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(FIRMWARE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 
 add_executable(pixfrog_emu
     # device UI sources, reused verbatim
-    ${REPO}/components/ui/src/menu.cpp
-    ${REPO}/components/ui/src/menu_common.cpp
-    ${REPO}/components/ui/src/menu_screens.cpp
-    ${REPO}/components/ui/src/menu_nodes.cpp
-    ${REPO}/components/ui/src/menu_edit.cpp
-    ${REPO}/components/ui/src/canvas_tft.cpp
-    ${REPO}/components/ui/src/splash.cpp
-    ${REPO}/components/ui/src/splash_anim.cpp
-    ${REPO}/components/ui/src/font_data.cpp
-    ${REPO}/components/ui/src/backlight.cpp
+    ${FIRMWARE_DIR}/components/ui/src/menu.cpp
+    ${FIRMWARE_DIR}/components/ui/src/menu_common.cpp
+    ${FIRMWARE_DIR}/components/ui/src/menu_screens.cpp
+    ${FIRMWARE_DIR}/components/ui/src/menu_nodes.cpp
+    ${FIRMWARE_DIR}/components/ui/src/menu_edit.cpp
+    ${FIRMWARE_DIR}/components/ui/src/canvas_tft.cpp
+    ${FIRMWARE_DIR}/components/ui/src/splash.cpp
+    ${FIRMWARE_DIR}/components/ui/src/splash_anim.cpp
+    ${FIRMWARE_DIR}/components/ui/src/font_data.cpp
+    ${FIRMWARE_DIR}/components/ui/src/backlight.cpp
     # (led_protocols: only header constexprs/enums are used — no .cpp needed)
     # emulator backends + stubs
     src/tft_sdl.cpp
@@ -66,18 +66,18 @@ endif()
 target_include_directories(pixfrog_emu PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/shims          # driver/i2c_master.h shim (must precede IDF)
     ${CMAKE_CURRENT_SOURCE_DIR}/src
-    ${REPO}/components/ui/src
-    ${REPO}/components/ui/include
-    ${REPO}/components/config_store/include
-    ${REPO}/components/dmx_manager/include
-    ${REPO}/components/fseq_player/include
-    ${REPO}/components/led_output/include
-    ${REPO}/components/led_protocols/include
-    ${REPO}/components/web_config/include
-    ${REPO}/components/sacn/include
-    ${REPO}/components/osc/include
-    ${REPO}/components/net/include
-    ${REPO}/components/fpp_sync/include
+    ${FIRMWARE_DIR}/components/ui/src
+    ${FIRMWARE_DIR}/components/ui/include
+    ${FIRMWARE_DIR}/components/config_store/include
+    ${FIRMWARE_DIR}/components/dmx_manager/include
+    ${FIRMWARE_DIR}/components/fseq_player/include
+    ${FIRMWARE_DIR}/components/led_output/include
+    ${FIRMWARE_DIR}/components/led_protocols/include
+    ${FIRMWARE_DIR}/components/web_config/include
+    ${FIRMWARE_DIR}/components/sacn/include
+    ${FIRMWARE_DIR}/components/osc/include
+    ${FIRMWARE_DIR}/components/net/include
+    ${FIRMWARE_DIR}/components/fpp_sync/include
 )
 
 target_link_libraries(pixfrog_emu PRIVATE SDL2::SDL2)

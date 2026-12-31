@@ -4,7 +4,7 @@ description: Replayable hardware regression suite — run after any flash to pro
 ---
 
 ```bash
-cd tools/hw_validate && ./run_all.py              # all but OTA (~3 min)
+cd firmware/tools/hw_validate && ./run_all.py              # all but OTA (~3 min)
 ./run_all.py --with-ota                            # + OTA round-trip
 ./run_all.py scenes auth                           # subset
 ```
@@ -13,7 +13,7 @@ display, webops,
 auth, network (needs a DHCP server on the bench LAN), ota. Opt-in (not in the default run):
 `sacn_multicast` (`MCAST_FROM=<sender on the LAN>`), `multiboard` (`OTHER_IP=<sibling>`).
 Env: `PORT` (default /dev/ttyACM0), `BOARD_IP` (default 192.168.1.200),
-`PIXFROG_BIN` for the OTA image (default `build/pixfrog.bin`).
+`PIXFROG_BIN` for the OTA image (default `firmware/build/pixfrog.bin`).
 
 Each validator holds ONE serial session (open = board reset, ~4 s sync) and
 restores the defaults it touched. UDP tests repeat datagrams — the WSL2 NAT

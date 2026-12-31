@@ -15,9 +15,9 @@ import glob
 import cairosvg
 from PIL import Image
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(REPO, "components", "ui", "icons")
-OUT = os.path.join(REPO, "components", "ui", "src", "icons_status.h")
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(FIRMWARE_DIR, "components", "ui", "icons")
+OUT = os.path.join(FIRMWARE_DIR, "components", "ui", "src", "icons_status.h")
 SIZE = 16
 SS = 4  # supersample factor
 

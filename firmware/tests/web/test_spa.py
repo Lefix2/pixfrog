@@ -22,9 +22,9 @@ import urllib.request
 import pytest
 from playwright.sync_api import expect, sync_playwright
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 HOST_BIN = os.environ.get(
-    "PIXFROG_API_HOST", os.path.join(REPO, "build", "tests", "harness", "pixfrog_api_host"))
+    "PIXFROG_API_HOST", os.path.join(FIRMWARE_DIR, "build", "tests", "harness", "pixfrog_api_host"))
 
 
 def free_ports(n):
@@ -2044,8 +2044,8 @@ def test_the_link_page_stays_without_internet(browser, tmp_path):
     import http.server
     import shutil
     import threading
-    shutil.copy(os.path.join(REPO, "components", "web_config", "src", "web_ui.html"), tmp_path / "midi.html")
-    shutil.copy(os.path.join(REPO, ".github", "pages", "midi-sw.js"), tmp_path)
+    shutil.copy(os.path.join(FIRMWARE_DIR, "components", "web_config", "src", "web_ui.html"), tmp_path / "midi.html")
+    shutil.copy(os.path.join(FIRMWARE_DIR, "..", ".github", "pages", "midi-sw.js"), tmp_path)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     ctx = browser.new_context()
@@ -3111,7 +3111,7 @@ def test_icon_colours_reach_the_svg(page, device):
 def test_the_demo_snapshot_covers_the_api():
     # mock.js starts from tools/demo/snapshot.json: a field the API gained
     # since is missing from the demo until the snapshot is refreshed.
-    r = subprocess.run([sys.executable, os.path.join(REPO, "tools", "demo", "snapshot.py"), "--check"],
+    r = subprocess.run([sys.executable, os.path.join(FIRMWARE_DIR, "tools", "demo", "snapshot.py"), "--check"],
                        capture_output=True, text=True, env=dict(os.environ, PIXFROG_API_HOST=HOST_BIN))
     assert r.returncode == 0, r.stdout + r.stderr
 
@@ -3120,7 +3120,7 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
     import functools
     import http.server
     import threading
-    subprocess.run([sys.executable, os.path.join(REPO, "tools", "demo", "build.py"),
+    subprocess.run([sys.executable, os.path.join(FIRMWARE_DIR, "tools", "demo", "build.py"),
                     str(tmp_path / "demo")], check=True, capture_output=True)
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(tmp_path))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)

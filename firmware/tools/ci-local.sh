@@ -7,6 +7,7 @@
 # image — the exact image CI uses.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+REPO=$(cd .. && pwd)  # mounted whole: the version comes from git
 
 echo "==[1/4] clang-format (CI: format-check) =="
 git ls-files '*.cpp' '*.h' | xargs clang-format --dry-run -Werror --style=file
@@ -66,7 +67,7 @@ overlay_build() {  # $1 = variant name matching sdkconfig.ci.<variant>
             -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.$1" \
             build
     else
-        docker run --rm -v "$PWD":/project -w /project -u "$(id -u):$(id -g)" -e HOME=/tmp \
+        docker run --rm -v "$REPO":/project -w /project/firmware -u "$(id -u):$(id -g)" -e HOME=/tmp \
             espressif/idf:v5.5 idf.py -B "build.$1" \
             -D SDKCONFIG="build.$1/sdkconfig" \
             -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.$1" \
@@ -76,7 +77,7 @@ overlay_build() {  # $1 = variant name matching sdkconfig.ci.<variant>
 if command -v idf.py >/dev/null 2>&1; then
     idf.py build
 else
-    docker run --rm -v "$PWD":/project -w /project -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    docker run --rm -v "$REPO":/project -w /project/firmware -u "$(id -u):$(id -g)" -e HOME=/tmp \
         espressif/idf:v5.5 idf.py build
 fi
 overlay_build st7789

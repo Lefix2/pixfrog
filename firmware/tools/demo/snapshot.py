@@ -19,9 +19,9 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(HERE))
 HOST = os.environ.get("PIXFROG_API_HOST",
-                      os.path.join(REPO, "build", "tests", "harness", "pixfrog_api_host"))
+                      os.path.join(FIRMWARE_DIR, "build", "tests", "harness", "pixfrog_api_host"))
 OUT = os.path.join(HERE, "snapshot.json")
 GETS = {
     "config": "/api/config",
@@ -81,7 +81,7 @@ def main():
         print("demo snapshot covers every API field")
         return 0
     json.dump(snap, open(OUT, "w"), indent=1, sort_keys=True)
-    print("wrote", os.path.relpath(OUT, REPO))
+    print("wrote", os.path.relpath(OUT, FIRMWARE_DIR))
     return 0
 
 

@@ -136,7 +136,7 @@ encodes goes through it.
 
 | What | Where |
 |---|---|
-| Samples of every protocol, frame structure, sizes at 1 and 1024 LEDs, encoding speed | `components/led_protocols/test` |
-| What reaches the wire, decoded back to bytes | `tests/harness`, on simulated output drivers |
-| The real wire, with a logic analyser | `tools/hw_validate/nrz_decode.py` |
+| Samples of every protocol, frame structure, sizes at 1 and 1024 LEDs, encoding speed | `firmware/components/led_protocols/test` |
+| What reaches the wire, decoded back to bytes | `firmware/tests/harness`, on simulated output drivers |
+| The real wire, with a logic analyser | `firmware/tools/hw_validate/nrz_decode.py` |
 | The 16 GPIOs, one by one | console `cal 0` (1 kHz on all), `cal 1` (one at a time) |

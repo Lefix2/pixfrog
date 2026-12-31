@@ -18,7 +18,7 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(HERE))
 SEP = b"\xff\xfe\xfd"  # fuzz_receivers: datagram separator
 
 
@@ -470,7 +470,7 @@ def write(target, blobs):
 
 def main():
     host = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        REPO, "build", "tests", "harness", "pixfrog_api_host")
+        FIRMWARE_DIR, "build", "tests", "harness", "pixfrog_api_host")
     web = [bytes([r, i]) + body.encode("latin-1") for r, i, body in WEB]
     docs = fetch_docs(host) if os.path.exists(host) else None
     if docs:

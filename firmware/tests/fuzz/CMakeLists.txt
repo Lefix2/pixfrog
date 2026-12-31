@@ -6,7 +6,7 @@ function(pixfrog_fuzz name)
     add_executable(${name} ${ARGN})
     target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../harness
                                                ${FIRMWARE_INCLUDES}
-                                               ${REPO}/components/fseq_player/src)
+                                               ${FIRMWARE_DIR}/components/fseq_player/src)
     target_compile_options(${name} PRIVATE -fno-exceptions -fno-rtti)
     target_link_options(${name} PRIVATE -fsanitize=fuzzer)
     target_link_libraries(${name} PRIVATE idf_shims)
@@ -20,11 +20,11 @@ pixfrog_fuzz(fuzz_receivers
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/fseq_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/modules_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/net_fake.cpp
-    ${REPO}/components/artnet/src/artnet.cpp
-    ${REPO}/components/sacn/src/sacn.cpp
+    ${FIRMWARE_DIR}/components/artnet/src/artnet.cpp
+    ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 pixfrog_fuzz(fuzz_console
@@ -32,11 +32,11 @@ pixfrog_fuzz(fuzz_console
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/fseq_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/modules_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/net_fake.cpp
-    ${REPO}/components/control_console/src/control_console.cpp
-    ${REPO}/components/sacn/src/sacn.cpp
+    ${FIRMWARE_DIR}/components/control_console/src/control_console.cpp
+    ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
-    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
-    ${REPO}/components/config_store/src/config_store.cpp
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
 pixfrog_fuzz(fuzz_web_api fuzz_web_api.cpp ${WEB_SOURCES})

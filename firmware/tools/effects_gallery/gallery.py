@@ -17,8 +17,8 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-COMP = os.path.join(REPO, "components")
+FIRMWARE_DIR = os.path.dirname(os.path.dirname(HERE))
+COMP = os.path.join(FIRMWARE_DIR, "components")
 SCALE_X, SCALE_Y = 2, 2  # 240×144 strips → 480×288
 
 
@@ -41,7 +41,7 @@ def main():
     from PIL import Image, ImageDraw, ImageFont
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--out", default=os.path.join(REPO, "docs", "img", "effects"))
+    ap.add_argument("--out", default=os.path.join(FIRMWARE_DIR, "..", "docs", "img", "effects"))
     ap.add_argument("--strips", action="store_true", help="one PNG per effect as well")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -63,7 +63,7 @@ def main():
             if args.strips:
                 path = os.path.join(args.out, f"{name}.png")
                 img.save(path, optimize=True)
-                print("wrote", os.path.relpath(path, REPO))
+                print("wrote", os.path.relpath(path, FIRMWARE_DIR))
         cols, pad, label_h = 4, 18, 30
         w, h = strips[0][1].size
         rows = (len(strips) + cols - 1) // cols
@@ -78,7 +78,7 @@ def main():
             out.paste(img, (x, y + label_h))
         path = os.path.join(args.out, stem + ".png")
         out.save(path, optimize=True)
-        print("wrote", os.path.relpath(path, REPO))
+        print("wrote", os.path.relpath(path, FIRMWARE_DIR))
 
     with tempfile.TemporaryDirectory() as tmp:
         exe = build(tmp)

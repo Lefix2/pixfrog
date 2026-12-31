@@ -1,6 +1,6 @@
 # Host tests
 
-Every host test runs from one CMake project, driven by ctest:
+Every host test runs from one CMake project, driven by ctest. From `firmware/`:
 
 ```bash
 cmake -S tests -B build/tests && cmake --build build/tests --parallel

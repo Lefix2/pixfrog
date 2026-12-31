@@ -30,7 +30,7 @@ and there is no WiFi.
 
 1. **Flash** a [Waveshare ESP32-P4 Module DEV-KIT](https://docs.waveshare.com/ESP32-P4-Module-DEV-KIT/Resources-And-Documents)
    from the [browser](https://lefix2.github.io/pixfrog/) (Chrome or Edge), or
-   [build it](#build-it).
+   [build it](firmware/README.md#build).
 2. **Plug** Ethernet. The box takes an address from DHCP, or 169.254.x.x on a direct cable, and
    shows it.
 3. **Turn on the web page**: *Box → Network → Web UI*, or `global web_enabled 1` on the
@@ -54,8 +54,7 @@ Strips expect 5 V signals: see [the shield, or two 74HCT245](docs/HARDWARE.md#fr
 | [Architecture](docs/ARCHITECTURE.md) | how the firmware works |
 | [Long runs](docs/LONG_RUNS.md) | study: 48 V and differential links |
 
-Also [online](https://lefix2.github.io/pixfrog/docs-en.html). To contribute, start with
-[AGENT.md](AGENT.md).
+Also [online](https://lefix2.github.io/pixfrog/docs-en.html).
 
 ## The hardware
 
@@ -74,48 +73,16 @@ built: [the card of a bar](hardware/pcb/V2/lilypad/led/README.md),
 Outputs leave on XLR, in the order of DMX512: 1 ground, 2 DATA, 3 CLOCK, and 4 the supply on
 XLR4.
 
-## Build it
+## The repository
 
-With ESP-IDF 5.5 or later:
-
-```bash
-idf.py build
-idf.py -p /dev/ttyACM0 flash monitor
-```
-
-or without installing it:
-
-```bash
-docker run --rm -v "$PWD":/project -w /project -u "$(id -u):$(id -g)" -e HOME=/tmp \
-    espressif/idf:v5.5 idf.py build
-docker run --rm --device /dev/ttyACM0 -v "$PWD":/project -w /project \
-    espressif/idf:v5.5 idf.py -p /dev/ttyACM0 flash
-```
-
-The default build is for the NV3007 bar display. The others have a build directory of their own:
-
-| Display | Build |
+| Folder | |
 |---|---|
-| NV3007, 428×142 | `idf.py build` |
-| ST7789V or ILI9341, 320×240 | `idf.py -B build.st7789 -D SDKCONFIG=build.st7789/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.st7789" build` |
-| SSD1306, 128×64 OLED | `idf.py -B build.oled -D SDKCONFIG=build.oled/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.oled" build` |
+| [`firmware/`](firmware/README.md) | the program of the box: sources, tests, tools. Build it from there |
+| [`hardware/`](hardware/README.md) | the boards (KiCad) and the cases (Fusion 360) |
+| [`docs/`](docs) | the pages above, which the site shows too |
 
-> `sdkconfig` is generated once. After a change of `sdkconfig.defaults` or of display, delete it.
-
-## Test it
-
-| | |
-|---|---|
-| `cmake -S tests -B build/tests && cmake --build build/tests -j && ctest --test-dir build/tests` | the firmware on a PC, no IDF needed ([tests](tests/README.md)) |
-| `tools/emulator` | the screen and the knob, in a window ([emulator](tools/emulator/README.md)) |
-| `tools/hw_validate/run_all.py` | every feature, on a real board ([hw_validate](tools/hw_validate/README.md)) |
-| `./tools/ci-local.sh` | all of CI, before a push |
-
-Timings, gamma and frame content have been checked bit for bit with a logic analyser on the
-dev-kit. What remains to be done is in [TODO.md](TODO.md).
-
-**Releases.** A `v*` tag builds the firmware and publishes it. The site then redeploys with that
-image, which is what the browser flasher writes.
+What remains to be done is in [TODO.md](TODO.md). To contribute, start with
+[AGENT.md](AGENT.md).
 
 ## License
 
