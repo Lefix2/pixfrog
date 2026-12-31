@@ -89,7 +89,6 @@ ChannelConfig make_default_channel(size_t idx) {
     c.universe_start   = static_cast<uint16_t>(1 +
                                                idx * 6);  // give each channel 6 universes by default
     c.dmx_start        = 1;
-    c.pixel_count      = 144;
     c.brightness       = 255;
     c.grouping         = 1;
     c.invert_direction = false;
@@ -98,6 +97,7 @@ ChannelConfig make_default_channel(size_t idx) {
     c.wb_r             = 255;  // unity
     c.wb_g             = 255;
     c.wb_b             = 255;
+    set_one_fixture(c, kDefaultFixtureLeds);
     return c;
 }
 
@@ -297,8 +297,11 @@ bool save_groups() {
     return save_one(kKeyGroups, &g_groups,
                     offsetof(GroupsConfig, groups) + g_groups.count * sizeof(FixtureGroup));
 }
+size_t stage_bytes(const StageConfig& s) {
+    return offsetof(StageConfig, data) + s.bytes;
+}
 bool save_stage() {
-    return save_one(kKeyStage, g_stage, offsetof(StageConfig, data) + g_stage->bytes);
+    return save_one(kKeyStage, g_stage, stage_bytes(*g_stage));
 }
 
 void save_midi(nvs_handle_t h) {
@@ -536,13 +539,15 @@ void init() {
     close_name(g_global.long_name);
 
     char key[8];
+    int adopted[kNumChannels];  // the fixture an output of an older record got
     for (size_t i = 0; i < kNumChannels; ++i) {
         channel_key(i, key);
-        if (!nvs_load_blob(h, key, &g_channels[i], sizeof(ChannelConfig))) {
-            g_channels[i] = make_default_channel(i);
-            nvs_save_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
-        }
+        const bool stored = nvs_load_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
+        if (!stored) g_channels[i] = make_default_channel(i);
+        adopted[i] = adopt_led_count(g_channels[i]);
         sanitize_channel(g_channels[i]);
+        if (!stored || adopted[i] >= 0)
+            nvs_save_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
     }
 
     // Effect bank and scenes. Scenes of an older firmware (the "scenes" key,
@@ -618,6 +623,11 @@ void init() {
     if (g_stage) {
         if (!nvs_load_blob(h, kKeyStage, g_stage, sizeof(*g_stage))) *g_stage = StageConfig{};
         sanitize_stage(*g_stage);
+        bool moved = false;
+        for (size_t i = 0; i < kNumChannels; ++i)
+            moved |= adopted[i] >= 0 && stage_adopt(*g_stage, static_cast<uint8_t>(i),
+                                                    static_cast<uint8_t>(adopted[i]));
+        if (moved) nvs_save_blob(h, kKeyStage, g_stage, stage_bytes(*g_stage));
     }
 
     // MIDI map: absent before it existed — nothing mapped.
@@ -1235,6 +1245,13 @@ bool set_stage(const StageConfig& s) {
     *g_stage = s;
     sanitize_stage(*g_stage);
     return save_stage();
+}
+
+void adopt_on_stage(size_t output, int fixture) {
+    ScopedLock lock;
+    if (g_stage && output < kNumChannels && fixture >= 0 &&
+        stage_adopt(*g_stage, static_cast<uint8_t>(output), static_cast<uint8_t>(fixture)))
+        save_stage();
 }
 
 const MidiMap& get_midi() {

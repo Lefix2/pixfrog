@@ -13,6 +13,7 @@
 #include "fakes/modules_fake.h"
 #include "fakes/net_fake.h"
 #include "harness.h"
+#include "osc.h"
 #include "shim_control.h"
 
 using namespace pixfrog;
@@ -109,6 +110,12 @@ TEST(global_service_toggles_start_and_stop_them) {
     EXPECT_TRUE(run("global sacn_enabled 1"));
     EXPECT_TRUE(shim::task_created("sacn_rx"));
     EXPECT_TRUE(run("global sacn_enabled 0"));
+    EXPECT_TRUE(run("global osc_enabled 1"));
+    EXPECT_TRUE(shim::task_created("osc_rx"));
+    EXPECT_TRUE(osc::is_running());
+    EXPECT_TRUE(run("global osc_enabled 0"));
+    EXPECT_FALSE(osc::is_running());
+    EXPECT_FALSE(run("global osc_enabled maybe"));
     EXPECT_TRUE(run("global fpp_remote 0"));
     EXPECT_TRUE(run("global follow_live 1"));
     EXPECT_TRUE(config::get_global().follow_live);
@@ -116,6 +123,28 @@ TEST(global_service_toggles_start_and_stop_them) {
     EXPECT_TRUE(has("follow_live=1"));
     EXPECT_FALSE(run("global follow_live maybe"));
     EXPECT_TRUE(run("global follow_live 0"));
+}
+
+TEST(global_osc_port_and_priority) {
+    EXPECT_TRUE(run("global"));
+    EXPECT_TRUE(has("osc_enabled=0"));
+    EXPECT_TRUE(has("osc_port=8000"));
+    EXPECT_TRUE(has("priority=dmx,osc,pixels"));
+    EXPECT_TRUE(run("global osc_port 9001"));
+    EXPECT_TRUE(run("global priority pixels,osc,dmx"));
+    EXPECT_TRUE(run("global"));
+    EXPECT_TRUE(has("osc_port=9001"));
+    EXPECT_TRUE(has("priority=pixels,osc,dmx"));
+    EXPECT_FALSE(run("global osc_port 0"));
+    EXPECT_FALSE(run("global osc_port 65536"));
+    EXPECT_FALSE(run("global priority dmx"));
+    EXPECT_FALSE(run("global priority dmx,dmx,osc"));
+    EXPECT_EQ(config::osc_port(config::get_global()), 9001);
+    EXPECT_TRUE(run("stats"));
+    EXPECT_TRUE(has("osc_messages=0"));
+    EXPECT_TRUE(has("osc_refused=0"));
+    EXPECT_TRUE(run("global osc_port 8000"));
+    EXPECT_TRUE(run("global priority dmx,osc,pixels"));
 }
 
 TEST(global_web_password_set_and_clear) {
@@ -129,7 +158,7 @@ TEST(global_web_password_set_and_clear) {
 
 TEST(channel_get_set_and_validation) {
     EXPECT_TRUE(run("ch 2 protocol WS2812B"));
-    EXPECT_TRUE(run("ch 2 pixels 300"));
+    EXPECT_TRUE(run("ch 2 fixtures 1:303"));
     EXPECT_TRUE(run("ch 2 universe 20"));
     EXPECT_TRUE(run("ch 2 order GRB"));
     EXPECT_TRUE(run("ch 2 white add"));
@@ -141,13 +170,14 @@ TEST(channel_get_set_and_validation) {
     EXPECT_TRUE(run("ch 2 gaps 1:1,50:2"));
     EXPECT_TRUE(run("ch 2"));
     EXPECT_TRUE(has("protocol=WS2812B"));
-    EXPECT_TRUE(has("pixels=300"));
+    EXPECT_TRUE(has("pixels=300"));  // the live ones
     EXPECT_TRUE(has("gaps=1:1,50:2"));
     EXPECT_FALSE(run("ch 8"));
     EXPECT_FALSE(run("ch 2 protocol LOL"));
     EXPECT_FALSE(run("ch 2 protocol DMX512"));  // moved to the DMX node firmware
     EXPECT_FALSE(run("ch 2 protocol 9"));
-    EXPECT_FALSE(run("ch 2 pixels 0"));
+    EXPECT_FALSE(run("ch 2 pixels 300"));  // it follows from the fixtures
+    EXPECT_TRUE(has("fixtures"));
     EXPECT_FALSE(run("ch 2 gaps 0:1"));
     // A W order on a 3-channel strip would put a dark W on a colour wire.
     EXPECT_FALSE(run("ch 2 order WRGB"));
@@ -175,7 +205,7 @@ TEST(channel_get_set_and_validation) {
 
 TEST(dmx_inject_read_and_pixel_readback) {
     EXPECT_TRUE(run("ch 0 protocol WS2815"));
-    EXPECT_TRUE(run("ch 0 pixels 4"));
+    EXPECT_TRUE(run("ch 0 fixtures 1:4"));
     EXPECT_TRUE(run("ch 0 universe 1"));
     dmx::handle_pending_remaps();
     EXPECT_TRUE(run("dmxw 1 1 aabbcc"));
@@ -298,7 +328,6 @@ TEST(fx_commands_manage_the_bank) {
 TEST(channel_fixtures_and_control_mode) {
     const auto before = config::get_channel(5);
     EXPECT_TRUE(run("ch 5 protocol WS2815"));
-    EXPECT_TRUE(run("ch 5 pixels 60"));
     EXPECT_TRUE(run("ch 5 universe 30"));
     EXPECT_TRUE(run("ch 5 dmx_start 1"));
     EXPECT_TRUE(run("ch 5 fixtures 41:20:r:p1,1:20,21:20:p2"));  // any order: sorted by position
@@ -339,16 +368,16 @@ TEST(channel_fixtures_and_control_mode) {
     EXPECT_TRUE(run("ch 5 fixture_ctl 1"));
     EXPECT_TRUE(run("ch 5 fix_universe 30"));
     EXPECT_TRUE(run("ch 5 fix_dmx 1"));
-    EXPECT_TRUE(run("ch 5 fixtures -"));  // none: one fixture, the whole strip
+    EXPECT_TRUE(run("ch 5 fixtures 1:60"));
     EXPECT_TRUE(run("ch 5"));
-    EXPECT_TRUE(has("fixtures=-"));
+    EXPECT_TRUE(has("pixels=60"));
     EXPECT_TRUE(has("patch=30.1+3"));
     for (const char* bad :
-         { "ch 5 fixtures 1", "ch 5 fixtures 0:10", "ch 5 fixtures 1:0", "ch 5 fixtures 1:10:x",
-           "ch 5 fixtures 1:10:p8", "ch 5 fixtures 1:10,5:10", "ch 5 fixtures 1020:10",
-           "ch 5 packing sideways", "ch 5 pixel_map 2", "ch 5 fixture_ctl x",
-           "ch 5 fix_universe 40000", "ch 5 fix_dmx 0", "ch 5 fix_dmx 513", "autopatch 0 control",
-           "autopatch 0 fix", "autopatch 0 fix 40000" })
+         { "ch 5 fixtures -", "ch 5 fixtures 1", "ch 5 fixtures 0:10", "ch 5 fixtures 1:0",
+           "ch 5 fixtures 1:10:x", "ch 5 fixtures 1:10:p8", "ch 5 fixtures 1:10,5:10",
+           "ch 5 fixtures 1020:10", "ch 5 packing sideways", "ch 5 pixel_map 2",
+           "ch 5 fixture_ctl x", "ch 5 fix_universe 40000", "ch 5 fix_dmx 0", "ch 5 fix_dmx 513",
+           "autopatch 0 control", "autopatch 0 fix", "autopatch 0 fix 40000" })
         EXPECT_FALSE(run(bad));
     EXPECT_TRUE(run("autopatch 0 compact whole"));  // an output keeps its switches
     EXPECT_TRUE(!config::pixel_mapped(config::get_channel(5)));
@@ -605,10 +634,10 @@ TEST(identify_cal_loglevel_autopatch) {
 TEST(overlaps_lists_the_ranges_that_share_channels) {
     config::ChannelConfig saved[config::kNumChannels];
     for (size_t i = 0; i < config::kNumChannels; ++i) {
-        saved[i]         = config::get_channel(i);
-        auto c           = saved[i];
-        c.protocol       = i < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = 10;
+        saved[i]   = config::get_channel(i);
+        auto c     = saved[i];
+        c.protocol = i < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
+        config::set_one_fixture(c, 10);
         c.universe_start = 5;
         c.dmx_start      = 1;
         c.packing        = i == 1 ? config::kChanFixtureCtl : 0;
@@ -651,7 +680,7 @@ TEST(reboot_and_factory_reset) {
     const int before = shim::restarts();
     run("reboot");
     EXPECT_EQ(shim::restarts(), before + 1);
-    EXPECT_TRUE(run("ch 1 pixels 999"));
+    EXPECT_TRUE(run("ch 1 fixtures 1:999"));
     fake::modules().fpp_running = true;
     fake::modules().web_running = true;
     EXPECT_TRUE(run("factory-reset"));

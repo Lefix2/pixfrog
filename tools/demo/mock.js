@@ -416,7 +416,13 @@
       var ch = S.config.channels[+m[1]];
       if (!ch) return bad(400, 'channel 0..7');
       if (m[2]) { identify = { mask: 1 << +m[1], t0: Date.now() }; return ok(); }
+      if (body.fixtures ? !body.fixtures.length : 'pixel_count' in body) return bad(400, 'fixtures');
       Object.keys(body).forEach(function (k) { if (k in ch) ch[k] = body[k]; });
+      // The output ends with its last fixture; dead LEDs do not count.
+      var last = ch.fixtures[ch.fixtures.length - 1], end = last[0] + last[1] - 1;
+      ch.pixel_count = (ch.gaps || []).reduce(function (n, g) {
+        return n - Math.max(0, Math.min(end, g[0] + g[1] - 1) - g[0] + 1);
+      }, end);
       return ok();
     }
     if (p === '/api/identify' && body.fixtures) { flash = { on: body.fixtures, t0: Date.now() }; return ok(); }
@@ -548,6 +554,7 @@
     st.fps = S.config.global.refresh_hz - (up % 3 === 0 ? 1 : 0);
     st.artnet_rx = SNAP.status.artnet_rx + up * 250;
     st.sacn_rx = SNAP.status.sacn_rx + up * 40;
+    st.osc_running = S.config.global.osc_enabled;
     var f = st.fseq;
     if (f.active) {
       f.position_ms += 1000;

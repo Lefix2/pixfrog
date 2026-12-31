@@ -375,6 +375,19 @@ void commit_edit() {
             sacn::stop();
         break;
     }
+    case Field::NetworkOsc: {
+        auto g        = config::get_global();
+        g.osc_enabled = (v != 0);
+        config::set_global(g);
+        osc::run(g.osc_enabled);
+        break;
+    }
+    case Field::NetworkPriority: {
+        auto g     = config::get_global();
+        g.priority = static_cast<uint8_t>(v);
+        config::set_global(g);
+        break;
+    }
     case Field::ArtnetFpp: {
         auto g       = config::get_global();
         g.fpp_remote = (v != 0);
@@ -534,13 +547,6 @@ void commit_edit() {
         dmx::mark_channel_dirty(s.edit.channel);
         break;
     }
-    case Field::ChPixels: {
-        auto c        = config::get_channel(s.edit.channel);
-        c.pixel_count = static_cast<uint16_t>(v);
-        config::set_channel(s.edit.channel, c);
-        dmx::mark_channel_dirty(s.edit.channel);
-        break;
-    }
     case Field::ChWhite: {
         auto c = config::get_channel(s.edit.channel);
         config::set_white_mode(c, static_cast<uint8_t>(v));
@@ -658,14 +664,18 @@ void commit_edit() {
         break;
     }
     case Field::FixSplit: {
-        // N equal fixtures over the strip; the LEDs left over stay without one.
+        // N fixtures over the LEDs of the output, one LED more for the first
+        // of them when it does not divide.
         auto c             = config::get_channel(s.edit.channel);
-        const uint16_t end = strip_end(c);
-        const auto each    = static_cast<uint16_t>(end / v);
-        if (each == 0) break;
+        const uint16_t end = config::fixtures_end(c);
+        if (v < 1 || v > end) break;
         std::memset(c.fixtures, 0, sizeof(c.fixtures));
-        for (int32_t i = 0; i < v; ++i)
-            c.fixtures[i] = config::make_fixture(static_cast<uint16_t>(i * each), each);
+        for (int32_t i = 0, pos = 0; i < v; ++i) {
+            const int32_t len  = end / v + (i < end % v ? 1 : 0);
+            c.fixtures[i]      = config::make_fixture(static_cast<uint16_t>(pos),
+                                                      static_cast<uint16_t>(len));
+            pos               += len;
+        }
         config::set_channel(s.edit.channel, c);
         dmx::mark_channel_dirty(s.edit.channel);
         break;
@@ -781,9 +791,11 @@ void dispatch_edit_value(Event e) {
         if (s.edit.kind == ValueKind::Way) s.edit.current = (s.edit.current + kWays) % kWays;
         if (s.edit.current < s.edit.min) s.edit.current = s.edit.min;
         if (s.edit.current > s.edit.max) s.edit.current = s.edit.max;
-        // Live strip preview while the pixel count moves.
-        if (s.edit.field == Field::ChPixels && dmx::pixel_preview_channel() == s.edit.channel) {
-            dmx::set_pixel_preview(s.edit.channel, static_cast<uint16_t>(s.edit.current));
+        // The strip shows the LED the encoder is on.
+        if (s.edit.field == Field::FixFirst || s.edit.field == Field::FixLen) {
+            const auto& cc      = config::get_channel(s.edit.channel);
+            const uint16_t from = s.edit.field == Field::FixLen ? cc.fixtures[g_fix_index].pos : 0;
+            preview_ruler(cc, static_cast<uint16_t>(from + s.edit.current), cc.gaps);
         }
         if (s.edit.field == Field::ChGapPos || s.edit.field == Field::ChGapLen) {
             const auto& cc      = config::get_channel(s.edit.channel);

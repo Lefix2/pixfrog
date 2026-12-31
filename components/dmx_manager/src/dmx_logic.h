@@ -236,12 +236,12 @@ inline uint16_t effective_pixel_count(const config::ChannelConfig& cc, uint32_t 
 
 // ── Pixel-count preview pattern ─────────────────────────────────────────────
 //
-// Live "ruler" while the user edits a channel's pixel count. Colour encodes
-// the scale so the strip is readable at a glance:
+// Live "ruler" up to the LED an editor is on: the end of a fixture, its first
+// LED, a dead one. Colour encodes the scale so the strip is readable at a glance:
 //   LED i in [1..N):   green  10%   (extent / orientation)
 //   LED i % 10  == 0:  yellow 30%   (decade marks)
 //   LED i % 100 == 0:  pink   30%   (centade marks, override decade)
-//   LED N:             white 100%   (the count being edited)
+//   LED N:             white 100%   (the one being edited)
 // Colours are logical R,G,B (the encoder applies color_order); any W byte
 // stays dark. The caller bypasses per-channel brightness so the pattern reads
 // the same on every strip.
@@ -1321,8 +1321,7 @@ inline size_t fixture_spans(const config::ChannelConfig& cc, Span* out, size_t c
 
 // Draws on channel `cc` with `fill_run(dst, capacity, pixels)`, spread over
 // its fixtures as `mode` (kFixtureMode*) says; pixels outside every fixture
-// stay dark. A channel
-// without fixtures (or the Strip mode) gets the plain whole-strip pattern.
+// stay dark. The Strip mode gets the plain whole-strip pattern.
 // A fixture mounted the other way round runs the effect backwards: its
 // pixels are flipped in place once the pattern is drawn.
 inline void reverse_fixtures(uint8_t* dst, uint8_t bpp, const Span* sp, size_t n) {
@@ -1554,7 +1553,7 @@ inline void put_member(uint8_t* dst, uint8_t bpp, const Span& sp, const uint8_t*
 //                (170 RGB / 128 RGBW from slot 1 — the "510 channels" convention)
 //   per fixture  every fixture from slot 1 of a universe of its own (the first
 //                one from dmx_start), whole pixels inside; pixels in no fixture
-//                get no data. Without fixtures: whole.
+//                get no data.
 struct DmxRun {
     uint16_t uni_off;  // from universe_start
     uint16_t slot;     // 0-based in that universe
@@ -1588,20 +1587,14 @@ inline uint8_t patched_profile(const config::ProfileBank& bank, uint8_t index) {
 // them out, in the order they are listed (the wiring order, whatever the
 // strip's direction), and returns how many there were. The fixtures follow
 // each other from the fixture address (config::fix_dmx_start);
-// one that would straddle the end of a universe starts the next instead. A
-// channel without fixtures is one fixture covering the strip, on the first
-// profile. Nothing is stored (see for_each_dmx_run).
+// one that would straddle the end of a universe starts the next instead.
+// Nothing is stored (see for_each_dmx_run).
 template <typename Visit>
 inline size_t for_each_fixture_patch(const config::ChannelConfig& cc,
                                      const config::ProfileBank& bank, Visit visit) {
     if (led::bytes_per_pixel(cc.protocol) == 0 || cc.pixel_count == 0 || bank.count == 0) return 0;
     Span sp[config::kMaxFixtures];
-    size_t n = fixture_spans(cc, sp, config::kMaxFixtures);
-    if (n == 0) {
-        const uint32_t group = cc.grouping ? cc.grouping : 1;
-        sp[0] = Span{ 0, static_cast<uint16_t>((cc.pixel_count + group - 1) / group), false, 0 };
-        n     = 1;
-    }
+    const size_t n = fixture_spans(cc, sp, config::kMaxFixtures);
     uint32_t uni = 0, slot = config::fix_dmx_start(cc) > 0 ? config::fix_dmx_start(cc) - 1u : 0u;
     uni  += slot / kUniverseSize;
     slot %= kUniverseSize;
@@ -1677,44 +1670,39 @@ inline size_t for_each_dmx_run(const config::ChannelConfig& cc, Visit visit,
     }
     if (layout == config::kPackFixtureColour) {
         // One colour per fixture, in strip order, one pixel's channels each,
-        // never split across universes; no fixtures = one colour for all.
+        // never split across universes.
         Span by[config::kMaxFixtures];
         fixture_spans_by_index(cc, by);
-        const size_t nf = config::fixture_count(cc.fixtures, config::kMaxFixtures);
-        auto one        = [&](uint32_t first, uint32_t count) {
+        for (const Span& f : by) {
+            if (!f.count) continue;
             if (kUniverseSize - slot < bpp) {
                 ++uni;
                 slot = 0;
             }
             DmxRun r{ static_cast<uint16_t>(uni), static_cast<uint16_t>(slot),
-                      static_cast<uint16_t>(first * bpp), static_cast<uint16_t>(bpp) };
-            r.fill = static_cast<uint16_t>(count);
+                      static_cast<uint16_t>(f.first * bpp), static_cast<uint16_t>(bpp) };
+            r.fill = f.count;
             visit(r);
             ++k;
             slot += bpp;
-        };
-        if (nf == 0) one(0, cc.pixel_count);
-        for (size_t i = 0; i < nf; ++i)
-            if (by[i].count) one(by[i].first, by[i].count);
+        }
+        return k;
+    }
+    if (layout == config::kPackWholePixels) {
+        place(0, total, true);
         return k;
     }
     Span sp[config::kMaxFixtures];
-    const size_t nf = layout == config::kPackPerFixture
-                        ? fixture_spans(cc, sp, config::kMaxFixtures)
-                        : 0;
-    if (nf == 0) {
-        place(0, total, true);
-    } else {
-        for (size_t i = 0; i < nf; ++i) {
-            if (i > 0 && slot != 0) {  // each fixture opens a universe
-                ++uni;
-                slot = 0;
-            }
-            const uint32_t from = static_cast<uint32_t>(sp[i].first) * bpp;
-            if (from >= total) break;
-            const uint32_t len = static_cast<uint32_t>(sp[i].count) * bpp;
-            place(from, from + len > total ? total - from : len, true);
+    const size_t nf = fixture_spans(cc, sp, config::kMaxFixtures);
+    for (size_t i = 0; i < nf; ++i) {
+        if (i > 0 && slot != 0) {  // each fixture opens a universe
+            ++uni;
+            slot = 0;
         }
+        const uint32_t from = static_cast<uint32_t>(sp[i].first) * bpp;
+        if (from >= total) break;
+        const uint32_t len = static_cast<uint32_t>(sp[i].count) * bpp;
+        place(from, from + len > total ? total - from : len, true);
     }
     return k;
 }

@@ -6,31 +6,35 @@
 // Only GPIOs exposed on P6 are candidates here.
 //
 // ════════════════════════════════════════════════════════════════════════════
-// P6  —  40-pin 2.54 mm header (even = left row, odd = right row)
+// P6  —  40-pin 2.54 mm header, seen from above
 // ════════════════════════════════════════════════════════════════════════════
 //
-//   Pin  Left              │  Pin  Right
-//   ──────────────────────────────────────
-//    2   GPIO7  (I2C SDA)  │   1   VCC_5V
-//    4   GPIO8  (I2C SCL)  │   3   GND
-//    6   GPIO23 (LED CH3 CLK) │ 5  GPIO37  (UART0 TXD)
-//    8   GND               │   7   GPIO38  (UART0 RXD)
-//   10   GPIO21 (TFT DC)   │   9   GPIO22  (LED CH3 DATA)
-//   12   —                 │  11   GND
-//   14   GPIO6  (TFT MOSI) │  13   GPIO5   (LED CH2 CLK)
-//   16   —                 │  15   GPIO4   (LED CH2 DATA)
-//   18   —                 │  17   GND
-//   20   GPIO3  (LED CH1 CLK) │ 19  GPIO1  (status LED)
-//   22   GPIO2  (LED CH1 DATA) │ 21  GPIO36 (strapping — keep HIGH)
-//   24   GPIO0  (TFT CLK)  │  23   GPIO32  (LED CH6 DATA)
-//   26   GND               │  25   GPIO25  (LED CH4 CLK)
-//   28   GPIO24 (LED CH4 DATA) │ 27  GND
-//   30   GPIO33 (LED CH6 CLK) │ 29  GPIO54  (LED CH8 CLK)
-//   32   GPIO26 (LED CH5 DATA) │ 31  GND
-//   34   GPIO48 (LED CH7 CLK) │ 33  GPIO46  (LED CH5 CLK)
-//   36   GPIO53 (LED CH8 DATA) │ 35  GPIO27  (TFT RST)
-//   38   GPIO47 (LED CH7 DATA) │ 37  GPIO45  (TFT backlight)
-//   40   GND               │  39   —
+// Numbered like a Raspberry Pi header, as on the shields' J1: pin 1 = 3V3 at the
+// top left, pin 2 = 5V at the top right. (Waveshare's schematic numbers each row
+// the other way round: its pin 2 is this 3V3.) Photo: docs/img/hardware-pinout.jpg
+//
+//   Pin  Left                     │  Pin  Right
+//   ──────────────────────────────────────────────────────────────
+//    1   3V3                      │   2   5V
+//    3   GPIO7  (I2C SDA)         │   4   5V
+//    5   GPIO8  (I2C SCL)         │   6   GND
+//    7   GPIO23 (LED CH3 CLK)     │   8   GPIO37 (UART0 TXD)
+//    9   GND                      │  10   GPIO38 (UART0 RXD)
+//   11   GPIO21 (TFT DC)          │  12   GPIO22 (LED CH3 DATA)
+//   13   GPIO20 (TFT CS)          │  14   GND
+//   15   GPIO6  (TFT MOSI)        │  16   GPIO5  (LED CH2 CLK)
+//   17   3V3                      │  18   GPIO4  (LED CH2 DATA)
+//   19   GPIO3  (LED CH1 CLK)     │  20   GND
+//   21   GPIO2  (LED CH1 DATA)    │  22   GPIO1  (status LED)
+//   23   GPIO0  (TFT CLK)         │  24   GPIO36 (TFT backlight; strapping)
+//   25   GND                      │  26   GPIO32 (LED CH6 DATA)
+//   27   GPIO24 (LED CH4 DATA)    │  28   GPIO25 (LED CH4 CLK)
+//   29   GPIO33 (LED CH6 CLK)     │  30   GND
+//   31   GPIO26 (LED CH5 DATA)    │  32   GPIO54 (LED CH8 CLK)
+//   33   GPIO48 (LED CH7 CLK)     │  34   GND
+//   35   GPIO53 (LED CH8 DATA)    │  36   GPIO46 (LED CH5 CLK)
+//   37   GPIO47 (LED CH7 DATA)    │  38   GPIO27 (TFT RST)
+//   39   GND                      │  40   GPIO45 (microSD supply)
 //
 // ════════════════════════════════════════════════════════════════════════════
 // On-board peripheral  →  GPIO usage
@@ -49,10 +53,11 @@
 //  I2C shared bus (OLED SSD1306 + seesaw encoder)
 //    SDA : GPIO7    SCL : GPIO8
 //
-//  SPI display (ST7789V / ILI9341) — on the shield's J13 break-out header
-//    CLK  : GPIO0    MOSI : GPIO6
-//    CS   : GPIO20   DC   : GPIO21
-//    RST  : GPIO27
+//  SPI display (NV3007, or ST7789V / ILI9341) — on the shield's J13 header
+//    CLK  : GPIO0  (pin 23)   MOSI : GPIO6  (pin 15)
+//    CS   : GPIO20 (pin 13)   DC   : GPIO21 (pin 11)
+//    RST  : GPIO27 (pin 38)   BL   : GPIO36 (pin 24)
+//    The panel's "SCL" and "SDA" are this CLK and MOSI, not the I2C bus.
 //
 //  Status LED         : GPIO1
 //  UART0 console      : TX=GPIO37  RX=GPIO38
@@ -143,34 +148,33 @@ constexpr int kEthPhyAddress   = 0x01;  // IP101GRI strap (AD0/AD3); verify if l
 // ────────────────────────────────────────────────────────────────────────────
 
 constexpr int kI2cPort        = 0;
-constexpr int kI2cSdaGpio     = 7;  // header pin SDA(GPIO7)
-constexpr int kI2cSclGpio     = 8;  // header pin SCL(GPIO8)
+constexpr int kI2cSdaGpio     = 7;  // header pin 3, SDA(GPIO7)
+constexpr int kI2cSclGpio     = 8;  // header pin 5, SCL(GPIO8)
 constexpr uint32_t kI2cFreqHz = 400'000;
 
 constexpr uint8_t kOledI2cAddr    = 0x3C;
 constexpr uint8_t kEncoderI2cAddr = 0x36;  // Adafruit seesaw 4991 default
 // Encoder INT_N is deliberately not wired: the firmware time-polls the seesaw
-// at ~30 Hz, so a 4-wire I2C harness (VCC/GND/SDA/SCL) is sufficient and
-// GPIO 21 stays free.
+// at ~30 Hz, so a 4-wire I2C harness (VCC/GND/SDA/SCL) is sufficient.
 
 // ────────────────────────────────────────────────────────────────────────────
-// SPI display — ST7789V or ILI9341
+// SPI display — NV3007 (default), ST7789V or ILI9341
 // ────────────────────────────────────────────────────────────────────────────
 //
-// Routed to the shield's J13 break-out header. The ES8311 codec I2S pins
-// (GPIO9-13) the display used to share are NOT exposed on J13, so the SPI
-// display moved to the free, 3.3 V-direct, non-strapping GPIOs available
-// there: 0/6/20/21/27. J13 also exposes GPIO36 (now the backlight, below) and
-// GPIO45, which is NOT free: it gates the microSD supply (see kSdPowerGpio).
-// SPI2 (HSPI) is used; every signal is routed through the GPIO matrix so any
-// free GPIO is valid.
+// Routed to the shield's J13 break-out header, on GPIOs that are 3.3 V from
+// power-up and not strapping pins: 0/6/20/21/27. J13 also has GPIO36 (the
+// backlight, below) and GPIO45, which is NOT free: it gates the microSD supply
+// (see kSdPowerGpio).
+// kDisplaySpiHost is the SPI controller inside the chip that sends the data, not
+// a pin; the others are the pins its signals come out on. The GPIO matrix links
+// the two, so any free GPIO is valid.
 
-constexpr int kDisplaySpiHost  = 1;  // SPI2 / HSPI
-constexpr int kDisplayClkGpio  = 0;
-constexpr int kDisplayMosiGpio = 6;
-constexpr int kDisplayCsGpio   = 20;
-constexpr int kDisplayDcGpio   = 21;
-constexpr int kDisplayRstGpio  = 27;
+constexpr int kDisplaySpiHost  = 1;   // SPI2_HOST (spi_host_device_t), not GPIO1
+constexpr int kDisplayClkGpio  = 0;   // header pin 23, "SCL" on the panel
+constexpr int kDisplayMosiGpio = 6;   // header pin 15, "SDA" on the panel
+constexpr int kDisplayCsGpio   = 20;  // header pin 13
+constexpr int kDisplayDcGpio   = 21;  // header pin 11
+constexpr int kDisplayRstGpio  = 27;  // header pin 38, "RES" on the panel
 // 20 MHz: the P4's default SPI clock source can't derive 40 MHz cleanly
 // (spi_bus_add_device → "invalid sclk speed"); 20 MHz is a clean divisor and
 // well within the GPIO-matrix routing limit. Plenty for the 320×240 panel.
@@ -181,9 +185,11 @@ constexpr uint32_t kDisplaySpiFreqHz = 20'000'000;
 // power-on state. -1 disables backlight control (BL hard-wired on).
 // GPIO36 is a boot strapping pin, but the boot mode is decided by GPIO35 (the
 // BOOT button, pulled high: flash boot); GPIO36 only matters with BOOT held,
-// for the download modes. It was on GPIO45 until the microSD showed that pin
-// gates the card supply: lighting the panel switched the card off.
-constexpr int kDisplayBacklightGpio = 36;
+// for the download modes — which is what flashing over USB does. The panel's BL
+// input can hold it low at reset, and esptool then gets "No serial data
+// received": it needs a pull-up of 1 to 4.7 kohm to 3V3 (docs/HARDWARE.md,
+// Backlight).
+constexpr int kDisplayBacklightGpio = 36;  // header pin 24, "BL" on the panel
 
 // ────────────────────────────────────────────────────────────────────────────
 // Miscellaneous
@@ -200,7 +206,6 @@ constexpr int kDisplayBacklightGpio = 36;
 
 // Per the DEV-KIT schematic (MicroSD block, TF slot SD1): the data lines do
 // not follow the GPIO order — D0/D1 are 39/40, D2/D3 41/42, CLK 43, CMD 44.
-// (The previous 39..44 = CLK, CMD, D0..D3 mapping never reached a card.)
 constexpr int kSdmmcClkGpio = 43;
 constexpr int kSdmmcCmdGpio = 44;
 constexpr int kSdmmcD0Gpio  = 39;
@@ -220,10 +225,10 @@ constexpr int kSdPowerGpio = 45;  // active low
 // ────────────────────────────────────────────────────────────────────────────
 // Audio — ES8311 codec over I2S (on-board), config on the shared I2C bus
 // ────────────────────────────────────────────────────────────────────────────
-// The NS4150B amplifier's enable (PA_CTRL) came from GPIO53 through R52, the
-// same pin as LED CH8 DATA: every LED frame toggled the amp. On the bench
-// board R52 is removed and PA_CTRL pulled up (10 kΩ to 3.3 V): the amp is
-// always on, the firmware mutes the codec when idle (docs/HARDWARE.md §2.7).
+// As delivered, the NS4150B amplifier's enable (PA_CTRL) comes from GPIO53
+// through R52, the same pin as LED CH8 DATA: every LED frame toggles the amp.
+// With R52 removed and PA_CTRL pulled up (10 kΩ to 3.3 V) the amp is always on
+// and the firmware mutes the codec when idle (docs/HARDWARE.md, Speaker).
 
 // Read once at boot, before the LED outputs: high = R52 removed (main.cpp).
 constexpr int kAmpProbeGpio = 53;

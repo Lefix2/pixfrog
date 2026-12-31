@@ -195,9 +195,9 @@ bool exec_cmd(const std::string& line) {
         // set failsafe <ch> — mark a channel as held in signal-loss failsafe.
         emu_dmx_set_failsafe(std::atoi(line.c_str() + 13), true);
     } else if (line.rfind("set chan ", 0) == 0) {
-        // set chan <idx> <proto_enum> <universe_start> <pixel_count> — seed a
-        // channel directly so HOME/MENU renders can be exercised on rich state
-        // without driving the whole editor by hand.
+        // set chan <idx> <proto_enum> <universe_start> <leds> — seed a channel
+        // directly, one fixture of that many LEDs, so HOME/MENU renders can be exercised on rich
+        // state without driving the whole editor by hand.
         int idx = 0, proto = 0;
         unsigned uni = 0, pix = 0;
         if (std::sscanf(line.c_str() + 9, "%d %d %u %u", &idx, &proto, &uni, &pix) == 4 &&
@@ -205,10 +205,10 @@ bool exec_cmd(const std::string& line) {
             auto cc           = pixfrog::config::get_channel(static_cast<size_t>(idx));
             cc.protocol       = static_cast<pixfrog::led::Protocol>(proto);
             cc.universe_start = static_cast<uint16_t>(uni);
-            cc.pixel_count    = static_cast<uint16_t>(pix);
+            pixfrog::config::set_one_fixture(cc, static_cast<uint16_t>(pix));
             pixfrog::config::set_channel(static_cast<size_t>(idx), cc);
         } else {
-            std::printf("error: usage: set chan <idx> <proto> <uni> <pix>\n");
+            std::printf("error: usage: set chan <idx> <proto> <uni> <leds>\n");
             std::fflush(stdout);
         }
     } else if (line.rfind("set patch ", 0) == 0) {
@@ -298,7 +298,7 @@ bool exec_cmd(const std::string& line) {
         else
             std::printf("error: unknown net state '%s'\n", p);
     } else if (line.rfind("set global ", 0) == 0) {
-        // set global <web|sacn|cap> <value> — toggle opt-in services / fps cap so
+        // set global <web|sacn|osc|cap> <value> — toggle opt-in services / fps cap so
         // the HOME header status strip can be exercised.
         char field[16] = {};
         int val        = 0;
@@ -308,13 +308,15 @@ bool exec_cmd(const std::string& line) {
                 g.web_enabled = (val != 0);
             else if (std::strcmp(field, "sacn") == 0)
                 g.sacn_enabled = (val != 0);
+            else if (std::strcmp(field, "osc") == 0)
+                g.osc_enabled = (val != 0);
             else if (std::strcmp(field, "cap") == 0)
                 g.refresh_rate_hz = static_cast<uint8_t>(val);
             else
                 std::printf("error: unknown global field '%s'\n", field);
             pixfrog::config::set_global(g);
         } else {
-            std::printf("error: usage: set global <web|sacn|cap> <value>\n");
+            std::printf("error: usage: set global <web|sacn|osc|cap> <value>\n");
         }
         std::fflush(stdout);
     } else if (line.rfind("set scenes ", 0) == 0) {

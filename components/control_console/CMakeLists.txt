@@ -12,6 +12,7 @@ idf_component_register(
         led_output
         ui
         led_protocols
+        osc
         sacn
         web_config
         esp_timer

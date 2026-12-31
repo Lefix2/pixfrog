@@ -58,9 +58,9 @@ Bytes decode_nrz(const std::vector<uint16_t>& s, int bit) {
 
 void channel0(led::Protocol p, uint16_t px, led::ColorOrder order = led::ColorOrder::GRB) {
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = ch == 0 ? p : led::Protocol::Off;
-        c.pixel_count    = px;
+        auto c     = config::get_channel(ch);
+        c.protocol = ch == 0 ? p : led::Protocol::Off;
+        config::set_one_fixture(c, px);
         c.universe_start = 1;
         c.dmx_start      = 1;
         c.color_order    = order;

@@ -34,6 +34,15 @@ static cJSON* build_ride_json(const dmx::EffectOverride& o) {
             for (size_t j = 0; j < 3; ++j)
                 rgb[k][j] = static_cast<uint8_t>(o.color[k][j]);
         add_colors_json(js, rgb, static_cast<size_t>(o.num_colors));
+    } else if (dmx::any_color(o)) {
+        cJSON* ja = cJSON_AddArrayToObject(js, "slots");
+        for (const auto& c : o.color) {
+            char hex[8];
+            const auto at = [&](size_t j) { return static_cast<unsigned>(c[j] < 0 ? 0 : c[j]); };
+            snprintf(hex, sizeof(hex), "#%02x%02x%02x", at(0) & 0xFF, at(1) & 0xFF, at(2) & 0xFF);
+            cJSON_AddItemToArray(ja,
+                                 dmx::color_set(c) ? cJSON_CreateString(hex) : cJSON_CreateNull());
+        }
     }
     return js;
 }
@@ -102,6 +111,8 @@ cJSON* build_show_json() {
     // What plays: per output, and on groups ([[scene, group], …], the bars they
     // own). -1 = the live input, -2 = a look of the live controls'.
     list("scenes", kOuts, [](size_t o) { return dmx::scene_on_output(o); });
+    // Outputs where it waits: their pixels come first (config "priority").
+    cJSON_AddNumberToObject(js, "covered", dmx::covered_outputs());
     dmx::PlayInfo plays[16];
     const size_t np = dmx::active_plays(plays, 16);
     cJSON* jpl      = cJSON_AddArrayToObject(js, "plays");
@@ -130,7 +141,9 @@ cJSON* build_show_json() {
 //  "scene": scene | null        play it there | stop what plays there
 //  "set": {"palette":2,…}       ride the look there: the fields of
 //                               dmx::kOverrideFields and "colors" (1 to 4),
-//                               null = back to the scene's own
+//                               null = back to the scene's own; or "slots", up
+//                               to 4 of the look's colours one by one, null =
+//                               left as it is
 //  "clear": true                nothing ridden there any more
 //  "now": true                  at once: no crossfade (a colour being dragged)
 //  "hold": id                   the scene, "set", "blackout" and "strobe_hz" of
@@ -226,6 +239,21 @@ const char* parse_ridden(const cJSON* js, const cJSON* it, dmx::OverrideEdit& e)
         for (size_t k = 0; k < config::kSceneColorsMax; ++k)
             for (size_t j = 0; j < 3; ++j)
                 e.to.color[k][j] = rgb[k % static_cast<size_t>(n)][j];
+        return nullptr;
+    }
+    if (std::strcmp(it->string, "slots") == 0) {
+        static constexpr char kRefused[] = "set slots: up to 4 \"#rrggbb\" or null";
+        const int many                   = cJSON_IsArray(it) ? cJSON_GetArraySize(it) : 0;
+        if (many < 1 || many > static_cast<int>(config::kSceneColorsMax)) return kRefused;
+        size_t k = 0;
+        for (const cJSON* c = it->child; c; c = c->next, ++k) {
+            uint8_t rgb[3];
+            if (cJSON_IsNull(c)) continue;
+            if (!parse_hex_color(c, rgb)) return kRefused;
+            e.slots |= static_cast<uint8_t>(1u << k);
+            for (size_t j = 0; j < 3; ++j)
+                e.to.color[k][j] = rgb[j];
+        }
         return nullptr;
     }
     size_t n = 0;

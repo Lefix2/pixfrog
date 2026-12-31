@@ -18,6 +18,7 @@
 #include "fakes/net_fake.h"
 #include "harness.h"
 #include "hub_election.h"
+#include "osc.h"
 #include "sacn.h"
 #include "shim_control.h"
 #include "web_config.h"
@@ -224,11 +225,11 @@ TEST(cross_origin_writes_are_rejected) {
 }
 
 TEST(post_channel_updates_and_ignores_bad_fields) {
-    const std::string body = "{\"protocol\":\"WS2815\",\"pixel_count\":144,\"universe_start\":7,"
+    const std::string body = "{\"protocol\":\"WS2815\",\"fixtures\":[[1,147]],\"universe_start\":7,"
                              "\"gaps\":[[1,1],[60,2]],\"wb\":\"#ff8000\",\"brightness\":999}";
     EXPECT_EQ(post("/api/channel/1", body).status, 200);
     const auto& c = config::get_channel(1);
-    EXPECT_EQ(c.pixel_count, 144);
+    EXPECT_EQ(c.pixel_count, 144);  // 147 LEDs, three of them dead
     EXPECT_EQ(c.universe_start, 7);
     EXPECT_EQ(c.gaps[1].pos, 59);
     EXPECT_EQ(c.wb_g, 0x80);
@@ -245,10 +246,11 @@ TEST(post_channel_updates_and_ignores_bad_fields) {
 TEST(the_patch_overlaps_are_listed_in_the_config) {
     config::ChannelConfig saved[config::kNumChannels];
     for (size_t i = 0; i < config::kNumChannels; ++i) {
-        saved[i]         = config::get_channel(i);
-        auto c           = saved[i];
-        c.protocol       = i < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = 10;
+        saved[i]   = config::get_channel(i);
+        auto c     = saved[i];
+        c.protocol = i < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
+        std::memset(c.gaps, 0, sizeof(c.gaps));
+        config::set_one_fixture(c, 10);
         c.universe_start = 5;
         c.dmx_start      = 1;
         c.packing        = 0;
@@ -294,7 +296,7 @@ TEST(the_patch_overlaps_are_listed_in_the_config) {
 }
 
 TEST(channel_fixtures_round_trip_and_overlaps_are_refused) {
-    EXPECT_EQ(post("/api/channel/4", "{\"pixel_count\":295,\"gaps\":[[60,1],[120,1]],"
+    EXPECT_EQ(post("/api/channel/4", "{\"gaps\":[[60,1],[120,1]],"
                                      "\"fixtures\":[[1,59],[61,59],[121,59]]}")
                   .status,
               200);
@@ -302,6 +304,7 @@ TEST(channel_fixtures_round_trip_and_overlaps_are_refused) {
     EXPECT_EQ(config::fixture_count(c.fixtures, config::kMaxFixtures), 3u);
     EXPECT_EQ(c.fixtures[1].pos, 60);
     EXPECT_EQ(c.fixtures[1].len, 59);
+    EXPECT_EQ(c.pixel_count, 3 * 59);  // the output is what they add up to
     Json cfg(get("/api/config").body);
     const cJSON* jf = cJSON_GetObjectItem(cJSON_GetArrayItem(cfg["channels"], 4), "fixtures");
     EXPECT_EQ(cJSON_GetArraySize(jf), 3);
@@ -320,12 +323,14 @@ TEST(channel_fixtures_round_trip_and_overlaps_are_refused) {
     EXPECT_EQ(post("/api/channel/4", "{\"fixtures\":[[0,5]]}").status, 400);      // 1-based
     EXPECT_EQ(post("/api/channel/4", "{\"fixtures\":[[1020,10]]}").status, 400);  // past 1024
     EXPECT_EQ(post("/api/channel/4", "{\"fixtures\":{\"a\":1}}").status, 400);    // not a list
+    EXPECT_EQ(post("/api/channel/4", "{\"fixtures\":[]}").status, 400);           // one at least
+    EXPECT_EQ(post("/api/channel/4", "{\"pixel_count\":60}").status, 400);        // not a setting
     EXPECT_EQ(config::fixture_count(c.fixtures, config::kMaxFixtures), 3u);       // kept
     // 32 fixtures (the most) fit one request, and a full backup restores.
     config::ChannelConfig saved[config::kNumChannels];
     for (size_t ch = 0; ch < config::kNumChannels; ++ch)
         saved[ch] = config::get_channel(ch);
-    std::string many = "{\"pixel_count\":1024,\"fixtures\":[";
+    std::string many = "{\"pixel_count\":1024,\"fixtures\":[";  // as the config lists them
     for (int k = 0; k < 32; ++k)
         many += (k ? ",[" : "[") + std::to_string(1 + k * 32) + ",31]";
     many += "]}";
@@ -335,10 +340,54 @@ TEST(channel_fixtures_round_trip_and_overlaps_are_refused) {
     config::reset_to_defaults();
     EXPECT_EQ(post("/api/restore", backup).status, 200);
     EXPECT_EQ(config::fixture_count(config::get_channel(7).fixtures, config::kMaxFixtures), 32u);
-    EXPECT_EQ(post("/api/channel/0", "{\"fixtures\":[]}").status, 200);  // empty: none
-    EXPECT_EQ(config::fixture_count(config::get_channel(0).fixtures, config::kMaxFixtures), 0u);
     for (size_t ch = 0; ch < config::kNumChannels; ++ch)
         config::set_channel(ch, saved[ch]);
+}
+
+// A backup of before the fixtures were mandatory gives an output its LEDs by
+// "pixel_count": what no fixture covers becomes one, on the stage plan too.
+TEST(a_backup_that_counts_leds_gets_its_fixtures) {
+    const std::string initial = get("/api/backup").body;
+    EXPECT_EQ(
+        post("/api/restore",
+             "{\"backup_version\":3,\"stage\":[[0,-1,\"path\",0,0,0,60,0],"
+             "[1,-1,\"path\",0,0,9,60,9],[2,-1,\"path\",0,0,18,60,18]],\"channels\":["
+             "{\"protocol\":\"WS2815\",\"pixel_count\":300,\"gaps\":[[10,2]],\"fixtures\":[]},"
+             "{\"pixel_count\":80,\"gaps\":[],\"fixtures\":[[1,20,1,2],[21,20]]},"
+             "{\"pixel_count\":30,\"gaps\":[],\"fixtures\":[[1,20],[21,20],[41,20]]},"
+             "{\"pixel_count\":77,\"gaps\":[]}]}")
+            .status,
+        200);
+    const auto fix = [](size_t ch, size_t k) { return config::get_channel(ch).fixtures[k]; };
+    const auto end = [](size_t ch) { return config::fixtures_end(config::get_channel(ch)); };
+    const auto n   = [](size_t ch) {
+        return config::fixture_count(config::get_channel(ch).fixtures, config::kMaxFixtures);
+    };
+    EXPECT_EQ(n(0), 1u);  // none: the whole strip is one
+    EXPECT_EQ(end(0), 302);
+    EXPECT_EQ(config::get_channel(0).pixel_count, 300);
+    EXPECT_EQ(n(1), 3u);  // the 40 LEDs after the second bar
+    EXPECT_EQ(fix(1, 2).pos, 40);
+    EXPECT_EQ(end(1), 80);
+    EXPECT_EQ(config::fixture_profile(fix(1, 0)), 2);
+    EXPECT_EQ(n(2), 2u);  // what the strip never reached goes
+    EXPECT_EQ(end(2), 30);
+    EXPECT_EQ(n(3), 1u);  // older still: no list at all
+    EXPECT_EQ(end(3), 77);
+    Json cfg(get("/api/config").body);
+    const auto at = [&](int item) {
+        return cJSON_GetArrayItem(cJSON_GetArrayItem(cfg["stage"], item), 1)->valueint;
+    };
+    EXPECT_EQ(at(0), 0);
+    EXPECT_EQ(at(1), 2);
+    EXPECT_EQ(at(2), -1);  // it had fixtures all along: nothing to follow
+    // What this box writes needs none of it.
+    const std::string now = get("/api/backup").body;
+    config::reset_to_defaults();
+    EXPECT_EQ(post("/api/restore", now).status, 200);
+    EXPECT_EQ(n(1), 3u);
+    EXPECT_EQ(end(2), 30);
+    post("/api/restore", initial);
 }
 
 // Fixture groups: ordered [output, fixture] lists, replaced whole, in the
@@ -506,7 +555,7 @@ TEST(midi_map_round_trips_and_bad_maps_are_refused) {
 // A scene on a group: {"group": g} plays it there, the status lists it.
 TEST(scene_play_on_a_group_and_the_status_lists_it) {
     post("/api/groups", "{\"groups\":[{\"name\":\"A\",\"members\":[[0,0]]}]}");
-    post("/api/channel/0", "{\"protocol\":\"WS2815\",\"pixel_count\":10,\"fixtures\":[[1,5]]}");
+    post("/api/channel/0", "{\"protocol\":\"WS2815\",\"fixtures\":[[1,5]]}");
     EXPECT_EQ(post("/api/scene/0/play", "{\"group\":0}").status, 200);
     Json st(get("/api/status").body);
     const cJSON* plays = cJSON_GetObjectItem(st["show"], "plays");
@@ -583,18 +632,19 @@ TEST(identify_endpoint_runs_the_configured_outputs_in_turn) {
 
 TEST(fragmented_request_bodies_are_reassembled) {
     shim::http_recv_chunk(7);
-    EXPECT_EQ(post("/api/channel/2", "{\"pixel_count\":321,\"protocol\":\"WS2812B\"}").status, 200);
-    EXPECT_EQ(config::get_channel(2).pixel_count, 321);
+    EXPECT_EQ(post("/api/channel/2", "{\"universe_start\":321,\"protocol\":\"WS2812B\"}").status,
+              200);
+    EXPECT_EQ(config::get_channel(2).universe_start, 321);
 }
 
 TEST(out_of_range_numbers_are_ignored_not_wrapped) {
     // Found by fuzz_web_api: the value was cast to uint32_t before the range
     // check (UB; on the RISC-V target -5 saturated to 0 and was accepted).
     const auto before = config::get_channel(1);
-    post("/api/channel/1", "{\"brightness\":-5,\"pixel_count\":1e40,\"grouping\":-1}");
+    post("/api/channel/1", "{\"brightness\":-5,\"dmx_start\":1e40,\"grouping\":-1}");
     const auto after = config::get_channel(1);
     EXPECT_EQ(after.brightness, before.brightness);
-    EXPECT_EQ(after.pixel_count, before.pixel_count);
+    EXPECT_EQ(after.dmx_start, before.dmx_start);
     EXPECT_EQ(after.grouping, before.grouping);
     const auto g = config::get_global();
     post("/api/global", "{\"refresh_hz\":-60}");
@@ -1007,7 +1057,7 @@ TEST(profile_endpoints_edit_the_bank_and_export_a_fixture) {
     EXPECT_EQ(get("/api/profile/0/nope").status, 404);
 
     // A fixture's profile: the optional fourth element of its entry.
-    EXPECT_EQ(post("/api/channel/5", "{\"protocol\":\"WS2815\",\"pixel_count\":60,"
+    EXPECT_EQ(post("/api/channel/5", "{\"protocol\":\"WS2815\","
                                      "\"fixtures\":[[1,20],[21,20,1],[41,20,0,0]]}")
                   .status,
               200);
@@ -1042,7 +1092,7 @@ TEST(profile_endpoints_edit_the_bank_and_export_a_fixture) {
 TEST(control_mode_output_and_its_patch_sheet) {
     const std::string initial = get("/api/backup").body;
     EXPECT_EQ(post("/api/channel/6",
-                   "{\"protocol\":\"WS2815\",\"pixel_count\":60,"
+                   "{\"protocol\":\"WS2815\","
                    "\"universe_start\":40,\"dmx_start\":501,\"packing\":\"control\","
                    "\"fixtures\":[[1,20],[21,20,0,2],[41,20,1,1]]}")
                   .status,
@@ -1162,7 +1212,8 @@ TEST(post_and_restore_parse_the_same_fields) {
     const auto before = config::get_global();
     EXPECT_EQ(post("/api/global", "{\"refresh_hz\":30,\"ip\":\"nope\"}").status, 400);
     EXPECT_EQ(config::get_global().refresh_rate_hz, before.refresh_rate_hz);  // nothing saved
-    EXPECT_EQ(post("/api/channel/2", "{\"pixel_count\":33,\"color_order\":\"XYZ\"}").status, 400);
+    EXPECT_EQ(post("/api/channel/2", "{\"fixtures\":[[1,33]],\"color_order\":\"XYZ\"}").status,
+              400);
     EXPECT_TRUE(config::get_channel(2).pixel_count != 33);
 
     Json backup(get("/api/backup").body);
@@ -1187,7 +1238,7 @@ TEST(post_and_restore_parse_the_same_fields) {
 }
 
 TEST(backup_then_restore_round_trips) {
-    post("/api/channel/3", "{\"protocol\":\"APA102\",\"pixel_count\":77,\"gaps\":[[5,1]]}");
+    post("/api/channel/3", "{\"protocol\":\"APA102\",\"fixtures\":[[1,77]],\"gaps\":[[5,1]]}");
     post("/api/global", "{\"short_name\":\"before\"}");
     post("/api/effect/2", "{\"phaser\":{\"wave\":\"bump\",\"rate\":9,\"spread\":4,\"width\":200,"
                           "\"low\":12,\"reverse\":true},\"invert\":true,"
@@ -1355,7 +1406,7 @@ TEST(reboot_factory_reset_autopatch) {
     EXPECT_TRUE(cJSON_GetObjectItem(c0, "universes")->valueint >= 1);
     EXPECT_EQ(post("/api/channel/0", "{\"packing\":\"zigzag\"}").status, 400);
     post("/api/autopatch", "{\"base\":0,\"packing\":\"continuous\"}");
-    post("/api/channel/0", "{\"pixel_count\":999}");
+    post("/api/channel/0", "{\"fixtures\":[[1,999]]}");
     const int r1  = shim::restarts();
     const auto fr = post("/api/factory-reset");
     EXPECT_EQ(fr.status, 200);
@@ -1466,7 +1517,7 @@ TEST(a_page_gets_every_led_when_it_asks) {
     const auto saved = config::get_channel(0);
     auto c           = saved;
     c.protocol       = led::Protocol::WS2815;
-    c.pixel_count    = 600;
+    config::set_one_fixture(c, 600);
     config::set_channel(0, c);
     const auto g         = config::get_global();
     auto slow            = g;
@@ -1629,6 +1680,15 @@ TEST(live_controls_ride_the_looks) {
     EXPECT_EQ(cJSON_GetArraySize(ridden(two, 1, "colors")), 2);
     EXPECT_STREQ(cJSON_GetArrayItem(ridden(two, 1, "colors"), 1)->valuestring, "#0000ff");
 
+    // One of the look's own colours alone, as OSC changes them.
+    Json one(post("/api/show", "{\"outputs\":8,\"set\":{\"slots\":[null,\"#00ff80\"]}}").body);
+    const cJSON* slots = ridden(one, 2, "slots");
+    EXPECT_EQ(cJSON_GetArraySize(slots), 4);
+    EXPECT_TRUE(cJSON_IsNull(cJSON_GetArrayItem(slots, 0)));
+    EXPECT_STREQ(cJSON_GetArrayItem(slots, 1)->valuestring, "#00ff80");
+    EXPECT_TRUE(ridden(one, 2, "colors") == nullptr);
+    EXPECT_TRUE(cJSON_IsNumber(one["covered"]) && one["covered"]->valueint == 0);
+
     // Given back, one field or all of them.
     Json back(post("/api/show", "{\"outputs\":2,\"set\":{\"effect\":-1,\"wave\":null}}").body);
     EXPECT_TRUE(ridden(back, 1, "effect")->valuedouble == -1);  // the colours alone
@@ -1756,6 +1816,10 @@ TEST(a_refused_live_command_changes_nothing) {
                               "{\"set\":{\"reverse\":2}}",
                               "{\"set\":{\"colors\":[]}}",
                               "{\"set\":{\"colors\":[\"red\"]}}",
+                              "{\"set\":{\"slots\":[]}}",
+                              "{\"set\":{\"slots\":[\"red\"]}}",
+                              "{\"set\":{\"slots\":[null,null,null,null,null]}}",
+                              "{\"set\":{\"slots\":\"#ff0000\"}}",
                               "{\"outputs\":0,\"groups\":0,\"set\":{}}",
                               "{\"outputs\":256}",
                               "{\"groups\":65536}",
@@ -2476,6 +2540,40 @@ TEST(fseq_upload_rejects_before_touching_the_card) {
 
 // play takes the same names upload writes: nothing that leaves the mount root,
 // nothing truncated into another file's name; a fragmented body still parses.
+TEST(osc_and_the_priorities_are_set_shown_and_restored) {
+    Json before(get("/api/config").body);
+    EXPECT_TRUE(cJSON_IsFalse(cJSON_GetObjectItem(before["global"], "osc_enabled")));
+    EXPECT_EQ(cJSON_GetObjectItem(before["global"], "osc_port")->valueint, 8000);
+    EXPECT_STREQ(cJSON_GetObjectItem(before["global"], "priority")->valuestring, "dmx,osc,pixels");
+    EXPECT_EQ(post("/api/global", "{\"osc_enabled\":true,\"osc_port\":7001,"
+                                  "\"priority\":\"osc,dmx,pixels\"}")
+                  .status,
+              200);
+    EXPECT_TRUE(osc::is_running());
+    EXPECT_TRUE(shim::task_created("osc_rx"));
+    Json st(get("/api/status").body);
+    EXPECT_TRUE(cJSON_IsTrue(st["osc_running"]));
+    EXPECT_EQ(st["osc_rx"]->valueint, 0);
+    EXPECT_EQ(st["osc_refused"]->valueint, 0);
+    EXPECT_EQ(cJSON_GetObjectItem(Json(get("/api/diag").body)["rx"], "osc_rx")->valueint, 0);
+    Json after(get("/api/config").body);
+    EXPECT_EQ(cJSON_GetObjectItem(after["global"], "osc_port")->valueint, 7001);
+    EXPECT_STREQ(cJSON_GetObjectItem(after["global"], "priority")->valuestring, "osc,dmx,pixels");
+    EXPECT_EQ(post("/api/global", "{\"priority\":\"desk\"}").status, 400);
+    EXPECT_EQ(config::get_global().priority, 1);
+    // A backup brings them back, the receiver with them.
+    EXPECT_EQ(post("/api/restore", "{\"global\":{\"osc_enabled\":false,\"osc_port\":8000,"
+                                   "\"priority\":\"dmx,osc,pixels\"}}")
+                  .status,
+              200);
+    EXPECT_FALSE(osc::is_running());
+    EXPECT_EQ(config::get_global().priority, 0);
+    EXPECT_EQ(post("/api/restore", "{\"global\":{\"osc_enabled\":true}}").status, 200);
+    EXPECT_TRUE(osc::is_running());
+    post("/api/global", "{\"osc_enabled\":false}");
+    shim::run_task("osc_rx");
+}
+
 TEST(ip_fallback_is_set_shown_and_restored) {
     EXPECT_EQ(post("/api/global", "{\"ip_fallback\":\"artnet\"}").status, 200);
     EXPECT_EQ(config::get_global().ip_fallback, config::kIpFallbackArtnet);

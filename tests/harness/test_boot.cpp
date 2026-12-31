@@ -77,13 +77,14 @@ void configure(bool dhcp) {
     g.static_gateway = 0xC0A80201;
     g.web_enabled    = true;
     g.sacn_enabled   = true;
+    g.osc_enabled    = true;
     g.fpp_remote     = true;
     g.boot_scene     = 0;
     config::set_global(g);
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = ch == 0 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = 2;
+        auto c     = config::get_channel(ch);
+        c.protocol = ch == 0 ? led::Protocol::WS2815 : led::Protocol::Off;
+        config::set_one_fixture(c, 2);
         c.universe_start = 1;
         c.dmx_start      = 1;
         c.color_order    = led::ColorOrder::GRB;
@@ -187,7 +188,7 @@ TEST(the_first_full_boot_starts_everything_on_dhcp) {
     shim::event_post(ETH_EVENT, ETHERNET_EVENT_STOP);
     shim::event_post(ETH_EVENT, 99);  // unknown: ignored
     for (const char* t :
-         { "render", "compose", "artnet_rx", "sacn_rx", "fpp_sync" })  // sd_mon: above
+         { "render", "compose", "artnet_rx", "sacn_rx", "osc_rx", "fpp_sync" })  // sd_mon: above
         EXPECT_TRUE(shim::task_created(t));
     EXPECT_FALSE(shim::task_created("ota_confirm"));  // a confirmed image
 }

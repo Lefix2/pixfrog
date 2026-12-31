@@ -40,7 +40,7 @@ def run(board: Board):
     c = Checks("show")
     board.cmd("ch 0 protocol WS2815")
     board.cmd("ch 0 universe 1")
-    board.cmd("ch 0 pixels 60")
+    board.cmd("ch 0 fixtures 1:60")
     board.cmd("ch 0 order RGB")
     board.cmd("scene stop")
     board.cmd("show fade 0")

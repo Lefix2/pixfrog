@@ -3,6 +3,7 @@
 // and config_store underneath). FSEQ is a controllable fake.
 
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "artnet.h"
@@ -108,9 +109,9 @@ void setup() {
     dmx::scene_stop();
     dmx::merge_cancel_all();
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = ch == 0 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = 4;
+        auto c     = config::get_channel(ch);
+        c.protocol = ch == 0 ? led::Protocol::WS2815 : led::Protocol::Off;
+        config::set_one_fixture(c, 4);
         c.universe_start = static_cast<uint16_t>(1 + ch * 8);
         c.dmx_start      = 1;
         config::set_channel(ch, c);
@@ -160,6 +161,23 @@ TEST(artpoll_answers_one_bind_per_universe) {
         EXPECT_EQ(sent[0].bytes.size(), artnet::parser::kPollReplySize);
         EXPECT_EQ(sent[0].bytes[9], 0x21);  // OpPollReply
     }
+}
+
+TEST(artpoll_says_where_a_scene_hides_the_network) {
+    const auto report = [] {
+        shim::net_sent().clear();
+        shim::net_push(kArt, art_header(artnet::parser::kOpPoll, 14));
+        pump_artnet();
+        const auto& sent = shim::net_sent();
+        return sent.empty() ? std::string()
+                            : std::string(reinterpret_cast<const char*>(&sent[0].bytes[108]));
+    };
+    EXPECT_STREQ(report().c_str(), "#0001 [1] pixfrog OK");
+    config::set_scene(0, config::make_scene("Three", 0x85, 0));
+    dmx::scene_start(0);
+    EXPECT_STREQ(report().c_str(), "#0001 [1] pixfrog OK, scene on output 1 3 8");
+    dmx::scene_stop();
+    EXPECT_STREQ(report().c_str(), "#0001 [1] pixfrog OK");
 }
 
 TEST(artpoll_unicast_and_silent_without_ip) {
@@ -413,8 +431,8 @@ TEST(sacn_joins_the_control_universe_group) {
 TEST(artpoll_announces_each_universe_with_its_own_net_and_subnet) {
     const auto c0 = config::get_channel(0), c1 = config::get_channel(1);
     auto a           = c0;
-    a.universe_start = 0x0100;  // 1·0·0
-    a.pixel_count    = 200;     // 600 bytes: 1·0·0 and 1·0·1
+    a.universe_start = 0x0100;        // 1·0·0
+    config::set_one_fixture(a, 200);  // 600 bytes: 1·0·0 and 1·0·1
     config::set_channel(0, a);
     auto b           = c1;
     b.protocol       = led::Protocol::WS2815;
@@ -744,7 +762,7 @@ TEST(sacn_many_universes_open_the_mac_to_all_multicast) {
     const auto saved = config::get_channel(0);
     auto c           = saved;
     c.protocol       = led::Protocol::SK6812;  // RGBW
-    c.pixel_count    = 1024;                   // 4096 B: 8 universes
+    config::set_one_fixture(c, 1024);          // 4096 B: 8 universes
     config::set_channel(0, c);
     g_overflow_calls.clear();
     sacn::set_multicast_overflow_hook([](bool on) { g_overflow_calls.push_back(on); });
@@ -799,8 +817,8 @@ TEST(sacn_socket_and_bind_failures_end_the_task) {
 namespace {
 // Channel 0 spans universes 1 and 2 (200 px: 170 in U1, 30 in U2).
 void two_universe_channel() {
-    auto c        = config::get_channel(0);
-    c.pixel_count = 200;
+    auto c = config::get_channel(0);
+    config::set_one_fixture(c, 200);
     config::set_channel(0, c);
     dmx::mark_channel_dirty(0);
     dmx::handle_pending_remaps();

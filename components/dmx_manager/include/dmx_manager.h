@@ -193,8 +193,8 @@ size_t listened_universes(uint16_t* out, size_t cap);
 bool fixtures_clear_of_pixels(size_t ch, config::ChannelConfig& cc);
 
 // Where each fixture of a channel in DMX control mode sits on the wire, in
-// the order they are listed (a channel without fixtures is one). Returns how
-// many were written; 0 for a channel in a pixel layout.
+// the order they are listed. Returns how many were written; 0 for a channel in
+// a pixel layout.
 struct FixtureAddress {
     uint16_t universe;
     uint16_t address;    // 1-based
@@ -243,7 +243,7 @@ bool inject_frame_universe(uint16_t universe_number, size_t offset, const uint8_
                            size_t len);
 void inject_frame_end();
 
-// ── Pixel-count preview (UI: ChPixels edit screen) ─────────────────────────
+// ── Ruler on the strip (UI: a fixture's or a dead LED's editor) ────────────
 // While active, decode_pixels_for_channel(ch) fills the channel's pixel
 // buffer with a coloured ruler (1..N-1 green, decades yellow, centades pink,
 // N white) instead of decoding universes, and the output backend overrides
@@ -286,12 +286,17 @@ void identify_fixtures(const uint32_t (&fixtures)[config::kNumChannels]);
 // Every output plays its own scene or the live input, so several scenes run
 // at once on disjoint groups ("zones"). Starting a scene claims the outputs
 // of its channel mask (∩ `outputs`) and leaves the others alone; a later
-// start on an overlapping group takes those outputs over. While a scene
-// plays on an output, network traffic for it is ignored until stopped
-// (manual-stop policy). Changes crossfade over scene_fade_ms().
+// start on an overlapping group takes those outputs over. Between a scene, the
+// desk's and the pixels an output receives, config::GlobalConfig::priority says
+// which one shows; as shipped a scene hides the network until it is stopped.
+// Changes crossfade over scene_fade_ms().
 // Any task may call these; the next frame shows it.
 constexpr uint8_t kAllOutputs  = 0xFF;
-constexpr int32_t kDefaultFade = -1;    // scene_fade_ms()
+constexpr int32_t kDefaultFade = -1;  // scene_fade_ms()
+// Who asks. The desk's looks rank as config::Source::Desk, all the others as
+// ::Live. Between the desk and OSC the higher one keeps its places; whoever
+// stands at the box (the page, MIDI, the menu, the console) takes any.
+enum class By : uint8_t { Hand, Osc, Desk };
 void scene_start(uint8_t scene_index);  // every part, on its outputs or its group
 void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms = kDefaultFade);
 void scene_stop();  // every output back to live, and nothing left of the live controls' rides
@@ -330,12 +335,13 @@ struct Outline {
 // The same two on both at once. A scene is started on outputs with the stage it
 // crosses: whoever does so without a word of it has it on this box's rig alone.
 void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms = kDefaultFade,
-                    const Outline& within = {});
-void scene_stop_at(Targets on, int32_t fade_ms = kDefaultFade);
+                    const Outline& within = {}, By by = By::Hand);
+void scene_stop_at(Targets on, int32_t fade_ms = kDefaultFade, By by = By::Hand);
 void outline_set(const Outline& within);  // of what plays already
 Outline outline();
 // Only where that scene plays; whatever else plays there goes on.
-void scene_stop_scene(uint8_t scene_index, Targets on = {}, int32_t fade_ms = kDefaultFade);
+void scene_stop_scene(uint8_t scene_index, Targets on = {}, int32_t fade_ms = kDefaultFade,
+                      By by = By::Hand);
 
 constexpr int kLiveLook = -2;                  // in place of a scene: a look of the live controls'
 int fixture_scene(size_t ch, size_t fixture);  // the scene a fixture plays, -1 = none
@@ -353,7 +359,12 @@ void palette_list_edited(config::SceneEdit op, size_t a, size_t b = 0);
 int scene_on_output(size_t ch);        // -1 = the live input, or kLiveLook
 uint8_t scene_outputs(uint8_t index);  // outputs playing scene `index`
 bool scene_plays(uint8_t index);       // on an output or on a group
-int active_scene();                    // one that plays, the lowest output's first; -1 = none
+int active_scene();                    // one that shows, the lowest output's first; -1 = none
+// Pixels count as arriving until this long after the last packet, or until the
+// failsafe takes over, whichever comes first.
+constexpr int64_t kPixelsHoldUs = 3'000'000;
+uint8_t covered_outputs();  // a look waits there, under the pixels that outrank it
+uint8_t hiding_outputs();   // and here one shows in place of the network
 // The crossfade: the desk's Fade channel, else fade_set's, else the configured
 // one.
 uint32_t scene_fade_ms();
@@ -393,7 +404,8 @@ uint8_t group_strobe_local(size_t group);
 // only.
 // Another look crossfades like a scene; `fade_ms` 0 follows the hand at once,
 // a colour being dragged, inside whatever fade is still running.
-void live_ride(Targets on, const OverrideEdit& e, int32_t fade_ms = kDefaultFade);
+// By::Osc, colours alone light up nothing: they wait for a look to play.
+void live_ride(Targets on, const OverrideEdit& e, int32_t fade_ms = kDefaultFade, By by = By::Hand);
 void live_clear(Targets on);  // back to the scenes as they are; the live looks end
 struct LiveView {
     EffectOverride outputs[config::kNumChannels];
@@ -456,7 +468,9 @@ uint32_t show_revision();
 // task, once per frame right after swap_universes(). Levels (master, blackout,
 // strobe, overrides) follow the desk continuously; triggers (scene, FSEQ) act
 // when their band changes — the first frame after the universe appears only
-// acts on non-zero bands, so an idle desk does not stop a local scene.
+// acts on non-zero bands, so an idle desk does not stop a local scene. Where
+// the live controls outrank the desk, a scene it still asks for starts once
+// they leave the place.
 // When the universe goes silent (kControlTimeoutUs), master/blackout/strobe
 // return to neutral (never left dark); scenes and overrides stay.
 constexpr int64_t kControlTimeoutUs = 3'000'000;

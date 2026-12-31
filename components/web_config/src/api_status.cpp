@@ -34,6 +34,9 @@ cJSON* build_status_json() {
     cJSON_AddNumberToObject(root, "artnet_rx", static_cast<double>(st.artnet_packets_rx));
     cJSON_AddNumberToObject(root, "sacn_rx", static_cast<double>(st.sacn_packets_rx));
     cJSON_AddNumberToObject(root, "bad_rx", static_cast<double>(st.artnet_bad_packets));
+    const osc::Counts from_osc = osc::counts();
+    cJSON_AddNumberToObject(root, "osc_rx", from_osc.messages);
+    cJSON_AddNumberToObject(root, "osc_refused", from_osc.refused);
 
     cJSON_AddNumberToObject(root, "active_scene", dmx::active_scene());
     cJSON_AddNumberToObject(root, "identify_channel", dmx::identify_channel());
@@ -42,6 +45,7 @@ cJSON* build_status_json() {
     // false = NVS failed at boot: changes apply but are lost at the next restart.
     cJSON_AddBoolToObject(root, "persist_ok", config::is_persistence_ok());
     cJSON_AddBoolToObject(root, "sacn_running", sacn::is_running());
+    cJSON_AddBoolToObject(root, "osc_running", osc::is_running());
     cJSON_AddBoolToObject(root, "audio", audio::ready());  // the speaker test can run
     cJSON_AddBoolToObject(root, "fpp_running", fpp::is_running());
 
@@ -108,6 +112,9 @@ esp_err_t handle_get_diag(httpd_req_t* req) {
     cJSON_AddNumberToObject(jx, "artnet_ctrl_rx", static_cast<double>(st.artnet_ctrl_rx));
     cJSON_AddNumberToObject(jx, "sacn_rx", static_cast<double>(st.sacn_packets_rx));
     cJSON_AddNumberToObject(jx, "bad_rx", static_cast<double>(st.artnet_bad_packets));
+    const osc::Counts from_osc = osc::counts();
+    cJSON_AddNumberToObject(jx, "osc_rx", from_osc.messages);
+    cJSON_AddNumberToObject(jx, "osc_refused", from_osc.refused);
     cJSON_AddItemToObject(root, "rx", jx);
 
     // Memory.

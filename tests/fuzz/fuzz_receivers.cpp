@@ -1,6 +1,6 @@
-// The real Art-Net and sACN receive loops (artnet.cpp, sacn.cpp) through the
-// datagram fabric, down to the decoded pixel buffer. First byte: bit 0 picks
-// the port; the rest is the datagram. Several datagrams per input are split
+// The real Art-Net, sACN and OSC receive loops (artnet.cpp, sacn.cpp, osc.cpp)
+// through the datagram fabric, down to the decoded pixel buffer. First byte: bit
+// 0 picks sACN, bit 3 OSC; the rest is the datagram. Several datagrams per input are split
 // on the "\xFF\xFE\xFD" marker so sequences (sync, merge, priority) are reached.
 #include <cstddef>
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include "config_store.h"
 #include "dmx_manager.h"
 #include "fakes/fseq_fake.h"
+#include "osc.h"
 #include "sacn.h"
 #include "sacn_parser.h"
 #include "shim_control.h"
@@ -29,14 +30,15 @@ void init_once() {
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
         auto c           = config::get_channel(ch);
         c.protocol       = ch < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = 200;
         c.universe_start = static_cast<uint16_t>(1 + ch * 2);
         c.dmx_start      = 1;
+        config::set_one_fixture(c, 200);
         config::set_channel(ch, c);
         dmx::mark_channel_dirty(ch);
     }
     auto g         = config::get_global();
     g.sacn_enabled = true;
+    g.osc_enabled  = true;
     g.follow_live  = true;
     config::set_global(g);
     // The full control mode on universe 1 (shared with output 1), so desk
@@ -67,8 +69,12 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     shim::tasks_forget();
     shim::net_on_idle(artnet::kArtnetPort, [] { artnet::stop(); });
     shim::net_on_idle(sacn::parser::kSacnPort, [] { sacn::stop(); });
+    shim::net_on_idle(config::kDefaultOscPort, [] { osc::stop(); });
+    const bool to_osc           = data[0] & 8;
     const bool to_sacn          = data[0] & 1;
-    const uint16_t port         = to_sacn ? sacn::parser::kSacnPort : artnet::kArtnetPort;
+    const uint16_t port         = to_osc  ? config::kDefaultOscPort
+                                : to_sacn ? sacn::parser::kSacnPort
+                                          : artnet::kArtnetPort;
     static const uint8_t kSep[] = { 0xFF, 0xFE, 0xFD };
     const uint8_t* p            = data + 1;
     const uint8_t* end          = data + size;
@@ -80,7 +86,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         if (!cut) break;
         p = cut + sizeof(kSep);
     }
-    if (to_sacn) {
+    if (to_osc) {
+        osc::start();
+        shim::run_task("osc_rx");
+    } else if (to_sacn) {
         sacn::start();
         shim::run_task("sacn_rx");
     } else {

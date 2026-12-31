@@ -1,5 +1,5 @@
 // Host-side unit tests for led_protocols.
-// Verify that timings derived from PCLK = 16 MHz match docs/PROTOCOLS.md §3.3
+// Verify that timings derived from PCLK = 16 MHz match docs/PROTOCOLS.md
 // and that encode_channel correctly OR-s into the destination buffer.
 
 #include <chrono>

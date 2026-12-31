@@ -94,7 +94,7 @@ template <typename Visit> inline void each_led(const config::ChannelConfig& cc, 
             ++f;
         if (f < nf && p >= cc.fixtures[f].pos)
             visit(static_cast<uint8_t>(f), static_cast<uint16_t>(p - cc.fixtures[f].pos), p);
-        else if (nf == 0 || led::live_index(p, cc.gaps, ng) >= 0)
+        else if (led::live_index(p, cc.gaps, ng) >= 0)
             visit(config::kStageRest, rest++, p);
     }
 }

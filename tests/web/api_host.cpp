@@ -91,10 +91,10 @@ void seed_stage() {
         hang(static_cast<size_t>(out), k % 5, cfg::kStagePath, 0, { x, 60, x, 0 });
         bars.members[bars.count++] = { static_cast<uint8_t>(out), static_cast<uint8_t>(k % 5) };
     }
-    hang(2, -1, cfg::kStageRing, 0, { 120, 34, 120, 11 });
-    hang(3, -1, cfg::kStageGrid, 10, { 108, 24, 132, 24, 108, 44 });
-    hang(4, -1, cfg::kStagePath, 0, { 0, -14, 240, -14 });
-    hang(5, -1, cfg::kStagePath, 0, { 72, -8, 88, 2, 104, -2, 120, 4, 136, -2, 152, 2, 168, -8 });
+    hang(2, 0, cfg::kStageRing, 0, { 120, 34, 120, 11 });
+    hang(3, 0, cfg::kStageGrid, 10, { 108, 24, 132, 24, 108, 44 });
+    hang(4, 0, cfg::kStagePath, 0, { 0, -14, 240, -14 });
+    hang(5, 0, cfg::kStagePath, 0, { 72, -8, 88, 2, 104, -2, 120, 4, 136, -2, 152, 2, 168, -8 });
     for (int k = 0; k < 4; ++k)
         hang(6, k, cfg::kStagePath, 0, { 57 + 32 * k, 70, 87 + 32 * k, 70 });
     cfg::set_stage(plan);
@@ -116,9 +116,9 @@ void seed_demo() {
         { Protocol::WS2815, 120 }, { Protocol::Off, 0 },
     };
     for (size_t ch = 0; ch < cfg::kNumChannels; ++ch) {
-        auto c        = cfg::get_channel(ch);
-        c.protocol    = lines[ch].p;
-        c.pixel_count = lines[ch].px ? lines[ch].px : c.pixel_count;
+        auto c     = cfg::get_channel(ch);
+        c.protocol = lines[ch].p;
+        if (lines[ch].px) cfg::set_one_fixture(c, lines[ch].px);
         if (ch < 2)  // five 60-LED bars
             for (uint16_t k = 0; k < 5; ++k)
                 c.fixtures[k] = cfg::make_fixture(static_cast<uint16_t>(60 * k), 60);
@@ -194,6 +194,7 @@ void keep_demo_alive() {
         pixfrog::dmx::set_current_fps(60);
         // Render as render_task does, so the dashboard's live preview moves.
         pixfrog::dmx::swap_universes();
+        pixfrog::dmx::update_show_control();
         for (size_t ch = 0; ch < pixfrog::config::kNumChannels; ++ch) {
             pixfrog::dmx::decode_pixels_for_channel(ch);
             pixfrog::dmx::swap_pixels(ch);
@@ -247,9 +248,9 @@ int main(int argc, char** argv) {
     pixfrog::config::init();
     pixfrog::dmx::init();
     // One lit WS2815 line so the dashboard and editors have something to show.
-    auto c        = pixfrog::config::get_channel(0);
-    c.protocol    = pixfrog::led::Protocol::WS2815;
-    c.pixel_count = 60;
+    auto c     = pixfrog::config::get_channel(0);
+    c.protocol = pixfrog::led::Protocol::WS2815;
+    pixfrog::config::set_one_fixture(c, 60);
     pixfrog::config::set_channel(0, c);
     if (rollback) {
         pixfrog::config::RollbackRecord r{};

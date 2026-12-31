@@ -3,7 +3,7 @@
 // implement this interface, picked by Kconfig: PARLIO TX in loop mode
 // (default) or the legacy LCD_CAM RGB panel.
 //
-// Architecture (cf. docs/ARCHITECTURE.md §4):
+// Architecture (cf. docs/ARCHITECTURE.md, Handing over):
 //   The frame buffers live in PSRAM (three on PARLIO, two on LCD_CAM), sized
 //   to the frame length the current channel config actually needs (the unit is
 //   recreated on a config commit that changes that length).

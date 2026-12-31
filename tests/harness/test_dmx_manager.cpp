@@ -28,9 +28,9 @@ void apply_channels() {
 // Channel 0: WS2815, `px` pixels from universe 1; every other channel Off.
 void one_channel(uint16_t px = 4, uint16_t dmx_start = 1) {
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = ch == 0 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = px;
+        auto c     = config::get_channel(ch);
+        c.protocol = ch == 0 ? led::Protocol::WS2815 : led::Protocol::Off;
+        config::set_one_fixture(c, px);
         c.universe_start = static_cast<uint16_t>(1 + ch * 8);
         c.dmx_start      = dmx_start;
         c.color_order    = led::ColorOrder::RGB;
@@ -343,7 +343,7 @@ TEST(identified_fixtures_blink_over_the_show) {
     one_channel(6);
     auto c        = config::get_channel(0);
     c.fixtures[0] = config::make_fixture(0, 2);
-    c.fixtures[1] = config::make_fixture(2, 2);
+    c.fixtures[1] = config::make_fixture(4, 2);
     config::set_channel(0, c);
     solid_scene(0, 10, 0, 0);
     dmx::scene_start(0);
@@ -354,7 +354,7 @@ TEST(identified_fixtures_blink_over_the_show) {
     std::string seen, beside;
     for (int i = 0; i < 7; ++i, shim::advance_ms(250)) {
         const uint8_t* px  = decode0();
-        seen              += px[2 * 3 + 1] == 255 ? '#' : px[2 * 3] == 0 ? '.' : '-';
+        seen              += px[4 * 3 + 1] == 255 ? '#' : px[4 * 3] == 0 ? '.' : '-';
         beside            += px[0] == 10 ? '-' : '?';
     }
     EXPECT_STREQ(seen.c_str(), "#.#.#.-");  // then back to the scene
@@ -362,13 +362,12 @@ TEST(identified_fixtures_blink_over_the_show) {
 
     dmx::blackout_set(dmx::kAllOutputs, true);
     dmx::identify_fixtures({ dmx::kWholeOutput });
-    EXPECT_EQ(decode0()[5 * 3], 255);  // also what is outside every fixture
+    EXPECT_EQ(decode0()[2 * 3], 255);  // also what is outside every fixture
     dmx::identify_stop();
-    EXPECT_EQ(decode0()[5 * 3], 0);
+    EXPECT_EQ(decode0()[2 * 3], 0);
     dmx::blackout_set(dmx::kAllOutputs, false);
     dmx::scene_stop();
-    c.fixtures[0] = c.fixtures[1] = config::Fixture{};
-    config::set_channel(0, c);
+    one_channel();
 }
 
 TEST(htp_merge_of_two_sources_and_third_rejected) {
@@ -407,9 +406,9 @@ TEST(pixel_budget_is_not_destructive) {
 
 TEST(frame_emit_time_is_the_longest_channel) {
     one_channel(4);
-    auto c        = config::get_channel(1);
-    c.protocol    = led::Protocol::WS2815;
-    c.pixel_count = 300;  // 300 × 480 + 4480 reset samples at 16 MHz = 9 280 µs
+    auto c     = config::get_channel(1);
+    c.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(c, 300);  // 300 × 480 + 4480 reset samples at 16 MHz = 9 280 µs
     config::set_channel(1, c);
     apply_channels();
     EXPECT_EQ(dmx::frame_emit_us(), 9280u);
@@ -449,9 +448,9 @@ TEST(inject_writes_both_banks) {
 
 TEST(auto_patch_lays_channels_out_contiguously) {
     for (size_t ch = 0; ch < 3; ++ch) {
-        auto c        = config::get_channel(ch);
-        c.protocol    = led::Protocol::WS2815;
-        c.pixel_count = 200;  // 600 B → 2 universes each
+        auto c     = config::get_channel(ch);
+        c.protocol = led::Protocol::WS2815;
+        config::set_one_fixture(c, 200);  // 600 B → 2 universes each
         config::set_channel(ch, c);
     }
     uint16_t next = 0;
@@ -491,11 +490,11 @@ TEST(auto_patch_lays_channels_out_contiguously) {
 TEST(compact_auto_patch_shares_universes) {
     config::ChannelConfig saved[3];
     for (size_t ch = 0; ch < 3; ++ch) {
-        saved[ch]     = config::get_channel(ch);
-        auto c        = saved[ch];
-        c.protocol    = led::Protocol::WS2815;
-        c.pixel_count = 50;  // 150 B
-        c.grouping    = 1;
+        saved[ch]  = config::get_channel(ch);
+        auto c     = saved[ch];
+        c.protocol = led::Protocol::WS2815;
+        config::set_one_fixture(c, 50);  // 150 B
+        c.grouping = 1;
         config::set_channel(ch, c);
     }
     for (size_t ch = 3; ch < config::kNumChannels; ++ch) {
@@ -983,8 +982,8 @@ TEST(control_bank_and_phaser_act_on_the_playing_scene) {
 // profiles RGB (3 ch), RGB FX (6 ch) and Dim RGB (4 ch), from universe 1.
 void control_output() {
     config::set_profiles(config::ProfileBank{});  // the presets
-    auto c           = config::get_channel(0);
-    c.pixel_count    = 60;
+    auto c = config::get_channel(0);
+    config::set_one_fixture(c, 60);
     c.packing        = config::kPackControl;
     c.universe_start = 1;
     c.dmx_start      = 1;
@@ -1149,10 +1148,10 @@ TEST(control_mode_frees_the_universes_pixels_would_take) {
     // one fixture each on the 16-channel profile, they share a single one.
     config::set_profiles(config::ProfileBank{});
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c        = config::get_channel(ch);
-        c.protocol    = led::Protocol::SK6812;
-        c.pixel_count = 300;
-        c.packing     = config::kPackControl;
+        auto c     = config::get_channel(ch);
+        c.protocol = led::Protocol::SK6812;
+        config::set_one_fixture(c, 300);
+        c.packing = config::kPackControl;
         std::memset(c.fixtures, 0, sizeof(c.fixtures));
         c.fixtures[0] = config::make_fixture(0, 300, false, 3);
         config::set_channel(ch, c);
@@ -1218,10 +1217,10 @@ TEST(control_can_share_an_output_universe) {
 TEST(eight_full_rgbw_outputs_leave_room_for_the_control_universe) {
     config::ChannelConfig saved[config::kNumChannels];
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        saved[ch]        = config::get_channel(ch);
-        auto c           = saved[ch];
-        c.protocol       = led::Protocol::SK6812;
-        c.pixel_count    = 1024;  // 4096 B: 8 universes
+        saved[ch]  = config::get_channel(ch);
+        auto c     = saved[ch];
+        c.protocol = led::Protocol::SK6812;
+        config::set_one_fixture(c, 1024);  // 4096 B: 8 universes
         c.universe_start = static_cast<uint16_t>(1 + ch * 8);
         c.dmx_start      = 1;
         config::set_channel(ch, c);
@@ -1255,10 +1254,10 @@ namespace {
 config::ChannelConfig g_saved_ch[2];
 void two_outputs_of_bars() {
     for (size_t ch = 0; ch < 2; ++ch) {
-        g_saved_ch[ch]     = config::get_channel(ch);
-        auto c             = g_saved_ch[ch];
-        c.protocol         = led::Protocol::WS2815;
-        c.pixel_count      = 20;
+        g_saved_ch[ch] = config::get_channel(ch);
+        auto c         = g_saved_ch[ch];
+        c.protocol     = led::Protocol::WS2815;
+        config::set_one_fixture(c, 20);
         c.grouping         = 1;
         c.invert_direction = false;
         std::memset(c.gaps, 0, sizeof(c.gaps));
@@ -1675,6 +1674,7 @@ TEST(accessors_report_the_current_state) {
     dmx::clear_pixel_preview();
     auto c    = config::get_channel(0);
     c.gaps[0] = { 1, 2 };
+    config::set_one_fixture(c, 6);
     config::set_channel(0, c);
     EXPECT_EQ(dmx::wire_desc(0).gap_count, 1);
     EXPECT_EQ(dmx::wire_desc(0).pixel_count, 6);  // 4 live + 2 dead
@@ -1694,9 +1694,9 @@ TEST(accessors_report_the_current_state) {
 TEST(an_exhausted_pool_is_reported_not_overrun) {
     // 8 × 1024 px RGBW = 8 universes each: 64 of the 72 slots.
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = led::Protocol::SK6812;
-        c.pixel_count    = 1024;
+        auto c     = config::get_channel(ch);
+        c.protocol = led::Protocol::SK6812;
+        config::set_one_fixture(c, 1024);
         c.universe_start = static_cast<uint16_t>(1 + ch * 8);
         config::set_channel(ch, c);
     }
@@ -1747,6 +1747,7 @@ TEST(output_preview_follows_the_strip) {
     auto c             = config::get_channel(0);
     c.gaps[0]          = { 1, 2 };  // LEDs 2 and 3 are dead
     c.invert_direction = true;
+    config::set_one_fixture(c, 6);
     config::set_channel(0, c);
     apply_channels();
     const uint8_t d[12] = { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4 };
@@ -1774,6 +1775,7 @@ TEST(output_preview_follows_the_strip) {
     c.gaps[0]          = {};
     c.invert_direction = false;
     c.grouping         = 2;
+    config::set_one_fixture(c, 4);
     config::set_channel(0, c);
     apply_channels();
     frame(1, d, sizeof(d));

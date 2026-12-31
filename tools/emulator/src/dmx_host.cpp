@@ -122,7 +122,7 @@ uint8_t scene_outputs(uint8_t index) {
         if (g_scene_out[o] == index) m |= static_cast<uint8_t>(1u << o);
     return m;
 }
-void scene_stop_scene(uint8_t scene_index, Targets, int32_t) {
+void scene_stop_scene(uint8_t scene_index, Targets, int32_t, By) {
     scene_stop_on(scene_outputs(scene_index));
 }
 bool scene_plays(uint8_t index) {
@@ -131,6 +131,12 @@ bool scene_plays(uint8_t index) {
 int scene_on_output(size_t ch) {
     const int scene = ch < config::kNumChannels ? g_scene_out[ch] : -1;
     return scene < 0 && override_asks(g_ride, kRideShows) ? kLiveLook : scene;
+}
+uint8_t hiding_outputs() {
+    uint8_t m = 0;
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        if (scene_on_output(o) != -1) m |= static_cast<uint8_t>(1u << o);
+    return m;
 }
 size_t active_plays(PlayInfo*, size_t) {
     return 0;  // no groups here
@@ -170,7 +176,7 @@ void tempo_set(uint16_t bpm10) {
 uint16_t tempo() {
     return g_tempo;
 }
-void live_ride(Targets, const OverrideEdit& e, int32_t) {
+void live_ride(Targets, const OverrideEdit& e, int32_t, By) {
     apply_edit(g_ride, e);
 }
 void live_view(LiveView& out) {

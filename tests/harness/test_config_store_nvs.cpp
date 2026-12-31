@@ -72,15 +72,15 @@ TEST(channel_survives_reboot_and_gaps_are_normalized) {
     fresh_boot();
     auto c           = get_channel(3);
     c.protocol       = pixfrog::led::Protocol::WS2815;
-    c.pixel_count    = 300;
     c.universe_start = 42;
-    c.gaps[0]        = { 200, 2 };
-    c.gaps[1]        = { 0, 1 };
-    c.gaps[2]        = { 201, 3 };  // overlaps the first → merged
+    set_one_fixture(c, 300);
+    c.gaps[0] = { 200, 2 };
+    c.gaps[1] = { 0, 1 };
+    c.gaps[2] = { 201, 3 };  // overlaps the first → merged
     EXPECT_TRUE(set_channel(3, c));
     init();  // reboot
     const auto& r = get_channel(3);
-    EXPECT_EQ(r.pixel_count, 300);
+    EXPECT_EQ(r.pixel_count, 295);  // of its 300 LEDs, five are dead
     EXPECT_EQ(r.universe_start, 42);
     EXPECT_EQ(r.gaps[0].pos, 0);
     EXPECT_EQ(r.gaps[1].pos, 200);
@@ -115,10 +115,105 @@ TEST(zero_filled_tails_read_as_defaults) {
     shim::nvs_put_raw(kNs, "ch2", &c, offsetof(ChannelConfig, gamma_x10));
     init();
     EXPECT_EQ(tft_brightness_pct(get_global()), 100);
-    EXPECT_EQ(get_channel(2).gamma_x10, 10);    // linear
-    EXPECT_EQ(get_channel(2).wb_r, 255);        // unity white balance
-    EXPECT_EQ(get_channel(2).brightness, 200);  // old field kept
-    EXPECT_EQ(get_channel(2).gaps[0].len, 0);   // no gap
+    EXPECT_EQ(get_channel(2).gamma_x10, 10);                             // linear
+    EXPECT_EQ(get_channel(2).wb_r, 255);                                 // unity white balance
+    EXPECT_EQ(get_channel(2).brightness, 200);                           // old field kept
+    EXPECT_EQ(get_channel(2).gaps[0].len, 0);                            // no gap
+    EXPECT_EQ(fixture_count(get_channel(2).fixtures, kMaxFixtures), 1);  // of before the fixtures
+    EXPECT_EQ(fixtures_end(get_channel(2)), 144);
+}
+
+// An output used to have a LED count, with fixtures on some of it or none. A
+// stored one gets the fixtures that make the same strip, once, and what the
+// stage plan had placed as "the LEDs of no fixture" follows them.
+TEST(a_stored_led_count_becomes_fixtures) {
+    fresh_boot();
+    StageConfig plan{};
+    for (uint8_t o = 0; o < 3; ++o)
+        EXPECT_TRUE(stage_add(plan, StageItem{ o, kStageRest, kStagePath, 0, 2, {} }));
+    set_stage(plan);
+    const auto store = [](size_t i, uint16_t leds, std::initializer_list<Fixture> fixtures,
+                          std::initializer_list<pixfrog::led::PixelGap> gaps) {
+        ChannelConfig c = get_channel(i);
+        c.protocol      = pixfrog::led::Protocol::WS2815;
+        c.pixel_count   = leds;
+        std::memset(c.fixtures, 0, sizeof(c.fixtures));
+        size_t k = 0;
+        for (const Fixture& f : fixtures)
+            c.fixtures[k++] = f;
+        k = 0;
+        for (const auto& g : gaps)
+            c.gaps[k++] = g;
+        const char key[] = { 'c', 'h', static_cast<char>('0' + i), 0 };
+        shim::nvs_put_raw(kNs, key, &c, sizeof(c));
+    };
+    store(0, 300, {}, { { 9, 1 } });                          // no fixture
+    store(1, 50, { make_fixture(0, 20) }, { { 20, 2 } });     // 30 LEDs after the only one
+    store(2, 30, { { 0, 20 }, { 20, 20 }, { 50, 20 } }, {});  // more fixtures than strip
+    store(3, 60, { { 0, 30 }, { 40, 20 } }, {});              // LEDs between two of them
+    store(4, 1024, {}, { { 0, 8 } });                         // longer than the wire
+    store(5, 40, { make_fixture(0, 40, true, 5) }, {});       // nothing to do
+    init();
+    const auto fix  = [](size_t i, size_t k) { return get_channel(i).fixtures[k]; };
+    const auto many = [](size_t i) { return fixture_count(get_channel(i).fixtures, kMaxFixtures); };
+    EXPECT_EQ(many(0), 1);
+    EXPECT_EQ(fixture_len(fix(0, 0)), 301);
+    EXPECT_EQ(get_channel(0).pixel_count, 300);
+    EXPECT_EQ(many(1), 2);
+    EXPECT_EQ(fix(1, 1).pos, 22);  // past the two dead ones
+    EXPECT_EQ(fixture_len(fix(1, 1)), 30);
+    EXPECT_EQ(get_channel(1).pixel_count, 50);
+    EXPECT_EQ(many(2), 2);
+    EXPECT_EQ(fixture_len(fix(2, 1)), 10);
+    EXPECT_EQ(get_channel(2).pixel_count, 30);
+    EXPECT_EQ(many(3), 2);
+    EXPECT_EQ(get_channel(3).pixel_count, 60);  // they keep their pixels
+    EXPECT_EQ(fixtures_end(get_channel(4)), 1024);
+    EXPECT_EQ(get_channel(4).pixel_count, 1016);
+    EXPECT_EQ(many(5), 1);
+    EXPECT_TRUE(fixture_reversed(fix(5, 0)) && fixture_profile(fix(5, 0)) == 5);
+    const auto placed = [](size_t item) {
+        StageItem it{};
+        for (size_t at = 0, k = 0; (at = stage_read(get_stage(), at, it)) != 0 && k < item; ++k) {}
+        return it.fixture;
+    };
+    EXPECT_EQ(placed(0), 0);
+    EXPECT_EQ(placed(1), 1);
+    EXPECT_EQ(placed(2), kStageRest);  // its LEDs all had a fixture
+    // Written back: the next boot finds nothing to convert.
+    const auto kept = shim::nvs_raw(kNs, "ch1");
+    init();
+    EXPECT_TRUE(shim::nvs_raw(kNs, "ch1") == kept);
+    EXPECT_EQ(many(1), 2);
+    EXPECT_EQ(placed(1), 1);
+}
+
+// The length follows the fixtures, whatever a caller leaves in pixel_count.
+TEST(an_output_is_as_long_as_its_fixtures) {
+    fresh_boot();
+    auto c        = get_channel(0);
+    c.fixtures[0] = make_fixture(0, 20);
+    c.fixtures[1] = make_fixture(30, 10, true, 3);
+    c.gaps[0]     = { 5, 2 };
+    c.pixel_count = 999;
+    set_channel(0, c);
+    EXPECT_EQ(get_channel(0).pixel_count, 38);
+    c.fixtures[1] = Fixture{};  // shorter, and nothing comes back
+    set_channel(0, c);
+    EXPECT_EQ(get_channel(0).pixel_count, 18);
+    EXPECT_EQ(fixture_count(get_channel(0).fixtures, kMaxFixtures), 1);
+    c.fixtures[0] = Fixture{};  // none: the default one
+    set_channel(0, c);
+    EXPECT_EQ(fixtures_end(get_channel(0)), kDefaultFixtureLeds);
+    c.fixtures[0] = make_fixture(1000, 100, true, 2);  // cut at the wire's last LED
+    set_channel(0, c);
+    EXPECT_EQ(fixtures_end(get_channel(0)), 1024);
+    EXPECT_TRUE(fixture_reversed(get_channel(0).fixtures[0]));
+    c.fixtures[0] = make_fixture(0, 4);
+    c.gaps[0]     = { 0, 8 };  // every LED dead leaves nothing to drive: the list goes
+    set_channel(0, c);
+    EXPECT_EQ(get_channel(0).pixel_count, 4);
+    EXPECT_EQ(get_channel(0).gaps[0].len, 0);
 }
 
 // Protocol 9 was DMX512 output (moved to the DMX node firmware): a channel
@@ -754,8 +849,8 @@ TEST(nvs_unrecoverable_runs_on_ram_defaults) {
     init();
     EXPECT_FALSE(is_persistence_ok());
     EXPECT_EQ(get_global().refresh_rate_hz, kDefaultRefreshHz);
-    auto c        = get_channel(0);
-    c.pixel_count = 77;
+    auto c = get_channel(0);
+    set_one_fixture(c, 77);
     EXPECT_FALSE(set_channel(0, c));            // not persisted…
     EXPECT_EQ(get_channel(0).pixel_count, 77);  // …but the cache follows
 }
@@ -784,8 +879,8 @@ TEST(rollback_record_roundtrip_survives_factory_reset) {
 
 TEST(factory_reset_restores_defaults_in_nvs) {
     fresh_boot();
-    auto c        = get_channel(1);
-    c.pixel_count = 999;
+    auto c = get_channel(1);
+    set_one_fixture(c, 999);
     set_channel(1, c);
     add_scene(Scene{});
     add_effect(Effect{});
@@ -850,8 +945,8 @@ TEST(blobs_record_their_layout_version) {
          { "v_global", "v_ch0", "v_ch7", "v_effects", "v_scenes4", "v_control", "v_playlist" })
         EXPECT_FALSE(shim::nvs_has("pixfrog", k));
     const uint8_t first = 1, newer = 9;
-    auto c        = get_channel(2);
-    c.pixel_count = 77;
+    auto c = get_channel(2);
+    set_one_fixture(c, 77);
     set_channel(2, c);
     shim::nvs_put_raw("pixfrog", "v_ch2", &first, 1);
     init();

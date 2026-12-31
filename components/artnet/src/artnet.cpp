@@ -78,11 +78,22 @@ void send_poll_reply(uint32_t target_addr_net_order) {
     uint8_t pkt[parser::kPollReplySize];
     char node_report[64];
 
+    // A desk whose pixels do not show reads why.
+    const uint8_t hidden = dmx::hiding_outputs();
+    char outputs[2 * config::kNumChannels + 1];
+    char* end = outputs;
+    for (size_t o = 0; o < config::kNumChannels; ++o) {
+        if (!((hidden >> o) & 1)) continue;
+        *end++ = ' ';
+        *end++ = static_cast<char>('1' + o);
+    }
+    *end = '\0';
+
     const auto& g = config::get_global();
     for (size_t i = 0; i < (n ? n : 1); ++i) {
         const auto bind = static_cast<uint8_t>(i + 1);
-        std::snprintf(node_report, sizeof(node_report), "#0001 [%u] pixfrog OK",
-                      static_cast<unsigned>(bind));
+        std::snprintf(node_report, sizeof(node_report), "#0001 [%u] pixfrog OK%s%s",
+                      static_cast<unsigned>(bind), hidden ? ", scene on output" : "", outputs);
 
         parser::PollReplyInputs in{};
         in.local_ip_host = g_local_ip;

@@ -1,4 +1,4 @@
-// Every pure wire parser on one input: Art-Net, sACN, FPP sync and the FSEQ
+// Every pure wire parser on one input: Art-Net, sACN, OSC, FPP sync and the FSEQ
 // header with its sparse-range helpers. A parser that accepts a packet must
 // report fields inside the buffer it was given. (Lengths above 512 slots are
 // accepted here; dmx_manager clamps them — fuzz_receivers covers that path.)
@@ -10,6 +10,7 @@
 #include "artnet_parser.h"
 #include "fpp_sync_parser.h"
 #include "fseq_format.h"
+#include "osc_parser.h"
 #include "sacn_parser.h"
 
 using namespace pixfrog;
@@ -47,6 +48,23 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
         CHECK(sd.data + sd.data_len <= data + size && sd.cid + 16 <= data + size);
     uint16_t sync_addr = 0;
     sp::parse_sync(data, size, &sync_addr);
+
+    namespace osp        = osc::parser;
+    const auto in_packet = [&](const char* text) {
+        const auto* p = reinterpret_cast<const uint8_t*>(text);
+        return p >= data && p < data + size && std::memchr(p, 0, data + size - p);
+    };
+    osp::each_message(data, size, [&](const osp::Message& m) {
+        CHECK(in_packet(m.address) && m.num_args <= osp::kMaxArgs);
+        for (size_t i = 0; i < m.num_args; ++i) {
+            if (m.args[i].kind == osp::Arg::Text) CHECK(in_packet(m.args[i].text));
+            if (m.args[i].is_number()) CHECK(std::isfinite(m.args[i].number));
+        }
+        const osp::Path path = osp::split(m.address);
+        for (size_t i = 0; i < path.count && i < osp::Path::kMost; ++i)
+            osp::fits(path.part[i], "stage left");
+        return true;
+    });
 
     fpp::parser::SyncFields fs{};
     if (fpp::parser::parse_sync(data, size, &fs))
