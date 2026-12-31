@@ -1,10 +1,8 @@
 # pixfrog UI emulator
 
 Runs the device's **real** UI code (`menu.cpp`, `canvas_tft.cpp`, `splash.cpp`,
-`splash_anim.cpp`, `font_data.cpp`) on a PC against an SDL2 framebuffer instead
-of the ST7789 TFT.
-Lets you test the interface before flashing, and gives an AI agent a programmatic
-way to drive and observe the UI.
+`splash_anim.cpp`, `font_data.cpp`) on a PC, against an SDL2 framebuffer in place
+of the panel: the interface can be tried before a flash, by hand or from a script.
 
 ## How it works
 
@@ -53,7 +51,7 @@ starts at HOME for deterministic runs.
 | `click`            | press the encoder                                  |
 | `longclick`        | hold it: back, or cancel an edit                   |
 | `idle`             | leave the menu alone until it goes back HOME       |
-| `shot <path>`      | save the 320×240 framebuffer as BMP → `ok shot …`  |
+| `shot <path>`      | save the framebuffer as BMP → `ok shot …`          |
 | `splash <ms> [p]`  | render the boot splash at t=`ms` and shot it       |
 | `state`            | print `{"screen":..,"cursor":..,"channel":..}`     |
 | `set ip a.b.c.d`   | set the displayed IP (HOME)                        |
@@ -62,13 +60,13 @@ starts at HOME for deterministic runs.
 | `set cpu <a> <b>`  | inject fake core 0 / core 1 loads in % (HOME)      |
 | `set pkts <n>`     | inject a fake ArtNet RX packet counter (HOME)      |
 | `set active <ch>`  | mark channel `ch` (0–7) active (HOME dot)          |
-| `set chan <i> <proto> <uni> <pix>` | seed channel `i` (protocol enum value) |
+| `set chan <i> <proto> <uni> <leds>` | seed channel `i` (protocol enum value) with one fixture of `leds` LEDs |
 | `set gaps <i> [<pos0>:<len> …]` | replace channel `i`'s dead-pixel gaps |
 | `set patch <i> <pixel_map> <fixture_ctl> [<uni> [<dmx>]]` | what drives channel `i` from the network (0/1 each), and its fixtures' address |
 | `set fixtures <i> [<pos0>:<len>[:r][:p<n>] …]` | replace channel `i`'s fixtures (`r` = mounted the other way round, `p<n>` = DMX profile n) |
 | `set scenes <n>` | cut the scene list down to n |
 | `set across <scene> <part> <shape> <turn>` | a scene part across the stage: shape 0–3 (off, sweep, circles, radar), 0–359° |
-| `dump chan <i>` / `dump scene <i>` | one JSON line of what the menu stored: a channel's pixels, layout and fixtures; a scene's name and parts |
+| `dump chan <i>` / `dump scene <i>` | one JSON line of what the menu stored: a channel's LEDs, layout and fixtures; a scene's name and parts |
 | `dump show` | one JSON line of what the SHOW menu drives: levels, tempo, the live effect and colours |
 | `set sd <n>`       | fake a microSD with n `.fseq` files (0 = none)     |
 | `quit`             | exit                                               |

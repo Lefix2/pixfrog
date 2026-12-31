@@ -109,7 +109,7 @@ I2C expander bit n ──────────────┴── same net 
 - **The RS-485 driver sits on the pins directly**, without the 249 Ω series
   resistors (they would eat the differential swing). The 120 Ω termination is
   at the far end, in the node.
-- **Pinout unchanged** (`HARDWARE.md` §8): 1 = GND, 2 = DATA / D+,
+- **Pinout unchanged** ([HARDWARE](HARDWARE.md#output-connectors)): 1 = GND, 2 = DATA / D+,
   3 = CLOCK / D−.
 - A wrong mode harms nothing: both stay within 0–5 V. A strip on a
   differential output shows garbage; a node on a classic output drops every
@@ -155,7 +155,7 @@ is done in the trade. The limits it must respect:
   and several amps does not die out by itself, the contacts pit and heat. Pin
   1 (GND) mating first only helps on plug-in.
 - **The risk of this rig, not of the connector**: today's XLR4 carries 12/24 V
-  strip supply (`HARDWARE.md` §8, pin 4 = VCC). A 48 V cable into an old
+  strip supply ([HARDWARE](HARDWARE.md#output-connectors), pin 4 = VCC). A 48 V cable into an old
   satellite or a direct strip destroys it at once. XLR4 for 48 V needs the
   whole park moved to 48 V, or a different connector on the bar side (Martin
   uses its own BBD there and XLR4 only at the PowerPort), or unmistakable

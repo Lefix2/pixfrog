@@ -32,8 +32,8 @@ EMULATORS = {
 }
 
 # What the site and the docs show, per UI language (index-{en,fr}.html,
-# docs/SHOW_CONTROL.md); --all takes every screen below.
-SITE_WEB    = {"en": {"dashboard", "scenes", "effects", "profiles", "channel-control", "control",
+# docs/PATCH.md, docs/SHOW_CONTROL.md); --all takes every screen below.
+SITE_WEB    = {"en": {"dashboard", "channels", "scenes", "effects", "profiles", "channel-control", "control",
                       "stage", "live", "live-boxes", "one-stage"},
                "fr": {"dashboard", "scenes", "live"}}
 SITE_DEVICE = {("nv3007", "home")}

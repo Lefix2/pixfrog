@@ -1,8 +1,7 @@
 # hw_validate — hardware regression suite
 
-Replayable end-to-end validation of every feature **on the real board**,
-grown from the one-shot scripts used during development. Run after any
-flash (OTA or USB) to prove the device still behaves.
+End-to-end validation of every feature **on the real board**. Run it after any
+flash, over the network or USB, to prove that the box still behaves.
 
 ```bash
 cd tools/hw_validate
@@ -20,6 +19,7 @@ PORT=/dev/ttyACM1 BOARD_IP=10.0.0.5 ./run_all.py
 | `failsafe` | never-active rule, colour fill, recovery, blackout, hold |
 | `scenes` | generators, multi-colour blobs, solid strobe ends, channel mask, parts across the stage plan (a sweep down, to the right, circles) and their way kept over a reboot, network priority, scene list add/rename/move/delete + persistence, ArtTrigger, boot scene |
 | `show` | grand master / blackout / strobe (console + ArtTrigger KeyMacro), scene zones and crossfade, the live controls (a colour over a scene, freeze) and those of another pixfrog (ArtCommand, opt-in flag honoured), the DMX control universe over Art-Net (master, blackout, scene band, local stop holds, release when the desk goes silent), fixture profile |
+| `osc` | opt-in flag honoured (nothing heard while off), a scene, its four colours one by one, tempo, master and blackout over OSC; the same four colours from a desk on the control universe; the priority between that desk and OSC, and between a look and the pixels of the network |
 | `output` | refresh bounds 20..120 Hz and the rate actually held, also with fire, blobs and twinkle across the stage on eight outputs of 512 pixels (frame time, stack left to `compose`), pixels above the budget kept, dead-pixel gaps (merge, persistence, logical pixels untouched) |
 | `identify_gamma` | identify blink, gamma/wb readback, backup/restore round-trip |
 | `fseq` | upload to SD, playback position/duration, console seek, ArtTimeCode seek, FPP MultiSync start/sync/stop/hot-join (needs a microSD in the board) |
@@ -38,15 +38,14 @@ Conventions (see `pixfrog_uart.py`):
   back to off, gamma to linear, …).
 - UDP sends are **repeated/spread** — single datagrams behind a NAT
   routinely vanish on a cold ARP entry; treat one-packet tests as flaky.
-- If `/dev/ttyACM0` vanishes after a replug, re-attach it to the test host
-  (USB pass-through to a VM/container may need re-attaching).
+- If `/dev/ttyACM0` vanishes after a replug, attach it to the VM or container
+  again.
 
 The *opt-in* validators are not in `run_all`'s default list (they need a
 sender on the LAN or a second box): `./run_all.py sacn_multicast multiboard`
 with their variables set.
 
-Not covered here: wire-level timing/levels (Saleae workflows — see the
-repo skills).
+Levels and edges on the wire are for a scope; the bits, for a logic analyser:
 
 ## Wire-level checks (Saleae)
 
@@ -54,7 +53,7 @@ The validators above prove the chain as far as the pixel buffer, by reading the
 board back over UART. They cannot see the encode/DMA path: a fault there leaves
 `submits`, `current_fps` and `dma_underruns` all healthy while the bus sits
 silent — PARLIO loop mode raises no completion event, so nothing in the firmware
-contradicts itself. That is exactly how #74 shipped.
+contradicts itself.
 
 `nrz_decode.py` closes the gap by decoding what actually left the GPIO:
 
