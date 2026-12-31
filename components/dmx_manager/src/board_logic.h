@@ -2,6 +2,12 @@
 // the plays on fixture groups, what the live controls ride on top of them, and
 // what somebody holds down.
 //
+// Three sources can ask for the same output — the desk, the live controls (OSC
+// and what is done by hand) and the pixels it receives — and config::outranks
+// says which one wins: a look knows whether the desk started it, a start from
+// below leaves the looks above alone, and the pixels cover the looks they
+// outrank for as long as they arrive.
+//
 // It has no lock and no clock of its own: dmx_manager.cpp keeps one Board under
 // its lock and draws every frame from a copy, with the holds applied to it. A
 // hold therefore leaves no trace when it ends — the board under it never moved.
@@ -96,6 +102,10 @@ struct Look {
     int8_t scene           = kNoScene;     // of the list, kLiveLook, or the live input
     config::ScenePart part = kSteadyPart;  // kLiveLook: what the ride starts from
     EffectOverride ride;                   // what the live controls ask of it
+    bool desk    = false;                  // the desk started it
+    bool covered = false;                  // the pixels show in its place (Board::show)
+
+    bool shows_pixels() const { return scene == kNoScene || covered; }
 };
 
 // A scene, or a live look, running along a fixture group.
@@ -103,6 +113,18 @@ struct Play {
     int8_t scene           = kNoScene;
     int8_t group           = -1;
     config::ScenePart part = kSteadyPart;
+    bool desk              = false;
+};
+
+// Who wins, this frame.
+struct Ranks {
+    uint8_t order  = 0;      // config::GlobalConfig::priority
+    uint8_t pixels = 0;      // outputs whose pixels arrive
+    bool desk      = false;  // the control universe is there
+
+    bool operator==(const Ranks& r) const {
+        return order == r.order && pixels == r.pixels && desk == r.desk;
+    }
 };
 
 // The same picture before any ride.
@@ -192,6 +214,8 @@ struct Board {
     Held holds[kMaxHolds];
     uint8_t num_holds = 0;
     Outline within;  // the stage that looks on the outputs cross
+    Ranks ranks;
+    uint32_t live_ends = 0;  // one more when a look the desk did not start leaves its place
 
     Board() {
         std::memset(owner, -1, sizeof(owner));
@@ -210,6 +234,26 @@ struct Board {
             if (now - g.since >= g.fade) g.fade = 0;
     }
 
+    // ── Who wins ────────────────────────────────────────────────────────────
+
+    // The looks the pixels start to cover, or stop covering, fade.
+    void rank(const Ranks& r, Fade f) {
+        if (r == ranks) return;
+        const Ranks was = ranks;
+        ranks           = r;
+        for (size_t o = 0; o < config::kNumChannels; ++o) {
+            const Look& now = outputs[o].now;
+            if (now.scene != kNoScene && now.covered != covered(o, now.desk))
+                show(o, Look{ now }, f);
+            for (size_t k = 0; k < config::kMaxFixtures; ++k)
+                if (const int8_t p = owner[o][k];
+                    p >= 0 && covers(was, o, plays[p].desk) != covered(o, plays[p].desk))
+                    fix_fade[o][k] = f.ms;
+        }
+    }
+    // The pixels of output `o` show in place of a look there.
+    bool covered(size_t o, bool desk) const { return covers(ranks, o, desk); }
+
     bool idle() const {
         for (const auto& o : outputs)
             if (o.now.scene != kNoScene) return false;
@@ -223,49 +267,61 @@ struct Board {
     // `scene` on the outputs of its parts, then on their groups, a later part
     // over an earlier one; or on `on` alone: its parts on those outputs, and
     // each of those groups. `stage`: the one its looks on outputs cross, nullptr
-    // = the same as before. False when no play slot was left for a group.
-    bool start_scene(size_t scene, Targets on, Fade f, const Outline* stage = nullptr) {
+    // = the same as before. `vacant`: only where nothing plays. False when no
+    // play slot was left for a group.
+    bool start_scene(size_t scene, Targets on, Fade f, const Outline* stage = nullptr,
+                     By by = By::Hand, bool vacant = false) {
         config::Scene sc;
         if (!config::copy_scene(scene, sc)) return true;
-        const auto id      = static_cast<int8_t>(scene);
-        const bool all     = on.everywhere();
-        const uint8_t mask = config::scene_mask(sc) & (all ? kAllOutputs : on.outputs);
+        const auto id  = static_cast<int8_t>(scene);
+        const bool all = on.everywhere();
+        uint8_t mask   = config::scene_mask(sc) & (all ? kAllOutputs : on.outputs);
+        for (size_t o = 0; o < config::kNumChannels; ++o)
+            if (const Look& now = outputs[o].now;
+                now.scene != kNoScene && (vacant || kept_out(by, now.desk)))
+                mask &= static_cast<uint8_t>(~(1u << o));
         if (mask && stage) within = *stage;
-        release([&](size_t o, const Play&) { return ((mask >> o) & 1) != 0; }, f.ms);
+        if (!vacant)
+            release([&](size_t o,
+                        const Play& p) { return ((mask >> o) & 1) != 0 && !kept_out(by, p.desk); },
+                    f.ms);
         for (size_t o = 0; o < config::kNumChannels; ++o)
             if ((mask >> o) & 1)
-                show(o, Look{ id, kSteadyPart, kept_ride(outputs[o].now.ride) }, f);
+                show(o, Look{ id, kSteadyPart, kept_ride(outputs[o].now.ride), by == By::Desk }, f);
         bool ok = true;
         for (size_t k = 0; all && k < sc.num_parts; ++k)
             if (const int g = config::part_group(sc.parts[k]); g >= 0)
-                ok = play_scene(id, static_cast<size_t>(g), f) && ok;
+                ok = play_scene(id, static_cast<size_t>(g), f, by, vacant) && ok;
         for (size_t g = 0; g < config::kMaxGroups; ++g)
-            if ((on.groups >> g) & 1) ok = play_scene(id, g, f) && ok;
+            if ((on.groups >> g) & 1) ok = play_scene(id, g, f, by, vacant) && ok;
         return ok;
     }
 
     // Back to the live input on `on`; the fixtures of a stopped group show
     // their output again.
-    void stop(Targets on, Fade f) {
+    void stop(Targets on, Fade f, By by = By::Hand) {
         const uint8_t outs = on.everywhere() ? kAllOutputs : on.outputs;
         release(
             [&](size_t o, const Play& p) {
-                return (((outs >> o) & 1) | ((on.groups >> p.group) & 1)) != 0;
+                return (((outs >> o) & 1) | ((on.groups >> p.group) & 1)) != 0 &&
+                       !kept_out(by, p.desk);
             },
             f.ms);
         for (size_t o = 0; o < config::kNumChannels; ++o)
-            if ((outs >> o) & 1) show_nothing(o, f);
+            if (((outs >> o) & 1) && !kept_out(by, outputs[o].now.desk)) show_nothing(o, f);
     }
 
-    void stop_scene(int scene, Targets on, Fade f) {
+    void stop_scene(int scene, Targets on, Fade f, By by = By::Hand) {
         const bool all = on.everywhere();
         release(
             [&](size_t, const Play& p) {
-                return p.scene == scene && (all || ((on.groups >> p.group) & 1));
+                return p.scene == scene && (all || ((on.groups >> p.group) & 1)) &&
+                       !kept_out(by, p.desk);
             },
             f.ms);
         for (size_t o = 0; o < config::kNumChannels; ++o)
-            if ((all || ((on.outputs >> o) & 1)) && outputs[o].now.scene == scene)
+            if ((all || ((on.outputs >> o) & 1)) && outputs[o].now.scene == scene &&
+                !kept_out(by, outputs[o].now.desk))
                 show_nothing(o, f);
     }
 
@@ -274,23 +330,24 @@ struct Board {
     // Rides `on`. A look asked of a place makes the place show it: one named
     // in `on` starts from what is seen there; everywhere, what plays takes it,
     // and the outputs light up when nothing does. A live look nobody asks a
-    // look of any more is over.
-    void ride(Targets on, const OverrideEdit& e, Fade f) {
+    // look of any more is over. OSC lights up a place with an effect only: the
+    // colours another program sends all the time wait there for a scene.
+    void ride(Targets on, const OverrideEdit& e, Fade f, By by = By::Hand) {
         const bool all    = on.everywhere();
-        const bool lights = override_asks(e.to, kRideShows);
+        const bool lights = by == By::Osc ? e.to.bank >= 0 : override_asks(e.to, kRideShows);
         const bool wake   = lights && all && idle();
         for (size_t o = 0; o < config::kNumChannels; ++o) {
             if (!all && !((on.outputs >> o) & 1)) continue;
             Look to = outputs[o].now;
             if (wake) to.scene = kLiveLook;
-            if (lights && !all) take_output(o, to, f);
+            if (lights && !all) take_output(o, to, f, by);
             apply_edit(to.ride, e);
             show(o, to, f);
         }
         for (size_t g = 0; g < config::kMaxGroups; ++g) {
             if (!all && !((on.groups >> g) & 1)) continue;
             EffectOverride to = groups[g].now;
-            const bool taken  = lights && !all && take_group(g, to, f);
+            const bool taken  = lights && !all && take_group(g, to, f, by);
             apply_edit(to, e);
             if (taken)
                 groups[g] = GroupRide{ to, to };  // its fixtures fade in, from what they show
@@ -304,8 +361,10 @@ struct Board {
     void clear_ride(Targets on, Fade f) {
         const bool all = on.everywhere();
         for (size_t o = 0; o < config::kNumChannels; ++o)
-            if (all || ((on.outputs >> o) & 1))
-                show(o, Look{ outputs[o].now.scene, outputs[o].now.part, {} }, f);
+            if (all || ((on.outputs >> o) & 1)) {
+                const Look& now = outputs[o].now;
+                show(o, Look{ now.scene, now.part, {}, now.desk }, f);
+            }
         for (size_t g = 0; g < config::kMaxGroups; ++g)
             if (all || ((on.groups >> g) & 1)) ride_group(g, EffectOverride{}, f);
         end_bare_plays(f);
@@ -359,6 +418,7 @@ struct Board {
         const auto follow = [&](int8_t& scene) {
             scene = static_cast<int8_t>(config::remap_scene_index(scene, op, a, b));
         };
+        if (op == config::SceneEdit::Delete) ++live_ends;
         for (auto& p : plays)
             follow(p.scene);
         for (auto& row : owner)
@@ -398,15 +458,32 @@ struct Board {
     }
 
   private:
+    static bool covers(const Ranks& r, size_t o, bool desk) {
+        return ((r.pixels >> o) & 1) &&
+               config::outranks(r.order, config::Source::Pixels,
+                                desk ? config::Source::Desk : config::Source::Live);
+    }
+    // `by` leaves a look alone: the desk's under OSC while the desk is there,
+    // the others' under the desk. A hand on the box takes any.
+    bool kept_out(By by, bool desk) const {
+        using config::Source;
+        if (by == By::Osc)
+            return desk && ranks.desk && config::outranks(ranks.order, Source::Desk, Source::Live);
+        return by == By::Desk && !desk && config::outranks(ranks.order, Source::Live, Source::Desk);
+    }
+
     // Output `o` shows `to`, crossfading from what it shows when it is another
     // look.
     void show(size_t o, Look to, Fade f) {
         Output& out = outputs[o];
         if (to.scene == kLiveLook && !override_asks(to.ride, kRideShows)) to.scene = kNoScene;
         if (to.scene != kLiveLook) to.part = kSteadyPart;
-        const bool other  = !same_source(out.now, to);
-        const bool ridden = to.scene != kNoScene && (f.ms || f.cut) &&
-                            !same_pick(out.now.ride, to.ride);
+        if (to.scene == kNoScene) to.desk = false;
+        to.covered       = to.scene != kNoScene && covered(o, to.desk);
+        const bool under = to.shows_pixels(), was_under = out.now.shows_pixels();
+        const bool other  = under != was_under || (!under && !same_source(out.now, to));
+        const bool ridden = !under && (f.ms || f.cut) && !same_pick(out.now.ride, to.ride);
+        if (to.scene == kNoScene && out.now.scene != kNoScene && !out.now.desk) ++live_ends;
         if (other || ridden) {
             out.halfway = f.now - out.since < out.fade;
             out.from    = out.now;
@@ -438,14 +515,16 @@ struct Board {
         r.now = to;
     }
 
-    bool play_scene(int8_t scene, size_t g, Fade f) {
+    bool play_scene(int8_t scene, size_t g, Fade f, By by, bool vacant) {
         const EffectOverride kept = kept_ride(groups[g].now);
         const Play* there         = play_on(g);
+        if (there && (vacant || kept_out(by, there->desk))) return true;
         if (there && there->scene == scene)
             ride_group(g, kept, f);
         else
             groups[g] = GroupRide{ kept, kept };  // its fixtures fade in, from what they show
-        return play(Play{ scene, static_cast<int8_t>(g), kSteadyPart }, f.ms);
+        return play(Play{ scene, static_cast<int8_t>(g), kSteadyPart, by == By::Desk }, f.ms, by,
+                    vacant);
     }
 
     const Play* play_on(size_t g) const {
@@ -454,8 +533,9 @@ struct Board {
         return nullptr;
     }
 
-    // `p` takes its group's fixtures. False when every slot is taken.
-    bool play(const Play& p, uint16_t fade) {
+    // `p` takes its group's fixtures — `vacant`: those no other play has. False
+    // when every slot is taken.
+    bool play(const Play& p, uint16_t fade, By by, bool vacant = false) {
         const auto& bank = config::get_groups();
         if (static_cast<size_t>(p.group) >= bank.count) return true;
         const config::FixtureGroup g = bank.groups[p.group];
@@ -466,8 +546,14 @@ struct Board {
             if (plays[i].scene == kNoScene) slot = static_cast<int>(i);
         if (slot < 0) return false;
         plays[slot] = p;
-        for (size_t m = 0; m < g.count; ++m)
-            own(g.members[m].output, g.members[m].fixture, static_cast<int8_t>(slot), fade);
+        for (size_t m = 0; m < g.count; ++m) {
+            const size_t o = g.members[m].output, k = g.members[m].fixture;
+            const int8_t has = owner[o][k];
+            const Look& now  = outputs[o].now;
+            if (has >= 0 && has != slot && (vacant || kept_out(by, plays[has].desk))) continue;
+            if (has < 0 && now.scene != kNoScene && kept_out(by, now.desk)) continue;
+            own(o, k, static_cast<int8_t>(slot), fade);
+        }
         collect();
         return true;
     }
@@ -484,8 +570,11 @@ struct Board {
         for (const auto& row : owner)
             for (const int8_t p : row)
                 if (p >= 0) used |= 1u << p;
-        for (size_t p = 0; p < kMaxPlays; ++p)
-            if (!((used >> p) & 1)) plays[p] = Play{};
+        for (size_t p = 0; p < kMaxPlays; ++p) {
+            if ((used >> p) & 1) continue;
+            if (plays[p].scene != kNoScene && !plays[p].desk) ++live_ends;
+            plays[p] = Play{};
+        }
     }
 
     // Gives back to their output the fixtures for which `which(output, play)`.
@@ -520,35 +609,37 @@ struct Board {
 
     // Output `o` is about to show a look of its own, whole: `to`, what it shows
     // now, starts from the plays that cover it when it has nothing else.
-    void take_output(size_t o, Look& to, Fade f) {
-        int covered = -1;
-        for (size_t k = 0; k < config::kMaxFixtures && covered < 0; ++k)
-            if (owner[o][k] >= 0) covered = static_cast<int>(k);
+    void take_output(size_t o, Look& to, Fade f, By by) {
+        int played = -1;
+        for (size_t k = 0; k < config::kMaxFixtures && played < 0; ++k)
+            if (owner[o][k] >= 0) played = static_cast<int>(k);
         if (to.scene == kNoScene) {
             const EffectOverride own = to.ride;
             to                       = Look{ kLiveLook, kSteadyPart, own };
-            if (covered >= 0) {
-                to      = shown_at(o, static_cast<size_t>(covered));
+            if (played >= 0) {
+                to      = shown_at(o, static_cast<size_t>(played));
                 to.ride = layered(own, to.ride);
             }
         }
-        if (covered >= 0) release([&](size_t at, const Play&) { return at == o; }, f.ms);
+        if (played >= 0)
+            release([&](size_t at, const Play& p) { return at == o && !kept_out(by, p.desk); },
+                    f.ms);
     }
 
     // And a group: its play takes back the fixtures it lost, or a look starts
     // from what its first fixture shows — true then, with what was ridden there
     // under the group's own ride in `to`.
-    bool take_group(size_t g, EffectOverride& to, Fade f) {
+    bool take_group(size_t g, EffectOverride& to, Fade f, By by) {
         const auto& bank = config::get_groups();
         if (g >= bank.count || bank.groups[g].count == 0) return false;
         if (const Play* there = play_on(g)) {
-            play(Play{ *there }, f.ms);
+            play(Play{ *there }, f.ms, by);
             return false;
         }
         const config::FixtureRef first = bank.groups[g].members[0];
         const Look look                = shown_at(first.output, first.fixture);
         to                             = layered(to, look.ride);
-        play(Play{ kLiveLook, static_cast<int8_t>(g), look.part }, f.ms);
+        play(Play{ kLiveLook, static_cast<int8_t>(g), look.part }, f.ms, by);
         return true;
     }
 

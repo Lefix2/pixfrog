@@ -25,19 +25,15 @@ void format_cpu_load(const dmx::Stats& st, char* out, size_t cap, bool* hot) {
     *hot = a >= kCpuHotPct || b >= kCpuHotPct;
 }
 
-// The scene that plays, "LIVE" for a look of the live controls' alone; false
+// The scene that shows, "LIVE" for a look of the live controls' alone; false
 // when the strips follow the network.
 bool playing_label(char* out, size_t cap) {
     if (const int scene = dmx::active_scene(); scene >= 0) {
         truncate(out, cap, config::get_scene(static_cast<size_t>(scene)).name);
         return true;
     }
-    dmx::PlayInfo one;
-    bool live = dmx::active_plays(&one, 1) > 0;
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        live |= dmx::scene_on_output(o) == dmx::kLiveLook;
     std::snprintf(out, cap, "LIVE");
-    return live;
+    return dmx::hiding_outputs() != 0;
 }
 #endif
 
@@ -80,6 +76,7 @@ void render_home() {
         StatusStrip strip{ ip_end + 11, h };
         if (g.web_enabled) strip.icon(kIcon_globe, color::FrogLine);
         if (g.sacn_enabled) strip.label("sACN", color::GoodBright);
+        if (g.osc_enabled) strip.label("OSC", color::GoodBright);
         // Show control: blackout outranks a dimmed master.
         if (dmx::blackout_effective()) {
             strip.label("BO", color::Red);

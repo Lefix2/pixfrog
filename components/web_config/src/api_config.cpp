@@ -30,6 +30,9 @@ static cJSON* build_global_json() {
     cJSON_AddNumberToObject(jg, "tft_dim_delay_s", config::tft_dim_delay_s(g));
     cJSON_AddBoolToObject(jg, "web_enabled", g.web_enabled);
     cJSON_AddBoolToObject(jg, "sacn_enabled", g.sacn_enabled);
+    cJSON_AddBoolToObject(jg, "osc_enabled", g.osc_enabled);
+    cJSON_AddNumberToObject(jg, "osc_port", config::osc_port(g));
+    cJSON_AddStringToObject(jg, "priority", config::kPriorityIds[config::priority_order(g)]);
     cJSON_AddBoolToObject(jg, "fpp_remote", g.fpp_remote);
     cJSON_AddBoolToObject(jg, "follow_live", g.follow_live);
     cJSON_AddBoolToObject(jg, "auth_enabled", config::web_password_set());
@@ -143,7 +146,7 @@ static cJSON* build_channels_json() {
                                 led::kColorOrderNames[static_cast<size_t>(c.color_order)]);
         cJSON_AddNumberToObject(jc, "universe_start", c.universe_start);
         cJSON_AddNumberToObject(jc, "dmx_start", c.dmx_start);
-        cJSON_AddNumberToObject(jc, "pixel_count", c.pixel_count);
+        cJSON_AddNumberToObject(jc, "pixel_count", c.pixel_count);  // what the fixtures add up to
         cJSON_AddNumberToObject(jc, "max_pixels", dmx::channel_max_pixels(i));
         cJSON_AddNumberToObject(jc, "brightness", c.brightness);
         cJSON_AddNumberToObject(jc, "grouping", c.grouping);
@@ -400,14 +403,20 @@ void refuse(const char** why, const char* msg) {
     if (why && !*why) *why = msg;
 }
 
-// "fixtures": [[first LED (1-based), count], ...] replaces the whole list. A
-// malformed list, or two fixtures sharing an LED, is refused and the stored
-// list kept: fixtures never overlap (a dead LED inside one is fine).
+// "fixtures": [[first LED (1-based), count], ...] replaces the whole list. An
+// empty or malformed one, or two fixtures sharing an LED, is refused and the
+// stored list kept: an output is its fixtures, and they never overlap (a dead
+// LED inside one is fine).
 void apply_fixtures_json(const cJSON* jc, config::ChannelConfig& c, const char** why) {
     const cJSON* jf = cJSON_GetObjectItemCaseSensitive(jc, "fixtures");
-    if (!jf) return;
-    if (!cJSON_IsArray(jf) || cJSON_GetArraySize(jf) > static_cast<int>(config::kMaxFixtures))
-        return refuse(why, "fixtures: at most 32 [first, count] pairs");
+    if (!jf) {
+        if (cJSON_HasObjectItem(jc, "pixel_count"))
+            refuse(why, "pixel_count: read-only, what the fixtures add up to");
+        return;
+    }
+    if (!cJSON_IsArray(jf) || cJSON_GetArraySize(jf) < 1 ||
+        cJSON_GetArraySize(jf) > static_cast<int>(config::kMaxFixtures))
+        return refuse(why, "fixtures: 1 to 32 [first, count] pairs");
     config::Fixture parsed[config::kMaxFixtures] = {};
     size_t n                                     = 0;
     for (const cJSON* pair = jf->child; pair; pair = pair->next) {
@@ -496,6 +505,18 @@ GlobalApplied apply_global_json(const cJSON* j, config::GlobalConfig& g, const c
         fx.sacn        = g.sacn_enabled != b;
         g.sacn_enabled = b;
     }
+    if (json_bool(j, "osc_enabled", b)) {
+        fx.osc        = g.osc_enabled != b;
+        g.osc_enabled = b;
+    }
+    if (json_u32(j, "osc_port", 1, 65535, u)) g.osc_port = static_cast<uint16_t>(u);
+    if ((s = json_str(j, "priority"))) {
+        const int order = config::priority_from_id(s);
+        if (order < 0)
+            refuse(why, "priority: dmx, osc and pixels in any order, as dmx,osc,pixels");
+        else
+            g.priority = static_cast<uint8_t>(order);
+    }
     if (json_bool(j, "fpp_remote", b)) {
         fx.fpp       = g.fpp_remote != b;
         g.fpp_remote = b;
@@ -554,8 +575,6 @@ void apply_channel_json(const cJSON* j, config::ChannelConfig& c, const char** w
     }
     if (json_u32(j, "universe_start", 0, 32767, u)) c.universe_start = static_cast<uint16_t>(u);
     if (json_u32(j, "dmx_start", 1, 512, u)) c.dmx_start = static_cast<uint16_t>(u);
-    if (json_u32(j, "pixel_count", 1, dmx::kMaxPixelsPerChan, u))
-        c.pixel_count = static_cast<uint16_t>(u);
     if (json_u32(j, "brightness", 0, 255, u)) c.brightness = static_cast<uint8_t>(u);
     if (json_u32(j, "grouping", 1, 8, u)) c.grouping = static_cast<uint8_t>(u);
     if (json_bool(j, "invert", b)) c.invert_direction = b;
@@ -610,11 +629,22 @@ static void restore_global(cJSON* jg) {
 static void restore_channel(size_t i, cJSON* jc) {
     auto c = config::get_channel(i);
     apply_channel_json(jc, c, nullptr);
+    // A backup of before the fixtures were mandatory: "pixel_count" was the
+    // output's length, "fixtures" empty or not there at all.
+    uint32_t leds = 0;
+    int adopted   = -1;
+    if (json_u32(jc, "pixel_count", 1, dmx::kMaxPixelsPerChan, leds)) {
+        const cJSON* jf = cJSON_GetObjectItemCaseSensitive(jc, "fixtures");
+        if (cJSON_GetArraySize(jf) == 0) std::memset(c.fixtures, 0, sizeof(c.fixtures));
+        c.pixel_count = static_cast<uint16_t>(leds);
+        adopted       = config::adopt_led_count(c);
+    }
     config::set_channel(i, c);
+    config::adopt_on_stage(i, adopted);
     dmx::mark_channel_dirty(i);
 }
 
-static bool parse_hex_color(const cJSON* it, uint8_t rgb[3]) {
+bool parse_hex_color(const cJSON* it, uint8_t rgb[3]) {
     if (!cJSON_IsString(it)) return false;
     const char* cs = it->valuestring[0] == '#' ? it->valuestring + 1 : it->valuestring;
     unsigned r, g, b;
@@ -960,6 +990,7 @@ esp_err_t handle_restore(httpd_req_t* req) {
         else
             sacn::stop();
     }
+    if (g.osc_enabled != before.osc_enabled) osc::run(g.osc_enabled);
     if (g.fpp_remote != before.fpp_remote) {
         if (g.fpp_remote)
             fpp::start();
@@ -985,7 +1016,7 @@ static void web_stop_task(void*) {
 
 esp_err_t handle_post_global(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
-    char buf[512];
+    char buf[1024];
     if (!read_body(req, buf, sizeof(buf) - 1)) return send_err(req, 400, "body too large or empty");
 
     cJSON* j = cJSON_Parse(buf);
@@ -1028,6 +1059,7 @@ esp_err_t handle_post_global(httpd_req_t* req) {
         else
             sacn::stop();
     }
+    if (fx.osc) osc::run(g.osc_enabled);
     if (fpp_changed) {
         if (g.fpp_remote)
             fpp::start();

@@ -38,12 +38,12 @@ ChannelConfig make_default_channel(size_t idx) {
     c.color_order      = led::ColorOrder::GRB;
     c.universe_start   = static_cast<uint16_t>(1 + idx * 6);
     c.dmx_start        = 1;
-    c.pixel_count      = 144;
     c.brightness       = 255;
     c.grouping         = 1;
     c.invert_direction = false;
     c.clock_hz         = 4'000'000;
     c.gamma_x10        = 10;  // linear — mirror device default (config_store.cpp)
+    set_one_fixture(c, kDefaultFixtureLeds);
     return c;
 }
 

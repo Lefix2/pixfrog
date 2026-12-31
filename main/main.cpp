@@ -49,6 +49,7 @@
 #include "led_output.h"
 #include "led_protocols.h"
 #include "net.h"
+#include "osc.h"
 #include "sacn.h"
 #include "ui.h"
 #include "web_config.h"
@@ -330,7 +331,7 @@ void power_vdd_io5_pads() {
     }
 }
 
-// The speaker needs the R52 mod (docs/HARDWARE.md §2.7): stock, GPIO53 (LED
+// The speaker needs the R52 mod (docs/HARDWARE.md, Speaker): stock, GPIO53 (LED
 // CH8 DATA) drives the amp enable through R52 (0 Ω) into R58, 10 kΩ to
 // ground, so the amp would follow the LED data. With R52 removed the pin sees
 // only the CH8 line driver input: the internal pull-up (~45 kΩ) reads it high,
@@ -501,6 +502,7 @@ extern "C" void app_main() {
         if (g_eth_handle) esp_eth_ioctl(g_eth_handle, ETH_CMD_S_ALL_MULTICAST, &pass_all);
     });
     if (pixfrog::config::get_global().sacn_enabled) pixfrog::sacn::start();
+    if (pixfrog::config::get_global().osc_enabled) pixfrog::osc::start();
     if (pixfrog::config::get_global().fpp_remote) pixfrog::fpp::start();
     if (pixfrog::config::get_global().boot_scene > 0)
         pixfrog::dmx::scene_start_on(pixfrog::config::get_global().boot_scene - 1,

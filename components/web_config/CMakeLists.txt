@@ -12,6 +12,7 @@ idf_component_register(
         net
         led_output
         led_protocols
+        osc
         sacn
         ui
         esp_system

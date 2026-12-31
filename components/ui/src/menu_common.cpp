@@ -219,12 +219,6 @@ char g_fix_title[12];
 char g_scene_title[12];
 char g_part_title[12];
 
-uint16_t strip_end(const config::ChannelConfig& cc) {
-    const uint32_t end = led::physical_count(cc.pixel_count, cc.gaps,
-                                             led::gap_count(cc.gaps, led::kMaxPixelGaps));
-    return static_cast<uint16_t>(end < led::kMaxPixelsPerChannel ? end : led::kMaxPixelsPerChannel);
-}
-
 const char* packing_label(uint8_t packing) {
     static const char* const kLabels[] = { "Contin.", "Whole px", "Per fix.", "Colour", "DMX ctl" };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == config::kPackCount,
@@ -284,13 +278,25 @@ void palette_label(int32_t v, char* out, size_t cap) {
         std::snprintf(out, cap, "Palet. %ld", static_cast<long>(v));
 }
 
+// "DMX>OSC>PIX"
+void format_priority(char* out, size_t cap, uint8_t order) {
+    char* const end = out + cap - 1;
+    for (const char* c = config::kPriorityIds[order]; *c && out < end;) {
+        for (uint8_t n = 0; *c && *c != ','; ++c, ++n)
+            if (n < 3 && out < end) *out++ = static_cast<char>(*c - 'a' + 'A');
+        if (*c && out < end) *out++ = '>', ++c;
+    }
+    *out = '\0';
+}
+
 // Pick-from-a-list kinds (wheel) vs numeric ones (gauge).
 bool is_enum_kind(ValueKind k) {
     return k == ValueKind::Protocol || k == ValueKind::ColorOrder || k == ValueKind::Failsafe ||
            k == ValueKind::CtlFn || k == ValueKind::Preset || k == ValueKind::IpFallback ||
-           k == ValueKind::Packing || k == ValueKind::FixMode || k == ValueKind::Effect ||
-           k == ValueKind::Group || k == ValueKind::Palette || k == ValueKind::Profile ||
-           k == ValueKind::WhiteMode || k == ValueKind::Across || k == ValueKind::Way;
+           k == ValueKind::Priority || k == ValueKind::Packing || k == ValueKind::FixMode ||
+           k == ValueKind::Effect || k == ValueKind::Group || k == ValueKind::Palette ||
+           k == ValueKind::Profile || k == ValueKind::WhiteMode || k == ValueKind::Across ||
+           k == ValueKind::Way;
 }
 
 bool is_gauge_kind(ValueKind k) {
@@ -433,6 +439,7 @@ void format_value(const EditCtx& e, int32_t v, char* out, size_t cap) {
     case ValueKind::IpFallback:
         std::snprintf(out, cap, "%s", v == config::kIpFallbackArtnet ? "Art-Net 2.x" : "169.254");
         return;
+    case ValueKind::Priority: format_priority(out, cap, static_cast<uint8_t>(v)); return;
     case ValueKind::Mask: format_mask(static_cast<uint8_t>(v), out, cap); return;
     case ValueKind::Tenths:
         std::snprintf(out, cap, "%ld.%lds", static_cast<long>(v / 10), static_cast<long>(v % 10));

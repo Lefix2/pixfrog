@@ -66,10 +66,14 @@
       <aside class="sidebar">
         <h4>Documentation</h4>
         <nav id="doc-nav">
-          <a href="#architecture" data-doc="architecture">Architecture</a>
+          <a href="#patch" data-doc="patch">Outputs and patch</a>
+          <a href="#show" data-doc="show">Show control</a>
+          <a href="#network" data-doc="network">Network inputs</a>
+          <a href="#api" data-doc="api">Web UI and API</a>
           <a href="#hardware" data-doc="hardware">Hardware</a>
           <a href="#protocols" data-doc="protocols">LED protocols</a>
-          <a href="#show" data-doc="show">Show control</a>
+          <a href="#architecture" data-doc="architecture">Architecture</a>
+          <a href="#long-runs" data-doc="long-runs">Long runs</a>
         </nav>
         <h4>On this page</h4>
         <nav id="toc" class="toc"></nav>
@@ -96,10 +100,14 @@
     <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11/highlight.min.js"></script>
     <script>
       const DOCS = {
-        architecture: { title: "Architecture", file: "./docs/architecture.md" },
+        patch: { title: "Outputs and patch", file: "./docs/patch.md" },
+        show: { title: "Show control", file: "./docs/show-control.md" },
+        network: { title: "Network inputs", file: "./docs/network.md" },
+        api: { title: "Web UI and API", file: "./docs/api.md" },
         hardware: { title: "Hardware", file: "./docs/hardware.md" },
         protocols: { title: "LED protocols", file: "./docs/protocols.md" },
-        show: { title: "Show control", file: "./docs/show-control.md" },
+        architecture: { title: "Architecture", file: "./docs/architecture.md" },
+        "long-runs": { title: "Long runs", file: "./docs/long-runs.md" },
       };
 
       const slug = (s) =>
@@ -111,7 +119,7 @@
 
       function currentKey() {
         const k = location.hash.replace(/^#/, "");
-        return DOCS[k] ? k : "architecture";
+        return DOCS[k] ? k : "patch";
       }
 
       // A link to a document, or to a part of one, as the documents write it

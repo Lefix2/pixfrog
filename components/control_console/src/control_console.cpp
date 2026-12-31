@@ -25,6 +25,7 @@
 #include "led_output.h"
 #include "led_protocols.h"
 #include "net.h"
+#include "osc.h"
 #include "sacn.h"
 #include "ui.h"
 #include "web_config.h"
@@ -197,6 +198,9 @@ int cmd_stats(int, char**) {
     printf("artnet_bad_packets=%llu\n", static_cast<unsigned long long>(s.artnet_bad_packets));
     printf("artnet_ctrl_rx=%llu\n", static_cast<unsigned long long>(s.artnet_ctrl_rx));
     printf("sacn_packets_rx=%llu\n", static_cast<unsigned long long>(s.sacn_packets_rx));
+    const osc::Counts o = osc::counts();
+    printf("osc_messages=%lu\n", static_cast<unsigned long>(o.messages));
+    printf("osc_refused=%lu\n", static_cast<unsigned long>(o.refused));
     printf("dma_underruns=%lu\n", static_cast<unsigned long>(s.dma_underruns));
     printf("current_fps=%lu\n", static_cast<unsigned long>(s.current_fps));
     const output::DebugCounters d = output::get_debug_counters();
@@ -295,6 +299,9 @@ void print_global(const config::GlobalConfig& g) {
     printf("tft_dim_delay_s=%u\n", config::tft_dim_delay_s(g));
     printf("web_enabled=%d\n", g.web_enabled ? 1 : 0);
     printf("sacn_enabled=%d\n", g.sacn_enabled ? 1 : 0);
+    printf("osc_enabled=%d\n", g.osc_enabled ? 1 : 0);
+    printf("osc_port=%u\n", config::osc_port(g));
+    printf("priority=%s\n", config::kPriorityIds[config::priority_order(g)]);
     printf("fpp_remote=%d\n", g.fpp_remote ? 1 : 0);
     printf("follow_live=%d\n", g.follow_live ? 1 : 0);
     printf("web_auth=%d\n", config::web_password_set() ? 1 : 0);
@@ -386,6 +393,15 @@ int cmd_global(int argc, char** argv) {
         if (!parse_bool(val, g.web_enabled)) return err("web_enabled: 0|1");
     } else if (strcmp(key, "sacn_enabled") == 0) {
         if (!parse_bool(val, g.sacn_enabled)) return err("sacn_enabled: 0|1");
+    } else if (strcmp(key, "osc_enabled") == 0) {
+        if (!parse_bool(val, g.osc_enabled)) return err("osc_enabled: 0|1");
+    } else if (strcmp(key, "osc_port") == 0) {  // a running receiver takes it up by itself
+        if (!parse_u32_in(val, 1, 65535, u)) return err("osc_port: 1..65535");
+        g.osc_port = static_cast<uint16_t>(u);
+    } else if (strcmp(key, "priority") == 0) {  // who wins first (config::Source)
+        const int order = config::priority_from_id(val);
+        if (order < 0) return err("priority: dmx, osc and pixels in any order, as dmx,osc,pixels");
+        g.priority = static_cast<uint8_t>(order);
     } else if (strcmp(key, "fpp_remote") == 0) {
         if (!parse_bool(val, g.fpp_remote)) return err("fpp_remote: 0|1");
     } else if (strcmp(key, "follow_live") == 0) {  // another pixfrog's Live screen (ArtCommand)
@@ -433,7 +449,8 @@ int cmd_global(int argc, char** argv) {
                    "reply_unicast "
                    "refresh_hz home_timeout_s tft_brightness tft_idle_dim tft_dim_delay_s "
                    "web_enabled "
-                   "sacn_enabled fpp_remote follow_live web_password "
+                   "sacn_enabled osc_enabled osc_port priority fpp_remote follow_live "
+                   "web_password "
                    "failsafe_mode failsafe_timeout_s failsafe_color failsafe_scene boot_scene "
                    "merge_mode)");
     }
@@ -459,6 +476,7 @@ int cmd_global(int argc, char** argv) {
         else
             sacn::stop();
     }
+    if (strcmp(key, "osc_enabled") == 0) osc::run(g.osc_enabled);
     if (strcmp(key, "fpp_remote") == 0) {
         if (g.fpp_remote)
             fpp::start();
@@ -477,7 +495,7 @@ void print_channel(size_t ch, const config::ChannelConfig& c) {
     printf("order=%s\n", led::kColorOrderNames[static_cast<size_t>(c.color_order)]);
     printf("universe=%u\n", c.universe_start);
     printf("dmx_start=%u\n", c.dmx_start);
-    printf("pixels=%u\n", c.pixel_count);
+    printf("pixels=%u\n", c.pixel_count);  // what its fixtures add up to
     printf("brightness=%u\n", c.brightness);
     printf("grouping=%u\n", c.grouping);
     printf("invert=%d\n", c.invert_direction ? 1 : 0);
@@ -499,7 +517,7 @@ void print_channel(size_t ch, const config::ChannelConfig& c) {
     printf("fix_universe=%u\n", config::fix_universe(c));
     printf("fix_dmx=%u\n", config::fix_dmx_start(c));
     printf("universes=%u\n", static_cast<unsigned>(dmx::channel_universe_span(c)));
-    // first LED (1-based):count[:r][:pN], comma-separated; "-" = none
+    // first LED (1-based):count[:r][:pN], comma-separated
     const size_t nf = config::fixture_count(c.fixtures, config::kMaxFixtures);
     printf("fixtures=");
     for (size_t k = 0; k < nf; ++k) {
@@ -508,7 +526,7 @@ void print_channel(size_t ch, const config::ChannelConfig& c) {
         if (config::fixture_profile(c.fixtures[k]))
             printf(":p%u", config::fixture_profile(c.fixtures[k]));
     }
-    printf("%s\n", nf ? "" : "-");
+    printf("\n");
     // Fixture control — the patch sheet: universe.address+channels per fixture
     if (config::fixture_controlled(c)) {
         static dmx::FixtureAddress at[config::kMaxFixtures];  // off the console task's stack
@@ -544,47 +562,44 @@ bool parse_gaps(const char* arg, led::PixelGap out[led::kMaxPixelGaps]) {
     return n > 0;
 }
 
-// "first:count[:r][:pN],…" (first 1-based) or "-" for none → the fixture
-// list. False on a malformed entry, a fixture past the strip's limits or two
+// "first:count[:r][:pN],…" (first 1-based) → the fixture list. False on an
+// empty one, a malformed entry, a fixture past the wire's last LED or two
 // fixtures sharing an LED.
 bool parse_fixtures(const char* arg, config::Fixture out[config::kMaxFixtures]) {
     config::Fixture parsed[config::kMaxFixtures] = {};
     size_t n                                     = 0;
-    if (strcmp(arg, "-") != 0) {
-        static char buf[config::kMaxFixtures * 16];  // off the console task's stack
-        if (strlen(arg) >= sizeof(buf)) return false;
-        copy_str(buf, sizeof(buf), arg);
-        char* save = nullptr;
-        for (char* tok = strtok_r(buf, ",", &save); tok; tok = strtok_r(nullptr, ",", &save)) {
-            if (n == config::kMaxFixtures) return false;
-            uint32_t first = 0, count = 0, profile = 0;
-            bool reversed = false;
-            char* save2   = nullptr;
-            int field     = 0;
-            for (char* f = strtok_r(tok, ":", &save2); f;
-                 f       = strtok_r(nullptr, ":", &save2), ++field) {
-                if (field == 0) {
-                    if (!parse_u32_in(f, 1, led::kMaxPixelsPerChannel, first)) return false;
-                } else if (field == 1) {
-                    if (!parse_u32_in(f, 1, led::kMaxPixelsPerChannel, count)) return false;
-                } else if (strcmp(f, "r") == 0) {
-                    reversed = true;
-                } else if (f[0] != 'p' ||
-                           !parse_u32_in(f + 1, 0, config::kMaxProfiles - 1, profile)) {
-                    return false;
-                }
+    static char buf[config::kMaxFixtures * 16];  // off the console task's stack
+    if (strlen(arg) >= sizeof(buf)) return false;
+    copy_str(buf, sizeof(buf), arg);
+    char* save = nullptr;
+    for (char* tok = strtok_r(buf, ",", &save); tok; tok = strtok_r(nullptr, ",", &save)) {
+        if (n == config::kMaxFixtures) return false;
+        uint32_t first = 0, count = 0, profile = 0;
+        bool reversed = false;
+        char* save2   = nullptr;
+        int field     = 0;
+        for (char* f = strtok_r(tok, ":", &save2); f; f = strtok_r(nullptr, ":", &save2), ++field) {
+            if (field == 0) {
+                if (!parse_u32_in(f, 1, led::kMaxPixelsPerChannel, first)) return false;
+            } else if (field == 1) {
+                if (!parse_u32_in(f, 1, led::kMaxPixelsPerChannel, count)) return false;
+            } else if (strcmp(f, "r") == 0) {
+                reversed = true;
+            } else if (f[0] != 'p' || !parse_u32_in(f + 1, 0, config::kMaxProfiles - 1, profile)) {
+                return false;
             }
-            if (field < 2 || first + count - 1 > led::kMaxPixelsPerChannel) return false;
-            parsed[n++] = config::make_fixture(static_cast<uint16_t>(first - 1),
-                                               static_cast<uint16_t>(count), reversed,
-                                               static_cast<uint8_t>(profile));
         }
-        for (size_t a = 0; a < n; ++a)
-            for (size_t b = a + 1; b < n; ++b)
-                if (parsed[a].pos < parsed[b].pos + config::fixture_len(parsed[b]) &&
-                    parsed[b].pos < parsed[a].pos + config::fixture_len(parsed[a]))
-                    return false;
+        if (field < 2 || first + count - 1 > led::kMaxPixelsPerChannel) return false;
+        parsed[n++] = config::make_fixture(static_cast<uint16_t>(first - 1),
+                                           static_cast<uint16_t>(count), reversed,
+                                           static_cast<uint8_t>(profile));
     }
+    for (size_t a = 0; a < n; ++a)
+        for (size_t b = a + 1; b < n; ++b)
+            if (parsed[a].pos < parsed[b].pos + config::fixture_len(parsed[b]) &&
+                parsed[b].pos < parsed[a].pos + config::fixture_len(parsed[a]))
+                return false;
+    if (n == 0) return false;
     memcpy(out, parsed, sizeof(parsed));
     return true;
 }
@@ -625,8 +640,7 @@ int cmd_ch(int argc, char** argv) {
         if (!parse_u32_in(val, 1, 512, u)) return err("dmx_start: 1..512");
         c.dmx_start = static_cast<uint16_t>(u);
     } else if (strcmp(key, "pixels") == 0) {
-        if (!parse_u32_in(val, 1, dmx::kMaxPixelsPerChan, u)) return err("pixels: 1..1024");
-        c.pixel_count = static_cast<uint16_t>(u);
+        return err("pixels: read-only, what the fixtures add up to (ch <n> fixtures 1:<count>)");
     } else if (strcmp(key, "brightness") == 0) {
         if (!parse_u32_in(val, 0, 255, u)) return err("brightness: 0..255");
         c.brightness = static_cast<uint8_t>(u);
@@ -679,10 +693,10 @@ int cmd_ch(int argc, char** argv) {
     } else if (strcmp(key, "fixtures") == 0) {
         if (!parse_fixtures(val, c.fixtures))
             return err("fixtures: first:count[:r][:pN],... (first 1-based, r = reversed, "
-                       "pN = DMX profile N; max 32, no overlap) or -");
+                       "pN = DMX profile N; 1 to 32 of them, no overlap)");
     } else {
-        return err("unknown key (protocol order universe dmx_start pixels brightness grouping "
-                   "invert clock_hz gamma_x10 wb gaps packing fixtures pixel_map fixture_ctl "
+        return err("unknown key (protocol order universe dmx_start brightness grouping invert "
+                   "clock_hz gamma_x10 wb gaps packing white fixtures pixel_map fixture_ctl "
                    "fix_universe fix_dmx)");
     }
 
@@ -865,6 +879,7 @@ int cmd_factory_reset(int, char**) {
     // The defaults turn the opt-in services off and the box back on DHCP:
     // follow them now rather than at the next reboot.
     sacn::stop();
+    osc::stop();
     fpp::stop();
     web::stop();
     net::apply(config::get_global());

@@ -62,10 +62,14 @@ jobs:
           cp components/web_config/src/web_ui.html site/midi.html
           # Technical docs, rendered client-side by docs-{en,fr}.html.
           mkdir -p site/docs
-          cp docs/ARCHITECTURE.md site/docs/architecture.md
+          cp docs/PATCH.md        site/docs/patch.md
+          cp docs/SHOW_CONTROL.md site/docs/show-control.md
+          cp docs/NETWORK.md      site/docs/network.md
+          cp docs/API.md          site/docs/api.md
           cp docs/HARDWARE.md     site/docs/hardware.md
           cp docs/PROTOCOLS.md    site/docs/protocols.md
-          cp docs/SHOW_CONTROL.md site/docs/show-control.md
+          cp docs/ARCHITECTURE.md site/docs/architecture.md
+          cp docs/LONG_RUNS.md    site/docs/long-runs.md
           # Diagrams / screenshots (optional; pages hide any that are absent).
           if [ -d docs/img ]; then mkdir -p site/img && cp -r docs/img/. site/img/; fi
 

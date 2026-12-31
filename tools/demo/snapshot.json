@@ -101,7 +101,12 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      144
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -125,7 +130,12 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      120
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -149,7 +159,12 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      240
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -173,7 +188,12 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      50
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -270,7 +290,12 @@
     "fix_dmx_start": 1,
     "fix_universe": 0,
     "fixture_ctl": false,
-    "fixtures": [],
+    "fixtures": [
+     [
+      1,
+      144
+     ]
+    ],
     "gamma_x10": 10,
     "gaps": [],
     "grouping": 1,
@@ -658,6 +683,9 @@
    "long_name": "pixfrog \u00b7 stage left",
    "mask": "0.0.0.0",
    "merge_mode": 0,
+   "osc_enabled": false,
+   "osc_port": 8000,
+   "priority": "dmx,osc,pixels",
    "refresh_hz": 60,
    "reply_unicast": false,
    "sacn_enabled": true,
@@ -1275,7 +1303,7 @@
    ],
    [
     2,
-    -1,
+    0,
     "ring",
     0,
     120,
@@ -1285,7 +1313,7 @@
    ],
    [
     3,
-    -1,
+    0,
     "grid",
     10,
     108,
@@ -1297,7 +1325,7 @@
    ],
    [
     4,
-    -1,
+    0,
     "path",
     0,
     0,
@@ -1307,7 +1335,7 @@
    ],
    [
     5,
-    -1,
+    0,
     "path",
     0,
     72,
@@ -1444,6 +1472,8 @@
    "artnet_ctrl_rx": 0,
    "artnet_rx": 400,
    "bad_rx": 0,
+   "osc_refused": 0,
+   "osc_rx": 0,
    "sacn_rx": 0
   },
   "sys": {
@@ -1861,7 +1891,7 @@
    "loop.fseq"
   ]
  },
- "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1000) WEB: mDNS: pixfrog.local now points here\nI (1000) ARTNET: listening on UDP 6454\n",
+ "logs": "I (1000) WEB: log capture ring installed (8192 B)\nI (1000) WEB: HTTP server started on port 80\nI (1000) WEB: mDNS: pixfrog-3456.local\nI (1001) WEB: mDNS: pixfrog.local now points here\nI (1001) ARTNET: listening on UDP 6454\n",
  "playlist": {
   "autostart": false,
   "items": [
@@ -1938,6 +1968,9 @@
   "ip": "192.168.2.50",
   "link": true,
   "name": "pixfrog-stage",
+  "osc_refused": 0,
+  "osc_running": false,
+  "osc_rx": 0,
   "persist_ok": true,
   "sacn_running": false,
   "sacn_rx": 0,
@@ -1946,6 +1979,7 @@
    "blackout_local": 0,
    "bpm": 120,
    "control": "idle",
+   "covered": 0,
    "fade_ms": 1500,
    "follow": false,
    "freeze": false,

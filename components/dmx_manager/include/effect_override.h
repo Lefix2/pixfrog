@@ -151,9 +151,13 @@ struct OverrideEdit {
     EffectOverride to;
     uint32_t fields = 0;      // bit n = kOverrideFields[n]
     bool colors     = false;  // `color` and `num_colors`, together
+    uint8_t slots   = 0;      // bit k = colour k alone, the others left as they are
 
-    bool any() const { return fields != 0 || colors; }
+    bool any() const { return fields != 0 || colors || slots != 0; }
 };
+
+// In a colour of OverrideEdit::slots: this component stays what it is.
+constexpr int16_t kKeepComponent = -2;
 
 // Of one field.
 inline OverrideEdit edit_of(int16_t EffectOverride::* at, int v) {
@@ -183,9 +187,19 @@ inline void apply_edit(EffectOverride& o, const OverrideEdit& e) {
     }
     for (size_t n = 0; n < kNumOverrideFields; ++n)
         if ((e.fields >> n) & 1) o.*kOverrideFields[n].at = e.to.*kOverrideFields[n].at;
-    if (!e.colors) return;
-    o.num_colors = e.to.num_colors;
-    std::memcpy(o.color, e.to.color, sizeof(o.color));
+    if (e.colors) {
+        o.num_colors = e.to.num_colors;
+        std::memcpy(o.color, e.to.color, sizeof(o.color));
+        return;
+    }
+    for (size_t k = 0; k < config::kSceneColorsMax; ++k) {
+        if (!((e.slots >> k) & 1)) continue;
+        for (size_t j = 0; j < 3; ++j)
+            if (e.to.color[k][j] != kKeepComponent) o.color[k][j] = e.to.color[k][j];
+        // Past the end of a palette put on by hand, that palette grows to it.
+        if (o.num_colors >= 0 && color_set(o.color[k]) && o.num_colors <= static_cast<int>(k))
+            o.num_colors = static_cast<int16_t>(k + 1);
+    }
 }
 
 }  // namespace pixfrog::dmx

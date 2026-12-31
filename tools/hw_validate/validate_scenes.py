@@ -13,13 +13,11 @@ def run(board: Board):
     board.cmd("ch 0 protocol WS2815"); board.cmd("ch 0 universe 1")
     board.cmd("ch 1 protocol WS2815"); board.cmd("ch 1 universe 10")
     c.check("link up", board.wait_link())
-    # The board's own layout and looks must not show through: an even strip
-    # without fixtures (put back at the end), effects without their layers.
-    pixels0 = [board.get(f"ch {n}", "pixels") or "48" for n in (0, 1)]
-    fixtures0 = [board.get(f"ch {n}", "fixtures") or "-" for n in (0, 1)]
+    # The board's own layout and looks must not show through: one fixture an
+    # output (put back at the end), effects without their layers.
+    fixtures0 = [board.get(f"ch {n}", "fixtures") or "1:48" for n in (0, 1)]
     for n in (0, 1):
-        board.cmd(f"ch {n} pixels 48")
-        board.cmd(f"ch {n} fixtures -")
+        board.cmd(f"ch {n} fixtures 1:48")
 
     # Scene n plays effect n on every output; the looks are set on the effects.
     for n in (0, 1, 2):
@@ -143,7 +141,7 @@ def run(board: Board):
     # A scene on a fixture group: output 1 as two 4-LED bars, a group of the
     # second one. That bar plays the scene, the first keeps the output's live
     # data; the part's direction runs the effect from the far end.
-    board.cmd("ch 0 fixtures 1:4,5:4")
+    board.cmd("ch 0 fixtures 1:4,5:4")  # the output is those eight LEDs
     code, _ = http("/api/groups", *JSON_POST, '{"groups":[{"name":"HwBar","members":[[0,1]]}]}')
     c.check("a group is created over REST", code == 200)
     board.cmd("fx set 0 solid 102030 0 0")
@@ -168,7 +166,7 @@ def run(board: Board):
     c.check("stop gives the bar back to the output",
             board.get("pixr 0 12 12", "data") == "000000" * 4)
     http("/api/groups", *JSON_POST, '{"groups":[]}')
-    board.cmd("ch 0 fixtures -")
+    board.cmd("ch 0 fixtures 1:48")
 
     # Across the stage: outputs 1 and 2 as two upright lines, side by side. Sent
     # down, a gradient runs along both alike; sent to the right, each is of one
@@ -178,7 +176,7 @@ def run(board: Board):
     except (ValueError, KeyError):
         plan0 = []
     code, _ = http("/api/stage", *JSON_POST, json.dumps(
-        {"stage": [[n, -1, "path", 0, 20 * n, 0, 20 * n, 47] for n in (0, 1)]}))
+        {"stage": [[n, 0, "path", 0, 20 * n, 0, 20 * n, 47] for n in (0, 1)]}))
     c.check("a stage plan is taken over REST", code == 200)
 
     def lines(way):
@@ -237,7 +235,6 @@ def run(board: Board):
     board.cmd("scene part 2 ff 2")
     board.cmd("ch 1 protocol Off")
     for n in (0, 1):
-        board.cmd(f"ch {n} pixels {pixels0[n]}")
         board.cmd(f"ch {n} fixtures {fixtures0[n]}")
     http("/api/stage", *JSON_POST, json.dumps({"stage": plan0}))
     return c.finish()

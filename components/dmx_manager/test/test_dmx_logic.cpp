@@ -130,11 +130,11 @@ static void test_auto_patch_cascade() {
 static config::ChannelConfig rgb_chan(uint16_t px, uint8_t packing, uint16_t dmx_start = 1) {
     config::ChannelConfig c{};
     c.protocol       = led::Protocol::WS2815;
-    c.pixel_count    = px;
     c.grouping       = 1;
     c.universe_start = 1;
     c.dmx_start      = dmx_start;
     c.packing        = packing;
+    config::set_one_fixture(c, px);
     return c;
 }
 
@@ -806,9 +806,9 @@ static pixfrog::config::SceneV3 with_color(pixfrog::config::SceneV3 s, uint8_t r
 
 static pixfrog::config::ChannelConfig fixture_chan(uint16_t live) {
     pixfrog::config::ChannelConfig cc{};
-    cc.protocol    = pixfrog::led::Protocol::WS2815;
-    cc.pixel_count = live;
-    cc.grouping    = 1;
+    cc.protocol = pixfrog::led::Protocol::WS2815;
+    cc.grouping = 1;
+    pixfrog::config::set_one_fixture(cc, live);
     return cc;
 }
 
@@ -1898,8 +1898,8 @@ static void test_control_layout() {
     EXPECT_EQ(got[1].profile, 0);
     EXPECT_EQ(got[1].footprint, 3);
 
-    // No fixtures: one fixture, the whole strip, on the first profile.
-    std::memset(cc.fixtures, 0, sizeof(cc.fixtures));
+    // One fixture, the whole strip.
+    set_one_fixture(cc, 60);
     EXPECT_EQ(collect(cc), 1);
     EXPECT_EQ(got[0].first, 0);
     EXPECT_EQ(got[0].count, 60);
@@ -2191,10 +2191,10 @@ static void test_fixture_effect_fade() {
     bank.profiles[0].slots[0] = profile_slot(FixFn::Bank);
     bank.profiles[0].slots[1] = profile_slot(FixFn::FxFade);
     ChannelConfig cc{};
-    cc.protocol    = led::Protocol::WS2815;
-    cc.pixel_count = 10;
-    cc.grouping    = 1;
-    cc.packing     = kChanNoPixelMap | kChanFixtureCtl;
+    cc.protocol = led::Protocol::WS2815;
+    cc.grouping = 1;
+    cc.packing  = kChanNoPixelMap | kChanFixtureCtl;
+    set_one_fixture(cc, 10);
     set_fix_address(cc, 10, 1);
     static uint8_t uni[512];
     std::memset(uni, 0, sizeof(uni));
@@ -2288,12 +2288,10 @@ static void test_control_auto_patch() {
     using namespace pixfrog::config;
     const ProfileBank bank = default_profiles();
     ChannelConfig chans[4];
-    for (auto& c : chans) {
-        c             = fixture_chan(60);
-        c.fixtures[0] = Fixture{};
-    }
+    for (auto& c : chans)
+        c = fixture_chan(60);
     chans[0]             = control_chan();  // 13 channels (a raw legacy "control" layout)
-    chans[1].packing     = kPackControl;    // no fixtures: one RGB fixture, 3 channels
+    chans[1].packing     = kPackControl;    // one RGB fixture, 3 channels
     chans[3].packing     = kPackControl;
     chans[3].fixtures[0] = make_fixture(0, 60, false, 3);  // Full: 16 channels
     uint16_t uni[4], dmx[4], after = 9;
@@ -3358,10 +3356,10 @@ static void test_stage_lay_out() {
     ch[0].gaps[1]     = { 11, 1 };
     ch[0].fixtures[0] = config::make_fixture(1, 10);
     ch[0].fixtures[1] = config::make_fixture(12, 10);
-    // Output 3: 30 LEDs, one of them dead, no fixture: a strip.
-    ch[2].protocol    = led::Protocol::WS2815;
-    ch[2].pixel_count = 29;
-    ch[2].gaps[0]     = { 5, 1 };
+    // Output 3: one fixture of 30 LEDs, one of them dead.
+    ch[2].protocol = led::Protocol::WS2815;
+    ch[2].gaps[0]  = { 5, 1 };
+    config::set_one_fixture(ch[2], 30);
 
     std::vector<int> seen;
     stage::each_led(ch[0], [&](uint8_t f, uint16_t i, uint32_t p) {

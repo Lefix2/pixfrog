@@ -66,10 +66,14 @@
       <aside class="sidebar">
         <h4>Documentation</h4>
         <nav id="doc-nav">
-          <a href="#architecture" data-doc="architecture">Architecture</a>
+          <a href="#patch" data-doc="patch">Sorties et patch</a>
+          <a href="#show" data-doc="show">Contrôle de show</a>
+          <a href="#network" data-doc="network">Entrées réseau</a>
+          <a href="#api" data-doc="api">Interface web et API</a>
           <a href="#hardware" data-doc="hardware">Matériel</a>
           <a href="#protocols" data-doc="protocols">Protocoles LED</a>
-          <a href="#show" data-doc="show">Contrôle de show</a>
+          <a href="#architecture" data-doc="architecture">Architecture</a>
+          <a href="#long-runs" data-doc="long-runs">Longues distances</a>
         </nav>
         <h4>Sur cette page</h4>
         <nav id="toc" class="toc"></nav>
@@ -96,10 +100,14 @@
     <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11/highlight.min.js"></script>
     <script>
       const DOCS = {
-        architecture: { title: "Architecture", file: "./docs/architecture.md" },
+        patch: { title: "Sorties et patch", file: "./docs/patch.md" },
+        show: { title: "Contrôle de show", file: "./docs/show-control.md" },
+        network: { title: "Entrées réseau", file: "./docs/network.md" },
+        api: { title: "Interface web et API", file: "./docs/api.md" },
         hardware: { title: "Matériel", file: "./docs/hardware.md" },
         protocols: { title: "Protocoles LED", file: "./docs/protocols.md" },
-        show: { title: "Contrôle de show", file: "./docs/show-control.md" },
+        architecture: { title: "Architecture", file: "./docs/architecture.md" },
+        "long-runs": { title: "Longues distances", file: "./docs/long-runs.md" },
       };
 
       const slug = (s) =>
@@ -107,7 +115,7 @@
 
       function currentKey() {
         const k = location.hash.replace(/^#/, "");
-        return DOCS[k] ? k : "architecture";
+        return DOCS[k] ? k : "patch";
       }
 
       // Un lien vers un document, ou une partie d'un document, tel que les

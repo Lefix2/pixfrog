@@ -570,6 +570,7 @@
                 <button class="lv-chip" data-lv-act="clear" data-i18n-title="Let go of the live changes there: the scenes play as they are stored" title="Let go of the live changes there: the scenes play as they are stored"><i data-lucide="eraser" class="ic14"></i><span data-i18n="Release">Release</span></button>
                 <button class="lv-chip" data-lv-act="stop" data-i18n-title="Stop what plays there" title="Stop what plays there"><i data-lucide="square" class="ic14"></i><span data-i18n="Stop">Stop</span></button>
               </div>
+              <div id="lv-under" class="hint" style="flex:1 0 100%;display:none"></div>
             </div>
             </div>
             <div class="seg lv-tabs"><button data-lv-tab="scenes" class="on" data-i18n="Scenes">Scenes</button><button data-lv-tab="colors" data-i18n="Colors">Colors</button><button data-lv-tab="effects" data-i18n="Effects">Effects</button><button data-lv-tab="shape" data-i18n="Shape">Shape</button><button data-lv-tab="levels" data-i18n="Levels">Levels</button><button data-lv-tab="time" data-i18n="Time">Time</button></div>
@@ -773,14 +774,11 @@
               </div>
 
               <div id="cd-fields" style="grid-column:span 2;display:grid;grid-template-columns:1fr;gap:14px">
-                <div>
-                  <label class="f-label-caps"><span id="cd-pixlabel">Pixels</span></label>
-                  <input class="field" id="cd-pix" type="number" value="300"/>
-                  <div id="cd-pixwarn" style="display:none;margin-top:6px;font:500 11.5px 'DM Mono';color:var(--warn)"></div>
-                </div>
                 <div id="cd-row-gaps">
-                  <label class="f-label-caps"><span data-i18n="Fixtures &amp; dead LEDs">Fixtures &amp; dead LEDs</span> <span class="fg-4" data-i18n="in strip order, sizes in LEDs">in strip order, sizes in LEDs</span></label>
+                  <label class="f-label-caps"><span data-i18n="Fixtures">Fixtures</span> <span class="fg-4" data-i18n="in strip order, sizes in LEDs">in strip order, sizes in LEDs</span></label>
                   <div id="cd-lay-viz" style="position:relative;height:30px;background:var(--well);border:1px solid var(--line-3);margin-bottom:8px;overflow:hidden"></div>
+                  <div id="cd-pix" style="margin-bottom:8px;font:500 11.5px 'DM Mono';color:var(--fg-3)"></div>
+                  <div id="cd-pixwarn" style="display:none;margin-bottom:8px;font:500 11.5px 'DM Mono';color:var(--warn)"></div>
                   <div id="cd-lay-warn" style="display:none;margin-bottom:8px;font:500 11.5px 'DM Mono'"></div>
                   <div class="stack-6" id="cd-gaps"></div>
                 </div>
@@ -848,6 +846,7 @@
               <span class="eyebrow" data-i18n="DMX RECEPTION">DMX RECEPTION</span>
               <label style="display:flex;align-items:center;justify-content:space-between;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px"><div><div class="h-sm">ArtNet 4</div><div class="hint" data-i18n="UDP 6454 · always on">UDP 6454 · always on</div></div><span class="sw"><input type="checkbox" checked disabled/><span></span></span></label>
               <label style="display:flex;align-items:center;justify-content:space-between;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px;cursor:pointer"><div><div class="h-sm">sACN E1.31</div><div class="hint">Multicast 239.255.x.x · UDP 5568</div></div><span class="sw"><input id="a-sacn" type="checkbox"/><span></span></span></label>
+              <div class="toggle-row" style="cursor:default;flex-wrap:wrap"><div style="flex:1 1 180px;min-width:0"><div class="h-sm">OSC</div><div class="hint">/pixfrog/scene 1 · /pixfrog/color/1</div><div class="hint" data-live="osc-state"></div></div><label style="display:flex;align-items:center;gap:6px;margin-left:auto"><span class="hint" style="margin:0">UDP</span><input id="a-oscport" class="field" type="number" min="1" max="65535" style="width:84px;padding:7px 9px"/></label><label class="sw" style="cursor:pointer" aria-label="OSC"><input id="a-osc" type="checkbox"/><span></span></label></div>
               <label style="display:flex;align-items:center;justify-content:space-between;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px;cursor:pointer"><div><div class="h-sm" data-i18n="Remote FPP / FSEQ">Remote FPP / FSEQ</div><div class="hint" data-i18n="Multi-box FPP sync">Multi-box FPP sync</div></div><span class="sw"><input id="a-fpp" type="checkbox"/><span></span></span></label>
               <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--well);border:1px solid var(--line);border-radius:0;padding:13px 15px;cursor:pointer"><div><div class="h-sm" data-i18n="Follow another pixfrog">Follow another pixfrog</div><div class="hint" data-i18n="The Live screen of another box can play this one along with it, over Art-Net. The password of this page does not stop it.">The Live screen of another box can play this one along with it, over Art-Net. The password of this page does not stop it.</div></div><span class="sw"><input id="a-follow" type="checkbox"/><span></span></span></label>
               <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer"><div><span class="h-sm" data-i18n="Multi-source HTP merge">Multi-source HTP merge</span><div class="hint">Highest-Takes-Precedence</div></div><span class="sw"><input id="a-merge" type="checkbox"/><span></span></span></label>
@@ -855,6 +854,20 @@
           </div>
 
           <div class="stack-16">
+            <div class="card">
+              <span class="eyebrow" data-i18n="PRIORITIES">PRIORITIES</span>
+              <div><label class="f-label" for="a-prio" data-i18n="Who wins first">Who wins first</label>
+                <select class="field field-text" id="a-prio">
+                  <option value="dmx,osc,pixels" data-i18n="DMX control › OSC, Live › Pixels">DMX control › OSC, Live › Pixels</option>
+                  <option value="osc,dmx,pixels" data-i18n="OSC, Live › DMX control › Pixels">OSC, Live › DMX control › Pixels</option>
+                  <option value="dmx,pixels,osc" data-i18n="DMX control › Pixels › OSC, Live">DMX control › Pixels › OSC, Live</option>
+                  <option value="osc,pixels,dmx" data-i18n="OSC, Live › Pixels › DMX control">OSC, Live › Pixels › DMX control</option>
+                  <option value="pixels,dmx,osc" data-i18n="Pixels › DMX control › OSC, Live">Pixels › DMX control › OSC, Live</option>
+                  <option value="pixels,osc,dmx" data-i18n="Pixels › OSC, Live › DMX control">Pixels › OSC, Live › DMX control</option>
+                </select></div>
+              <div class="hint" data-i18n="Where several ask for the same output, the first one shows. Pixels put before a look cover it while they arrive; it comes back 3 s after they stop.">Where several ask for the same output, the first one shows. Pixels put before a look cover it while they arrive; it comes back 3 s after they stop.</div>
+              <div class="hint" data-i18n="DMX control: the control universe. OSC, Live: OSC, the Live screen, MIDI and the menu. Pixels: what the outputs receive on their own universes, FSEQ included.">DMX control: the control universe. OSC, Live: OSC, the Live screen, MIDI and the menu. Pixels: what the outputs receive on their own universes, FSEQ included.</div>
+            </div>
             <div class="card">
               <span class="eyebrow" data-i18n="IDENTITY">IDENTITY</span>
               <div><label class="f-label" data-i18n="Name (ArtNet / mDNS)">Name (ArtNet / mDNS)</label><div style="display:flex;align-items:center;background:var(--well);border:1px solid var(--line-3);border-radius:0;padding:0 12px"><input id="n-host" value="" maxlength="17" style="flex:1;background:transparent;border:none;color:var(--fg);padding:10px 0;font:500 13px 'DM Mono';outline:none"/><span data-live="mdns-host" style="font:500 13px 'DM Mono';color:var(--fg-4)">pixfrog.local</span></div></div>
@@ -1094,6 +1107,7 @@
                 <div class="row-between"><span class="fg-2">ArtNet</span><span data-live="d-art">—</span></div>
                 <div class="row-between"><span class="fg-2" data-i18n="ArtNet ctrl">ArtNet ctrl</span><span data-live="d-artctrl">—</span></div>
                 <div class="row-between"><span class="fg-2">sACN</span><span data-live="d-sacn">—</span></div>
+                <div class="row-between"><span class="fg-2">OSC</span><span data-live="d-osc">—</span></div>
                 <div class="row-between"><span class="fg-2" data-i18n="bad packets">bad packets</span><span data-live="d-bad">—</span></div>
               </div>
             </div>
@@ -1340,6 +1354,7 @@ var REFRESH=60, FADE_MS=0, CHANS=[], SCENES=[], EFFECTS=[], curScene=0, curEffec
 var DEVICES=[], EMBED=/[?&]embed=/.test(location.search);
 var dirty=new Set(), langDirty=false;
 function el(id){ return document.getElementById(id); }
+function oscText(s){ return t('{n} messages, {m} refused').replace('{n}',nf(s.osc_rx||0)).replace('{m}',nf(s.osc_refused||0)); }
 function setLive(s,v){ document.querySelectorAll('[data-live="'+s+'"]').forEach(function(e){ if(e.tagName==='INPUT') e.value=v; else e.textContent=v; }); }
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
@@ -1384,6 +1399,12 @@ var FR={
   'Its firmware is too old to go along':'Son firmware est trop ancien pour suivre','It does not follow yet':'Il ne suit pas encore','Allow it…':'L’autoriser…','Its Network screen: "Follow another pixfrog"':'Son écran Réseau : « Suivre un autre pixfrog »',
   '1 scene is missing there':'1 scène n’y est pas','{n} scenes are missing there':'{n} scènes n’y sont pas','not on':'absent de','Copy…':'Copier…',
   'Its Maintenance screen, to take the effects, palettes and scenes of this box':'Son écran Maintenance, pour y reprendre les effets, palettes et scènes de ce boîtier',
+  'PRIORITIES':'PRIORITÉS','Who wins first':'Qui passe en premier',
+  'DMX control › OSC, Live › Pixels':'Contrôle DMX › OSC, Live › Pixels','OSC, Live › DMX control › Pixels':'OSC, Live › Contrôle DMX › Pixels','DMX control › Pixels › OSC, Live':'Contrôle DMX › Pixels › OSC, Live','OSC, Live › Pixels › DMX control':'OSC, Live › Pixels › Contrôle DMX','Pixels › DMX control › OSC, Live':'Pixels › Contrôle DMX › OSC, Live','Pixels › OSC, Live › DMX control':'Pixels › OSC, Live › Contrôle DMX',
+  'Where several ask for the same output, the first one shows. Pixels put before a look cover it while they arrive; it comes back 3 s after they stop.':'Quand plusieurs demandent la même sortie, le premier s’affiche. Des pixels placés avant un effet le couvrent tant qu’ils arrivent ; il revient 3 s après leur arrêt.',
+  'DMX control: the control universe. OSC, Live: OSC, the Live screen, MIDI and the menu. Pixels: what the outputs receive on their own universes, FSEQ included.':'Contrôle DMX : l’univers de contrôle. OSC, Live : l’OSC, l’écran Live, le MIDI et le menu. Pixels : ce que les sorties reçoivent sur leurs propres univers, FSEQ compris.',
+  '{n} messages, {m} refused':'{n} messages, {m} refusés',
+  'Outputs {o}: their pixels come first, the look waits':'Sorties {o} : leurs pixels passent d’abord, l’effet attend',
   'Follow another pixfrog':'Suivre un autre pixfrog','The Live screen of another box can play this one along with it, over Art-Net. The password of this page does not stop it.':'L’écran Live d’un autre boîtier peut faire jouer celui-ci avec lui, par Art-Net. Le mot de passe de cette page ne l’en empêche pas.',
   'From another pixfrog':'Depuis un autre pixfrog','THE SHOW OF':'LE SHOW DE','No other pixfrog on the network':'Aucun autre pixfrog sur le réseau','Take the show of':'Reprendre le show de','Replace':'Remplacer',
   'Its effects, palettes and scenes replace the ones here. The groups keep the fixtures they have on this box; one that is missing is added, empty.':'Ses effets, palettes et scènes remplacent ceux d’ici. Les groupes gardent les fixtures qu’ils ont sur ce boîtier ; un groupe qui manque est ajouté, vide.',
@@ -1495,7 +1516,7 @@ var FR={
   'Only {n} driven at {hz} Hz — lower the frame rate to drive them all':'Seulement {n} pilotés à {hz} Hz — baissez la fréquence pour tous les piloter',
   'Firmware update rolled back':'Mise à jour du firmware annulée','Acknowledge':'Acquitter','last rollback':'dernier rollback','none':'aucun',
   '{v} on {slot} was rejected ({why}) — running {run}':'{v} sur {slot} a été rejeté ({why}) — version active {run}',
-  'Dead pixels':'Pixels morts','Fixtures &amp; dead LEDs':'Fixtures et LEDs mortes','LEDs without fixture':'LEDs sans fixture','One colour per fixture (3 or 4 channels a bar)':'Une couleur par fixture (3 ou 4 canaux par barre)','colour/fixture':'couleur/fixture','Outputs':'Sorties','Direction':'Direction','Fixture mode':'Mode fixtures','From the far end (in mirror: from the centre out)':'Depuis l’autre bout (en miroir : du centre vers les bords)','group':'groupe','Groups':'Groupes','New group':'Nouveau groupe','A group is an ordered set of fixtures, on any outputs: where a scene plays. Its order is the strip the effect runs along.':'Un groupe est un ensemble ordonné de fixtures, sur n’importe quelles sorties : là où une scène joue. Son ordre est le ruban que l’effet parcourt.','Unnamed':'Sans nom','No group yet':'Aucun groupe','Create a group to start':'Crée un groupe pour commencer','Out':'Sortie','no such fixture now':'cette fixture n’existe plus','Remove from the group':'Retirer du groupe','Add to the group':'Ajouter au groupe','all':'toutes','No fixture yet: describe them in the channel editor (Fixtures & dead LEDs)':'Aucune fixture : décris-les dans l’éditeur de canal (Fixtures et LEDs mortes)','NAME':'NOM','FIXTURES, IN ORDER':'FIXTURES, DANS L’ORDRE','Reverse the order':'Inverser l’ordre','Delete the group':'Supprimer le groupe','Empty: add fixtures below':'Vide : ajoute des fixtures ci-dessous','ADD FIXTURES':'AJOUTER DES FIXTURES','Group':'Groupe','Mounted the other way round: the effects run through it backwards':'Montée à l’envers : les effets la parcourent dans l’autre sens','in strip order, sizes in LEDs':'dans l’ordre du strip, tailles en LEDs','More than 1024 live LEDs':'Plus de 1024 LEDs vivantes','{n} fixtures, {p} live LEDs':'{n} fixtures, {p} LEDs vivantes','Set by the list below':'Donné par la liste ci-dessous','Fixtures & dead LEDs':'Fixtures et LEDs mortes','Fixture':'Fixture','Dead LEDs':'LEDs mortes','Fill:':'Remplir :','fixtures':'fixtures','LEDs per fixture':'LEDs par fixture','dead LEDs between':'LEDs mortes entre deux','dead':'mortes','Replace the list with this pattern':'Remplacer la liste par ce motif',
+  'LEDs without fixture':'LEDs sans fixture','One colour per fixture (3 or 4 channels a bar)':'Une couleur par fixture (3 ou 4 canaux par barre)','colour/fixture':'couleur/fixture','Outputs':'Sorties','Direction':'Direction','Fixture mode':'Mode fixtures','From the far end (in mirror: from the centre out)':'Depuis l’autre bout (en miroir : du centre vers les bords)','group':'groupe','Groups':'Groupes','New group':'Nouveau groupe','A group is an ordered set of fixtures, on any outputs: where a scene plays. Its order is the strip the effect runs along.':'Un groupe est un ensemble ordonné de fixtures, sur n’importe quelles sorties : là où une scène joue. Son ordre est le ruban que l’effet parcourt.','Unnamed':'Sans nom','No group yet':'Aucun groupe','Create a group to start':'Crée un groupe pour commencer','Out':'Sortie','no such fixture now':'cette fixture n’existe plus','Remove from the group':'Retirer du groupe','Add to the group':'Ajouter au groupe','all':'toutes','Every output is off: switch one on, its fixtures are listed here':'Toutes les sorties sont désactivées : active-en une, ses fixtures seront listées ici','NAME':'NOM','FIXTURES, IN ORDER':'FIXTURES, DANS L’ORDRE','Reverse the order':'Inverser l’ordre','Delete the group':'Supprimer le groupe','Empty: add fixtures below':'Vide : ajoute des fixtures ci-dessous','ADD FIXTURES':'AJOUTER DES FIXTURES','Group':'Groupe','Mounted the other way round: the effects run through it backwards':'Montée à l’envers : les effets la parcourent dans l’autre sens','in strip order, sizes in LEDs':'dans l’ordre du strip, tailles en LEDs','1 fixture':'1 fixture','More than 1024 LEDs on the output':'Plus de 1024 LEDs sur la sortie','An output has one fixture at least':'Une sortie a au moins une fixture','Fixture':'Fixture','Dead LEDs':'LEDs mortes','Fill:':'Remplir :','fixtures':'fixtures','LEDs per fixture':'LEDs par fixture','dead LEDs between':'LEDs mortes entre deux','dead':'mortes','Replace the list with this pattern':'Remplacer la liste par ce motif',
   'Fixtures overlap: LED {a}–{b}':'Des fixtures se chevauchent : LED {a}–{b}','A fixture ends past the strip (LED {n})':'Une fixture dépasse la fin du strip (LED {n})','Dead LEDs inside a fixture at LED {a}: the fixture is shorter':'LEDs mortes dans une fixture à la LED {a} : la fixture est plus courte',
   'At most {n} dead runs: fewer fixtures, or no dead LEDs between':'{n} zones de LEDs mortes au plus : moins de fixtures, ou pas de LEDs mortes entre elles','At most 32 fixtures':'32 fixtures au plus','At most 8 dead runs':'8 zones de LEDs mortes au plus',
   'Channel {n}: the layout list is not valid — fix it before saving':'Canal {n} : la liste n’est pas valide — corrige-la avant d’enregistrer',
@@ -1573,7 +1594,7 @@ var FR={
   'Effect, speed, parameter, phaser and Block / Groups / Wings channels at 0 keep the effect\'s own value. With the effect channel at 0 the fixture shows its colour, steady. Without a dimmer channel the fixture is at full.':'Les canaux effet, vitesse, paramètre, phaser et Block / Groups / Wings à 0 gardent la valeur de l’effet. Avec le canal effet à 0, la fixture affiche sa couleur, fixe. Sans canal dimmer, la fixture est à pleine intensité.',
   'Fixture profile (OFL)':'Profil de fixture (OFL)','Save first: the file is made from the saved profile':'Enregistrez d’abord : le fichier est fait à partir du profil enregistré',
   'DMX control: no pixel data, each fixture on its profile':'Contrôle DMX : pas de données pixel, chaque fixture sur son profil','DMX profile':'Profil DMX',
-  '{n} fixtures':'{n} fixtures','No fixture listed: the whole strip is one fixture, on profile 1':'Aucune fixture listée : tout le ruban est une fixture, sur le profil 1',
+  '{n} fixtures':'{n} fixtures',
   'LOOKS':'LOOKS','RIG':'INSTALLATION','DMX':'DMX','PLAYBACK':'LECTURE','SETTINGS':'RÉGLAGES','Sequences':'Séquences','Automations':'Automatismes','Fixture patch':'Patch des fixtures','Pixel patch':'Patch des pixels','Maintenance':'Maintenance','Control universe':'Univers de contrôle','What the box does on its own: at startup, between scenes, when the signal is lost':'Ce que le boîtier fait seul : au démarrage, entre les scènes, à la perte du signal','8 outputs · the LED hardware and the fixtures of each strip':'8 sorties · le matériel LED et les fixtures de chaque ruban','Ordered sets of fixtures, on any outputs':'Ensembles ordonnés de fixtures, sur n’importe quelles sorties','ArtNet 4 + sACN E1.31 reception · merge':'Réception ArtNet 4 + sACN E1.31 · fusion','The desk\'s patch: each fixture on the channels of its DMX profile, from the output\'s fixture address':'Le patch de la régie : chaque fixture sur les canaux de son profil DMX, depuis l’adresse fixtures de la sortie','The media server\'s patch: every LED its DMX channels — layout, universe, address':'Le patch du media server : chaque LED a ses canaux DMX — layout, univers, adresse','Last: the patch sheet, and the re-addressing of everything in blocks':'En dernier : la feuille de patch, et le réadressage de tout en blocs','Language · screen · speaker · security':'Langue · écran · haut-parleur · sécurité','Firmware · configuration backup · telemetry & device logs · restart':'Firmware · sauvegarde de la configuration · télémétrie et logs · redémarrage','AT STARTUP':'AU DÉMARRAGE','BETWEEN SCENES':'ENTRE LES SCÈNES','One frame rate for the eight outputs: it bounds how many LEDs each can drive.':'Une fréquence d’images pour les huit sorties : elle borne le nombre de LEDs que chacune peut piloter.','This output is off: nothing to patch.':'Cette sortie est désactivée : rien à patcher.','This output is off: switch it on to set it up.':'Cette sortie est désactivée : activez-la pour la configurer.','Pixel mapping':'Pixel mapping','Every LED has its own DMX channels, on its own address range.':'Chaque LED a ses propres canaux DMX, sur sa plage d’adresses.','Fixtures (DMX profiles)':'Fixtures (profils DMX)','Each fixture answers to the channels of its DMX profile — dimmer, shutter, effect… — on another address range.':'Chaque fixture répond aux canaux de son profil DMX — dimmer, shutter, effet… — sur une autre plage d’adresses.','Fixtures\' Art-Net address':'Adresse Art-Net des fixtures','Fixtures\' DMX start address':'Adresse DMX de départ des fixtures','Both: a fixture whose Effect channel is at 0 shows its pixels, under its dimmer and shutter; above 0 it plays the effect of the bank.':'Les deux : une fixture dont le canal Effet est à 0 montre ses pixels, sous son dimmer et son shutter ; au-dessus de 0 elle joue l’effet de la banque.','Neither: this output listens to no universe. It only plays scenes.':'Aucun des deux : cette sortie n’écoute aucun univers. Elle ne joue que des scènes.','scenes only':'scènes seulement','pixels':'pixels','1 fixture':'1 fixture','FIXTURES\' BLOCK':'BLOC DES FIXTURES','In order, after the control universe':'Dans l’ordre, après l’univers de contrôle','CONTROL UNIVERSE':'UNIVERS DE CONTRÔLE','PIXELS':'PIXELS','SCENES ONLY':'SCÈNES SEULEMENT','From universe':'Depuis l’univers','Fixture profiles':'Profils des fixtures','one after the other from the start address':'les unes après les autres depuis l’adresse de départ','universe':'univers','PREVIEW':'APERÇU','LEDs in the preview':'LEDs de l’aperçu','PARTS':'PARTIES','Add a part':'Ajouter une partie','Remove this part':'Retirer cette partie','missing effect':'effet manquant',
   'No part: this scene plays nowhere':'Aucune partie : cette scène ne joue nulle part',
   'A part plays one effect, in the colors you give it, on its outputs or along a group. An output or a group belongs to one part.':'Une partie joue un effet, dans les couleurs que vous lui donnez, sur ses sorties ou le long d’un groupe. Une sortie ou un groupe n’appartient qu’à une partie.',
@@ -2508,7 +2529,6 @@ function patchRanges(withPixels){
       var patch=ctlPatch(c), fi=0, phys=1, nf=0;
       (c.lay||[]).forEach(function(it){ var from=phys; phys+=it.n; if(it.t!=='f') return; var pa=patch[fi++]; nf++;
         out.push({block:'fixtures',output:c.n,item:'F'+nf,leds:[from,phys-1],profile:pfOf(it.p||0).name||('#'+((it.p||0)+1)),uni:pa.uni,addr:pa.addr,channels:pa.foot}); });
-      if(!nf){ var pa0=patch[0]; out.push({block:'fixtures',output:c.n,item:'F1',leds:[1,c.pixels],profile:pfOf(0).name||'#1',uni:pa0.uni,addr:pa0.addr,channels:pa0.foot}); }
     }
     if(c.pm&&withPixels){ var px=pixSpan(c); out.push({block:'pixels',output:c.n,item:c.proto+' · '+c.pixels+' LED'+(c.pack&&c.pack!=='continuous'?' · '+t(PACK_SHORT[c.pack]):''),leds:[1,c.pixels],profile:'',uni:px[0],addr:c.dmx,channels:chanSlots(c),span:px[1]}); }
   });
@@ -2789,9 +2809,8 @@ function selectChan(i){
   var c=CHANS[i]; if(!c) return; curChan=i;
   function v(id,val){ var e=el(id); if(e) e.value=val; }
   function k(id,val){ var e=el(id); if(e) e.checked=!!val; }
-  k('cd-on',c.protoRaw!=='Off'); v('cd-proto',c.protoRaw==='Off'?PROTOCOLS[1]:c.protoRaw); setUniFields(c.universe); v('cd-dmx',c.dmx); v('cd-pix',c.pixels);
-  var pe=el('cd-pix'); if(pe){ pe.max=1024; pe.min=1; }
-  renderGaps(); updatePixWarn();
+  k('cd-on',c.protoRaw!=='Off'); v('cd-proto',c.protoRaw==='Off'?PROTOCOLS[1]:c.protoRaw); setUniFields(c.universe); v('cd-dmx',c.dmx);
+  renderGaps();
   v('cd-order',c.order); v('cd-white',c.white||'substitute'); k('cd-pixmap',c.pm); k('cd-fixctl',c.fc); v('cd-pack',c.pack||'continuous'); setUniFields(c.fixUni,'cd-f'); v('cd-fdmx',c.fixDmx); v('cd-bri',c.bri); v('cd-grp',c.grp); k('cd-inv',c.inv);
   v('cd-clk',snapClk(c.clk)); v('cd-gam',c.gam); v('cd-wb',c.wb);
   var wbsw=el('cd-wb'); if(wbsw){ var prev=wbsw.parentNode.querySelector('span'); if(prev) prev.style.background=c.wb; }
@@ -2843,7 +2862,7 @@ function renderPatchFix(){
       +'<span data-lay-addr="'+k+'" style="font:500 12px \'DM Mono\';color:var(--accent)">U'+pa.uni+' · '+pa.addr+'</span></div>';
   }).join('');
   var last=patch[patch.length-1], chs=patch.reduce(function(a,r){ return a+r.foot; },0);
-  m.innerHTML=rows+'<div data-ctl-note class="hint" style="margin-top:8px">'+esc((nf?t('{n} fixtures').replace('{n}',nf):t('No fixture listed: the whole strip is one fixture, on profile 1'))
+  m.innerHTML=rows+'<div data-ctl-note class="hint" style="margin-top:8px">'+esc((nf>1?t('{n} fixtures').replace('{n}',nf):t('1 fixture'))
     +' · '+chs+' ch · U'+patch[0].uni+' · '+patch[0].addr+' → U'+last.uni+' · '+(last.addr+last.foot-1))+'</div>';
 }
 function updateChanVis(){
@@ -2860,60 +2879,69 @@ function updateChanVis(){
   // the label and broke alignment.
   function show(id,vis){ var e=el(id); if(e) e.style.display=vis?(id==='cd-row-inv'?'flex':'block'):'none'; }
   show('cd-row-clk',clk);
-  var lbl=el('cd-pixlabel'); if(lbl){ var cc=CHANS[curChan]; var mx=cc&&cc.maxpx?cc.maxpx:1024;
-    lbl.textContent=t('Pixels')+' (max '+mx+' @ '+REFRESH+' Hz)'; }
-  updatePixWarn();
+  updatePixSum();
 }
-// The stored count is kept above the budget (a lower rate brings it back);
-// say how much of it the current rate actually drives.
-function updatePixWarn(){
-  var w=el('cd-pixwarn'), c=CHANS[curChan]; if(!w||!c) return;
+// What the fixtures of the output add up to, and how much of it the frame rate
+// drives: LEDs over that budget are kept (a lower rate brings them back).
+function updatePixSum(){
+  var w=el('cd-pixwarn'), s=el('cd-pix'), c=CHANS[curChan]; if(!w||!s||!c) return;
+  var nf=layToWire(c).fixtures.length;
+  s.textContent=(nf>1?t('{n} fixtures').replace('{n}',nf):t('1 fixture'))+' · '+c.pixels+' LED (max '+c.maxpx+' @ '+REFRESH+' Hz)';
   var over=c.protoRaw!=='Off' && c.pixels>c.maxpx;
   w.style.display=over?'block':'none';
   if(over) w.textContent=t('Only {n} driven at {hz} Hz — lower the frame rate to drive them all').replace('{n}',c.maxpx).replace('{hz}',REFRESH);
 }
 var MAX_GAPS=8, MAX_FIX=32;
-/* The strip as an ordered list, first LED first: fixtures, dead LEDs, and
-   live LEDs belonging to no fixture. Only sizes are entered; positions follow
-   from the order (drag to reorder). The box stores positions (gaps,
-   fixtures, 1-based); layToWire / layFromWire translate. */
-var LAY_TYPES=[['f','Fixture'],['d','Dead LEDs'],['s','LEDs without fixture']];
+/* The output as an ordered list, first LED first: its fixtures — one at least,
+   the output ends with the last — and the dead LEDs. Only sizes are entered;
+   positions follow from the order (drag to reorder). The box stores positions
+   (gaps, fixtures, 1-based); layToWire / layFromWire translate. A box set up
+   before the fixtures were mandatory may have LEDs of no fixture between two:
+   they are shown ('s'), not offered. */
+var LAY_TYPES=[['f','Fixture'],['d','Dead LEDs']], LAY_REST=['s','LEDs without fixture'];
 function layFromWire(c,gaps,fix){
   var ev=gaps.map(function(g){ return {t:'d',a:g[0],n:g[1]}; }).concat(fix.map(function(g){ return {t:'f',a:g[0],n:g[1],rev:!!g[2],p:g[3]||0}; }))
     .sort(function(x,y){ return x.a-y.a; });
-  var out=[], phys=1, live=0;
+  var out=[], phys=1;
   ev.forEach(function(e){
     if(e.a<phys){ var cut=phys-e.a; e.n-=cut; e.a=phys; if(e.n<=0) return; }  // an old overlap: clipped
-    if(e.a>phys){ out.push({t:'s',n:e.a-phys}); live+=e.a-phys; }
-    var it={t:e.t,n:e.n}; if(e.rev) it.rev=true; if(e.p) it.p=e.p; out.push(it); if(e.t==='f') live+=e.n; phys=e.a+e.n;
+    if(e.a>phys) out.push({t:'s',n:e.a-phys});
+    var it={t:e.t,n:e.n}; if(e.rev) it.rev=true; if(e.p) it.p=e.p; out.push(it); phys=e.a+e.n;
   });
-  if(out.length && c.pixel_count>live) out.push({t:'s',n:c.pixel_count-live});
   return out;
 }
 function layLive(lay){ var n=0; lay.forEach(function(it){ if(it.t!=='d') n+=it.n; }); return n; }
-// Positions for the box: {gaps, fixtures, pixels} (pixels = the live LEDs listed).
+// Positions for the box: {gaps, fixtures}, and the LEDs listed, dead ones included.
 function layToWire(c){
   var gaps=[], fix=[], phys=1;
-  (c.lay||[]).forEach(function(it){
+  c.lay.forEach(function(it){
     if(it.t==='f') fix.push(it.p?[phys,it.n,it.rev?1:0,it.p]:(it.rev?[phys,it.n,1]:[phys,it.n]));
     else if(it.t==='d'){ var g=gaps[gaps.length-1]; if(g && g[0]+g[1]===phys) g[1]+=it.n; else gaps.push([phys,it.n]); }
     phys+=it.n;
   });
-  return {gaps:gaps,fixtures:fix,pixels:(c.lay&&c.lay.length)?layLive(c.lay):c.pixels};
+  return {gaps:gaps,fixtures:fix,leds:phys-1};
 }
-function physCount(c){ var n=0; (c.lay||[]).forEach(function(it){ n+=it.n; }); return Math.max(n,c.pixels); }
+// The list after an edit: it ends with a fixture (dead LEDs may follow).
+function layEdited(c){
+  var last=c.lay.map(function(it){ return it.t; }).lastIndexOf('f');
+  c.lay=c.lay.filter(function(it,k){ return k<last||it.t!=='s'; });
+  c.pixels=layLive(c.lay);
+}
+function layLastFixture(c,k){
+  if(c.lay[k].t!=='f'||c.lay.filter(function(it){ return it.t==='f'; }).length>1) return false;
+  toast(t('An output has one fixture at least'),true); return true;
+}
 function layIssues(c){
   var w=layToWire(c), out=[];
-  if(w.fixtures.length>MAX_FIX) out.push(['err',t('At most 32 fixtures')]);
-  if(w.gaps.length>MAX_GAPS) out.push(['err',t('At most 8 dead runs')]);
-  if(w.pixels>1024) out.push(['err',t('More than 1024 live LEDs')]);
-  if(w.fixtures.length) out.push(['info',t('{n} fixtures, {p} live LEDs').replace('{n}',w.fixtures.length).replace('{p}',w.pixels)]);
+  if(w.fixtures.length>MAX_FIX) out.push(t('At most 32 fixtures'));
+  if(w.gaps.length>MAX_GAPS) out.push(t('At most 8 dead runs'));
+  if(w.leds>1024) out.push(t('More than 1024 LEDs on the output'));
   return out;
 }
-function layHasError(c){ return layIssues(c).some(function(i){ return i[0]==='err'; }); }
+function layHasError(c){ return layIssues(c).length>0; }
 function renderLayViz(){
   var v=el('cd-lay-viz'), w=el('cd-lay-warn'), c=CHANS[curChan]; if(!v||!c) return;
-  var lay=(c.lay&&c.lay.length)?c.lay:[{t:'s',n:c.pixels}], span=0;
+  var lay=c.lay, span=0;
   lay.forEach(function(it){ span+=it.n; }); span=Math.max(span,1);
   var html='', phys=0, nf=0;
   lay.forEach(function(it){
@@ -2922,23 +2950,22 @@ function renderLayViz(){
     phys+=it.n;
   });
   v.innerHTML=html;
-  var iss=layIssues(c), col={err:'var(--danger)',warn:'var(--warn)',info:'var(--fg-3)'};
+  var iss=layIssues(c);
   w.style.display=iss.length?'block':'none';
-  w.innerHTML=iss.map(function(i){ return '<div style="color:'+col[i[0]]+'">'+esc(i[1])+'</div>'; }).join('');
+  w.innerHTML=iss.map(function(i){ return '<div style="color:var(--danger)">'+esc(i)+'</div>'; }).join('');
 }
 // Fixture control: where each fixture of the output sits on the wire.
 // Mirrors the box (for_each_fixture_patch): the fixtures follow each other
 // from the output's fixture address, one that would straddle the end of a
-// universe starts the next; an output without fixtures is one, on the first profile.
+// universe starts the next.
 function pfOf(i){ return PROFILES[i]||PROFILES[0]||{name:'',slots:[]}; }
 function ctlPatch(c){
-  var fx=(c.lay||[]).filter(function(it){ return it.t==='f'; }); if(!fx.length) fx=[{p:0}];
+  var fx=c.lay.filter(function(it){ return it.t==='f'; });
   var slot=Math.min(511,Math.max(0,(c.fixDmx||1)-1)), uni=c.fixUni||0;
   return fx.map(function(it){ var f=pfFootprint(pfOf(it.p||0)); if(slot+f>512){ uni++; slot=0; } var r={uni:uni,addr:slot+1,foot:f}; slot+=f; if(slot>=512){ uni++; slot=0; } return r; });
 }
 function renderGaps(){
   var m=el('cd-gaps'), c=CHANS[curChan]; if(!m||!c) return;
-  c.lay=c.lay||[];
   var inp='background:var(--well);border:1px solid var(--line-3);color:var(--fg);border-radius:0;padding:8px 10px;font:500 13px \'DM Mono\'';
   var nf=0, phys=1;
   var rows=c.lay.map(function(it,k){
@@ -2946,7 +2973,7 @@ function renderGaps(){
     return '<div data-lay-row="'+k+'" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
       +'<span class="grip" data-lay-grip title="'+esc(t('Drag to reorder'))+'"><i data-lucide="grip-vertical" class="ic14"></i></span>'
       +'<span style="font:600 11px \'DM Mono\';color:'+(it.t==='f'?'var(--accent)':it.t==='d'?'var(--danger)':'var(--fg-4)')+';width:28px">'+tag+'</span>'
-      +'<select id="cd-lay-t-'+k+'" style="'+inp+';width:190px">'+LAY_TYPES.map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===it.t?' selected':'')+'>'+esc(t(o[1]))+'</option>'; }).join('')+'</select>'
+      +'<select id="cd-lay-t-'+k+'" style="'+inp+';width:190px">'+LAY_TYPES.concat(it.t==='s'?[LAY_REST]:[]).map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===it.t?' selected':'')+'>'+esc(t(o[1]))+'</option>'; }).join('')+'</select>'
       +'<input id="cd-lay-n-'+k+'" type="number" min="1" max="1024" value="'+it.n+'" style="width:80px;'+inp+'"/>'
       +'<span style="font:500 11px \'DM Mono\';color:var(--fg-4)">LED</span>'
       +(it.t==='f'?'<button class="btn-sec" data-lay-rev="'+k+'" title="'+esc(t('Mounted the other way round: the effects run through it backwards'))+'" style="width:30px;height:30px;border-radius:0;background:'+(it.rev?'rgba(63,212,99,.15)':'rgba(237,238,234,.04)')+';border:1px solid '+(it.rev?'var(--accent)':'var(--line-3)')+';color:'+(it.rev?'var(--accent)':'var(--fg-3)')+';cursor:pointer;font:600 13px \'DM Mono\'">⇄</button>':'<span style="width:30px"></span>')
@@ -2959,13 +2986,12 @@ function renderGaps(){
     +LAY_TYPES.map(function(o){ return '<button class="btn-sec" data-lay-add="'+o[0]+'" style="'+btn+'"><i data-lucide="plus" class="ic14"></i>'+esc(t(o[1]))+'</button>'; }).join('');
   var fx=c.lay.filter(function(it){ return it.t==='f'; }), dd=c.lay.filter(function(it){ return it.t==='d'; });
   bar+='<span style="flex:1"></span><span style="font:500 11.5px \'DM Mono\';color:var(--fg-3)">'+esc(t('Fill:'))+'</span>'
-    +'<input id="lay-rep-n" type="number" min="1" max="32" value="'+(fx.length||5)+'" title="'+esc(t('fixtures'))+'" style="width:58px;'+inp+'"/>'
-    +'<span class="fg-4">×</span><input id="lay-rep-l" type="number" min="1" max="1024" value="'+(fx.length?fx[0].n:Math.max(1,Math.floor(c.pixels/5)))+'" title="'+esc(t('LEDs per fixture'))+'" style="width:70px;'+inp+'"/>'
+    +'<input id="lay-rep-n" type="number" min="1" max="32" value="'+fx.length+'" title="'+esc(t('fixtures'))+'" style="width:58px;'+inp+'"/>'
+    +'<span class="fg-4">×</span><input id="lay-rep-l" type="number" min="1" max="1024" value="'+fx[0].n+'" title="'+esc(t('LEDs per fixture'))+'" style="width:70px;'+inp+'"/>'
     +'<span class="fg-4">+</span><input id="lay-rep-k" type="number" min="0" max="16" value="'+(fx.length>1&&dd.length?dd[0].n:0)+'" title="'+esc(t('dead LEDs between'))+'" style="width:52px;'+inp+'"/>'
     +'<span style="font:500 11.5px \'DM Mono\';color:var(--fg-3)">'+esc(t('dead'))+'</span>'
     +sqBtn('data-lay-fill','wand-2','Replace the list with this pattern')+'</div>';
-  m.innerHTML=rows+bar; createIcons(m); renderLayViz(); renderPatchFix(); updatePatchVis();
-  var pe=el('cd-pix'); if(pe){ pe.disabled=c.lay.length>0; pe.title=c.lay.length?t('Set by the list below'):''; if(c.lay.length) pe.value=layLive(c.lay); }
+  m.innerHTML=rows+bar; createIcons(m); renderLayViz(); renderPatchFix(); updatePatchVis(); updatePixSum();
 }
 // "N fixtures of L LEDs, K dead LEDs between": replaces the list.
 function layFill(c,n,l,k){
@@ -2973,7 +2999,7 @@ function layFill(c,n,l,k){
   if(k>0 && n-1>MAX_GAPS){ toast(t('At most {n} dead runs: fewer fixtures, or no dead LEDs between').replace('{n}',MAX_GAPS),true); return false; }
   c.lay=[];
   for(var i=0;i<n;i++){ c.lay.push({t:'f',n:l}); if(k>0 && i<n-1) c.lay.push({t:'d',n:k}); }
-  c.pixels=Math.min(1024,layLive(c.lay));
+  layEdited(c);
   return true;
 }
 var lyDrag=null;
@@ -2999,7 +3025,7 @@ function lyDragEnd(){
   document.removeEventListener('pointerup',lyDragEnd);
   document.removeEventListener('pointercancel',lyDragEnd);
   var d=lyDrag; lyDrag=null; var c=CHANS[curChan];
-  if(d && c && d.to>=0 && d.to!==d.from){ var it=c.lay.splice(d.from,1)[0]; c.lay.splice(d.to,0,it); markDirty('ch'+curChan); }
+  if(d && c && d.to>=0 && d.to!==d.from){ var it=c.lay.splice(d.from,1)[0]; c.lay.splice(d.to,0,it); layEdited(c); markDirty('ch'+curChan); }
   renderGaps();
 }
 function pxLabel(c){
@@ -3014,7 +3040,6 @@ function readChanEditor(){
   c.protoRaw=el('cd-on').checked?el('cd-proto').value:'Off'; c.proto=c.protoRaw==='Off'?'—':c.protoRaw;
   c.universe=readUni(); updateUniFlat(c.universe); c.dmx=nv('cd-dmx');
   c.fixUni=readUni('cd-f'); updateUniFlat(c.fixUni,'cd-f'); c.fixDmx=Math.max(1,Math.min(512,nv('cd-fdmx')||1));
-  if(!(c.lay&&c.lay.length)) c.pixels=Math.max(1,Math.min(nv('cd-pix'),1024));
   c.order=el('cd-order').value; c.white=el('cd-white').value; c.bri=nv('cd-bri'); c.grp=nv('cd-grp');
   var hadFc=c.fc;
   c.pm=el('cd-pixmap').checked; c.fc=el('cd-fixctl').checked; c.pack=el('cd-pack').value;
@@ -3029,11 +3054,11 @@ function readChanEditor(){
     if(clash){ c.fixUni=Math.min(32767,free); c.fixDmx=1; setUniFields(c.fixUni,'cd-f'); el('cd-fdmx').value=1; }
   }
   c.inv=el('cd-inv').checked; c.clk=nv('cd-clk'); c.gam=nv('cd-gam'); c.wb=el('cd-wb').value;
-  (c.lay||[]).forEach(function(it,k){ var n=nv('cd-lay-n-'+k); if(n>=1) it.n=Math.min(n,1024); });
-  if(c.lay&&c.lay.length){ c.pixels=Math.min(1024,layLive(c.lay)); var pe=el('cd-pix'); if(pe) pe.value=c.pixels; }
+  c.lay.forEach(function(it,k){ var n=nv('cd-lay-n-'+k); if(n>=1) it.n=Math.min(n,1024); });
+  layEdited(c);
   renderLayViz();
   var wbsw=el('cd-wb'); if(wbsw){ var prev=wbsw.parentNode.querySelector('span'); if(prev) prev.style.background=c.wb; }
-  c.px=pxLabel(c); updatePixWarn();
+  c.px=pxLabel(c); updatePixSum();
   c.uni=uniLabel(c);
 }
 
@@ -3138,6 +3163,7 @@ function applyStatus(s){
     setLive('artnet-rate',nf(artRate)); setLive('sacn-rate',nf(sacnRate));
     setLive('artnet-total',nf(s.artnet_rx)); setLive('sacn-total',nf(s.sacn_rx)); setLive('bad',nf(s.bad_rx));
     setLive('universes',totalUniverses());
+    setLive('osc-state',s.osc_running?oscText(s):'');
     pushReal('fps',s.fps); pushReal('artnet',artRate); pushReal('sacn',sacnRate);
     var f=s.fseq||{};
     setLive('sd-state',t(f.sd?'microSD mounted':'no SD card'));
@@ -3190,7 +3216,7 @@ function pollDiag(){
     setLive('d-dma',m.dma_free!=null?fmtKB(m.dma_free):'—'); setLive('d-dmabig',m.dma_free!=null?fmtKB(m.dma_largest):'—');
     var pf=fmtKB(m.psram_free), pt=fmtKB(m.psram_total); setLive('d-psram',(pf.slice(-2)===pt.slice(-2)?pf.slice(0,-3):pf)+' / '+pt); setLive('d-fb',fmtKB(m.fb_bytes));
     setLive('d-art',nf(x.artnet_rx)); setLive('d-artctrl',nf(x.artnet_ctrl_rx));
-    setLive('d-sacn',nf(x.sacn_rx)); setLive('d-bad',nf(x.bad_rx));
+    setLive('d-sacn',nf(x.sacn_rx)); setLive('d-osc',oscText(x)); setLive('d-bad',nf(x.bad_rx));
     setLive('d-uptime',fmtUptime(s.uptime_s)); setLive('d-ver',s.version);
     setLive('d-idf',s.idf); setLive('d-part',s.partition); setLive('d-reset',s.reset_reason);
     var u=d.ui||{}; setLive('d-ui',u.loop_age_ms==null?'—':(u.loop_age_ms>2000?t('frozen')+' ('+Math.round(u.loop_age_ms/1000)+' s)':t('running'))+(u.display_stalls?' · '+u.display_stalls+' '+t('display stalls'):''));
@@ -3474,7 +3500,7 @@ function reloadConfig(){
     REFRESH=g.refresh_hz||60;
     setLive('refresh',(g.refresh_hz||0)+' Hz');
     setLive('fps-max','/ '+(g.refresh_hz||0)+' Hz');
-    if(el('a-sacn')) el('a-sacn').checked=!!g.sacn_enabled; if(el('a-fpp')) el('a-fpp').checked=!!g.fpp_remote; if(el('a-follow')) el('a-follow').checked=!!g.follow_live;
+    if(el('a-sacn')) el('a-sacn').checked=!!g.sacn_enabled; if(el('a-osc')){ el('a-osc').checked=!!g.osc_enabled; el('a-oscport').value=g.osc_port||8000; el('a-prio').value=g.priority||'dmx,osc,pixels'; } if(el('a-fpp')) el('a-fpp').checked=!!g.fpp_remote; if(el('a-follow')) el('a-follow').checked=!!g.follow_live;
     if(el('a-merge')) el('a-merge').checked=(g.merge_mode===1);
     if(el('a-fsmode')) el('a-fsmode').value=String(g.failsafe_mode!=null?g.failsafe_mode:0);
     slSet('a-fsdelay',g.failsafe_timeout_s||0);
@@ -3553,13 +3579,13 @@ function savePlaylist(){
 function buildGlobalBody(){
   var b={};
   if(dirty.has('network')){ b.dhcp=netDhcp; b.ip_fallback=el('n-fallback').value; if(!netDhcp){ b.ip=el('n-ip').value; b.mask=el('n-mask').value; b.gw=el('n-gw').value; } b.short_name=el('n-host').value; b.long_name=el('n-long').value; b.hub_preferred=el('n-hub').checked; }
-  if(dirty.has('artnet')){ b.sacn_enabled=el('a-sacn').checked; b.fpp_remote=el('a-fpp').checked; b.follow_live=el('a-follow').checked; b.merge_mode=el('a-merge').checked?1:0; b.failsafe_mode=parseInt(el('a-fsmode').value,10)||0; b.failsafe_scene=parseInt(el('a-fsscene').value,10)||0; b.failsafe_timeout_s=parseInt(el('a-fsdelay').value,10)||0; }
+  if(dirty.has('artnet')){ b.sacn_enabled=el('a-sacn').checked; b.osc_enabled=el('a-osc').checked; b.osc_port=Math.max(1,Math.min(65535,parseInt(el('a-oscport').value,10)||8000)); b.priority=el('a-prio').value; b.fpp_remote=el('a-fpp').checked; b.follow_live=el('a-follow').checked; b.merge_mode=el('a-merge').checked?1:0; b.failsafe_mode=parseInt(el('a-fsmode').value,10)||0; b.failsafe_scene=parseInt(el('a-fsscene').value,10)||0; b.failsafe_timeout_s=parseInt(el('a-fsdelay').value,10)||0; }
   if(dirty.has('sysgen')){ b.refresh_hz=Math.max(20,Math.min(120,parseInt(el('s-refresh').value,10)||60)); b.home_timeout_s=parseInt(el('s-home').value,10)||0; b.boot_scene=parseInt(el('s-boot').value,10)||0; b.tft_brightness=parseInt(el('s-bright').value,10)||100; b.tft_idle_dim=parseInt(el('s-dim').value,10)||0; b.tft_dim_delay_s=parseInt(el('s-dimdelay').value,10)||0; b.scene_fade_ms=Math.max(0,Math.min(25500,Math.round((parseFloat(el('s-fade').value)||0)*10)*100)); }
   if(dirty.has('sysauth')){ if(!el('s-auth').checked) b.web_password=''; else if(el('s-pwd').value) b.web_password=el('s-pwd').value; }
   if(dirty.has('syslang')){ b.lang=(LANG==='fr'?1:0); }
   return b;
 }
-function chanBody(c){ return {protocol:c.protoRaw,color_order:c.order,white:c.white||'substitute',universe_start:c.universe,dmx_start:c.dmx,pixel_count:layToWire(c).pixels,brightness:c.bri,grouping:c.grp,invert:c.inv,clock_hz:c.clk,gamma_x10:c.gam,wb:c.wb,gaps:layToWire(c).gaps,fixtures:layToWire(c).fixtures,packing:c.pack||'continuous',pixel_map:!!c.pm,fixture_ctl:!!c.fc,fix_universe:c.fixUni||0,fix_dmx_start:c.fixDmx||1}; }
+function chanBody(c){ return {protocol:c.protoRaw,color_order:c.order,white:c.white||'substitute',universe_start:c.universe,dmx_start:c.dmx,brightness:c.bri,grouping:c.grp,invert:c.inv,clock_hz:c.clk,gamma_x10:c.gam,wb:c.wb,gaps:layToWire(c).gaps,fixtures:layToWire(c).fixtures,packing:c.pack||'continuous',pixel_map:!!c.pm,fixture_ctl:!!c.fc,fix_universe:c.fixUni||0,fix_dmx_start:c.fixDmx||1}; }
 // A wave is picked to be seen: where nothing says how it runs, one a second,
 // and one along the run.
 function waveSeen(rate,spread){ return rate||spread?{}:{rate:20,spread:16}; }
@@ -3668,7 +3694,7 @@ function renderGroupEditor(){
       chips+='<span data-gm-add="'+o+','+f+'" title="'+esc(inG?t('Remove from the group'):t('Add to the group'))+'" style="'+chip(inG)+'">F'+(f+1)+'</span>'; }
     pick+='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font:500 12px \'DM Mono\';color:var(--fg-3);width:76px">'+esc(t('Out'))+' '+(o+1)+'</span>'+chips
       +'<button class="btn-sec" data-gm-all="'+o+'" style="'+chip(false)+'">'+esc(t('all'))+'</button></div>'; }
-  if(!pick) pick='<div class="hint">'+esc(t('No fixture yet: describe them in the channel editor (Fixtures & dead LEDs)'))+'</div>';
+  if(!pick) pick='<div class="hint">'+esc(t('Every output is off: switch one on, its fixtures are listed here'))+'</div>';
   e.innerHTML='<div><label class="f-label-caps" data-i18n="NAME">'+esc(t('NAME'))+'</label><input id="grp-name" maxlength="15" value="'+esc(g.name)+'" style="'+inp+'"/></div>'
     +'<div><div class="row-between-c"><span class="eyebrow-sm">'+esc(t('FIXTURES, IN ORDER'))+'</span>'
     +'<span style="display:flex;gap:6px">'+sqBtn('data-gm-rev','arrow-up-down','Reverse the order')+sqBtn('data-grp-del','trash-2','Delete the group')+'</span></div>'
@@ -3702,7 +3728,7 @@ function gmDragEnd(){
 // fixture), shape, arg, x1, y1, …], …], in LED pitches, y down. RIG is what the
 // engine makes of it: everything on the outputs, placed.
 var STAGE=[], RIG=null, stageUndo=[];
-function engChan(c){ var b=chanBody(c); b.max_pixels=c.maxpx; return b; }
+function engChan(c){ var b=chanBody(c); b.pixel_count=c.pixels; b.max_pixels=c.maxpx; return b; }
 function rigChanged(){
   if(!ENGINE.on()||!CHANS.length) return;
   ENGINE.rig(CHANS.map(engChan),GROUPS); RIG=ENGINE.stage(STAGE); RIG.gamma=CHANS.map(function(c){ return c.gam; });
@@ -4505,7 +4531,13 @@ function lvLook(p){
   if(SCENES[sc]) part=SCENES[sc].parts.filter(function(q){ return p.g==null?q.group<0&&(q.mask>>p.o)&1:q.group===g; })[0]||(p.g==null?null:SCENES[sc].parts[0]);
   part=part||{effect:STEADY,pal:-1,mode:'each',rev:false};
   var pal=set.colors||(PALETTES[set.palette!=null?set.palette:part.pal]||{}).colors||null, fx=EFFECTS[set.effect!=null?set.effect:part.effect];
-  return {at:p,scene:sc,part:part,set:set,pal:pal,fx:fx||steadyIn(pal||['#ffffff'])};
+  fx=fx||steadyIn(pal||['#ffffff']);
+  if(set.slots&&!set.colors){  // some of its colours, each in place of its own
+    var cols=(pal&&!fxOf(fx).nocol?pal.slice(0,fx.colors.length):fx.colors).slice();
+    set.slots.forEach(function(c,i){ if(!c) return; while(cols.length<i) cols.push(fx.colors[cols.length]||'#000000'); cols[i]=c; });
+    fx=Object.assign({},fx,{colors:cols}); pal=null;
+  }
+  return {at:p,scene:sc,part:part,set:set,pal:pal,fx:fx};
 }
 // A value of the look as nobody rides it.
 function lvOwn(l,k){ var a=acrossOf(l.part); return k==='speed'?128:k==='param'?l.fx.param:k==='reverse'?l.part.rev:k==='mode'?l.part.mode:a[k]!=null?a[k]:l.fx.mx[k]!=null?l.fx.mx[k]:l.fx.ph[k]; }
@@ -4552,7 +4584,7 @@ function lvThink(){
     if(k.set.palette!=null) lit['palette:'+k.set.palette]=1; else if(!c) own['palette:'+k.part.pal]=1;
     if(k.set.effect!=null) lit['effect:'+k.set.effect]=1; else if(k.scene>=0) own['effect:'+k.part.effect]=1;
   });
-  if(looks.length&&looks.every(function(k){ return k.set.palette==null&&!k.set.colors; })) lit['palette:own']=1;
+  if(looks.length&&looks.every(function(k){ return k.set.palette==null&&!k.set.colors&&!k.set.slots; })) lit['palette:own']=1;
   if(looks.length&&looks.every(function(k){ return k.set.effect==null; })) lit['effect:own']=1;
   lvDraw(); midiLights();
 }
@@ -5093,6 +5125,8 @@ function lvDraw(){
   document.querySelectorAll('[data-lv-tab]').forEach(function(b){ b.classList.toggle('on',b.getAttribute('data-lv-tab')===el('lv').getAttribute('data-tab')); });
   document.querySelectorAll('#lv [data-lv]').forEach(function(r){ var k=r.getAttribute('data-lv'), at=lvAt(k); if(at) lvSet(r,k,at[0],at[1]); });
   lvDrawShape(l); VIEWS.forEach(function(v){ if(v.opt.hands) v.again(); });
+  var under=bitsOf((sh.covered||0)&outsOn()).map(function(o){ return o+1; }), lu=el('lv-under');
+  lu.style.display=under.length?'':'none'; lu.textContent=under.length?t('Outputs {o}: their pixels come first, the look waits').replace('{o}',under.join(', ')):'';
   // Beside the level of an output, what the desk and the master make of it.
   bitsOf(outsOn()).forEach(function(o){
     var r=document.querySelector('[data-lv="level:o'+o+'"]'), i=r.parentNode.querySelector('i'), v=(sh.master||[])[o], h=r.parentNode.clientHeight;
@@ -5908,15 +5942,11 @@ function onClick(e){
   var gadd=e.target.closest('[data-gm-add]'); if(gadd){ var of=gadd.getAttribute('data-gm-add').split(',').map(Number); groupToggle(of[0],of[1]); return; }
   var gall=e.target.closest('[data-gm-all]'); if(gall){ var oo=+gall.getAttribute('data-gm-all'), ga=GROUPS[curGroup].members;
       for(var ff=0;ff<fixtureCount(oo)&&ga.length<MAX_MEMBERS;ff++) if(!ga.some(function(m){ return m[0]===oo&&m[1]===ff; })) ga.push([oo,ff]); groupsChanged(); return; }
-  var ladd=e.target.closest('[data-lay-add]'); if(ladd){ var ca=CHANS[curChan]; if(ca){ var kind=ladd.getAttribute('data-lay-add'); ca.lay=ca.lay||[];
-      // An empty list is the strip as it is: its first fixture takes it whole
-      // (nothing else is added, the LED count stays); dead LEDs come after it.
-      var first=!ca.lay.length && ca.pixels>0;
-      if(first && kind==='d') ca.lay.push({t:'s',n:ca.pixels});
-      var last=ca.lay.filter(function(it){ return it.t==='f'; }).pop();
-      ca.lay.push({t:kind,n:kind==='d'?1:(first?ca.pixels:(kind==='f'&&last?last.n:10))}); markDirty('ch'+curChan); readChanEditor(); renderGaps(); } return; }
+  var ladd=e.target.closest('[data-lay-add]'); if(ladd){ var ca=CHANS[curChan]; if(ca){ var kind=ladd.getAttribute('data-lay-add');
+      // A fixture is as long as the last one.
+      ca.lay.push({t:kind,n:kind==='d'?1:ca.lay.filter(function(it){ return it.t==='f'; }).pop().n}); markDirty('ch'+curChan); readChanEditor(); renderGaps(); } return; }
   var lrev=e.target.closest('[data-lay-rev]'); if(lrev){ var cr=CHANS[curChan], kr=+lrev.getAttribute('data-lay-rev'); if(cr&&cr.lay&&cr.lay[kr]){ cr.lay[kr].rev=!cr.lay[kr].rev; markDirty('ch'+curChan); renderGaps(); } return; }
-  var ldel=e.target.closest('[data-lay-del]'); if(ldel){ var cd=CHANS[curChan]; if(cd&&cd.lay){ cd.lay.splice(+ldel.getAttribute('data-lay-del'),1); if(cd.lay.length) cd.pixels=layLive(cd.lay); markDirty('ch'+curChan); renderGaps(); } return; }
+  var ldel=e.target.closest('[data-lay-del]'); if(ldel){ var cd=CHANS[curChan]; if(cd){ var kd=+ldel.getAttribute('data-lay-del'); if(layLastFixture(cd,kd)) return; cd.lay.splice(kd,1); layEdited(cd); markDirty('ch'+curChan); renderGaps(); } return; }
   var lfill=e.target.closest('[data-lay-fill]'); if(lfill){ var cf=CHANS[curChan]; if(cf){ var iv=function(id){ return parseInt((el(id)||{}).value,10)||0; }; if(layFill(cf,iv('lay-rep-n'),Math.max(1,iv('lay-rep-l')),iv('lay-rep-k'))){ markDirty('ch'+curChan); renderGaps(); readChanEditor(); } } return; }
   var frow=e.target.closest('[data-fx-row]'); if(frow && !e.target.closest('[data-frow-grip]')){ selectEffect(+frow.getAttribute('data-fx-row')); return; }
   var srow=e.target.closest('[data-scene-row]'); if(srow && !e.target.closest('[data-srow-grip]') && !e.target.closest('[data-sc-play]')){ selectScene(+srow.getAttribute('data-scene-row')); return; }
@@ -5956,14 +5986,14 @@ function onInput(e){
   if(t.hasAttribute&&t.hasAttribute('data-pf-idx')){ PROFILES[curProfile].slots[+t.getAttribute('data-pf-idx')].index=parseInt(t.value,10)||0; pfTouch(); return; }
   if(t.hasAttribute&&t.hasAttribute('data-pf-fine')){ PROFILES[curProfile].slots[+t.getAttribute('data-pf-fine')].fine=t.checked; pfTouch(); return; }
   if(t.id==='grp-name'){ var gn=GROUPS[curGroup]; if(gn){ gn.name=t.value.slice(0,15); markDirty('groups'); if(e.type==='change') renderGroups(); } return; }
-  if(t.id&&t.id.indexOf('cd-lay-t-')===0){ var lc=CHANS[curChan], lk=+t.id.slice(9); if(lc&&lc.lay&&lc.lay[lk]){ lc.lay[lk].t=t.value; lc.pixels=layLive(lc.lay); markDirty('ch'+curChan); renderGaps(); readChanEditor(); } return; }
+  if(t.id&&t.id.indexOf('cd-lay-t-')===0){ var lc=CHANS[curChan], lk=+t.id.slice(9); if(lc&&lc.lay[lk]){ if(!layLastFixture(lc,lk)){ lc.lay[lk].t=t.value; layEdited(lc); markDirty('ch'+curChan); } renderGaps(); readChanEditor(); } return; }
   if(t.hasAttribute&&t.hasAttribute('data-lay-prof')){ var pc=CHANS[curChan], pk2=+t.getAttribute('data-lay-prof'); if(pc&&pc.lay&&pc.lay[pk2]){ pc.lay[pk2].p=parseInt(t.value,10)||0; markDirty('ch'+curChan); renderGaps(); } return; }
   if(['ap-net','ap-sub','ap-uni'].indexOf(t.id)>=0){ apBaseTouched=true; updateUniFlat(null,'ap-'); return; }
   if(t.id==='ap-fix'){ var fb=el('ap-fixbase'); if(fb) fb.style.display=t.value==='base'?'':'none'; return; }
   if(t.id==='cd-on'&&t.checked){ var ps=el('cd-proto'); if(ps) ps.selectedIndex=0; }
   if(t.id&&t.id.indexOf('cd-')===0){ readChanEditor(); markDirty('ch'+curChan); if(t.id==='cd-proto'||t.id==='cd-on') updateChanVis(); if(t.id==='cd-pack'||t.id==='cd-pixmap'||t.id==='cd-fixctl'||(CHANS[curChan].fc&&t.id.indexOf('cd-lay-')!==0)) renderGaps(); else updatePatchVis(); return; }
   if(['n-ip','n-mask','n-gw','n-host','n-long','n-fallback','n-hub'].indexOf(t.id)>=0){ markDirty('network'); return; }
-  if(['a-merge','a-sacn','a-fpp','a-follow','a-fsmode','a-fsscene'].indexOf(t.id)>=0){ if(t.id==='a-fsmode') setFsSceneVis(); markDirty('artnet'); return; }
+  if(['a-merge','a-sacn','a-osc','a-oscport','a-prio','a-fpp','a-follow','a-fsmode','a-fsscene'].indexOf(t.id)>=0){ if(t.id==='a-fsmode') setFsSceneVis(); markDirty('artnet'); return; }
   if(SLS[t.id]) slText(t,SLS[t.id].txt(+t.value));
   if(t.id==='a-fsdelay'){ markDirty('artnet'); return; }
   if(['s-refresh','s-home','s-boot','s-bright','s-dim','s-dimdelay','s-fade'].indexOf(t.id)>=0){ markDirty('sysgen'); return; }

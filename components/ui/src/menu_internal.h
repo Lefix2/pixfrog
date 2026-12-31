@@ -13,6 +13,7 @@
 #include "led_protocols.h"
 #include "menu_accel.h"
 #include "net.h"
+#include "osc.h"
 #include "sacn.h"
 #include "ui.h"
 #include "ui_internal.h"
@@ -236,8 +237,6 @@ extern char g_fix_title[12];
 extern char g_scene_title[12];
 extern char g_part_title[12];
 extern char g_patch_title[12];
-// First LED past the strip of `cc`, dead LEDs included (physical, 0-based).
-uint16_t strip_end(const config::ChannelConfig& cc);
 // Short names of the DMX layouts and the fixture modes (value column).
 const char* packing_label(uint8_t packing);
 const char* fix_mode_label(uint8_t mode);
@@ -265,6 +264,7 @@ void palette_label(int32_t v, char* out, size_t cap);
 
 extern uint8_t g_gap_index;  // gap being edited (== gap_count for a new one)
 void preview_gap_edit(uint16_t pos0, uint16_t len);
+void preview_ruler(const config::ChannelConfig& cc, uint16_t last, const led::PixelGap* gaps);
 void enter_gap_len_edit();
 
 extern std::atomic<bool> g_speaker;  // ui::set_speaker_present()
@@ -274,6 +274,8 @@ enum class Field : uint8_t {
     None,
     ArtnetReplyUnicast,
     ArtnetSacn,
+    NetworkOsc,
+    NetworkPriority,
     ArtnetFpp,
     FollowLive,
     ArtnetFailsafeMode,
@@ -293,7 +295,6 @@ enum class Field : uint8_t {
     ChColorOrder,
     ChUniverse,
     ChDmx,
-    ChPixels,
     ChBrightness,
     ChWhite,
     ChGamma,
@@ -310,7 +311,7 @@ enum class Field : uint8_t {
     FixLen,
     FixReversed,
     FixProfile,
-    FixSplit,   // replace the list with N equal fixtures over the strip
+    FixSplit,   // replace the list with N fixtures over the same LEDs
     PartGroup,  // part g_part_index of scene g_scene_index: 0 = outputs, g + 1 = a group
     PartEffect,
     PartPalette,  // 0 = the effect's own colours, p + 1 = a palette
@@ -362,6 +363,7 @@ enum class ValueKind : uint8_t {
     Percent,     // a level shown as "64%"
     WhiteMode,   // an RGBW output's white LED: substitute / off / add
     IpFallback,  // address without a DHCP server (link-local / Art-Net)
+    Priority,    // config::kPriorityIds
     Packing,     // DMX layout of an output
     FixMode,     // each / strip / chain / mirror
     Across,      // off / sweep / circles / radar
@@ -393,6 +395,7 @@ const char* ctl_fn_label(uint8_t fn);
 
 // "12------" style: one digit per output in the mask.
 void format_mask(uint8_t mask, char* out, size_t cap);
+void format_priority(char* out, size_t cap, uint8_t order);
 
 struct EditCtx {
     Field field          = Field::None;
@@ -573,8 +576,6 @@ uint8_t build_output_patch(ListItem* items, OnClick* fns);
 uint8_t build_settings(ListItem* items, OnClick* fns);
 uint8_t build_network(ListItem* items, OnClick* fns);
 uint8_t build_channel(ListItem* items, OnClick* fns);
-void preview_gap_edit(uint16_t pos0, uint16_t len);
-void enter_gap_len_edit();
 uint8_t build_gaps(ListItem* items, OnClick* fns);
 uint8_t build_fixtures(ListItem* items, OnClick* fns);
 uint8_t build_fixture(ListItem* items, OnClick* fns);

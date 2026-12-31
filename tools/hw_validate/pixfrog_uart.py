@@ -255,6 +255,27 @@ def sacn_data(universe, slots, priority=100, seq=0):
     return bytes(p)
 
 
+def osc(address, *args):
+    """One OSC message: ints, floats, texts, and (r, g, b) colours."""
+    import struct
+
+    def text(s):
+        s = s.encode() + b"\x00"
+        return s + bytes(-len(s) % 4)
+
+    types, data = ",", b""
+    for a in args:
+        if isinstance(a, int):
+            types, data = types + "i", data + struct.pack(">i", a)
+        elif isinstance(a, float):
+            types, data = types + "f", data + struct.pack(">f", a)
+        elif isinstance(a, str):
+            types, data = types + "s", data + text(a)
+        else:
+            types, data = types + "r", data + bytes(a) + b"\xff"
+    return text(address) + text(types) + data
+
+
 def udp_send(pkt, port, host=BOARD_IP, repeat=1, gap=0.05):
     """Repeats spread the burst past NAT/ARP latency (single datagrams from
     a WSL2 NAT routinely vanish on a cold ARP entry)."""

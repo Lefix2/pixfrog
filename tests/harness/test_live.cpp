@@ -126,12 +126,13 @@ void setup() {
     g.failsafe_mode   = config::kFailsafeHold;
     g.scene_fade_ms   = 0;
     g.refresh_rate_hz = 60;
+    g.priority        = 0;
     config::set_global(g);
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = ch < kOutputs ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.color_order    = led::ColorOrder::RGB;
-        c.pixel_count    = kPixels;
+        auto c        = config::get_channel(ch);
+        c.protocol    = ch < kOutputs ? led::Protocol::WS2815 : led::Protocol::Off;
+        c.color_order = led::ColorOrder::RGB;
+        config::set_one_fixture(c, kPixels);
         c.universe_start = static_cast<uint16_t>(1 + ch);
         std::memset(c.fixtures, 0, sizeof(c.fixtures));
         for (uint16_t k = 0; k < 5; ++k)
@@ -187,8 +188,85 @@ void setup() {
     dmx::group_strobe_set(~0u, 0);
     dmx::tempo_set(dmx::kTempoAsStored);
     dmx::freeze_set(false);
+    const uint8_t dark[kPixels * 3]{};  // what the last test left on the network
+    for (size_t ch = 0; ch < kOutputs; ++ch)
+        dmx::write_universe_from_source(static_cast<uint16_t>(1 + ch), dark, sizeof(dark), 1,
+                                        dmx::kArtnetMergeTimeoutUs);
     shim::advance_ms(5000);
     frame();
+}
+
+// ── The three sources ───────────────────────────────────────────────────────
+
+void prefer(const char* order, uint16_t fade_ms = 0) {
+    auto g          = config::get_global();
+    g.priority      = static_cast<uint8_t>(config::priority_from_id(order));
+    g.scene_fade_ms = fade_ms;
+    config::set_global(g);
+}
+
+// The desk: the scene and the first colour everywhere, the palette and the
+// scene of group Top.
+constexpr uint16_t kDeskUni = 100;
+void desk_on() {
+    using config::control_slot;
+    using config::CtlFn;
+    auto c     = config::default_control();
+    c.enabled  = 1;
+    c.universe = kDeskUni;
+    c.count    = 0;
+    for (const auto& s :
+         { control_slot(CtlFn::Scene), control_slot(CtlFn::Red), control_slot(CtlFn::Green),
+           control_slot(CtlFn::Blue), control_slot(CtlFn::Palette, 0, 0, config::kCtlFlagGroup),
+           control_slot(CtlFn::Scene, 0, 0, config::kCtlFlagGroup) })
+        c.slots[c.count++] = s;
+    config::set_control(c);
+    dmx::mark_global_dirty();
+    dmx::handle_pending_remaps();
+}
+struct Desk {
+    int scene = -1;
+    Rgb colour{ 0, 0, 0 };
+    int top_palette = -1;
+    int top_scene   = -1;
+};
+void desk(const Desk& d) {
+    const uint8_t u[6] = { static_cast<uint8_t>((d.scene + 1) * 8),
+                           static_cast<uint8_t>(d.colour.r),
+                           static_cast<uint8_t>(d.colour.g),
+                           static_cast<uint8_t>(d.colour.b),
+                           static_cast<uint8_t>((d.top_palette + 1) * 8),
+                           static_cast<uint8_t>((d.top_scene + 1) * 8) };
+    dmx::write_universe_from_source(kDeskUni, u, sizeof(u), 1, dmx::kArtnetMergeTimeoutUs);
+    frame();
+}
+
+// The network lights output `ch` in one colour, and draws a frame.
+constexpr Rgb kNet{ 9, 90, 9 };
+void pixels(size_t ch, Rgb c = kNet) {
+    uint8_t u[kPixels * 3];
+    for (size_t i = 0; i < kPixels; ++i) {
+        u[i * 3]     = static_cast<uint8_t>(c.r);
+        u[i * 3 + 1] = static_cast<uint8_t>(c.g);
+        u[i * 3 + 2] = static_cast<uint8_t>(c.b);
+    }
+    const auto uni = static_cast<uint16_t>(1 + ch);
+    dmx::write_universe_from_source(uni, u, sizeof(u), 1, dmx::kArtnetMergeTimeoutUs);
+    dmx::note_universe_activity(uni);
+    frame();
+}
+
+void osc_scene(int scene, Targets on = kAll) {
+    dmx::scene_start_at(static_cast<uint8_t>(scene), on, dmx::kDefaultFade, {}, dmx::By::Osc);
+}
+// Colour `k` alone.
+dmx::OverrideEdit colour(size_t k, int r, int g, int b) {
+    dmx::OverrideEdit e;
+    e.slots          = static_cast<uint8_t>(1u << k);
+    e.to.color[k][0] = static_cast<int16_t>(r);
+    e.to.color[k][1] = static_cast<int16_t>(g);
+    e.to.color[k][2] = static_cast<int16_t>(b);
+    return e;
 }
 
 }  // namespace
@@ -1059,6 +1137,304 @@ TEST(the_fade_time_of_the_hand_stands_over_the_configured_one) {
     g.scene_fade_ms = 900;  // somebody sets it for good
     config::set_global(g);
     EXPECT_EQ(dmx::scene_fade_ms(), 900u);
+}
+
+// ── One colour at a time ────────────────────────────────────────────────────
+
+TEST(one_colour_of_a_look_changes_and_the_others_stay) {
+    config::Effect stripes = effect(config::kSceneFxStripes, kRed);
+    stripes.param          = 12;  // LEDs a stripe
+    stripes.num_colors     = 2;
+    stripes.colors[1][2]   = 150;
+    config::set_effect(kFxRed, stripes);
+    config::set_scene(kSceneRed,
+                      config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeStrip));
+    dmx::scene_start(kSceneRed);
+    frame();
+    EXPECT_TRUE(px(0) == kRed && px(0, kBar) == kBlue);
+    dmx::live_ride(kAll, colour(1, 0, 180, 0), 0);
+    frame();
+    EXPECT_TRUE(px(0) == kRed && px(0, kBar) == kGreen);
+    dmx::live_ride(kAll, colour(0, 0, dmx::kKeepComponent, 150), 0);  // its green is not said
+    dmx::live_ride(kAll, colour(1, dmx::kKeepComponent, 90, dmx::kKeepComponent), 0);
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(0, kBar) == (Rgb{ 0, 90, 0 }));
+    dmx::live_ride(kAll, colour(1, -1, -1, -1), 0);  // given back
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(0, kBar) == kBlue);
+    // Over a palette put on by hand: that one of it, and one more past its end.
+    dmx::live_ride(kAll, colours({ kRed }));
+    dmx::live_ride(kAll, colour(1, 0, 180, 0), 0);
+    EXPECT_EQ(ridden(0).num_colors, 2);
+    frame();
+    EXPECT_TRUE(px(0) == kRed && px(0, kBar) == kGreen);
+}
+
+TEST(a_colour_past_the_last_of_an_effect_adds_one_to_it) {
+    config::Effect stripes = effect(config::kSceneFxStripes, kRed);
+    stripes.param          = 12;
+    stripes.num_colors     = 2;
+    stripes.colors[1][2]   = 150;
+    config::set_effect(kFxRed, stripes);
+    config::set_scene(kSceneRed,
+                      config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeStrip));
+    dmx::scene_start(kSceneRed);
+    frame();
+    EXPECT_TRUE(px(0, 2 * kBar) == kRed);  // two stripes, again
+    dmx::live_ride(kAll, colour(2, 0, 180, 0), 0);
+    frame();
+    EXPECT_TRUE(px(0) == kRed && px(0, kBar) == kBlue && px(0, 2 * kBar) == kGreen);
+    EXPECT_TRUE(px(0, 3 * kBar) == kRed);
+}
+
+TEST(colours_changed_one_by_one_are_stored_as_they_show) {
+    dmx::scene_start(kSceneRed);
+    dmx::live_ride(kAll, colour(0, 0, 0, 150), 0);
+    const char* why = nullptr;
+    bool wider      = false;
+    const int at    = dmx::live_store("Kept", &why, &wider);
+    EXPECT_EQ(at, kSceneCount);
+    dmx::live_clear(kAll);
+    dmx::scene_start(static_cast<uint8_t>(at));
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(1) == kBlue && px(2) == kDark);
+}
+
+TEST(colours_from_osc_wait_for_a_look) {
+    dmx::live_ride(kAll, colour(0, 0, 180, 0), 0, dmx::By::Osc);
+    frame();
+    EXPECT_TRUE(px(0) == kDark);  // nothing plays: a stream of colours lights nothing
+    EXPECT_EQ(dmx::scene_on_output(0), kNone);
+    dmx::live_ride(Targets{ 0x04, 0 }, colour(0, 0, 0, 150), 0, dmx::By::Osc);
+    dmx::live_ride(kTop, edit({ { "palette", kPalGreen } }), 0, dmx::By::Osc);
+    frame();
+    EXPECT_TRUE(px(0) == kDark && px(2) == kDark);
+    osc_scene(kSceneRed);
+    frame();
+    EXPECT_TRUE(px(0) == kGreen);  // the scene starts in them
+    osc_scene(kSceneBlue, Targets{ 0x04, 0 });
+    frame();
+    EXPECT_TRUE(px(2) == kBlue);
+    dmx::live_ride(kAll, edit({ { "effect", kFxBlue } }), 0, dmx::By::Osc);  // an effect is a look
+    dmx::live_clear(kAll);
+    dmx::scene_stop();
+    dmx::live_ride(kAll, edit({ { "effect", kFxBlue } }), 0, dmx::By::Osc);
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(2) == kBlue);
+}
+
+// ── Priorities ──────────────────────────────────────────────────────────────
+
+TEST(every_order_is_a_strict_ranking_of_the_three) {
+    using config::Source;
+    constexpr Source kAllThree[] = { Source::Desk, Source::Live, Source::Pixels };
+    for (uint8_t order = 0; order < config::kPriorityCount; ++order) {
+        EXPECT_EQ(config::priority_from_id(config::kPriorityIds[order]), order);
+        int wins = 0;
+        for (const Source a : kAllThree)
+            for (const Source b : kAllThree) {
+                EXPECT_FALSE(config::outranks(order, a, b) && config::outranks(order, b, a));
+                wins += config::outranks(order, a, b);
+            }
+        EXPECT_EQ(wins, 3);
+        // The name says it: the first of it wins over the last.
+        const char* id   = config::kPriorityIds[order];
+        const auto named = [](const char* s) {
+            return *s == 'd' ? Source::Desk : *s == 'o' ? Source::Live : Source::Pixels;
+        };
+        EXPECT_TRUE(config::outranks(order, named(id), named(std::strrchr(id, ',') + 1)));
+    }
+    EXPECT_EQ(config::priority_from_id("dmx"), -1);
+    config::GlobalConfig g{};
+    EXPECT_EQ(config::priority_order(g), 0);
+    g.priority = 200;  // from a later firmware
+    EXPECT_EQ(config::priority_order(g), 0);
+}
+
+TEST(the_order_decides_whose_colour_shows) {
+    desk_on();
+    desk({ kSceneRed, kGreen });
+    EXPECT_TRUE(px(0) == kGreen);
+    dmx::live_ride(kAll, colour(0, 0, 0, 150), 0, dmx::By::Osc);
+    desk({ kSceneRed, kGreen });
+    EXPECT_TRUE(px(0) == kGreen);  // the desk first
+    desk({ kSceneRed });
+    EXPECT_TRUE(px(0) == kBlue);  // it says nothing there: the live colour
+    prefer("osc,dmx,pixels");
+    desk({ kSceneRed, kGreen });
+    EXPECT_TRUE(px(0) == kBlue);
+    dmx::live_clear(kAll);
+    desk({ kSceneRed, kGreen });
+    EXPECT_TRUE(px(0) == kGreen);
+    // On a group the same.
+    desk({ kSceneRed, kDark, -1, kSceneTop });
+    dmx::live_ride(kTop, edit({ { "palette", kPalGreen } }), 0);
+    desk({ kSceneRed, kDark, kPalDesert, kSceneTop });
+    EXPECT_TRUE(px(0) == kGreen);
+    EXPECT_EQ(plays_on(0), kSceneTop);
+}
+
+TEST(pixels_first_cover_a_look_while_they_arrive) {
+    prefer("pixels,dmx,osc", 1000);
+    dmx::scene_start_at(kSceneBlue, kAll, 0);
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(1) == kBlue);
+    EXPECT_EQ(dmx::hiding_outputs(), 0x07);
+    pixels(0);
+    later(500);
+    EXPECT_TRUE(px(0).g > 30 && px(0).g < 60 && px(0).b > 60 && px(0).b < 90);  // halfway
+    later(500);
+    pixels(0);
+    EXPECT_TRUE(px(0) == kNet);   // the network's
+    EXPECT_TRUE(px(1) == kBlue);  // none for this one
+    EXPECT_EQ(dmx::covered_outputs(), 0x01);
+    EXPECT_EQ(dmx::hiding_outputs(), 0x06);
+    EXPECT_EQ(dmx::scene_on_output(0), kSceneBlue);  // it waits there
+    EXPECT_EQ(dmx::active_scene(), kSceneBlue);
+    // A scene that starts under the pixels does not show either.
+    dmx::scene_start_at(kSceneChase, Targets{ 0x01, 0 }, 0);
+    pixels(0);
+    EXPECT_TRUE(px(0) == kNet);
+    EXPECT_EQ(dmx::scene_on_output(0), kSceneChase);
+    dmx::scene_start_at(kSceneBlue, Targets{ 0x01, 0 }, 0);
+    // The pixels stop: the look is back, over the same fade.
+    later(3000);
+    later(500);
+    EXPECT_TRUE(px(0).g > 30 && px(0).g < 60 && px(0).b > 60 && px(0).b < 90);
+    later(500);
+    EXPECT_TRUE(px(0) == kBlue);
+    EXPECT_EQ(dmx::covered_outputs(), 0);
+}
+
+TEST(pixels_between_the_desk_and_osc_cover_osc_alone) {
+    prefer("dmx,pixels,osc");
+    desk_on();
+    osc_scene(kSceneBlue);
+    pixels(0);
+    EXPECT_TRUE(px(0) == kNet);
+    desk({ kSceneRed });  // outputs 1 and 2
+    pixels(0);
+    EXPECT_TRUE(px(0) == kRed);
+    EXPECT_EQ(dmx::covered_outputs(), 0);
+    pixels(2);
+    EXPECT_TRUE(px(2) == kNet);  // still OSC's
+    EXPECT_EQ(dmx::covered_outputs(), 0x04);
+}
+
+TEST(pixels_first_cover_the_bars_of_a_group_too) {
+    prefer("pixels,osc,dmx");
+    dmx::scene_start(kSceneTop);
+    frame();
+    EXPECT_TRUE(px(0) == kRed && px(1) == kRed);
+    pixels(1);
+    EXPECT_TRUE(px(0) == kRed && px(1) == kNet);
+    EXPECT_EQ(dmx::covered_outputs(), 0x02);
+    EXPECT_EQ(dmx::hiding_outputs(), 0x01);
+    EXPECT_EQ(dmx::active_scene(), kSceneTop);
+    pixels(0);
+    EXPECT_EQ(dmx::active_scene(), kNone);  // nothing of it shows
+    prefer("dmx,osc,pixels");               // another order acts at once
+    pixels(1);
+    EXPECT_TRUE(px(0) == kRed && px(1) == kRed);
+}
+
+TEST(the_failsafe_ends_the_wait_for_the_pixels) {
+    prefer("pixels,dmx,osc");
+    auto g               = config::get_global();
+    g.failsafe_mode      = config::kFailsafeBlackout;
+    g.failsafe_timeout_s = 1;
+    config::set_global(g);
+    dmx::scene_start(kSceneBlue);
+    pixels(0);
+    EXPECT_TRUE(px(0) == kNet);
+    later(1100);
+    EXPECT_TRUE(px(0) == kBlue);  // not a second of dark in between
+}
+
+TEST(osc_leaves_the_scenes_of_a_desk_above_it) {
+    desk_on();
+    desk({ kSceneRed });  // outputs 1 and 2
+    osc_scene(kSceneBlue);
+    desk({ kSceneRed });
+    EXPECT_TRUE(px(0) == kRed && px(1) == kRed && px(2) == kBlue);  // the third was free
+    osc_scene(kSceneTop);
+    dmx::scene_stop_at(kAll, 0, dmx::By::Osc);
+    desk({ kSceneRed });
+    EXPECT_TRUE(px(0) == kRed && px(2) == kDark);
+    EXPECT_EQ(plays_on(0), kNone);
+    dmx::scene_stop_scene(kSceneRed, kAll, 0, dmx::By::Osc);
+    EXPECT_EQ(dmx::scene_on_output(0), kSceneRed);
+    // The hand at the box takes any place, as before.
+    dmx::scene_start(kSceneBlue);
+    desk({ kSceneRed });
+    EXPECT_TRUE(px(0) == kBlue);
+    // And so does OSC once the desk is gone.
+    desk({ -1 });
+    desk({ kSceneRed });
+    shim::advance_ms(3100);
+    frame();
+    EXPECT_FALSE(dmx::control_live());
+    osc_scene(kSceneBlue);
+    frame();
+    EXPECT_TRUE(px(0) == kBlue);
+}
+
+TEST(osc_leaves_the_groups_of_a_desk_above_it) {
+    desk_on();
+    desk({ -1, kDark, -1, kSceneTop });
+    EXPECT_EQ(plays_on(0), kSceneTop);
+    osc_scene(kSceneBlue, kTop);
+    osc_scene(kSceneBlue, kCentre);  // a bar of Top, on each output
+    osc_scene(kSceneBlue, Targets{ 0x01, 0 });
+    desk({ -1, kDark, -1, kSceneTop });
+    EXPECT_TRUE(px(0) == kRed && px(0, kLast) == kRed);
+    EXPECT_EQ(plays_on(0), kSceneTop);
+    EXPECT_EQ(plays_on(1), kNone);
+    dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "effect", kFxBlue } }), 0, dmx::By::Osc);
+    EXPECT_EQ(plays_on(0), kSceneTop);
+    // The hand does take the output, bars and all.
+    dmx::live_ride(Targets{ 0x01, 0 }, edit({ { "effect", kFxBlue } }), 0);
+    frame();
+    EXPECT_TRUE(px(0) == kBlue && px(1) == kRed);
+}
+
+TEST(a_desk_below_osc_waits_and_comes_back) {
+    prefer("osc,dmx,pixels");
+    desk_on();
+    osc_scene(kSceneRed);  // outputs 1 and 2
+    desk({ kSceneBlue });
+    EXPECT_TRUE(px(0) == kRed && px(1) == kRed && px(2) == kBlue);
+    desk({ kSceneChase });
+    EXPECT_EQ(dmx::scene_on_output(0), kSceneRed);
+    EXPECT_EQ(dmx::scene_on_output(2), kSceneChase);
+    desk({ kSceneBlue });
+    desk({ kSceneBlue, kDark, -1, kSceneTop });  // nor does a group of the desk's cover it
+    EXPECT_TRUE(px(0) == kRed);
+    desk({ kSceneBlue });
+    dmx::scene_stop_at(kAll, 0, dmx::By::Osc);  // OSC lets go of its own
+    desk({ kSceneBlue });
+    desk({ kSceneBlue });
+    EXPECT_TRUE(px(0) == kBlue && px(1) == kBlue && px(2) == kBlue);
+    // What the desk plays is OSC's to take, not to be given back for nothing:
+    // a scene of the desk's stopped by hand stays stopped.
+    dmx::scene_stop();
+    desk({ kSceneBlue });
+    desk({ kSceneBlue });
+    EXPECT_TRUE(px(0) == kDark);
+    osc_scene(kSceneRed);
+    desk({ -1 });
+    EXPECT_TRUE(px(0) == kRed);
+}
+
+TEST(a_new_order_reads_the_desk_afresh) {
+    prefer("osc,dmx,pixels");
+    desk_on();
+    osc_scene(kSceneRed);
+    desk({ kSceneBlue });
+    EXPECT_TRUE(px(0) == kRed);
+    prefer("dmx,osc,pixels");
+    desk({ kSceneBlue });
+    EXPECT_TRUE(px(0) == kBlue);
 }
 
 int main(int argc, char** argv) {

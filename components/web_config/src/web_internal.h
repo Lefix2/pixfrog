@@ -42,6 +42,7 @@
 #include "mbedtls/base64.h"
 #include "mdns.h"
 #include "net.h"
+#include "osc.h"
 #include "sacn.h"
 #include "sdkconfig.h"
 #include "ui.h"
@@ -61,12 +62,12 @@ constexpr const char* TAG = "WEB";
 // Connections the server holds: every page keeps one WebSocket plus the HTTP
 // connections its browser reuses, and the stage view, the live view and the
 // other boxes' overview are made to be open side by side. Within
-// CONFIG_LWIP_MAX_SOCKETS less httpd's own three and the Art-Net, sACN and FPP
-// receivers.
+// CONFIG_LWIP_MAX_SOCKETS less httpd's own three and the Art-Net, sACN, OSC and
+// FPP receivers.
 constexpr size_t kMaxClients = 10;
 // httpd refuses to start beyond that limit, and an sdkconfig made before it was
 // in sdkconfig.defaults still has IDF's 10: the box would come up without its page.
-static_assert(kMaxClients + 3 + 3 <= CONFIG_LWIP_MAX_SOCKETS,
+static_assert(kMaxClients + 3 + 4 <= CONFIG_LWIP_MAX_SOCKETS,
               "CONFIG_LWIP_MAX_SOCKETS is too low: delete sdkconfig, then build again");
 
 extern httpd_handle_t g_server;
@@ -128,6 +129,7 @@ cJSON* build_show_json();  // api_live.cpp
 const char* apply_show_json(const cJSON* j, bool afar = false);
 void add_colors_json(cJSON* parent, const uint8_t (*rgb)[3], size_t n);  // api_config.cpp
 // "colors" of `js`: 1 to 4 "#rrggbb", their count, 0 when there is none valid.
+bool parse_hex_color(const cJSON* it, uint8_t rgb[3]);  // "#rrggbb"
 int parse_colors_json(const cJSON* js, uint8_t out[config::kSceneColorsMax][3]);
 void apply_effect_json(const cJSON* je, config::Effect& e);
 void apply_palette_json(const cJSON* j, config::Palette& p);
@@ -137,6 +139,7 @@ struct GlobalApplied {
     bool network = false;  // reboot to apply
     bool web_off = false;  // web_enabled went false: stop this server
     bool sacn    = false;  // sacn_enabled changed: start/stop the receiver
+    bool osc     = false;  // osc_enabled changed
     bool fpp     = false;  // fpp_remote changed
 };
 // Shared by POST /api/global|channel and restore; see api_config.cpp.

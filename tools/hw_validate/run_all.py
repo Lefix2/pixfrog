@@ -15,7 +15,7 @@ import sys
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["artnet", "sacn", "failsafe", "scenes", "show", "control_mode", "output",
+ORDER = ["artnet", "sacn", "failsafe", "scenes", "show", "control_mode", "osc", "output",
          "identify_gamma", "fseq",
          "display", "webops", "auth", "network", "ota"]
 

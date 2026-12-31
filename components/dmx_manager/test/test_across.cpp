@@ -56,23 +56,30 @@ struct Led {
 
 struct Rig {
     cfg::ChannelConfig out[cfg::kNumChannels]{};
+    bool whole[cfg::kNumChannels]{};
     cfg::StageConfig plan{};
     cfg::FixtureGroup group{};
     std::unique_ptr<dmx::stage::Stage> stage{ new dmx::stage::Stage };
     std::unique_ptr<dmx::stage::Lines> lines{ new dmx::stage::Lines };
 
+    // One fixture, the whole strip, until fixture() cuts it up.
     cfg::ChannelConfig& strip(int o, int leds) {
-        out[o].protocol    = led::Protocol::WS2815;
-        out[o].pixel_count = static_cast<uint16_t>(leds);
-        out[o].grouping    = 1;
+        out[o].protocol = led::Protocol::WS2815;
+        out[o].grouping = 1;
+        cfg::set_one_fixture(out[o], static_cast<uint16_t>(leds));
+        whole[o] = true;
         return out[o];
     }
     void fixture(int o, int first, int count, bool reversed = false) {
-        cfg::Fixture* f                             = out[o].fixtures;
+        cfg::Fixture* f = out[o].fixtures;
+        if (whole[o]) f[0] = cfg::Fixture{};
+        whole[o]                                    = false;
         f[cfg::fixture_count(f, cfg::kMaxFixtures)] = cfg::make_fixture(
             static_cast<uint16_t>(first), static_cast<uint16_t>(count), reversed);
     }
+    // `f` -1: the LEDs of no fixture — of a whole strip, all it has.
     void hang(int o, int f, uint8_t shape, uint8_t arg, std::vector<float> xy) {
+        if (f < 0 && whole[o]) f = 0;
         cfg::StageItem it{ static_cast<uint8_t>(o),
                            f < 0 ? cfg::kStageRest : static_cast<uint8_t>(f),
                            shape,
@@ -434,6 +441,7 @@ static void test_an_led_shows_its_place_however_it_is_wired() {
         if (wiring & 4) {
             c.gaps[0] = { 10, 6 };
             c.gaps[1] = { 60, 4 };
+            cfg::set_one_fixture(c, 110);
         }
         if (wiring & 8) {
             r.fixture(0, 0, 40);
@@ -493,7 +501,7 @@ static void test_what_plays_and_what_does_not() {
     r.strip(1, 40);
     r.ready();
     EXPECT_EQ(count_lit(r.play(0, e, a, at(e, 0))), 20);
-    EXPECT_EQ(count_lit(r.play(1, e, a, at(e, 0))), 40);  // no fixture: all of it
+    EXPECT_EQ(count_lit(r.play(1, e, a, at(e, 0))), 40);  // one fixture, all of it
     r.bar(0, -1, 0, 5, 40, 5);
     r.ready();
     EXPECT_EQ(count_lit(r.play(0, e, a, at(e, 0))), 60);

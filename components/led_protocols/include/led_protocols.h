@@ -135,7 +135,7 @@ inline ColorOrder order_for_protocol(Protocol p, ColorOrder o) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// Timing — derived from f_PCLK (cf. docs/PROTOCOLS.md §3)
+// Timing — derived from f_PCLK (cf. docs/PROTOCOLS.md, Timings)
 // ────────────────────────────────────────────────────────────────────────────
 
 // PCLK frequency the 16-bit LED bus is configured at, system-wide (both the

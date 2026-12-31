@@ -5,7 +5,7 @@
     </marker>
   </defs>
   <rect width="1240" height="340" fill="#ffffff"/>
-  <text x="32" y="40" font-size="24" font-weight="700" fill="#11201a">LCD_CAM clock tree</text>
+  <text x="32" y="40" font-size="24" font-weight="700" fill="#11201a">Bus clock</text>
   <text x="32" y="62" font-size="14" fill="#5b6b64">An integer divider sets PCLK; every DMA sample is one PCLK tick clocked out across the 16-bit bus.</text>
 
   <!-- chain -->

@@ -167,7 +167,60 @@ struct GlobalConfig {
     // Does what the Live screen of another pixfrog does, told over Art-Net
     // (ArtCommand) — opt-in. Zero-fill migration = false.
     bool follow_live;
+
+    // OSC receiver — opt-in; no UDP socket opened when false (default).
+    bool osc_enabled;
+    uint16_t osc_port;  // zero-fill migration = 0 = unset = kDefaultOscPort
+
+    // Who wins where the desk, the live controls and the pixels ask for the
+    // same output: an index of kPriorityIds. Zero-fill migration = the order
+    // that was the only one before.
+    uint8_t priority;
 };
+
+constexpr uint16_t kDefaultOscPort = 8000;
+inline uint16_t osc_port(const GlobalConfig& g) {
+    return g.osc_port ? g.osc_port : kDefaultOscPort;
+}
+
+// What an output can be asked from:
+//  Desk   — the DMX control universe;
+//  Live   — OSC, and what is done by hand: the Live screen, MIDI, the menu,
+//           the console;
+//  Pixels — what the output's own universes carry (Art-Net, sACN, FSEQ).
+enum class Source : uint8_t { Desk, Live, Pixels };
+
+// The orders, the first named wins.
+inline constexpr const char* kPriorityIds[] = {
+    "dmx,osc,pixels", "osc,dmx,pixels", "dmx,pixels,osc",
+    "osc,pixels,dmx", "pixels,dmx,osc", "pixels,osc,dmx",
+};
+constexpr uint8_t kPriorityCount = sizeof(kPriorityIds) / sizeof(kPriorityIds[0]);
+inline uint8_t priority_order(const GlobalConfig& g) {
+    return g.priority < kPriorityCount ? g.priority : 0;
+}
+// -1 when unknown.
+inline int priority_from_id(const char* s) {
+    for (uint8_t i = 0; i < kPriorityCount; ++i)
+        if (std::strcmp(s, kPriorityIds[i]) == 0) return i;
+    return -1;
+}
+// Whether `a` wins over `b` in that order.
+inline bool outranks(uint8_t order, Source a, Source b) {
+    constexpr Source kOrders[kPriorityCount][3] = {
+        { Source::Desk, Source::Live, Source::Pixels },
+        { Source::Live, Source::Desk, Source::Pixels },
+        { Source::Desk, Source::Pixels, Source::Live },
+        { Source::Live, Source::Pixels, Source::Desk },
+        { Source::Pixels, Source::Desk, Source::Live },
+        { Source::Pixels, Source::Live, Source::Desk },
+    };
+    for (const Source s : kOrders[order < kPriorityCount ? order : 0]) {
+        if (s == a) return a != b;
+        if (s == b) return false;
+    }
+    return false;
+}
 
 constexpr uint8_t kWebAuthSha256 = 0;  // legacy: SHA-256(salt || password)
 constexpr uint8_t kWebAuthPbkdf2 = 1;  // PBKDF2-HMAC-SHA256, kWebAuthIterations
@@ -293,8 +346,8 @@ constexpr uint8_t kSceneFxCount    = 11;
 constexpr size_t kSceneColorsMax = 4;
 
 // How a scene's effect spreads over a channel's fixtures (Scene::fixture_mode).
-// A channel without fixtures is one strip whatever the mode, so per fixture
-// is the default (zero): defining fixtures is enough for the scenes to follow.
+// Per fixture is the default (zero): on an output of one fixture, every mode is
+// the whole strip.
 constexpr uint8_t kFixtureModeEach   = 0;  // each fixture plays the effect on its own
 constexpr uint8_t kFixtureModeStrip  = 1;  // over the whole strip, fixtures ignored
 constexpr uint8_t kFixtureModeChain  = 2;  // fixtures chained into one strip, end to end
@@ -952,7 +1005,11 @@ constexpr uint32_t kDefaultClockHz = 4'000'000;
 // A fixture: a run of physical LEDs the scenes treat as one luminaire (a bar,
 // a tube). Physical positions, like the gaps (pixel 0 = first on the wire);
 // fixtures never overlap each other, a gap inside one only shortens it.
-constexpr size_t kMaxFixtures = 32;
+//
+// An output is its fixtures: it has one at least and ends with the last of
+// them. Nothing else says how long it is.
+constexpr size_t kMaxFixtures          = 32;
+constexpr uint16_t kDefaultFixtureLeds = 144;  // the one fixture of a fresh output
 struct Fixture {
     uint16_t pos;  // first physical LED, 0-based
     uint16_t len;  // LEDs (0 = unused slot) | profile << 12 | kFixtureReversed
@@ -1034,7 +1091,7 @@ constexpr uint8_t kPackCount   = 5;
 //   fixture control  each fixture takes the channels of its DMX profile, one
 //                    after the other from the fixture address (fix_universe,
 //                    fix_dmx_start); a fixture never straddles two universes,
-//                    an output without fixtures is one fixture — kChanFixtureCtl.
+//                    kChanFixtureCtl.
 // Both: a fixture whose Effect channel is at 0 shows its pixels, under its
 // dimmer and shutter; above 0 it plays the effect of the bank. Neither: the
 // output takes no universe and only plays scenes. Zero — any blob written
@@ -1082,7 +1139,7 @@ struct ChannelConfig {
     led::ColorOrder color_order;
     uint16_t universe_start;  // 1..32767
     uint16_t dmx_start;       // 1..512
-    uint16_t pixel_count;     // 1..1024
+    uint16_t pixel_count;     // 1..1024 live LEDs: what the fixtures add up to, never set by hand
     uint8_t brightness;       // 0..255
     uint8_t grouping;         // 1..8
     bool invert_direction;
@@ -1097,8 +1154,8 @@ struct ChannelConfig {
     // Dead physical pixels (normalized: sorted, merged, used slots first;
     // zero-fill migration = none). pixel_count counts LIVE pixels.
     led::PixelGap gaps[led::kMaxPixelGaps];
-    // Fixtures (normalized; zero-fill migration = none: the scenes then see
-    // one strip, as before fixtures existed).
+    // Fixtures (normalized, one at least; see adopt_led_count for the records
+    // of an output that had none).
     Fixture fixtures[kMaxFixtures];
     // How the pixels fill the DMX universes (kPack*), and the kChan* switches.
     // Zero-fill migration = continuous pixel mapping, all there was before.
@@ -1160,6 +1217,66 @@ inline void set_white_mode(ChannelConfig& c, uint8_t m) {
                                      ((m < kWhiteCount ? m : 0) << kChanWhiteShift));
 }
 
+// Where the output ends on the wire: just past its last fixture (physical).
+inline uint16_t fixtures_end(const ChannelConfig& c) {
+    const size_t n = fixture_count(c.fixtures, kMaxFixtures);
+    return n ? static_cast<uint16_t>(c.fixtures[n - 1].pos + fixture_len(c.fixtures[n - 1])) : 0;
+}
+
+// One fixture over the first `leds` LEDs: the plainest output there is.
+inline void set_one_fixture(ChannelConfig& c, uint16_t leds) {
+    std::memset(c.fixtures, 0, sizeof(c.fixtures));
+    c.fixtures[0] = make_fixture(0, leds);
+    c.pixel_count = static_cast<uint16_t>(
+        led::live_within(leds, c.gaps, led::gap_count(c.gaps, led::kMaxPixelGaps)));
+}
+
+// Fixtures in order, one at least, none past the wire's last LED; and
+// pixel_count, the live LEDs they come to.
+inline void sanitize_fixtures(ChannelConfig& c) {
+    for (Fixture& f : c.fixtures)
+        if (f.pos < led::kMaxPixelsPerChannel &&
+            f.pos + size_t{ fixture_len(f) } > led::kMaxPixelsPerChannel)
+            f = make_fixture(f.pos, static_cast<uint16_t>(led::kMaxPixelsPerChannel - f.pos),
+                             fixture_reversed(f), fixture_profile(f));
+    if (!normalize_fixtures(c.fixtures, kMaxFixtures))
+        c.fixtures[0] = make_fixture(0, kDefaultFixtureLeds);
+    const uint16_t end = fixtures_end(c);
+    const auto live    = [&] {
+        return led::live_within(end, c.gaps, led::gap_count(c.gaps, led::kMaxPixelGaps));
+    };
+    // Every LED marked dead would leave an output with nothing to drive.
+    if (live() == 0) std::memset(c.gaps, 0, sizeof(c.gaps));
+    c.pixel_count = static_cast<uint16_t>(live());
+}
+
+// An NVS record or a backup of before the fixtures were mandatory: pixel_count
+// was the output's length, with fixtures on some of it or none. The LEDs after
+// the last fixture become one, which is all of them when there was none; the
+// fixtures past the end, which nothing lit, go. Returns the new fixture's
+// index, -1 when every LED had its own — any record written since then.
+inline int adopt_led_count(ChannelConfig& c) {
+    led::normalize_gaps(c.gaps, led::kMaxPixelGaps);
+    const size_t ng    = led::gap_count(c.gaps, led::kMaxPixelGaps);
+    const uint32_t cap = led::kMaxPixelsPerChannel;
+    uint32_t end       = led::physical_count(c.pixel_count, c.gaps, ng);
+    if (end > cap) end = cap;
+    for (Fixture& f : c.fixtures) {
+        if (f.pos >= end)
+            f = Fixture{};
+        else if (f.pos + uint32_t{ fixture_len(f) } > end)
+            f = make_fixture(f.pos, static_cast<uint16_t>(end - f.pos), fixture_reversed(f),
+                             fixture_profile(f));
+    }
+    const size_t n = normalize_fixtures(c.fixtures, kMaxFixtures);
+    uint32_t from  = fixtures_end(c);
+    while (n && from < end && led::live_index(from, c.gaps, ng) < 0)
+        ++from;
+    if (from >= end || n == kMaxFixtures) return -1;
+    c.fixtures[n] = make_fixture(static_cast<uint16_t>(from), static_cast<uint16_t>(end - from));
+    return static_cast<int>(n);
+}
+
 // Zero-filled tails from pre-gamma NVS blobs must read as identity — a wb of
 // 0 would silently black a colour out. Called after every NVS load.
 inline void sanitize_channel(ChannelConfig& c) {
@@ -1193,7 +1310,7 @@ inline void sanitize_channel(ChannelConfig& c) {
     for (auto& g : c.gaps)
         if (g.pos >= led::kMaxPixelsPerChannel) g.len = 0;
     led::normalize_gaps(c.gaps, led::kMaxPixelGaps);
-    normalize_fixtures(c.fixtures, kMaxFixtures);
+    sanitize_fixtures(c);
     // A stored "control" layout becomes the two switches: no pixel mapping,
     // the fixtures on their profiles where the channel was addressed.
     if (legacy_control(c)) {
@@ -1896,6 +2013,18 @@ inline bool stage_add(StageConfig& s, const StageItem& it) {
     return true;
 }
 
+// What the plan placed as the LEDs of no fixture on `output` is `fixture` now
+// (see adopt_led_count). False when it placed nothing of the kind.
+inline bool stage_adopt(StageConfig& s, uint8_t output, uint8_t fixture) {
+    StageItem it;
+    for (size_t at = 0, next; (next = stage_read(s, at, it)) != 0; at = next)
+        if (it.output == output && it.fixture == kStageRest) {
+            s.data[at + 1] = fixture;
+            return true;
+        }
+    return false;
+}
+
 // Keeps the items up to the first that is not one, zeroes the rest.
 inline void sanitize_stage(StageConfig& s) {
     StageItem it;
@@ -1911,6 +2040,8 @@ inline void sanitize_stage(StageConfig& s) {
 // it in place.
 const StageConfig& get_stage();
 bool set_stage(const StageConfig& s);
+// stage_adopt() on the stored plan.
+void adopt_on_stage(size_t output, int fixture);
 
 // ── MIDI map ────────────────────────────────────────────────────────────────
 // What a pad, a button or a fader of a MIDI controller — or a key of the

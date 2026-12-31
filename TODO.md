@@ -1,49 +1,37 @@
 # TODO — product roadmap
 
-The open backlog, grouped by theme. Per [AGENT.md](AGENT.md), features land
-only from this list. Suggested first picks are marked ★. Finished items are
-removed; git history and the PRs keep the record (last cleanup: 2026-12-28).
+The open backlog, by theme. Features land only from this list
+([AGENT.md](AGENT.md)). ★ marks a good first pick, *(owner)* what needs the
+hardware or the CAD. A finished item is removed.
 
-DMX512 output left this firmware (PR #100): it lives in a DMX node firmware
-forked at `d4f0f77`. DMX-output work (44 Hz pacing, ArtNzs routing, RDM)
-belongs to that fork.
+DMX512 output is not for this firmware: it belongs to the DMX node, a project of
+its own.
 
 ## Bugs & small fixes
 
-- [ ] **Network silent after a USB-flash reset (seen once, 2026-09-30)** — link
-      up + static IP but no ping/HTTP for about a minute; a UART reset fixed it.
-      If it comes back, capture EMAC/PHY state and ARP from the PC before
-      resetting.
+- [ ] **Network silent after a USB-flash reset** (seen once) — link up and static
+      IP, but no ping nor HTTP for about a minute; a UART reset fixed it. If it
+      comes back, capture EMAC/PHY state and ARP from the PC before resetting.
 
 ## Show control & scenes
 
-- [ ] **Scene vs network priority policy** — a playing scene overrides the
-      network until stopped, and nothing tells the desk. Add a per-box policy:
-      `override` (today) / `yield` (the scene is an idle look that stops when
-      DMX arrives on its outputs, resumes on failsafe). Surface it in the
-      ArtPollReply NodeReport and on HOME.
 - [ ] **Per-scene fade time** — the fade is global (`scene_fade_ms`, desk
       overridable); a per-scene value takes the bytes reserved for it in
       `config::Scene`.
 - [ ] **Shared scene clock without a page** — the boxes that go along with a
-      Live screen have its clock (`ArtCommand`, PROTOCOLS §8) as long as the
+      Live screen have its clock (`ArtCommand`, [NETWORK](docs/NETWORK.md)) as long as the
       page is open. Alone, or driven by a desk, each animates from its own
       `esp_timer` phase and neighbours drift: let one box give the time to
       those that follow it.
-- [ ] **OSC input** — opt-in UDP OSC receiver (QLab, TouchDesigner):
-      `/pixfrog/scene N`, `/pixfrog/master f`, `/pixfrog/blackout`,
-      `/pixfrog/fseq/play name`.
 - [ ] **GPIO trigger inputs** — debounced dry-contact inputs mapped to scene /
-      sequence / stop / blackout (GPIO21 is free); museum and escape-room
-      staple.
+      sequence / stop / blackout; museum and escape-room staple. The header has
+      one free pin, GPIO1 (the optional status LED).
 - [ ] **Time-of-day scheduling** — start/stop scenes or playlists on a
       schedule; needs opt-in SNTP and/or an RTC on the shield.
 
 ## Pro lighting control
 
-Feedback from a lighting operator (GrandMA): drive the box like a conventional
-fixture, not only as a pixel-mapped node. In landing order — each item builds
-on the one before.
+Drive the box like a conventional fixture, not only as a pixel-mapped node.
 
 - [ ] ★ **GDTF export of a profile** — a native fixture file for GrandMA3, next
       to the OFL one.
@@ -95,11 +83,10 @@ on the one before.
 
 - [ ] **Shield: pull-up on GPIO 36** — 1 kΩ … 4.7 kΩ to 3V3 at J13. GPIO 36
       carries the backlight and must read high at reset for a serial flash;
-      today the resistor is fitted by hand (`docs/HARDWARE.md` §5.1).
-
+      today the resistor is fitted by hand
+      ([HARDWARE](docs/HARDWARE.md#backlight)).
 - [ ] **Physical DMX input** — RS-485 receive on the shield to drive the box
       without a network (hardware work).
-
 - [ ] *(owner)* **Live, on real hardware** — written and tested on simulated
       boxes only. To see on the bench: `hw_validate` `show` and `multiboard`,
       then two rigs on one stage, for the step between them under a wave that
@@ -121,10 +108,6 @@ on the one before.
 
 ## Documentation & website
 
-UI captures and the effect sheets are generated (`tools/screenshots`,
-`tools/effects_gallery`): re-run them after a UI or effect change. *(owner)*
-items need the hardware or CAD.
-
-- [ ] *(owner)* **Mechanical renders, board renders, photos** — rack 1U and
-      satellite renders, `pixfrog-shield.png` / `pixfrog-sat.png` from current
-      KiCad, rack photos, site hero and `og-cover.png`, in-use shots.
+- [ ] *(owner)* **Renders and photos** — `pixfrog-shield.png` and
+      `pixfrog-sat.png` from the current KiCad files, the satellite open, photos of
+      a rig in use, `og-cover.png`.

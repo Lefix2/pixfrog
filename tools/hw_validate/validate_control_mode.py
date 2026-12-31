@@ -22,7 +22,6 @@ def run(board: Board):
     board.cmd("show fade 0")
     board.cmd("ch 0 protocol WS2815")
     board.cmd("ch 0 order RGB")
-    board.cmd("ch 0 pixels 60")
     board.cmd("ch 0 universe 1")
     board.cmd("ch 0 dmx_start 1")
     for n, preset in enumerate(("rgb", "dim_rgb", "rgb_fx", "full")):
@@ -69,11 +68,12 @@ def run(board: Board):
     c.check("a longer profile pushes the next fixtures", board.kv(st, "patch") == "1.1+16,1.17+6,1.23+4")
     board.cmd("profile preset 0 rgb")
 
-    # No fixture listed: the strip is one fixture on the first profile.
-    board.cmd("ch 0 fixtures -")
+    # One fixture, the whole strip, on the first profile; never none.
+    c.check("an output keeps a fixture", "ERR" in board.cmd("ch 0 fixtures -"))
+    board.cmd("ch 0 fixtures 1:60")
     board.cmd("dmxw 1 1 112233")
     board.cmd("status")
-    c.check("without fixtures the strip is one fixture",
+    c.check("one fixture over the strip",
             board.kv(board.cmd("ch 0"), "patch") == "1.1+3" and
             px(board, 0, 0) == [(17, 34, 51)] and px(board, 0, 59) == [(17, 34, 51)])
 
@@ -131,7 +131,7 @@ def run(board: Board):
 
     # Back to pixel mapping alone: the same bytes are pixels again.
     board.cmd("ch 0 pixel_map 1")
-    board.cmd("ch 0 fixtures -")
+    board.cmd("ch 0 fixtures 1:60")
     st = board.cmd("ch 0")
     c.check("pixel mapping alone: one universe", board.kv(st, "universes") == "1")
     board.cmd("dmxw 1 1 112233445566")

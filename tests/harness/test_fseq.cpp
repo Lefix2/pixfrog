@@ -108,9 +108,9 @@ bool play(const char* name, int max_frames = 1000) {
 
 void map_universes() {
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        auto c           = config::get_channel(ch);
-        c.protocol       = ch < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
-        c.pixel_count    = 4;
+        auto c     = config::get_channel(ch);
+        c.protocol = ch < 2 ? led::Protocol::WS2815 : led::Protocol::Off;
+        config::set_one_fixture(c, 4);
         c.universe_start = static_cast<uint16_t>(1 + ch);  // channel 0: U1, channel 1: U2
         config::set_channel(ch, c);
         dmx::mark_channel_dirty(ch);

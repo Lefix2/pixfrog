@@ -21,6 +21,7 @@ set(LED_PROTOCOLS_SRC
 set(FIRMWARE_INCLUDES
     ${REPO}/components/artnet/include
     ${REPO}/components/sacn/include
+    ${REPO}/components/osc/include
     ${REPO}/components/fseq_player/include
     ${REPO}/components/control_console/include
     ${REPO}/components/fpp_sync/include
@@ -131,6 +132,16 @@ pixfrog_harness(harness_receivers
     ${REPO}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
 )
+set(OSC_SRC ${REPO}/components/osc/src/osc.cpp ${REPO}/components/osc/src/osc_commands.cpp)
+pixfrog_harness(harness_osc
+    test_osc.cpp
+    fakes/fseq_fake.cpp
+    fakes/modules_fake.cpp
+    ${OSC_SRC}
+    ${REPO}/components/dmx_manager/src/dmx_manager.cpp
+    ${REPO}/components/config_store/src/config_store.cpp
+    ${LED_PROTOCOLS_SRC}
+)
 pixfrog_harness(harness_console
     test_console.cpp
     fakes/fseq_fake.cpp
@@ -138,6 +149,7 @@ pixfrog_harness(harness_console
     fakes/modules_fake.cpp
     ${REPO}/components/control_console/src/control_console.cpp
     ${REPO}/components/sacn/src/sacn.cpp
+    ${OSC_SRC}
     ${REPO}/components/dmx_manager/src/dmx_manager.cpp
     ${REPO}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
@@ -189,6 +201,7 @@ set(WEB_SOURCES
     ${REPO}/components/web_config/src/api_fseq.cpp
     ${REPO}/components/web_config/src/web_mdns.cpp
     ${REPO}/components/sacn/src/sacn.cpp
+    ${OSC_SRC}
     ${REPO}/components/dmx_manager/src/dmx_manager.cpp
     ${REPO}/components/config_store/src/config_store.cpp
     ${LED_PROTOCOLS_SRC}
@@ -248,6 +261,7 @@ pixfrog_harness(harness_boot
     ${REPO}/components/net/src/net.cpp
     ${REPO}/components/artnet/src/artnet.cpp
     ${REPO}/components/sacn/src/sacn.cpp
+    ${OSC_SRC}
     ${REPO}/components/fpp_sync/src/fpp_sync.cpp
     ${REPO}/components/fseq_player/src/fseq_player.cpp
     ${REPO}/components/fseq_player/third_party/zstddeclib.c

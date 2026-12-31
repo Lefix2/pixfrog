@@ -1,81 +1,74 @@
-# pixfrog satellite — LED signal repeater + power injection
+# pixfrog satellite
 
-The **board** half of pixfrog_satellite; its mechanical design (enclosure) is
-**WIP** — the board mounts bare for now, H1/H2 tying its GND to the chassis or
-heatsink that carries it.
+The box for the far end of a long LED cable. Over distance the signal loses its edges and
+the strip its voltage. The satellite makes the signal of one output clean again and feeds
+the strip on the spot.
 
-KiCad 10 project for the remote node that sits at the **far end of a long LED
-cable run**. The controller (or `pixfrog_shield`) sends one channel's two signal
-lines down the cable; over distance the edges degrade and the strip voltage
-sags. The satellite **re-squares the signal** with a Schmitt-trigger buffer and
-**injects local strip power**, so the LEDs see clean data and full voltage
-regardless of run length.
+![The satellite in its case](../../docs/img/satellite-box.jpg)
 
-![pixfrog satellite](../../docs/img/pixfrog-sat.png)
+| File | |
+|---|---|
+| `pixfrog_satellite.f3z` | the case and the whole assembly, Fusion 360 |
+| `pixfrog_satellite.kicad_pro` | the board, KiCad 10 |
+| `production/` | gerbers, parts and positions for JLCPCB |
 
-It repeats **one pixfrog channel** = its two bus lines (`Data1`, `Data2`). What
-they carry follows the protocol set on the controller:
+## The case
 
-- **WS281x (NRZ)** — `Data1` = DATA (`Data2` unused),
-- **clocked (APA102 / SK9822 / LPD8806)** — `Data1` = DATA, `Data2` = CLOCK,
-- **DMX512** (DMX node firmware) — `Data1`/`Data2` = the differential pair.
+**12 V, 200 W, from the mains.** Everything enters on one end and leaves on the other, so
+satellites follow each other along a rig.
 
-Two voltage builds exist — **12 V** (WS2815-class) and **24 V** — chosen to match
-the strip supply on `VCC`; the on-board LDO derives 5 V for the buffer from either.
-
-## What it does
-
-| Block | Parts | Role |
+| End | Marked | Connector |
 |---|---|---|
-| Signal repeater | U1 — 74LVC2G17 (SC-74-6) | Dual non-inverting **Schmitt-trigger** buffer, powered at +5 V. Re-squares both lines (`Data1`, `Data2`) so the strip is driven by fresh 5 V-logic edges, not the degraded cable signal |
-| Input series + clamp | R1, R2 (33 Ω) · D1, D2 (TVS) | 33 Ω in series into each buffer input; one 5 V bidirectional TVS per input line to GND |
-| Output series, impedance select | R5, R6 (249 Ω) · R3, R4 (39 Ω) behind J4 | 249 Ω permanently in line on each output (WS281x-style). Fitting a jumper/switch on J4 (1‑2 and/or 3‑4) parallels 39 Ω → ≈34 Ω for low-impedance drive of long lines — same trick as the shield's SW1 |
-| Output clamp | D3, D4 — TVS | One 5 V bidirectional TVS per output line to GND |
-| Local 5 V | U2 — LD1117S50 (SOT-223) · C1 100 n, C2 10 µF (out) · C3 10 µF (in) | Linear 5 V from `VCC` (12 V or 24 V) — the logic rail for the buffer (`+5V` net, internal only) |
-| Power pass-through / fan-out | J1 in → J2 + J5 | The strip supply (`VCC`) enters on J1 and is passed straight to the strip output (J2) and the J5 fan-out, GND common throughout |
-| Mounting | H1, H2 — GND pads | Tie the board GND to the chassis/heatsink |
+| In | SIGNAL IN | Neutrik XLR, 3 pins (NC3MD-L-1) and 4 pins (NC4MD-L-1), male |
+| | POWER IN | Neutrik powerCON, blue (NAC3MPXXA) |
+| Out | SIGNAL OUT | Neutrik XLR, 3 pins (NC3FD-L-1) and 4 pins (NC4FD-L-1), female |
+| | POWER OUT | Neutrik powerCON, grey (NAC3MPXXB): the mains, for the next one |
 
-## Connectors
+Inside: the board below, an enclosed 12 V supply and a 40 × 20 mm fan. The supply
+(`S-300W-12V`) can give 300 W; the lid says 200 W because the cables are the limit. The
+honeycomb vents are on the lid and on one side.
 
-| Ref | Type | Pins | Use |
-|---|---|---|---|
-| J1 | 2-pin screw (Phoenix MKDS 5.08) | `VCC`, `GND` | Strip power **in** (12 V or 24 V per build) |
-| J3 | 3-pin screw | `GND`, `Data1_in`, `Data2_in` | Signal **in** from the controller / shield channel |
-| J2 | 4-pin screw | `VCC`, `Data1_out`, `Data2_out`, `GND` | **Out** to the LED strip — regenerated data + injected power |
-| J5 | 2-pin JST-XH (`fan_out`) | `VCC`, `GND` | Power fan-out — chain to the strip's other end or a downstream node |
-| J4 | 4-pin JST-XH | pre-/post-249 Ω taps | Optional impedance-select header (see table above); leave open for 249 Ω only |
+The XLR carry [the pins of every pixfrog output](../../docs/HARDWARE.md#output-connectors):
+1 GND, 2 DATA, 3 CLOCK, 4 VCC. The model has the parts, not the wires between them.
 
-Screw terminals, not panel connectors — the XLR lives at the cable end. The
-incoming cable follows the project-wide pin order
-([`docs/HARDWARE.md`](../../docs/HARDWARE.md) §8): **1 = GND, 2 = DATA+ (DATA),
-3 = DATA− (CLOCK), 4 = VCC**, so XLR pins 1/2/3 land on J3's `GND` /
-`Data1_in` / `Data2_in`. An XLR4 run brings strip power on pin 4 to J1 `VCC`;
-with an XLR3 run the strip supply is local and J1 is fed from the node's own
-PSU.
+> Mains voltage inside. Bond the metal parts to earth, and keep the mains wiring apart
+> from the 12 V side.
 
-## Signal + power flow (per line)
+Open the `.f3z` with *File → Open* in Fusion 360. It is in Git LFS and a clone does not
+download it:
 
-```
-Data_in (J3) ─[TVS]─ 33Ω ─► 74LVC2G17 (@ +5V) ─► 249Ω ─[TVS]─ Data_out (J2)
-                                                    │
-                                              J4 ── 39Ω  (jumper ⇒ ≈34Ω)
-
-VCC (J1, 12/24V) ─┬─► LD1117S50 ─► +5V (buffer)
-                  └─► J2 (strip) + J5 (fan-out)
+```bash
+git lfs install     # once per computer
+git lfs pull --include="hardware/pixfrog_satellite/*.f3z" --exclude=""
 ```
 
-## Production
+## The board
 
-`production/` is JLCPCB-ready, generated by the KiCad Fabrication Toolkit
-(options in `fabrication-toolkit-options.json`):
+![The board of the satellite](../../docs/img/pixfrog-sat.png)
 
-- `pixfrog_satellite.zip` — gerbers + drill
-- `bom.csv` / `positions.csv` — SMT assembly with LCSC part numbers
-- `netlist.ipc`, `designators.csv`
+```text
+DATA, CLOCK in (J3) ─ clamp ─ 33 Ω ─ 74LVC2G17 at 5 V ─ 249 Ω ─ clamp ─ out (J2)
+                                                         └ J4 closed: 39 Ω across, ≈ 34 Ω
 
-## Not committed
+VCC in (J1) ─┬─ LD1117S50 ─ 5 V for the buffer
+             └─ strip (J2), next node (J5)
+```
 
-Working artifacts stay out of the repo: `.history/`, KiCad backups, the
-`3d/` model sources and the STEP export (regenerate from the PCB via
-File → Export → STEP), and the render source images (the render itself
-lives in `docs/img/pixfrog-sat.png`).
+| Part | Does |
+|---|---|
+| U1, 74LVC2G17 | Schmitt buffer: two clean 5 V lines out of two tired ones |
+| R1, R2 · D1–D4 | 33 Ω in each input, a 5 V clamp on every line |
+| R5, R6 · R3, R4 with J4 | 249 Ω in each output, or about 34 Ω with J4 closed, for a long line |
+| U2, LD1117S50 | 5 V out of the strip supply |
+| H1, H2 | mounting holes, tied to GND |
+
+| Connector | Pins |
+|---|---|
+| J1, supply in | `VCC`, `GND` |
+| J3, signal in | `GND`, `Data1_in`, `Data2_in` = XLR 1, 2, 3 |
+| J2, strip | `VCC`, `Data1_out`, `Data2_out`, `GND` = XLR 4, 2, 3, 1 |
+| J5, next node | `VCC`, `GND` |
+| J4, series resistor | 1-2 and 3-4, one line each; open = 249 Ω |
+
+`Data1` is DATA, `Data2` is CLOCK, unused by an NRZ strip. The board is built for 12 V or
+for 24 V, that of the strip.

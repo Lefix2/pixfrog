@@ -104,7 +104,7 @@ struct Stage {
     };
     // Where each pixel of the outputs' buffers hangs; kNowhere when no effect
     // that crosses the stage lights it: past the strip's end, or outside the
-    // fixtures of an output that has some and out of the plan too.
+    // output's fixtures and out of the plan too.
     Point at[config::kNumChannels][led::kMaxPixelsPerChannel];
     Place place[config::kNumChannels][config::kMaxFixtures + 1];
     Reach rig;      // all of it
@@ -126,9 +126,8 @@ template <typename Chan> inline void build(Stage& s, Chan chan, const config::St
             p = Stage::Place{};
         const config::ChannelConfig& cc = chan(o);
         const size_t ng                 = logic::channel_gap_count(cc);
-        const bool fixtures  = config::fixture_count(cc.fixtures, config::kMaxFixtures) > 0;
-        const uint32_t group = cc.grouping ? cc.grouping : 1;
-        size_t units         = 0;
+        const uint32_t group            = cc.grouping ? cc.grouping : 1;
+        size_t units                    = 0;
         while (first + units < s.num_units && s.units[first + units].at.output == o)
             ++units;
         std::optional<Shape> shape;
@@ -141,7 +140,7 @@ template <typename Chan> inline void build(Stage& s, Chan chan, const config::St
                 if (!on) return;
                 shape.emplace(on->at, on->leds);
             }
-            if (fixture == config::kStageRest && fixtures && !on->placed) return;
+            if (fixture == config::kStageRest && !on->placed) return;
             const int32_t live = led::live_index(led, cc.gaps, ng);
             if (live < 0 || live >= cc.pixel_count) return;
             // A pixel that lights several LEDs hangs where the middle one does.

@@ -8,7 +8,7 @@
 namespace pixfrog::led {
 
 Timing timing_for(Protocol p, uint32_t requested_clock_hz) {
-    // Values derived in docs/PROTOCOLS.md §3.3 for f_PCLK = 16 MHz.
+    // Values of docs/PROTOCOLS.md, Timings, for f_PCLK = 16 MHz.
     // T_PCLK = 62.5 ns.
     Timing t{};
     switch (p) {

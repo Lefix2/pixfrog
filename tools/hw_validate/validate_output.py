@@ -20,11 +20,11 @@ def fps_after(board, hz, settle=3.0):
 
 def crossed_stage(board, c):
     """Eight outputs of 512 pixels under the effects worked out LED by LED."""
-    before = [(board.get(f"ch {n}", "protocol") or "Off", board.get(f"ch {n}", "pixels") or "60")
+    before = [(board.get(f"ch {n}", "protocol") or "Off", board.get(f"ch {n}", "fixtures") or "1:60")
               for n in range(8)]
-    for n, (_, pixels) in enumerate(before):
+    for n in range(8):
         board.cmd(f"ch {n} protocol WS2815")
-        board.cmd(f"ch {n} pixels {max(int(pixels), 512)}")
+        board.cmd(f"ch {n} fixtures 1:512")
     board.cmd("scene clear 0")
     for look in ("fire ff3000 128 60", "blobs ff0000,0000ff 128 4", "twinkle ffffff 128 128"):
         board.cmd(f"fx set 0 {look}")
@@ -41,8 +41,8 @@ def crossed_stage(board, c):
             free is not None and int(free[1]) >= 512)
     board.cmd("scene stop")
     board.cmd("scene part 0 ff 0")
-    for n, (protocol, pixels) in enumerate(before):
-        board.cmd(f"ch {n} pixels {pixels}")
+    for n, (protocol, fixtures) in enumerate(before):
+        board.cmd(f"ch {n} fixtures {fixtures}")
         board.cmd(f"ch {n} protocol {protocol}")
 
 
@@ -51,8 +51,8 @@ def run(board: Board):
     before_hz = board.get("global", "refresh_hz")
     board.cmd("ch 0 protocol WS2815")
     board.cmd("ch 0 universe 1")
-    board.cmd("ch 0 pixels 60")
     board.cmd("ch 0 gaps -")
+    board.cmd("ch 0 fixtures 1:60")
 
     # ── refresh bounds + held rate ──────────────────────────────────────────
     c.check("refresh 19 refused", "ERR" in board.cmd("global refresh_hz 19"))
@@ -61,11 +61,13 @@ def run(board: Board):
         fps = fps_after(board, hz)
         c.check(f"refresh {hz} Hz holds ({fps} fps, ±10 %)", abs(fps - hz) <= max(2, hz // 10))
 
-    # A pixel count above the live budget is kept (non-destructive clamp).
+    # The LEDs of an output are what its fixtures add up to, and more of them
+    # than the frame rate drives are kept (non-destructive clamp).
     board.cmd("global refresh_hz 120")
-    board.cmd("ch 0 pixels 1024")
+    c.check("the LED count is not a setting", "ERR" in board.cmd("ch 0 pixels 1024"))
+    board.cmd("ch 0 fixtures 1:500,501:524")
     c.check("1024 px kept at 120 Hz", board.get("ch 0", "pixels") == "1024")
-    board.cmd("ch 0 pixels 60")
+    board.cmd("ch 0 fixtures 1:60")
 
     crossed_stage(board, c)
 

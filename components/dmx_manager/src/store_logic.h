@@ -77,12 +77,18 @@ inline bool part_of_look(int scene, const config::ScenePart& own, size_t output,
                                                config::scene_reverse_of(shown.mode), group);
     out.across       = shown.across;
 
-    if (ride.num_colors > 0) {
+    if (any_color(ride)) {
+        // A palette set by hand is kept whole; colours changed one by one, as
+        // they show among those of the look.
         config::Palette p{};
-        p.num_colors = static_cast<uint8_t>(ride.num_colors);
+        const bool whole = ride.num_colors > 0;
+        p.num_colors     = whole ? static_cast<uint8_t>(ride.num_colors) : shown.effect.num_colors;
         for (size_t k = 0; k < config::kSceneColorsMax; ++k)
             for (size_t j = 0; j < 3; ++j)
-                p.colors[k][j] = static_cast<uint8_t>(ride.color[k][j]);
+                p.colors[k][j] = whole && color_set(ride.color[k])
+                                   ? static_cast<uint8_t>(ride.color[k][j] < 0 ? 0
+                                                                               : ride.color[k][j])
+                                   : shown.effect.colors[k][j];
         const int at = bank_place(
             p, config::num_palettes(), [](size_t i) { return config::get_palette(i); }, st.palettes,
             st.num_palettes, same_palette);

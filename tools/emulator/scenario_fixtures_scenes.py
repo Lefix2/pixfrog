@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Drives the fixture and scene editors of the device menu and checks what
-they stored (the emulator's `dump chan` / `dump scene`): the first fixture
-taking the strip, a split, a fixture kept clear of its neighbours, the strip
-growing under a new fixture, the DMX layout and a fixture's profile; a
+they stored (the emulator's `dump chan` / `dump scene`): the one
+fixture an output starts with, a split, a fixture kept clear of its neighbours,
+the output growing with a new fixture, the DMX layout and a fixture's profile; a
 scene's parts, their outputs handed from one part to the other, the effect, its
 colours, fixture mode and direction, its way across the stage, a part on a
 group, the name, a new scene and its removal.
@@ -17,8 +17,8 @@ sys.path.insert(0, HERE)
 from crawl import Emu, dump, goto  # noqa: E402
 from scenario_editors import click_until_leaves, expect  # noqa: E402
 
-CH1 = [0, 1, 0]  # main menu → Rig → output 1: Proto, Pixels, Dead px, Fixtures, …
-CH_FIXTURES = 3
+CH1 = [0, 1, 0]  # main menu → Rig → output 1: Proto, Fixtures, Dead px, …
+CH_FIXTURES = 1
 PATCH1 = [0, 3, 0, 0]  # main menu → DMX → Patch → output 1: Pixel map, Layout, Uni, DMX, Fixtures
 SCENES = [0, 2, 0]  # main menu → Looks → Scenes (to edit)
 
@@ -47,14 +47,14 @@ def pick(emu, path, steps):
 
 def fixtures(emu):
     fx = CH1 + [CH_FIXTURES]
-    # An empty list: [Add], Split in, Back. The first fixture is the strip.
-    st = goto(emu, fx + [1])
+    # An output is one fixture at least: F1, [Add], Split in, Back.
+    expect(dump(emu, "chan 0")["fixtures"] == [[0, 300, 0, 0]], "the output is one fixture")
+    st = goto(emu, fx + [0, 3])  # First LED, LEDs, Reversed, Back: nothing deletes the only one
+    expect(st["screen"] == "FixturesMenu", f"the only fixture has no [Delete] ({st})")
+    st = goto(emu, fx + [2])
     expect(st["screen"] == "EditValue" and st["gauge"] == 0, f"Split in starts at one ({st})")
     emu.cmd("longclick")
-    st = goto(emu, fx + [0])
-    expect(st["screen"] == "FixtureMenu", f"[Add] opens the new fixture ({st})")
-    expect(dump(emu, "chan 0")["fixtures"] == [[0, 300, 0, 0]], "the first fixture takes the strip")
-    # F1, [Add], Split in: five equal fixtures replace it.
+    # Five equal fixtures replace it.
     edit_to(emu, fx + [2], 1, 32, 5)
     c = dump(emu, "chan 0")
     expect(c["fixtures"] == [[k * 60, 60, 0, 0] for k in range(5)], f"split in five ({c})")
@@ -66,10 +66,11 @@ def fixtures(emu):
     expect(dump(emu, "chan 0")["fixtures"][1] == [70, 50, 1, 0], "fixture 2 reversed, 50 LEDs at 71")
     pick(emu, fx + [1, 2], 0)  # its Reversed row opens on ON
     expect(dump(emu, "chan 0")["fixtures"][1][2] == 1, "still reversed")
-    # A sixth after the last: the strip grows to hold it.
-    goto(emu, fx + [5])
+    # A sixth after the last: the output grows by it.
+    st = goto(emu, fx + [5])
+    expect(st["screen"] == "FixtureMenu", f"[Add] opens the new fixture ({st})")
     c = dump(emu, "chan 0")
-    expect(c["pixels"] == 360 and c["fixtures"][5] == [300, 60, 0, 0], f"the strip grows ({c})")
+    expect(c["pixels"] == 360 and c["fixtures"][5] == [300, 60, 0, 0], f"the output grows ({c})")
     # The output's patch: two switches, each opening its own rows. Pixel map
     # (Layout, Uni, DMX) is on; Fixtures adds the fixtures' address and one
     # row a fixture, for its profile.
@@ -142,24 +143,23 @@ def fixtures(emu):
     expect(c["pixels"] == 1024 and c["fixtures"][1] == [1000, 24, 0, 0], f"the last 24 LEDs ({c})")
     goto(emu, fx + [2])
     expect(len(dump(emu, "chan 0")["fixtures"]) == 2, "no LED left: nothing added")
-    # Room left on the strip: the next fixture just follows. Thirty-two fill the
-    # list: [Add] is gone, Split in comes first after them.
-    emu.cmd("set chan 0 1 1 300")
-    emu.cmd("set fixtures 0 0:50")
-    goto(emu, fx + [1])
-    c = dump(emu, "chan 0")
-    expect(c["pixels"] == 300 and c["fixtures"] == [[0, 50, 0, 0], [50, 50, 0, 0]], f"it fits ({c})")
+    # Thirty-two fill the list: [Add] is gone, Split in comes first after them.
+    # What does not divide goes to the first ones.
+    emu.cmd("set fixtures 0 0:50 50:50")
     edit_to(emu, fx + [3], 1, 32, 32)
     st = goto(emu, fx + [32])
     expect(st["screen"] == "EditValue" and len(dump(emu, "chan 0")["fixtures"]) == 32,
            f"a full list has no [Add] ({st})")
+    c = dump(emu, "chan 0")
+    expect([f[1] for f in c["fixtures"]] == [4] * 4 + [3] * 28 and c["pixels"] == 100,
+           f"100 LEDs in 32 ({c})")
     emu.cmd("longclick")
-    # A fixture drawn past the strip's end keeps its length in the editors; one
-    # whose profile left the bank is offered the first.
-    emu.cmd("set chan 0 1 1 300")
+    # A fixture keeps its length in the editors; one whose profile left the bank
+    # is offered the first.
     emu.cmd("set fixtures 0 0:400:p7")
     st = goto(emu, fx + [0, 1])
-    expect(st["screen"] == "EditValue" and st["gauge"] > 0.99, f"400 LEDs is the top ({st})")
+    expect(st["screen"] == "EditValue" and round(1 + st["gauge"] * 1023) == 400,
+           f"400 LEDs, of 1024 at the emulator's frame rate ({st})")
     emu.cmd("longclick")
     pick(emu, PATCH1 + [4], 0)
     expect(dump(emu, "chan 0")["fixtures"] == [[0, 400, 0, 0]], "the first profile")
@@ -167,10 +167,11 @@ def fixtures(emu):
     pick(emu, PATCH1 + [4], -1)
     c = dump(emu, "chan 0")
     expect(c["pixel_map"] and not c["fixture_ctl"], f"back to pixel mapping alone ({c})")
-    # The list emptied from elsewhere while one of its fixtures is open: only
+    # The list cut short from elsewhere while its second fixture is open: only
     # Back is left.
-    goto(emu, fx + [0])
-    emu.cmd("set fixtures 0")
+    emu.cmd("set fixtures 0 0:50 50:50")
+    goto(emu, fx + [1])
+    emu.cmd("set fixtures 0 0:50")
     emu.cmd("click")
     expect(emu.state()["screen"] == "FixturesMenu", "a fixture that is gone leads back")
 

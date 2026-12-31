@@ -118,6 +118,33 @@ def sacn_sync(addr):
     return bytes(p)
 
 
+def osc_text(s):
+    s = s.encode() + b"\0"
+    return s + bytes(-len(s) % 4)
+
+
+def osc(address, *args):
+    """One message: ints, floats, texts, True / False / None, (r, g, b) colours."""
+    types, data = ",", b""
+    for a in args:
+        if a is None or isinstance(a, bool):
+            types += "N" if a is None else "T" if a else "F"
+        elif isinstance(a, int):
+            types, data = types + "i", data + struct.pack(">i", a)
+        elif isinstance(a, float):
+            types, data = types + "f", data + struct.pack(">f", a)
+        elif isinstance(a, str):
+            types, data = types + "s", data + osc_text(a)
+        else:
+            types, data = types + "r", data + bytes(a) + b"\xff"
+    return osc_text(address) + osc_text(types) + data
+
+
+def osc_bundle(*packets):
+    return b"#bundle\0" + struct.pack(">Q", 1) + b"".join(
+        struct.pack(">I", len(p)) + p for p in packets)
+
+
 def fpp_sync(action, frame, secs, name):
     body = struct.pack("<BBIf", action, 0, frame, secs) + name + b"\0"
     return b"FPPD" + bytes([1]) + struct.pack("<H", len(body)) + body
@@ -143,6 +170,9 @@ PARSERS = [
     sacn_data(3, b"\5" * 24, sync=7), sacn_sync(7),
     fpp_sync(0, 0, 0.0, b"show.fseq"), fpp_sync(2, 1234, 30.85, b"show.fseq"),
     fpp_sync(1, 0, 0.0, b"x" * 80),
+    osc("/pixfrog/color/1", (255, 40, 0)), osc("/a/{b,c}/[1-3]*", 1, 0.5, "x", True, None),
+    osc_text("/x") + osc_text(",hdbt[ii]") + struct.pack(">qdI", 7, 0.5, 3) + bytes(20),
+    osc_bundle(osc("/pixfrog/beat"), osc_bundle(osc("/pixfrog/bpm", 128.0))),
     fseq(), fseq([(0, 510), (1024, 96)]), fseq(comp=1, blocks=3),
 ]
 
@@ -160,6 +190,15 @@ RECEIVERS = [
     sacn_sync(7),
     b"\1" + sacn_data(1, b"\1" * 9, opts=0x40),  # stream terminated
     b"\1" + sacn_data(4, b"\3" * 30, sc=0xDD),
+    # OSC: the show, its colours and its rhythm.
+    b"\x08" + osc("/pixfrog/scene", 1) + SEP + osc("/pixfrog/color/2", (0, 80, 255)),
+    b"\x08" + osc_bundle(osc("/pixfrog/colors", "#ff0000", "#00ff00"), osc("/pixfrog/beat")),
+    b"\x08" + osc("/pixfrog/output/[1-2]/color/*/r", 0.5) + SEP + osc("/pixfrog/effect", "Chase"),
+    b"\x08" + osc("/pixfrog/group/*/master", 0.25) + SEP + osc("/pixfrog/release"),
+    b"\x08" + osc("/pixfrog/bpm/20/500", 0.225) + SEP + osc("/pixfrog/tap") + SEP + osc("/pixfrog/tap"),
+    b"\x08" + osc("/pixfrog/fseq/play", "show") + SEP + osc("/pixfrog/fseq/stop"),
+    b"\x08" + osc("/pixfrog/blackout", "toggle") + SEP + osc("/pixfrog/strobe", 5.0) + SEP +
+    osc("/pixfrog/across", "sweep") + SEP + osc("/pixfrog/wave", "sin") + SEP + osc("/pixfrog/freeze"),
     # Fixture control (full preset at address 400 of universe 1).
     b"\0" + art_dmx(1, bytes(399) + bytes([0x80, 0, 0, 12, 16, 60, 5, 120, 255, 0, 0, 0, 0, 255,
                                             20, 16])),
@@ -187,6 +226,9 @@ global ip 10.0.0.9
 global short_name stage-left
 global web_password hunter2
 global sacn_enabled 1
+global osc_enabled 1
+global osc_port 9000
+global priority osc,dmx,pixels
 global fpp_remote 1
 global follow_live 1
 dmxw 1 1 aabbcc
@@ -304,9 +346,9 @@ WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
     (R["/api/global"], 0, '{"web_enabled":true,"sacn_enabled":true,"web_password":"pa55"}'),
     (R["/api/global"], 0, '{"failsafe_mode":2,"failsafe_color":[1,2,3],"scene_mask":255}'),
-    (R["/api/channel"], 2, '{"pixel_count":321,"protocol":"WS2812B"}'),
-    (R["/api/channel"], 3, '{"protocol":"APA102","pixel_count":77,"gaps":[[5,1],[40,3]]}'),
-    (R["/api/channel"], 0x80, '{"pixel_count":999,"color_order":"GRB","brightness":200}'),
+    (R["/api/channel"], 2, '{"fixtures":[[1,321]],"protocol":"WS2812B"}'),
+    (R["/api/channel"], 3, '{"protocol":"APA102","fixtures":[[1,81]],"gaps":[[5,1],[40,3]]}'),
+    (R["/api/channel"], 0x80, '{"fixtures":[[1,500],[501,499]],"color_order":"GRB","brightness":200}'),
     (R["/api/scene"], 0, '{"name":"Zones","parts":[{"mask":15,"effect":3,"fixture_mode":"chain"},'
                          '{"mask":240,"effect":1}]}'),
     (R["DEL /api/scene"], 1, ""),
@@ -322,11 +364,14 @@ WEB = [
     (R["/api/profiles"], 0, '{"profiles":[{"preset":"rgb_fx","name":"Bars"},{"name":"Spots","slots":['
                             '{"fn":"dimmer","fine":true},{"fn":"red","index":1},{"fn":"bank"}]}]}'),
     (R["GET /api/profile/2/fixture"], 0, ""),
-    (R["/api/channel"], 1, '{"protocol":"WS2815","pixel_count":60,"packing":"control",'
+    (R["/api/channel"], 1, '{"protocol":"WS2815","packing":"control",'
                            '"dmx_start":500,"fixtures":[[1,20,0,2],[21,20,1,3]]}'),
     (R["/api/channel"], 1, '{"pixel_map":true,"fixture_ctl":true,"packing":"colour",'
                            '"fix_universe":9,"fix_dmx_start":500}'),
     (R["/api/channel"], 2, '{"pixel_map":false,"fixture_ctl":false}'),
+    # A backup that counts LEDs: the fixtures are made of the count.
+    (R["/api/restore"], 0, '{"backup_version":3,"channels":[{"protocol":"WS2815","pixel_count":80,'
+                           '"fixtures":[[1,20,1,2],[21,20]]},{"pixel_count":77}]}'),
     # A backup from before the effect bank: scenes that carry their own look.
     (R["/api/restore"], 0, '{"backup_version":1,"scenes":[{"name":"Old","effect":1,"speed":60,'
                            '"colors":["#ff0000","#0000ff"],"mask":15,"fixture_mode":"mirror"}]}'),
@@ -338,7 +383,7 @@ WEB = [
     (R["/api/loglevel"], 0, '{"level":"warn"}'),
     (R["/api/ota"], 0xC0, "\xe9" + "\0" * 300),
     # First fuzzer find: out-of-range numbers were cast before the range check.
-    (R["/api/channel"], 1, '{"brightness":-5,"pixel_count":1e40,"grouping":-1}'),
+    (R["/api/channel"], 1, '{"brightness":-5,"fixtures":[[1,1e40]],"grouping":-1}'),
     (R["/api/global"], 0, '{"refresh_hz":-60,"home_timeout_s":1e300}'),
     (R["/api/show"], 0, '{"outputs":15,"master":40,"blackout":"toggle","strobe_hz":5}'),
     (R["/api/control"], 0, '{"preset":"full","enabled":true,"universe":77,"address":9}'),
@@ -370,6 +415,8 @@ WEB = [
     (R["/api/show"], 0, '{"outputs":3,"groups":1,"set":{"effect":-1,"palette":4,"speed":200,'
                         '"wave":"pwm","mode":"mirror","reverse":true},"now":true}'),
     (R["/api/show"], 0, '{"set":{"colors":["#ff0000","#0000ff"],"generator":4,"param":null}}'),
+    (R["/api/show"], 0, '{"set":{"slots":[null,"#00ff80"]}}'),
+    (R["/api/global"], 0, '{"osc_enabled":true,"osc_port":7001,"priority":"pixels,osc,dmx"}'),
     (R["/api/show"], 0, '{"groups":1,"scene":2,"fade_ms":800}'),
     (R["/api/show"], 0, '{"hold":77,"outputs":255,"set":{"effect":-1,"colors":["#ffffff"]},'
                         '"strobe_hz":12.5}'),

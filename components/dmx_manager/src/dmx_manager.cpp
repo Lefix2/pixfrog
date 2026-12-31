@@ -245,6 +245,8 @@ uint32_t g_gblackout = 0;
 uint8_t g_ctrl_prev_band[config::kMaxControlSlots];
 int16_t g_ctrl_prev_fseq = -1;
 bool g_ctrl_was_live     = false;
+uint8_t g_ctrl_order     = 0;  // the priorities the bands were last read under
+uint32_t g_ctrl_ends     = 0;  // and logic::Board::live_ends
 // Pool slot of the control universe (kNoSlot = disabled/unmapped) and the
 // last time a packet reached it.
 uint16_t g_ctrl_slot = 0xFFFF;
@@ -826,6 +828,11 @@ void warn_no_slot(bool ok) {
     if (!ok) ESP_LOGW(TAG, "%u plays at once: no slot left", static_cast<unsigned>(kMaxPlays));
 }
 
+bool live_over_desk() {
+    return config::outranks(config::priority_order(config::get_global()), config::Source::Live,
+                            config::Source::Desk);
+}
+
 }  // namespace
 
 uint32_t show_revision() {
@@ -833,11 +840,12 @@ uint32_t show_revision() {
 }
 
 uint32_t scene_fade_ms() {
-    const int32_t desk = g_dmx_fade_ms.load(std::memory_order_relaxed);
-    if (desk >= 0) return static_cast<uint32_t>(desk);
+    const int32_t desk    = g_dmx_fade_ms.load(std::memory_order_relaxed);
     const uint32_t stored = config::get_global().scene_fade_ms;
     const uint32_t live   = g_local_fade.load(std::memory_order_relaxed);
-    return live != kNoFadeSet && live >> 16 == stored ? live & 0xFFFF : stored;
+    const bool set        = live != kNoFadeSet && live >> 16 == stored;
+    if (desk >= 0 && !(set && live_over_desk())) return static_cast<uint32_t>(desk);
+    return set ? live & 0xFFFF : stored;
 }
 
 void fade_set(int32_t ms) {
@@ -858,10 +866,11 @@ void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t fade_ms) {
                    fade_ms);
 }
 
-void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms, const Outline& within) {
+void scene_start_at(uint8_t scene_index, Targets on, int32_t fade_ms, const Outline& within,
+                    By by) {
     if (scene_index >= config::num_scenes()) return;
     const logic::Fade f = fade_of(fade_ms);
-    if (OnBoard b; b) warn_no_slot(b->start_scene(scene_index, on, f, &within));
+    if (OnBoard b; b) warn_no_slot(b->start_scene(scene_index, on, f, &within, by));
     note_show_change();
 }
 
@@ -888,15 +897,15 @@ void scene_stop_on(uint8_t outputs, int32_t fade_ms) {
     if (outputs) scene_stop_at(Targets{ outputs, 0 }, fade_ms);
 }
 
-void scene_stop_at(Targets on, int32_t fade_ms) {
+void scene_stop_at(Targets on, int32_t fade_ms, By by) {
     const logic::Fade f = fade_of(fade_ms);
-    if (OnBoard b; b) b->stop(on, f);
+    if (OnBoard b; b) b->stop(on, f, by);
     note_show_change();
 }
 
-void scene_stop_scene(uint8_t scene_index, Targets on, int32_t fade_ms) {
+void scene_stop_scene(uint8_t scene_index, Targets on, int32_t fade_ms, By by) {
     const logic::Fade f = fade_of(fade_ms);
-    if (OnBoard b; b) b->stop_scene(scene_index, on, f);
+    if (OnBoard b; b) b->stop_scene(scene_index, on, f, by);
     note_show_change();
 }
 
@@ -968,20 +977,47 @@ bool scene_plays(uint8_t index) {
 }
 
 int active_scene() {
+    OnBoard b;
+    if (!b) return -1;
+    for (const auto& out : b->outputs)
+        if (out.now.scene >= 0 && !out.now.covered) return out.now.scene;
     for (size_t o = 0; o < config::kNumChannels; ++o)
-        if (const int sc = scene_on_output(o); sc >= 0) return sc;
-    PlayInfo on[logic::kMaxPlays];
-    const size_t n = active_plays(on, logic::kMaxPlays);
-    for (size_t i = 0; i < n; ++i)
-        if (on[i].scene >= 0) return on[i].scene;
+        for (const int8_t p : b->owner[o])
+            if (p >= 0 && b->plays[p].scene >= 0 && !b->covered(o, b->plays[p].desk))
+                return b->plays[p].scene;
     return -1;
+}
+
+namespace {
+// The outputs with a look, or a play on one of their fixtures, that the pixels
+// cover — or do not.
+uint8_t outputs_with(bool covered) {
+    OnBoard b;
+    uint8_t mask = 0;
+    for (size_t o = 0; b && o < config::kNumChannels; ++o) {
+        const logic::Look& now = b->outputs[o].now;
+        bool has               = now.scene != logic::kNoScene && now.covered == covered;
+        for (const int8_t p : b->owner[o])
+            has |= p >= 0 && b->covered(o, b->plays[p].desk) == covered;
+        if (has) mask |= static_cast<uint8_t>(1u << o);
+    }
+    return mask;
+}
+}  // namespace
+
+uint8_t covered_outputs() {
+    return outputs_with(true);
+}
+
+uint8_t hiding_outputs() {
+    return outputs_with(false);
 }
 
 // ── Live controls ────────────────────────────────────────────────────────────
 
-void live_ride(Targets on, const OverrideEdit& e, int32_t fade_ms) {
+void live_ride(Targets on, const OverrideEdit& e, int32_t fade_ms, By by) {
     const logic::Fade f = fade_of(fade_ms);
-    if (OnBoard b; b) b->ride(on, e, f);
+    if (OnBoard b; b) b->ride(on, e, f, by);
     note_show_change();
 }
 
@@ -1261,8 +1297,32 @@ int16_t take_fseq_request() {
     return static_cast<int16_t>(g_fseq_request.exchange(kFseqNoRequest, std::memory_order_acq_rel));
 }
 
+namespace {
+// Tells the board who wins, and which outputs receive pixels; its count of
+// live looks that ended.
+uint32_t rank_sources() {
+    logic::Ranks r;
+    const auto& g  = config::get_global();
+    r.order        = config::priority_order(g);
+    r.desk         = control_live();
+    const auto now = static_cast<int64_t>(esp_timer_get_time());
+    for (size_t o = 0; o < config::kNumChannels; ++o) {
+        const int64_t last = g_last_activity_us[o].load(std::memory_order_relaxed);
+        if (last > 0 && now - last < kPixelsHoldUs &&
+            !logic::failsafe_due(last, now, g.failsafe_timeout_s))
+            r.pixels |= static_cast<uint8_t>(1u << o);
+    }
+    const logic::Fade f = fade_of(kDefaultFade);
+    OnBoard b;
+    if (!b) return 0;
+    b->rank(r, f);
+    return b->live_ends;
+}
+}  // namespace
+
 void update_show_control() {
-    const bool live = control_live();
+    const uint32_t live_ends = rank_sources();
+    const bool live          = control_live();
     if (!live) {
         if (g_ctrl_was_live) {
             // Never leave the rig dark or strobing because a cable came out;
@@ -1308,23 +1368,32 @@ void update_show_control() {
     }
     g_gblackout = ev.gblackout;
 
-    const bool first = !g_ctrl_was_live;
+    // Another order of priorities reads them afresh, as when the desk appears.
+    const uint8_t order = config::priority_order(config::get_global());
+    const bool first    = !g_ctrl_was_live || order != g_ctrl_order;
+    const bool vacated  = live_ends != g_ctrl_ends && live_over_desk();
+    g_ctrl_order        = order;
+    g_ctrl_ends         = live_ends;
     for (uint8_t i = 0; i < ev.n_scene; ++i) {
         const uint8_t band = ev.scene_band[i];
-        if (!first && band == g_ctrl_prev_band[i]) continue;
+        const bool moved   = first || band != g_ctrl_prev_band[i];
+        if (!moved && !vacated) continue;
         g_ctrl_prev_band[i] = band;
         const int group     = ev.scene_group[i];
+        if (group >= static_cast<int>(config::get_groups().count)) continue;
+        Targets on;
+        if (group >= 0)
+            on.groups = 1u << group;
+        else if (ev.scene_mask[i] != kAllOutputs)
+            on.outputs = ev.scene_mask[i];
         if (band == 0) {
-            if (first) continue;
-            if (group >= 0)
-                group_stop(static_cast<uint8_t>(group));
-            else
-                scene_stop_on(ev.scene_mask[i]);
+            if (moved && !first) scene_stop_at(on, kDefaultFade, By::Desk);
         } else if (band - 1u < config::num_scenes()) {
-            if (group >= 0)
-                group_play(static_cast<uint8_t>(band - 1), static_cast<uint8_t>(group));
-            else
-                scene_start_on(static_cast<uint8_t>(band - 1), ev.scene_mask[i]);
+            const logic::Fade f = fade_of(kDefaultFade);
+            const Outline alone;
+            if (OnBoard b; b)
+                warn_no_slot(b->start_scene(band - 1u, on, f, &alone, By::Desk, !moved));
+            note_show_change();
         }
     }
     if (ev.fseq_band >= 0 && (first || ev.fseq_band != g_ctrl_prev_fseq)) {
@@ -1412,6 +1481,13 @@ const stage::Stage* stage_now() {
     return g_stage;
 }
 
+// What the desk and the live controls ask of a place together, value by value.
+EffectOverride asked(const EffectOverride& desk, const EffectOverride& live) {
+    return config::outranks(g_frame->ranks.order, config::Source::Live, config::Source::Desk)
+             ? layered(live, desk)
+             : layered(desk, live);
+}
+
 // `d` on output `ch`, into `buf`.
 void fill_output(size_t ch, const config::ChannelConfig& cc, const logic::Drawn& d, bool joins,
                  uint8_t* buf) {
@@ -1421,12 +1497,12 @@ void fill_output(size_t ch, const config::ChannelConfig& cc, const logic::Drawn&
 }
 
 // Output `ch` playing `look` into `buf`, in the desk's pick `desk` with its
-// other overrides over the live controls'; false when that is nothing.
+// other overrides and the live controls'; false when that is nothing.
 bool draw_look(size_t ch, const config::ChannelConfig& cc, const logic::Look& look, int32_t desk,
                bool joins, uint8_t* buf) {
     logic::Drawn d;
-    if (!logic::resolve(look.scene, look.part, ch, -1,
-                        layered(with_look(g_ovr[ch], desk), look.ride), d))
+    if (!logic::resolve(look.scene, look.part, ch, -1, asked(with_look(g_ovr[ch], desk), look.ride),
+                        d))
         return false;
     fill_output(ch, cc, d, joins, buf);
     return true;
@@ -1440,7 +1516,7 @@ void render_source(size_t ch, const config::ChannelConfig& cc, const logic::Look
     const uint8_t bpp         = led::bytes_per_pixel(cc.protocol);
     const auto now            = static_cast<uint32_t>(g_wall_ms);
     const logic::LookFade& lf = g_out_look[ch];
-    if (draw_look(ch, cc, look, lf.shown, joins, buf)) {
+    if (!look.covered && draw_look(ch, cc, look, lf.shown, joins, buf)) {
         if (logic::look_fading(lf, now) && draw_look(ch, cc, look, lf.from, joins, g_fx_scratch))
             logic::blend_into(buf, g_fx_scratch, static_cast<size_t>(cc.pixel_count) * bpp,
                               logic::fade_weight(now - lf.start, lf.len));
@@ -1481,14 +1557,14 @@ void render_source(size_t ch, const config::ChannelConfig& cc, const logic::Look
     decode_live(ch, cc, buf);
 }
 
-// Play `p` along its group's strip into `strip`, ridden by `ride` under the
+// Play `p` along its group's strip into `strip`, ridden by `ride` and the
 // desk's overrides on that group, in its pick `desk`; false when the scene has
 // no part there.
 bool draw_play(size_t p, const EffectOverride& ride, int32_t desk, bool joins, uint8_t* strip) {
     const logic::Play& pl = g_frame->plays[p];
     logic::Drawn d;
     if (!logic::resolve(pl.scene, pl.part, 0, pl.group,
-                        layered(with_look(g_govr[pl.group], desk), ride), d))
+                        asked(with_look(g_govr[pl.group], desk), ride), d))
         return false;
     const config::FixtureGroup& g = g_group_r[p];
     const auto span               = [&](size_t m) {
@@ -1601,7 +1677,7 @@ void overlay_plays(size_t ch, uint8_t* dst, const uint8_t* last, uint8_t bpp, ui
             std::memcpy(g_fix_snap[ch] + at, last + at, bytes);
         }
         const int8_t p = g_frame->owner[ch][f];
-        if (p >= 0 && g_play_ok[p]) {
+        if (p >= 0 && g_play_ok[p] && !g_frame->covered(ch, g_frame->plays[p].desk)) {
             const auto& g = g_group_r[p];
             for (size_t m = 0; m < g.count; ++m)
                 if (g.members[m].output == ch && g.members[m].fixture == f) {
