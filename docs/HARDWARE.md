@@ -106,7 +106,7 @@ boot log.
 and the chip reads it at reset: without the resistor, the firmware runs but USB flashing
 fails with `No serial data received`. The boot line tells: `boot:0x30f` is right,
 `boot:0x30b` or `0x31b` means that the pin is low. Until it is fitted, update over the
-network.
+network. The shield has it from V1.1 on.
 
 BL feeds the bare LEDs of the panel, 75 mA at full. Full brightness is the pin held high;
 dimming is a 20 kHz PWM, out of reach of ears and cameras.
@@ -188,11 +188,13 @@ A 1U case, 200 mm deep, with the eight XLR, the screen and the knob in front.
 | Case and assembly | [`hardware/meca/pixfrog_rack`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_rack), Fusion 360 |
 | Shield | [`hardware/pcb/V1/pixfrog_shield`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_shield), KiCad 10 |
 
-The shield plugs on the header of the dev-kit. It brings the 16 lines to 5 V, clamps each
-one, and has a switch per line to choose the series resistor: 249 Ω for a short NRZ run,
-about 34 Ω for a long one, 33 or 18 Ω for a clock.
+The shield plugs on the header of the dev-kit. It brings the 16 lines to 5 V and clamps each
+one. The boards in service are V1.0, with a switch per line to choose the series resistor:
+249 Ω for a short NRZ run, about 34 Ω for a long one, 33 or 18 Ω for a clock. V1.1 is drawn
+and not built yet: 33 Ω everywhere, the resistor of the backlight on the board, and a
+connector for the screen.
 
-![The shield](img/pixfrog-shield.png)
+![The shield, V1.0](img/pixfrog-shield.png)
 
 ## Satellite
 
@@ -212,7 +214,7 @@ the supply inside, which can give 300 W.
 | Case and assembly | [`hardware/meca/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_satellite), Fusion 360 |
 | Board | [`hardware/pcb/V1/pixfrog_satellite`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V1/pixfrog_satellite), KiCad 10 |
 
-The board repeats the two lines of one output through a Schmitt buffer. It exists for 12 V
-and for 24 V; the case is drawn around the 12 V one.
+The board repeats the two lines of one output through a Schmitt buffer. V1.0 takes 12 V only.
+V1.1, drawn and not built yet, takes 12 V or 24 V.
 
-![The board of the satellite](img/pixfrog-sat.png)
+![The board of the satellite, V1.0](img/pixfrog-sat.png)

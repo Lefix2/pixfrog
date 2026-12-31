@@ -1,10 +1,11 @@
 # Long runs — 48 V distribution and a differential pixel link
 
-**Status: study (2026-10).** Nothing here is built yet. This document records
-the design agreed after a show where long cables between the controller and
-the strips caused voltage drop and corrupted data. It is the base for the
-KiCad schematics of a bi-mode shield and a strip node, and for the firmware
-work on the controller.
+**Status: study.** Nothing here is built yet. This document is the reasoning
+behind the V2 boards, after a show where long cables between the controller and
+the strips caused voltage drop and corrupted data. The boards are drawn:
+[the shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/pixfrog_shield),
+and [the lilypad cards](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/lilypad)
+of a bar and of its supply. Where they differ from this study, their pages are right.
 
 ---
 
@@ -174,8 +175,8 @@ Whatever the connector: **switch the PSU off before (un)plugging a segment**.
 
 ## 5. Strip node
 
-**One PCB for every card of a run** (2026-10-24): the strip node and the
-smart PSU board are the same board, populated per role.
+**One design for every card of a run**: the strip node and the smart PSU board
+share the same core and the same firmware, in two populations.
 
 - **LED population**: the strip node below, in a bar's profile or in a
   fixture's box.
