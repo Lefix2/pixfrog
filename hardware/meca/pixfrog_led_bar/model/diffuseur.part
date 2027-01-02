@@ -1,0 +1,14 @@
+partdown 3
+part "Diffuseur carré E7" {
+  material "PMMA" (density: 1190 kg/m3)
+  color "#f4f1e8"
+  bought
+
+  param longueur = 400 mm in 100..2000 mm "Longueur du diffuseur"
+
+  // Diffuseur Topmet E7 à clipser, 23 de large, 15,4 devant le rail ; clips simplifiés
+  sketch section on yz { contour = import("diffuseur_e7.dxf") }
+  diffuseur = extrude(section, longueur)
+
+  frame appui = place(origin: [0, 0, -25.2 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

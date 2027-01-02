@@ -1,0 +1,17 @@
+partdown 3
+part "Levier" {
+  // Fiche Bambu Lab V3.0 : flexion et traction dans le plan des couches
+  material "PLA Tough+" (density: 1210 kg/m3, modulus: 2140 MPa, yield: 34.9 MPa)
+  color "#d0402f"
+  made by print(walls: 4, infill: 100, layer: 0.2 mm)
+  or made by print(process: "SLS"), material "PA12"
+
+  param traits: count = 5 in 1..6 "Nombre de traits (5 : retenu)"
+
+  // Les six leviers sont dans le même fichier : seule la came change
+  forme = import("leviers_1_a_6.step", solid: traits - 1)
+
+  // Axe du levier dans le corps ; couché sur un flanc pour l'impression
+  frame moyeu = place(origin: [50.5 mm, 0, 7.83 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame print_bed = place(origin: [60 mm, -6.7 mm, 8 mm], z: [0, -1, 0], x: [1, 0, 0])
+}

@@ -1,0 +1,16 @@
+partdown 3
+part "Corps à rail" {
+  // Fiche Bambu Lab V3.0 : flexion et traction dans le plan des couches
+  material "PLA Tough+" (density: 1210 kg/m3, modulus: 2140 MPa, yield: 34.9 MPa)
+  color "#3b6fb6"
+  made by print(walls: 4, infill: 100, layer: 0.2 mm)
+  or made by print(process: "SLS"), material "PA12"
+
+  // Corps de la v5.3, tel qu’il s’imprime : languette relevée de 0,3 à la dent, patin au repos
+  forme = import("corps.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame origine = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 0, 1])
+  frame axe_levier = place(origin: [50.5 mm, 0, 7.83 mm], z: [0, -1, 0], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, 0, 4 mm], z: [-1, 0, 0], x: [0, 1, 0])
+}

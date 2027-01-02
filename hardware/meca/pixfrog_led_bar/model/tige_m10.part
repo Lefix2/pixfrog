@@ -1,0 +1,12 @@
+partdown 3
+part "Tige de 2,5 (clé Allen), adaptateur" {
+  material "1018 steel"
+  color "#7a8088"
+  bought
+
+  // Clé Allen ou foret de 2,5, longe un plat de la tête de vis
+  forme = import("tige_m10.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame broche = place(origin: [8.735 mm, 0, 10.77 mm], z: [0, 1, 0], x: [1, 0, 0])
+}
