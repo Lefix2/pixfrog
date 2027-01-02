@@ -257,6 +257,11 @@ struct NetifLog {
 };
 NetifLog& netif_log();
 void boot_reset();
+// No DHCP server answered: lwIP looks for a free link-local address. found()
+// ends the search: unless it was stopped, 169.254.7.7 lands on the netif and
+// is posted. Returns whether it did.
+void autoip_search();
+bool autoip_found();
 // Runs the handlers registered for (base, id) synchronously.
 void event_post(const char* base, int32_t id, void* data = nullptr);
 int wdt_resets();  // esp_task_wdt_reset() calls — one per render frame

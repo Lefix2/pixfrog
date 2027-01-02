@@ -9,8 +9,11 @@
 #include "esp_event.h"
 #include "esp_ldo_regulator.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
 #include "esp_ota_ops.h"
 #include "esp_task_wdt.h"
+#include "lwip/autoip.h"
+#include "lwip/inet.h"
 #include "shim_control.h"
 
 const esp_event_base_t IP_EVENT  = "IP_EVENT";
@@ -36,6 +39,7 @@ struct Handler {
 std::vector<Handler> g_handlers;
 shim::NetifLog g_netif;
 esp_netif_t g_the_netif{};
+autoip g_autoip{};
 esp_eth_mac_t g_mac{};
 esp_eth_phy_t g_phy{};
 esp_eth_driver_t g_eth{};
@@ -62,10 +66,23 @@ NetifLog& netif_log() {
 void boot_reset() {
     g_handlers.clear();
     g_netif        = NetifLog{};
+    g_autoip       = autoip{};
     g_wdt_resets   = 0;
     g_has_invalid  = false;
     g_pending      = false;
     g_marked_valid = false;
+}
+void autoip_search() {
+    g_autoip.acd.running = true;
+}
+bool autoip_found() {
+    if (!g_autoip.acd.running) return false;
+    g_autoip.acd.running = false;
+    ip_event_got_ip_t got{};
+    got.ip_info.ip.addr = lwip_htonl(0xA9FE0707);
+    g_netif.ip          = got.ip_info.ip.addr;
+    event_post(IP_EVENT, IP_EVENT_ETH_GOT_IP, &got);
+    return true;
 }
 int wdt_resets() {
     return g_wdt_resets;
@@ -126,6 +143,23 @@ esp_err_t esp_netif_set_ip_info(esp_netif_t*, const esp_netif_ip_info_t* info) {
     g_netif.mask = info->netmask.addr;
     g_netif.gw   = info->gw.addr;
     return ESP_OK;
+}
+
+esp_err_t esp_netif_tcpip_exec(esp_netif_callback_fn fn, void* ctx) {
+    return fn(ctx);
+}
+void* esp_netif_get_netif_impl(esp_netif_t* netif) {
+    return netif;
+}
+struct autoip* netif_autoip_data(struct netif*) {
+    return &g_autoip;
+}
+int autoip_stop(struct netif*) {
+    return 0;
+}
+int acd_stop(struct acd* acd) {
+    acd->running = false;
+    return 0;
 }
 
 // ── Ethernet ────────────────────────────────────────────────────────────────

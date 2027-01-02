@@ -382,6 +382,42 @@ TEST(the_addressing_is_applied_live) {
     EXPECT_EQ(n.dhcp_restarts, restarts + 2);
 }
 
+// The search for a 169.254 address outlives the DHCP client in lwIP: what the
+// box got or was given meanwhile must not be replaced when it ends.
+TEST(the_link_local_search_replaces_no_address) {
+    configure(true);
+    boot();
+    shim::event_post(ETH_EVENT, ETHERNET_EVENT_CONNECTED);
+    const auto& n = shim::netif_log();
+    auto g        = config::get_global();
+
+    shim::autoip_search();  // a static address set while it runs
+    g.use_dhcp  = false;
+    g.static_ip = 0xC0A801C8;
+    net::apply(g);
+    EXPECT_FALSE(shim::autoip_found());
+    EXPECT_EQ(n.ip, lwip_htonl(0xC0A801C8));
+    EXPECT_EQ(ui::get_ip(), 0xC0A801C8u);
+    ip_event_got_ip_t late{};  // found just before: the event was still queued
+    late.ip_info.ip.addr = lwip_htonl(0xA9FE0707);
+    shim::event_post(IP_EVENT, IP_EVENT_ETH_GOT_IP, &late);
+    EXPECT_EQ(ui::get_ip(), 0xC0A801C8u);
+
+    g.use_dhcp = true;  // a server that answers late
+    net::apply(g);
+    shim::autoip_search();
+    ip_event_got_ip_t lease{};
+    lease.ip_info.ip.addr = lwip_htonl(0x0A000105);
+    shim::event_post(IP_EVENT, IP_EVENT_ETH_GOT_IP, &lease);
+    EXPECT_FALSE(shim::autoip_found());
+    EXPECT_EQ(ui::get_ip(), 0x0A000105u);
+
+    net::apply(g);  // no server at all: the address is the box's
+    shim::autoip_search();
+    EXPECT_TRUE(shim::autoip_found());
+    EXPECT_EQ(ui::get_ip(), 0xA9FE0707u);
+}
+
 TEST(network_bring_up_failures_never_stop_the_boot) {
     configure(false);
     const shim::Fault faults[] = { shim::Fault::NetifNew, shim::Fault::EthMac, shim::Fault::EthPhy,

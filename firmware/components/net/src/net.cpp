@@ -5,6 +5,8 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_netif.h"
+#include "esp_netif_net_stack.h"
+#include "lwip/autoip.h"
 #include "lwip/inet.h"
 
 namespace pixfrog {
@@ -43,9 +45,30 @@ void log_ip(const char* what, uint32_t ip) {
              static_cast<unsigned>(ip & 0xFFu));
 }
 
+// Without a DHCP server, lwIP looks for a free link-local address. Nothing in
+// IDF ends that search: neither a lease nor esp_netif_dhcpc_stop(). Left to
+// itself it puts 169.254.x.x, seconds later, over the address set meanwhile.
+// Its ACD client does that, whatever the state of AutoIP: both are stopped.
+esp_err_t stop_autoip_in_lwip(void* /*ctx*/) {
+    auto* n = static_cast<struct netif*>(esp_netif_get_netif_impl(g_netif));
+    auto* a = n ? netif_autoip_data(n) : nullptr;
+    if (!a) return ESP_OK;  // it never searched
+    acd_stop(&a->acd);
+    autoip_stop(n);
+    return ESP_OK;
+}
+void stop_autoip() {
+    esp_netif_tcpip_exec(stop_autoip_in_lwip, nullptr);
+}
+
+void stop_dhcp() {
+    esp_netif_dhcpc_stop(g_netif);
+    stop_autoip();
+}
+
 // The configured static address on the netif, DHCP client stopped.
 void set_static(const config::GlobalConfig& g) {
-    esp_netif_dhcpc_stop(g_netif);
+    stop_dhcp();
     esp_netif_ip_info_t info{};
     info.ip.addr      = lwip_htonl(g.static_ip);
     info.netmask.addr = lwip_htonl(g.static_mask ? g.static_mask : 0xFFFFFF00u);
@@ -57,13 +80,13 @@ void set_static(const config::GlobalConfig& g) {
 }
 
 // No DHCP server answered and lwIP AutoIP took a link-local address, but the
-// user chose the Art-Net convention: stop the DHCP client (AutoIP with it) and
+// user chose the Art-Net convention: stop the DHCP client, AutoIP with it, and
 // take 2.x.y.z/8 from the MAC instead. DHCP is retried at the next link-up.
 void apply_artnet_fallback() {
     uint8_t mac[6] = {};
     esp_read_mac(mac, ESP_MAC_ETH);
     const uint32_t ip = config::artnet_fallback_ip(mac);
-    esp_netif_dhcpc_stop(g_netif);
+    stop_dhcp();
     esp_netif_ip_info_t info{};
     info.ip.addr      = lwip_htonl(ip);
     info.netmask.addr = lwip_htonl(config::kArtnetFallbackMask);
@@ -76,12 +99,15 @@ void apply_artnet_fallback() {
 }
 
 // IP_EVENT_ETH_GOT_IP — a DHCP lease, the link-local fallback lwIP takes
-// without one, or a static address set while the link is up.
+// without one, or an address set here while the link is up. In static mode
+// there is nothing to learn from it: at most an event posted before the switch.
 void on_got_ip(void* /*arg*/, esp_event_base_t /*base*/, int32_t /*id*/, void* event_data) {
+    if (!g_dhcp_mode) return;
     auto* event            = static_cast<ip_event_got_ip_t*>(event_data);
     const uint32_t host_ip = lwip_ntohl(event->ip_info.ip.addr);
-    if (g_dhcp_mode && config::is_link_local(host_ip) &&
-        config::get_global().ip_fallback == config::kIpFallbackArtnet) {
+    if (!config::is_link_local(host_ip)) {
+        stop_autoip();
+    } else if (config::get_global().ip_fallback == config::kIpFallbackArtnet) {
         apply_artnet_fallback();
         return;
     }
@@ -144,7 +170,7 @@ void apply(const config::GlobalConfig& g) {
         // UI shows Acquiring until the server answers (or the fallback does).
         g_static_ip = 0;
         g_dhcp_mode = true;
-        esp_netif_dhcpc_stop(g_netif);
+        stop_dhcp();
         esp_netif_dhcpc_start(g_netif);
         publish(0);
         ESP_LOGI(TAG, "DHCP enabled, awaiting lease (fallback: %s)",
