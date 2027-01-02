@@ -595,16 +595,18 @@ def small_stage(device):
                                + [[1, 0, "path", 0, 0, 40, 60, 40], [2, 0, "ring", 0, 30, 10, 30, 20]]})
 
 
-def arrow(page, canvas):
+def arrow(page, canvas, flat=None):
     """The middle of what is drawn over a stage to turn or move a look that
-    crosses it, in pixels of the page."""
+    crosses it, in pixels of the page. `flat`: that of an arrow that lies, or
+    stands, alone."""
     at = page.locator(canvas).evaluate("""c => { if (!c.width) return null;
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, x = [], y = [];
         for (let i = 0; i < d.length; i += 4) if (d[i] === 63 && d[i + 1] === 212 && d[i + 2] === 99) {
           x.push(i / 4 % c.width); y.push(Math.floor(i / 4 / c.width)); }
         const r = c.getBoundingClientRect(), mid = v => v.length && (v.reduce((a, b) => Math.min(a, b)) + v.reduce((a, b) => Math.max(a, b))) / 2;
-        return x.length ? [r.left + mid(x) * r.width / c.width, r.top + mid(y) * r.height / c.height] : null; }""")
-    return at
+        const span = v => v.reduce((a, b) => Math.max(a, b)) - v.reduce((a, b) => Math.min(a, b));
+        return x.length ? [r.left + mid(x) * r.width / c.width, r.top + mid(y) * r.height / c.height, span(x) > span(y)] : null; }""")
+    return at[:2] if at and flat in (None, at[2]) else None
 
 
 def pull(page, canvas, dx, dy):
@@ -3241,7 +3243,7 @@ def test_a_look_is_turned_on_the_stage_of_another_box(boxes):
     act(pg, "effect:1").click()
     act(pg, "across:sweep").click()
     asked(b, {"effect": 1, "across": "sweep"}, group=0)
-    until(lambda: arrow(pg, there), "the arrow is there")
+    until(lambda: arrow(pg, there, flat=True), "its arrow is there, and no more the one of everything")
     pull(pg, there, 0, 50)
     asked(b, {"effect": 1, "across": "sweep", "turn": 90}, group=0)
     playing(a, {-1: 1})
