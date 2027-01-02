@@ -733,7 +733,7 @@ void commit_edit() {
         p.fixture_mode = config::pack_scene_mode(mode, rev, static_cast<uint8_t>(layer));
         // Follow the part: one that held the same place is gone.
         g_part_index = static_cast<uint8_t>(config::scene_set_part(sc, g_part_index, p));
-        config::set_scene(g_scene_index, sc);
+        dmx::scene_edit(g_scene_index, sc);
         break;
     }
 
@@ -969,7 +969,7 @@ void commit_edit_string() {
         const size_t n = std::min(std::strlen(s.str_edit.buf), sizeof(sc.name) - 1);
         std::memset(sc.name, 0, sizeof(sc.name));
         std::memcpy(sc.name, s.str_edit.buf, n);
-        config::set_scene(g_scene_index, sc);
+        dmx::scene_edit(g_scene_index, sc);
         return;
     }
     auto g = config::get_global();

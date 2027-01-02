@@ -28,8 +28,8 @@ idf_component_register(
         freertos
 )
 
-# The SPA and its drawing engine (engine/build.sh) ship gzipped (~635 KB →
-# ~222 KB): httpd serves one request at a time, so every byte of a page load
+# The SPA and its drawing engine (engine/build.sh) ship gzipped (~695 KB →
+# ~243 KB): httpd serves one request at a time, so every byte of a page load
 # stalls the API polls behind it. Python's gzip with mtime=0 keeps the blobs
 # reproducible.
 idf_build_get_property(python PYTHON)

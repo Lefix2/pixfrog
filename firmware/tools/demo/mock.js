@@ -244,6 +244,20 @@
       if (took && (all || alone) && !named) b.layers[l] = clone(sc.layers[l] || { blend: 'cover', level: 100 });
     });
   }
+  // One that plays as it was stored goes where its parts go now.
+  function sceneEdited(b, n, was) {
+    var sc = S.config.scenes[n], top = turns(b);
+    if (!b.rows.some(function (r) { return r.scene === n && partAt(was, r.layer, r.group); })) return;
+    b.rows.forEach(function (r) { if (r.scene === n && partAt(was, r.layer, r.group) && !partAt(sc, r.layer, r.group)) drop(r); });
+    sc.parts.forEach(function (p) {
+      var r = place(b, p.layer, p.group);
+      if (r.scene !== n && !partAt(was, p.layer, p.group)) Object.assign(r, { scene: n, set: {}, turn: ++top });
+    });
+    b.layers.forEach(function (_, l) {
+      if (b.rows.some(function (r) { return r.scene === n && r.layer === l; }) && JSON.stringify(was.layers[l]) !== JSON.stringify(sc.layers[l]))
+        b.layers[l] = clone(sc.layers[l] || { blend: 'cover', level: 100 });
+    });
+  }
   function change(r, set) {
     if ('effect' in set) SHAPE.forEach(function (k) { delete r[k]; });
     if ('palette' in set || 'colors' in set) TINTS.forEach(function (k) { delete r[k]; });
@@ -526,8 +540,10 @@
         S.config.scenes.splice(n, 1);
         return renumberScenes(without(n));
       }
+      var was = clone(S.config.scenes[n]);
       Object.keys(body).forEach(function (k) { S.config.scenes[n][k] = body[k]; });
       tidyScene(S.config.scenes[n]);
+      edit(function (b) { sceneEdited(b, n, was); });
       return ok();
     }
     if (p === '/api/scenes/add') {

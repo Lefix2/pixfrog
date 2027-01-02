@@ -97,7 +97,7 @@ TEST(root_page_is_gzipped_with_etag_revalidation) {
     const auto r = get("/");
     EXPECT_EQ(r.status, 200);
     EXPECT_STREQ(r.headers.at("Content-Encoding").c_str(), "gzip");
-    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 240000);
+    EXPECT_TRUE(r.body.size() > 50000 && r.body.size() < 260000);
     EXPECT_EQ(static_cast<uint8_t>(r.body[0]), 0x1f);  // gzip magic
     const std::string etag = r.headers.at("ETag");
     const auto again       = shim::http_request("GET", "/", "", { { "If-None-Match", etag } });

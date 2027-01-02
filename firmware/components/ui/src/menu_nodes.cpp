@@ -1482,7 +1482,7 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
             config::ScenePart p;
             if (!free_part(e, p)) return;
             e.parts[e.num_parts++] = p;  // on the first effect
-            config::set_scene(g_scene_index, e);
+            dmx::scene_edit(g_scene_index, e);
             const uint8_t parts = config::get_scene(g_scene_index).num_parts;
             if (parts) open_part(static_cast<uint8_t>(parts - 1));
         };
@@ -1605,7 +1605,7 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
         for (size_t k = g_part_index; k + 1 < e.num_parts; ++k)
             e.parts[k] = e.parts[k + 1];
         e.parts[--e.num_parts] = config::ScenePart{};
-        config::set_scene(g_scene_index, e);
+        dmx::scene_edit(g_scene_index, e);
         go_back();
     };
     items[n] = back_item();

@@ -1068,7 +1068,7 @@ esp_err_t handle_post_scene(httpd_req_t* req) {
     const bool ok   = apply_scene_json(j, sc, &why);
     cJSON_Delete(j);
     if (!ok) return send_err(req, 400, why);
-    config::set_scene(static_cast<size_t>(idx), sc);
+    dmx::scene_edit(static_cast<size_t>(idx), sc);
     return send_ok(req);
 }
 

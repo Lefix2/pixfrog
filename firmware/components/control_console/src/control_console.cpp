@@ -1377,7 +1377,7 @@ int cmd_scene(int argc, char** argv) {
         config::ScopedLock lock;
         auto sc = config::get_scene(n);
         copy_str(sc.name, sizeof(sc.name), argv[3]);
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
+        if (!dmx::scene_edit(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
     if (strcmp(argv[1], "part") == 0) {
@@ -1451,7 +1451,7 @@ int cmd_scene(int argc, char** argv) {
                                      config::part_layer(sc.parts[at]) != static_cast<int>(layer)))
             ++at;
         if (config::scene_set_part(sc, at, part) < 0) return err("scene parts full (12)");
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
+        if (!dmx::scene_edit(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
     if (strcmp(argv[1], "clear") == 0) {
@@ -1460,7 +1460,7 @@ int cmd_scene(int argc, char** argv) {
         config::ScopedLock lock;
         auto sc      = config::get_scene(n);
         sc.num_parts = 0;
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
+        if (!dmx::scene_edit(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
     if (strcmp(argv[1], "add") == 0) {

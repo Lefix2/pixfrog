@@ -1239,7 +1239,7 @@ bool copy_scene_look(size_t scene_index, size_t layer, uint8_t row, Effect& effe
 // The effect of a part that is in no scene (the live controls', a trigger's).
 void copy_part_look(const ScenePart& part, Effect& effect, int bank = -1, int palette = -1,
                     uint8_t* which = nullptr);
-bool set_scene(size_t scene_index, const Scene& scene);
+bool set_scene(size_t scene_index, const Scene& scene);  // one that plays: dmx::scene_edit()
 // Structural edits also remap boot_scene / failsafe_scene and the triggers'; a
 // deleted reference is cleared (boot → none, failsafe scene mode → blackout).
 // The playing scene lives in dmx_manager: callers remap it with

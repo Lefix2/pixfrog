@@ -120,8 +120,8 @@ void solid_scene(size_t idx, uint8_t r, uint8_t g, uint8_t b) {
 }
 
 // The scene that plays on everything, or on a group.
-int plays_on(size_t row = config::kRowEverything) {
-    return dmx::place_view(0, row).scene;
+int plays_on(size_t row = config::kRowEverything, size_t layer = 0) {
+    return dmx::place_view(layer, row).scene;
 }
 
 // Fake clock to the start of the next `period_ms` window.
@@ -664,6 +664,52 @@ TEST(a_scene_of_parts_plays_an_effect_per_group) {
     EXPECT_EQ(px(1)[2], 5);
 
     dmx::scene_stop();
+    config::set_scene(5, s5);
+}
+
+// A scene edited while it plays goes where its parts go now, at once.
+TEST(a_playing_scene_follows_its_parts) {
+    const config::Scene s5 = config::get_scene(5);
+    const auto part        = [](uint8_t row, uint8_t layer = 0) {
+        return config::ScenePart{
+            row, 3, config::pack_scene_mode(config::kFixtureModeEach, false, layer), 0, {}
+        };
+    };
+    config::Scene sc = config::make_scene("Edited", 3);
+    dmx::scene_edit(5, sc);
+    dmx::scene_start(5);
+    dmx::scene_start_at(4, dmx::on_groups(2));
+    EXPECT_EQ(plays_on(0), 5);
+    EXPECT_EQ(plays_on(2), 4);
+
+    sc.parts[0] = part(1);  // from everything to a group
+    EXPECT_TRUE(dmx::scene_edit(5, sc));
+    EXPECT_EQ(plays_on(0), -1);
+    EXPECT_EQ(plays_on(1), 5);
+    EXPECT_EQ(plays_on(2), 4);  // another's place: as it was
+
+    sc.parts[1]        = part(3, 1);  // a second part, on a layer of its own
+    sc.num_parts       = 2;
+    sc.layers[1].blend = config::kBlendAdd;
+    sc.layers[1].dim   = 55;
+    EXPECT_TRUE(dmx::scene_edit(5, sc));
+    EXPECT_EQ(plays_on(1), 5);
+    EXPECT_EQ(plays_on(3, 1), 5);
+    EXPECT_EQ(dmx::layer(1).blend, config::kBlendAdd);
+    EXPECT_EQ(dmx::layer(1).dim, 55);
+
+    // Called on a place it was not made for, it stays there; not playing, it stays so.
+    dmx::scene_stop();
+    dmx::scene_start_at(5, dmx::on_groups(1u << 4));
+    sc.parts[0] = part(2);
+    EXPECT_TRUE(dmx::scene_edit(5, sc));
+    EXPECT_EQ(plays_on(5), 5);
+    EXPECT_EQ(plays_on(2), -1);
+    dmx::scene_stop();
+    sc.parts[0] = part(1);
+    EXPECT_TRUE(dmx::scene_edit(5, sc));
+    EXPECT_EQ(dmx::active_scene(), -1);
+    EXPECT_TRUE(!dmx::scene_edit(200, sc));
     config::set_scene(5, s5);
 }
 

@@ -55,6 +55,10 @@ in the next one, never half in this one.
 | 8 × 512 LEDs at 60 Hz | 4.1 / 6 | 8.4 / 6 | 14.0 / 6 |
 | 8 × 1024 LEDs at 30 Hz | 6.5 / 12 | 14.6 / 12 | 23.9 / 12 |
 
+Each [layer](SHOW_CONTROL.md#layers) in use is drawn too. Four layers of fire, blobs, waves and
+twinkle across the stage, with a trigger over them, take 13 ms for 3000 LEDs and 20 ms for
+4096: 60 and 59 images a second.
+
 Eight RibBit lines, 4000 LEDs in all, take 9 ms to encode at 4 Mbit/s.
 
 When drawing takes longer than the frame, the rate drops, and the interfaces still get

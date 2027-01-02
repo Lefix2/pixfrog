@@ -884,6 +884,18 @@ void scene_stop_scene(uint8_t scene_index, Targets on, int32_t fade_ms, By by) {
     note_show_change();
 }
 
+bool scene_edit(size_t scene_index, const config::Scene& scene) {
+    const uint16_t ms = fade_of(kDefaultFade);
+    config::ScopedLock lock;
+    config::Scene was, now;
+    if (!config::copy_scene(scene_index, was)) return false;
+    const bool saved = config::set_scene(scene_index, scene);
+    if (OnBoard board; board && config::copy_scene(scene_index, now))
+        board->scene_edited(scene_index, was, now, ms);
+    note_show_change();
+    return saved;
+}
+
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b) {
     if (OnBoard board; board) board->scenes_edited(op, a, b);
     note_show_change();

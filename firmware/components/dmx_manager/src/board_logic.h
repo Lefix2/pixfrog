@@ -228,12 +228,9 @@ struct Board {
                                      : nullptr;
                 const bool here  = part != nullptr;
                 if (here && !(vacant && row.shows()) && !kept_out(by, row)) {
-                    row.ride  = row.osc ? kept_ride(row.ride) : EffectOverride{};
-                    row.osc   = row.osc && override_asks(row.ride);
-                    row.scene = static_cast<int8_t>(scene);
-                    row.desk  = by == By::Desk;
-                    row.turn  = from + 1 + static_cast<uint32_t>(part - sc.parts);
-                    took      = true;
+                    put(row, scene, by == By::Desk,
+                        from + 1 + static_cast<uint32_t>(part - sc.parts));
+                    took = true;
                 } else if (whole && !here) {
                     drop(row, by);
                 }
@@ -373,6 +370,37 @@ struct Board {
 
     // ── The lists it points into were edited ────────────────────────────────
 
+    // `scene` was `was` and is now `sc`. Where it plays as it was stored, it leaves the
+    // places its parts have left and takes those they go to. Elsewhere, a place it was
+    // called on, it stays.
+    void scene_edited(size_t scene, const config::Scene& was, const config::Scene& sc,
+                      uint16_t ms) {
+        const Row* playing = nullptr;
+        for (size_t l = 0; l < kLayers; ++l)
+            for (uint8_t r = 0; r < kRows; ++r)
+                if (rows[l][r].scene == static_cast<int>(scene) && config::scene_part(was, l, r))
+                    playing = &rows[l][r];
+        if (!playing) return;
+        const bool desk = playing->desk;
+        for (size_t l = 0; l < kLayers; ++l) {
+            bool here = false;
+            for (uint8_t r = 0; r < kRows; ++r) {
+                Row& row       = rows[l][r];
+                const bool had = config::scene_part(was, l, r) != nullptr;
+                const bool has = config::scene_part(sc, l, r) != nullptr;
+                if (has && !had && row.scene != static_cast<int>(scene)) {
+                    put(row, scene, desk, ++turns);
+                    changed(ms);
+                } else if (had && !has && row.scene == static_cast<int>(scene)) {
+                    drop(row, By::Hand);
+                    changed(ms);
+                }
+                here = here || row.scene == static_cast<int>(scene);
+            }
+            if (here && std::memcmp(&was.layers[l], &sc.layers[l], sizeof(was.layers[l])) != 0)
+                set_layer(l, sc.layers[l], ms);
+        }
+    }
     void scenes_edited(config::SceneEdit op, size_t a, size_t b) {
         each({}, [&](Row& row) {
             if (row.scene < 0) return;
@@ -443,6 +471,13 @@ struct Board {
                     act(rows[l][r]);
     }
 
+    static void put(Row& row, size_t scene, bool desk, uint32_t turn) {
+        row.ride  = row.osc ? kept_ride(row.ride) : EffectOverride{};
+        row.osc   = row.osc && override_asks(row.ride);
+        row.scene = static_cast<int8_t>(scene);
+        row.desk  = desk;
+        row.turn  = turn;
+    }
     // `wholly`: what OSC asks of it goes too.
     void drop(Row& row, By by, bool wholly = false) {
         if (kept_out(by, row)) return;

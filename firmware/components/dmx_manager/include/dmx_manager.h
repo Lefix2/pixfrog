@@ -334,6 +334,10 @@ void scene_stop_scene(uint8_t scene_index, Targets on = {}, int32_t fade_ms = kD
 void outline_set(const Outline& within);  // of what plays already
 Outline outline();
 
+// Changes a scene of the list (config::set_scene()). One that plays as it is stored
+// follows: its looks leave the places its parts have left, and take the new ones.
+bool scene_edit(size_t scene_index, const config::Scene& scene);
+
 // Call after the edit of a list: what plays follows its scene, its effect, its palette
 // or its trigger to the new place, and ends with it.
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b = 0);

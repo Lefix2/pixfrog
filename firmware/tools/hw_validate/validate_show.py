@@ -126,14 +126,14 @@ def run(board: Board):
     # ── triggers ────────────────────────────────────────────────────────────
     n = sum(1 for l in board.cmd("trigger").splitlines() if "name=" in l)
     code, _ = http("/api/triggers/add", *JSON_POST, json.dumps(
-        {"name": "HwHit", "effect": -1, "palette": None, "fade_in": 0, "fade_out": 0}))
+        {"name": "HwHit", "effect": -1, "palette": -1, "fade_in": 0, "fade_out": 0}))
     c.check("a trigger is added over REST", code == 200)
     board.cmd(f"trigger press {n}")
     hit = px0(board)
     c.check(f"held, it goes over the scene ({hit})", hit not in (None, (255, 0, 0)))
     board.cmd(f"trigger release {n}")
     c.check("let go, the scene is back", px0(board) == (255, 0, 0))
-    http(f"/api/trigger/{n}", "-X", "DELETE")
+    http(f"/api/trigger/{n}/delete", *JSON_POST, "{}")
 
     board.cmd("fx set 0 rainbow ff0000 200 64")
     moves = board.get("pixr 0 0 180", "data") != board.get("pixr 0 0 180", "data")
