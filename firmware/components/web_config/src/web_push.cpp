@@ -1,6 +1,14 @@
 // /api/ws: status and the live outputs pushed over a WebSocket.
 
 #include "web_internal.h"
+#include "ws_outbox.h"
+
+#include "lwip/sockets.h"
+
+#include <cerrno>
+#include <new>
+
+#include <sys/poll.h>
 
 namespace pixfrog::web::impl {
 
@@ -8,24 +16,63 @@ std::atomic<uint32_t> g_ws_seen{ 0 };  // 32-bit: P4 RMW rule
 std::atomic<uint32_t> g_push_run{ 0 };
 SemaphoreHandle_t g_server_mux = nullptr;
 
-// A page showing the stage view wants every LED, often; the others the small
-// preview. It says so with a text frame, "leds 1" (and "leds 0" when done): the
-// connection is marked with this session context — an address, nothing to free.
-static uint8_t g_leds_mark;
+// The session context of a WebSocket connection, in PSRAM. A page showing the
+// stage view wants every LED, often; the others the small preview. It says so
+// with a text frame, "leds 1" (and "leds 0" when done).
+struct WsClient {
+    bool leds = false;
+    Outbox out;
+};
 std::atomic<uint32_t> g_leds_wanted{ 0 };  // 32-bit: P4 RMW rule
 
-// Frames handed to the httpd task and not sent yet. A client that stopped
-// reading holds that task in send() until the socket times out, frame after
-// frame. Unbounded, the six frames a second queued behind it ate the whole
-// PSRAM and no HTTP request got through any more (bench, 2026-10-05: 14 kB
-// of PSRAM left after 7 h, the web server silent, ping fine). Two in
-// flight are plenty: a frame the server has no time for is dropped — the next
-// one is fresher anyway.
+// Frames handed to the httpd task and not sent yet. Two are plenty: a frame the
+// server has no time for (a long upload) is dropped, the next one is fresher.
+// Unbounded, they would eat the PSRAM.
 constexpr uint32_t kMaxPending = 2;
 std::atomic<uint32_t> g_ws_pending{ 0 };  // 32-bit: P4 RMW rule
 
+static WsClient* client_of(httpd_handle_t server, int fd) {
+    return static_cast<WsClient*>(httpd_sess_get_ctx(server, fd));
+}
+
+// What the socket has room for, at once (Outbox).
+static auto sender(int fd) {
+    return [fd](const char* p, size_t n) {
+        const ssize_t took = lwip_send(fd, p, n, MSG_DONTWAIT);
+        if (took >= 0) return static_cast<int>(took);
+        return errno == EAGAIN ? 0 : -1;
+    };
+}
+
+// Everything httpd sends on the connection goes through here, its own answers
+// to a ping or a close too: in order, and without waiting.
+static int ws_send(httpd_handle_t server, int fd, const char* buf, size_t len, int) {
+    WsClient* c = client_of(server, fd);
+    if (!c || !c->out.put(buf, len, now_ms(), sender(fd))) return HTTPD_SOCK_ERR_FAIL;
+    return static_cast<int>(len);
+}
+
+// A frame longer than the socket's buffer (5.7 kB) leaves in a few turns, as the
+// page acknowledges it: a few ms. The rest of a slower one goes with the next
+// pushes.
+constexpr uint32_t kDrainMs = 20;
+static bool drain(int fd, WsClient& c) {
+    const uint32_t from = now_ms();
+    for (uint32_t gone = 0; c.out.pending() && gone < kDrainMs; gone = now_ms() - from) {
+        pollfd p{ fd, POLLOUT, 0 };
+        if (poll(&p, 1, static_cast<int>(kDrainMs - gone)) <= 0) break;
+        if (!c.out.flush(now_ms(), sender(fd))) return false;
+    }
+    return true;
+}
+
 esp_err_t handle_ws(httpd_req_t* req) {
     if (req->method == HTTP_GET) {  // the handshake: httpd answered it already
+        void* mem = heap_caps_malloc(sizeof(WsClient), MALLOC_CAP_SPIRAM);
+        if (!mem) return ESP_FAIL;  // closed: the page polls instead
+        req->sess_ctx = new (mem) WsClient;
+        req->free_ctx = free;
+        httpd_sess_set_send_override(req->handle, httpd_req_to_sockfd(req), ws_send);
         g_ws_seen.store(1, std::memory_order_relaxed);
         return ESP_OK;
     }
@@ -40,9 +87,8 @@ esp_err_t handle_ws(httpd_req_t* req) {
     buf[f.len] = 0;
     if (f.type != HTTPD_WS_TYPE_TEXT || std::strncmp(reinterpret_cast<char*>(buf), "leds ", 5) != 0)
         return ESP_OK;  // nothing else is ours to read
-    const bool on = buf[5] == '1';
-    req->sess_ctx = on ? &g_leds_mark : nullptr;
-    req->free_ctx = [](void*) {};
+    const bool on                               = buf[5] == '1';
+    static_cast<WsClient*>(req->sess_ctx)->leds = on;
     if (on) g_leds_wanted.store(1, std::memory_order_relaxed);
     return ESP_OK;
 }
@@ -67,7 +113,10 @@ static uint8_t* frame_alloc(size_t len) {
     return static_cast<uint8_t*>(p ? p : malloc(len));
 }
 
-// Runs in the httpd task: send the frame to the WebSocket clients it is for.
+// Runs in the httpd task: send the frame to the WebSocket clients it is for,
+// waiting for none of them. One that has not read the last frame yet misses this
+// one. A connection that is over, or stuck, is closed: a browser that is still
+// there reconnects.
 // With none left, the push task goes back to sleep until the next handshake
 // (the LED stream: until a page asks for it again).
 static void ws_broadcast(void* arg) {
@@ -78,19 +127,21 @@ static void ws_broadcast(void* arg) {
     if (httpd_get_client_list(p->server, &n, fds) == ESP_OK) {
         for (size_t i = 0; i < n; ++i) {
             if (httpd_ws_get_fd_info(p->server, fds[i]) != HTTPD_WS_CLIENT_WEBSOCKET) continue;
+            WsClient* c = client_of(p->server, fds[i]);
+            if (!c) continue;
             ++clients;
-            const bool wants_leds = httpd_sess_get_ctx(p->server, fds[i]) == &g_leds_mark;
-            if (wants_leds) ++leds;
-            if (p->to != WsTo::All && wants_leds != (p->to == WsTo::Leds)) continue;
-            httpd_ws_frame_t f{};
-            f.type    = p->type;
-            f.payload = p->data;
-            f.len     = p->len;
-            // A send that failed timed out on a client that reads no more:
-            // close it, or every later frame waits out the timeout again. A
-            // browser that is still there reconnects.
-            if (httpd_ws_send_frame_async(p->server, fds[i], &f) != ESP_OK)
-                httpd_sess_trigger_close(p->server, fds[i]);
+            if (c->leds) ++leds;
+            bool ok = c->out.flush(now_ms(), sender(fds[i])) && !c->out.stuck(now_ms());
+            if (ok && !c->out.pending() &&
+                (p->to == WsTo::All || c->leds == (p->to == WsTo::Leds))) {
+                httpd_ws_frame_t f{};
+                f.type    = p->type;
+                f.payload = p->data;
+                f.len     = p->len;
+                ok        = httpd_ws_send_frame_async(p->server, fds[i], &f) == ESP_OK &&
+                     drain(fds[i], *c);
+            }
+            if (!ok) httpd_sess_trigger_close(p->server, fds[i]);
         }
     }
     if (!clients) g_ws_seen.store(0, std::memory_order_relaxed);
@@ -149,6 +200,7 @@ static void push_preview() {
 // shrunk to that.
 constexpr size_t kLedSamples = 512;
 constexpr size_t kLedBytes   = 2 + config::kNumChannels * (4 + kLedSamples * 3);
+static_assert(kLedBytes + 256 <= Outbox::kBytes, "the longest frame fits in a client's outbox");
 
 static void push_leds() {
     auto* buf = frame_alloc(kLedBytes);
@@ -165,9 +217,10 @@ static void push_status() {
     cJSON* root = build_status_json();
     cJSON_AddStringToObject(root, "type", "status");
     constexpr size_t kMax = 12288;  // ~1.5 KB, and 200 B per look of the live controls
-    auto* text            = frame_alloc(kMax);
-    const bool ok         = text && cJSON_PrintPreallocated(root, reinterpret_cast<char*>(text),
-                                                            static_cast<int>(kMax), false);
+    static_assert(kMax + 256 <= Outbox::kBytes, "it fits in a client's outbox");
+    auto* text    = frame_alloc(kMax);
+    const bool ok = text && cJSON_PrintPreallocated(root, reinterpret_cast<char*>(text),
+                                                    static_cast<int>(kMax), false);
     cJSON_Delete(root);
     if (ok) {
         // The name of the file that plays may be an FPP master's or the console's.

@@ -67,6 +67,11 @@ esp_err_t httpd_get_client_list(httpd_handle_t handle, size_t* fds, int* client_
 esp_err_t httpd_queue_work(httpd_handle_t handle, httpd_work_fn_t work, void* arg);
 esp_err_t httpd_sess_trigger_close(httpd_handle_t handle, int sockfd);
 void* httpd_sess_get_ctx(httpd_handle_t handle, int sockfd);
+#define HTTPD_SOCK_ERR_FAIL -1
+typedef int (*httpd_send_func_t)(httpd_handle_t hd, int sockfd, const char* buf, size_t len,
+                                 int flags);
+esp_err_t httpd_sess_set_send_override(httpd_handle_t hd, int sockfd, httpd_send_func_t send_func);
+int httpd_req_to_sockfd(httpd_req_t* r);
 typedef bool (*httpd_uri_match_func_t)(const char* tmpl, const char* uri, size_t len);
 typedef struct {
     unsigned task_priority;

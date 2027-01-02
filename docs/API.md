@@ -56,7 +56,7 @@ password when there is one. A refused request says why, in clear, with a 400.
 | `GET /api/diag`, `/api/logs`, `/api/coredump` | diagnostics |
 | `GET /api/backup` | all the settings, as a file for `POST /api/restore` |
 | `GET /api/fseq/files`, `/api/fseq/playlist` | the sequences of the card, the playlist |
-| `GET /api/peers` | the other boxes of the network |
+| `GET /api/peers` | this box and the others of the network, as the last search found them (every 15 s, every 2 s while a page asks) |
 | `GET /api/control/fixture`, `/api/profile/<n>/fixture` | the control universe and a DMX profile, as [Open Fixture Library](https://open-fixture-library.org) fixtures |
 
 **Play**
@@ -136,6 +136,9 @@ curl -X POST http://pixfrog.local/api/channel/0 \
 - **Every LED**, 25 times a second, once the client has sent `leds 1`: `'L'`, the number
   of outputs, then for each its LED count and *n* (16 bits, little-endian, 512 at most)
   and *n* RGB triplets. `leds 0` goes back.
+
+A client that reads too slowly misses frames, always whole ones. One that reads nothing
+for 10 seconds is disconnected.
 
 ## Console
 

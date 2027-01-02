@@ -4452,10 +4452,11 @@ function handsOn(v){
 }
 
 /* The outputs live: the box streams every LED to a page that asks (web_push.cpp),
-   for as long as a view shows them. */
+   for as long as a view shows them, on a tab that is in front. */
 var LEDS=null, ledsOn=false;
 function ledsWanted(on){ if(on===ledsOn) return; ledsOn=on; if(!on) LEDS=null; ledsAsk(); }
-function ledsAsk(){ if(sock&&sock.readyState===1) sock.send('leds '+(ledsOn?1:0)); }
+function ledsAsk(){ if(sock&&sock.readyState===1) sock.send('leds '+(ledsOn&&!document.hidden?1:0)); }
+document.addEventListener('visibilitychange',function(){ if(ledsOn) ledsAsk(); });
 function liveFrame(){ return LEDS; }
 // The Scenes screen: the scene being edited, or the outputs; the part whose row
 // is under the pointer stands out.
@@ -6498,7 +6499,7 @@ function init(){
   reloadConfig().then(function(){ pollStatus(); loadPeers(); openAt(location.hash.slice(1)); }).catch(function(e){ toast(t('Cannot connect: ')+e.message,true); });
   setInterval(function(){ if(!wsLive()) pollStatus(); },1000);
   connectStatusWs();
-  if(!EMBED) setInterval(loadPeers,10000);
+  if(!EMBED) setInterval(loadPeers,2000);
   updateSaveBar();
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
