@@ -17,11 +17,20 @@
 
 namespace pixfrog::web::hub {
 
-constexpr const char* kAlias  = "pixfrog";
-constexpr uint32_t kBrowseMs  = 15'000;  // browse period
-constexpr uint32_t kPeerTtlMs = 45'000;  // three missed browses
-constexpr size_t kMaxPeers    = 16;
-constexpr size_t kHostnameMax = 16;  // "pixfrog-7a6f" + NUL
+constexpr const char* kAlias        = "pixfrog";
+constexpr uint32_t kBrowseMs        = 15'000;  // browse period
+constexpr uint32_t kWatchedMs       = 5'000;   // a page that asked for the list this lately is open
+constexpr uint32_t kWatchedBrowseMs = 1'500;   // the period then: ~2 s, as the task turns
+constexpr uint32_t kPeerTtlMs       = 45'000;  // three missed browses
+constexpr size_t kMaxPeers          = 16;
+constexpr size_t kHostnameMax       = 16;  // "pixfrog-7a6f" + NUL
+
+// How often to browse, `asked_ms` after a page last asked for the list: a box
+// switched on shows within 5 s on an open page (which asks every 2 s), and the
+// network is left alone when nobody looks.
+inline uint32_t browse_period(uint32_t asked_ms) {
+    return asked_ms < kWatchedMs ? kWatchedBrowseMs : kBrowseMs;
+}
 
 struct Candidate {
     uint8_t mac[6];

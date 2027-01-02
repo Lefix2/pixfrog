@@ -96,9 +96,10 @@ int ws_open(const std::string& uri);  // -1: no websocket route there
 std::vector<std::string> ws_frames(int fd);
 bool ws_send(int fd, const std::string& payload, bool text = true);  // client → server
 void ws_close(int fd);
-// A client that reads no more: sends to it fail (the socket timeout), and it
-// stays connected until the server closes it (ws_is_open tells).
-void ws_stall(int fd);
+// A client that reads `bytes` more, then nothing: its socket is full, and it
+// stays connected until the server closes it (ws_is_open tells). SIZE_MAX: it
+// reads everything, as at first. ws_frames() has the frames that are complete.
+void ws_room(int fd, size_t bytes);
 bool ws_is_open(int fd);
 // The httpd task busy elsewhere: queued work waits (http_pending_work counts
 // it) until http_hold_work(false) runs it.
@@ -309,6 +310,7 @@ void mdns_add_peer(const char* instance, uint32_t ip, const char* product, const
                    uint16_t port = 80);
 void set_mac(const uint8_t mac[6]);  // what esp_read_mac answers (default 30:ed:a0:12:34:56)
 void mdns_reset();                   // forget the registered peers
+uint32_t mdns_queries();             // mdns_query_ptr calls: each blocks its task on the box
 std::string mdns_hostname();         // last mdns_hostname_set
 uint32_t mdns_delegate_ip(const char* hostname);  // host order, 0 = not published
 std::string mdns_txt(const char* key);            // the _http._tcp TXT item ("" = none)

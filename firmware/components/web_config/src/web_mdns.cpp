@@ -8,7 +8,7 @@ namespace pixfrog::web::impl {
 // Advertised only while the web UI is enabled — mDNS rides the web_enabled
 // opt-in, no extra flag. Every box is pixfrog-<mac4>.local; the shared alias
 // pixfrog.local is held by one box at a time (hub_election.h): web_hub_task
-// browses the siblings every kBrowseMs and adds or drops the alias as a
+// browses the siblings every browse_period() and adds or drops the alias as a
 // delegated hostname pointing at this box. Instance name = the ArtNet short
 // name; the TXT record carries product/node/fw plus mac and hub (preferred)
 // so the siblings can run the same election.
@@ -21,6 +21,25 @@ std::atomic<uint32_t> g_hub_alive{ 0 };  // 1 until web_hub_task has left
 std::atomic<uint32_t> g_alias_held{ 0 };
 std::atomic<uint32_t> g_siblings{ 0 };  // live siblings in the roster
 hub::Roster g_roster;                   // web_hub_task only
+
+// The boxes the last browse found, for /api/peers. web_hub_task writes the
+// list, the web server reads it: a browse takes 750 ms, which would hold every
+// other request and the live pushes if the server did it itself.
+struct Peer {
+    char ip[16];
+    uint16_t port;
+    char name[64];  // an mDNS label at most
+    char fw[33];
+    bool has_mac;  // an older firmware advertises none
+    hub::Candidate c;
+};
+struct Peers {
+    size_t n;
+    Peer p[hub::kMaxPeers];
+};
+EXT_RAM_BSS_ATTR Peers g_peers;  // under g_peers_mux
+SemaphoreHandle_t g_peers_mux = nullptr;
+std::atomic<uint32_t> g_peers_asked{ 0u - hub::kWatchedMs };  // when, now_ms(); at boot: not lately
 
 uint32_t now_ms() {
     return static_cast<uint32_t>(esp_timer_get_time() / 1000);
@@ -49,23 +68,48 @@ const char* txt_value(const mdns_result_t* r, const char* key) {
     return nullptr;
 }
 
-// One browse: every pixfrog sibling that advertises its MAC joins the roster
-// (an older firmware without one cannot take part in the election).
+bool read_peer(const mdns_result_t* r, Peer& out) {
+    const char* product = txt_value(r, "product");
+    if (!product || strcmp(product, "pixfrog") != 0) return false;
+    out = {};
+    for (const mdns_ip_addr_t* a = r->addr; a; a = a->next) {
+        if (a->addr.type != ESP_IPADDR_TYPE_V4) continue;
+        const uint8_t* b = reinterpret_cast<const uint8_t*>(&a->addr.u_addr.ip4.addr);
+        snprintf(out.ip, sizeof(out.ip), "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+        break;
+    }
+    out.port         = r->port ? r->port : 80;
+    const char* node = txt_value(r, "node");
+    const char* fw   = txt_value(r, "fw");
+    if (!node) node = r->instance_name ? r->instance_name : "pixfrog";
+    snprintf(out.name, sizeof(out.name), "%s", node);
+    snprintf(out.fw, sizeof(out.fw), "%s", fw ? fw : "");
+    out.has_mac      = hub::parse_mac(txt_value(r, "mac"), out.c.mac);
+    const char* pref = txt_value(r, "hub");
+    out.c.preferred  = pref && strcmp(pref, "1") == 0;
+    return true;
+}
+
+// One browse: every pixfrog sibling goes on the list of /api/peers, and the
+// ones that advertise their MAC join the roster (an older firmware without one
+// cannot take part in the election).
 void browse_siblings() {
     mdns_result_t* res = nullptr;
     if (mdns_query_ptr("_http", "_tcp", 750, hub::kMaxPeers, &res) != ESP_OK) return;
+    EXT_RAM_BSS_ATTR static Peers found;
+    found.n            = 0;
     const uint32_t now = now_ms();
-    for (mdns_result_t* r = res; r; r = r->next) {
-        const char* product = txt_value(r, "product");
-        if (!product || strcmp(product, "pixfrog") != 0) continue;
-        hub::Candidate c{};
-        if (!hub::parse_mac(txt_value(r, "mac"), c.mac)) continue;
-        if (std::memcmp(c.mac, g_mac, 6) == 0) continue;  // our own answer
-        const char* pref = txt_value(r, "hub");
-        c.preferred      = pref && strcmp(pref, "1") == 0;
-        g_roster.saw(c, now);
+    for (const mdns_result_t* r = res; r; r = r->next) {
+        Peer p;
+        if (!read_peer(r, p)) continue;
+        if (p.has_mac && std::memcmp(p.c.mac, g_mac, 6) == 0) continue;  // our own answer
+        if (p.has_mac) g_roster.saw(p.c, now);
+        if (p.ip[0] && found.n < hub::kMaxPeers) found.p[found.n++] = p;
     }
     mdns_query_results_free(res);
+    xSemaphoreTake(g_peers_mux, portMAX_DELAY);
+    g_peers = found;
+    xSemaphoreGive(g_peers_mux);
 }
 
 // Hold or drop the alias; follow an IP change while holding it.
@@ -89,7 +133,7 @@ void apply_alias(bool hold, uint32_t ip, uint32_t& held_ip) {
 }
 
 // Once a second: republish the TXT items the user can change; every
-// kBrowseMs (and right after such a change) browse and run the election.
+// browse_period() (and right after such a change) browse and run the election.
 void web_hub_task(void*) {
     uint32_t held_ip = 0, last_browse = 0;
     bool first                                          = true;
@@ -109,8 +153,9 @@ void web_hub_task(void*) {
             mdns_service_txt_item_set("_http", "_tcp", "hub", pref ? "1" : "0");
             changed = true;
         }
-        const uint32_t now = now_ms();
-        if (first || changed || now - last_browse >= hub::kBrowseMs) {
+        const uint32_t asked = g_peers_asked.load(std::memory_order_relaxed);
+        const uint32_t now   = now_ms();  // after `asked`, never before it
+        if (first || changed || now - last_browse >= hub::browse_period(now - asked)) {
             browse_siblings();
             last_browse = now;
             first       = false;
@@ -149,6 +194,9 @@ void start_mdns() {
     mdns_service_add(nullptr, "_http", "_tcp", 80, txt, 5);
     g_mdns_up = true;
     g_roster.clear();
+    xSemaphoreTake(g_peers_mux, portMAX_DELAY);
+    g_peers.n = 0;
+    xSemaphoreGive(g_peers_mux);
     g_alias_held.store(0, std::memory_order_relaxed);
     g_hub_run.store(1, std::memory_order_release);
     g_hub_alive.store(1, std::memory_order_release);
@@ -181,110 +229,66 @@ void stop_mdns() {
 }
 
 // ── GET /api/peers ──────────────────────────────────────────────────────────
-// Browse the LAN for other pixfrogs (mDNS PTR on _http._tcp, filtered by the
-// product=pixfrog TXT record) so the SPA can build the multi-node UI. Self is
-// always listed first with self:true. The mDNS browse blocks, so the JSON is
-// cached briefly to keep the SPA's periodic poll from stalling the server.
+// This box first (self:true), then the other pixfrogs of the LAN as the last
+// browse found them, so the SPA can build the multi-node UI.
 
-static void build_peers_json(char* out, size_t cap) {
-    char self_ip[16]   = "";
-    const uint32_t cur = ui::get_ip();
-    if (cur) fmt_ip(self_ip, sizeof(self_ip), cur);
-    const auto& g = config::get_global();
+static cJSON* box_json(const char* name, const char* ip, uint16_t port, const char* fw, bool self) {
+    cJSON* o = cJSON_CreateObject();
+    cJSON_AddStringToObject(o, "name", name);
+    cJSON_AddStringToObject(o, "ip", ip);
+    cJSON_AddNumberToObject(o, "port", port);
+    cJSON_AddStringToObject(o, "fw", fw);
+    cJSON_AddBoolToObject(o, "self", self);
+    return o;
+}
 
-    char seen[16][24];  // "ip:port" already listed
-    size_t nseen = 0;
-    snprintf(seen[nseen++], sizeof(seen[0]), "%s:80", self_ip);
-
-    cJSON* arr = cJSON_CreateArray();
-    cJSON* me  = cJSON_CreateObject();
-    cJSON_AddStringToObject(me, "name", g.short_name);
-    cJSON_AddStringToObject(me, "ip", self_ip);
-    cJSON_AddNumberToObject(me, "port", 80);
-    cJSON_AddStringToObject(me, "fw", esp_app_get_description()->version);
-    cJSON_AddBoolToObject(me, "self", true);
-    char mac_hex[13];
-    hub::format_mac(g_mac, mac_hex);
-    cJSON_AddStringToObject(me, "host", mdns_host());
-    cJSON_AddStringToObject(me, "mac", mac_hex);
-    cJSON_AddBoolToObject(me, "hub", g.hub_preferred != 0);
-    cJSON_AddItemToArray(arr, me);
-    // Which listed box holds pixfrog.local (same rule as the election).
-    hub::Candidate best = self_candidate();
-    cJSON* best_item    = me;
-
-    mdns_result_t* res = nullptr;
-    if (mdns_query_ptr("_http", "_tcp", 750, 16, &res) == ESP_OK) {
-        for (mdns_result_t* r = res; r; r = r->next) {
-            const char* product = txt_value(r, "product");
-            if (!product || strcmp(product, "pixfrog") != 0) continue;
-
-            char ip[16] = "";
-            for (mdns_ip_addr_t* a = r->addr; a; a = a->next) {
-                if (a->addr.type == ESP_IPADDR_TYPE_V4) {
-                    const uint8_t* b = reinterpret_cast<const uint8_t*>(&a->addr.u_addr.ip4.addr);
-                    snprintf(ip, sizeof(ip), "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
-                    break;
-                }
-            }
-            if (ip[0] == '\0') continue;
-            char key[24];
-            snprintf(key, sizeof(key), "%s:%u", ip, r->port ? r->port : 80);
-            bool dup = false;
-            for (size_t i = 0; i < nseen; ++i)
-                if (strcmp(seen[i], key) == 0) {
-                    dup = true;
-                    break;
-                }
-            if (dup || nseen >= 16) continue;
-            snprintf(seen[nseen++], sizeof(seen[0]), "%s", key);
-
-            const char* node = txt_value(r, "node");
-            const char* fw   = txt_value(r, "fw");
-            cJSON* o         = cJSON_CreateObject();
-            cJSON_AddStringToObject(
-                o, "name", node ? node : (r->instance_name ? r->instance_name : "pixfrog"));
-            cJSON_AddStringToObject(o, "ip", ip);
-            cJSON_AddNumberToObject(o, "port", r->port ? r->port : 80);
-            cJSON_AddStringToObject(o, "fw", fw ? fw : "");
-            cJSON_AddBoolToObject(o, "self", false);
-            hub::Candidate c{};
-            if (hub::parse_mac(txt_value(r, "mac"), c.mac)) {
-                const char* pref = txt_value(r, "hub");
-                c.preferred      = pref && strcmp(pref, "1") == 0;
-                char host[hub::kHostnameMax];
-                hub::hostname_for(c.mac, host, sizeof(host));
-                cJSON_AddStringToObject(o, "host", host);
-                cJSON_AddStringToObject(o, "mac", txt_value(r, "mac"));
-                cJSON_AddBoolToObject(o, "hub", c.preferred);
-                if (hub::outranks(c, best)) {
-                    best      = c;
-                    best_item = o;
-                }
-            }
-            cJSON_AddItemToArray(arr, o);
-        }
-        mdns_query_results_free(res);
-    }
-    cJSON_AddBoolToObject(best_item, "alias", true);
-
-    char* str = cJSON_PrintUnformatted(arr);
-    cJSON_Delete(arr);
-    snprintf(out, cap, "%s", str ? str : "[]");
-    if (str) cJSON_free(str);
+static void add_identity(cJSON* o, const char* host, const hub::Candidate& c) {
+    char mac[13];
+    hub::format_mac(c.mac, mac);
+    cJSON_AddStringToObject(o, "host", host);
+    cJSON_AddStringToObject(o, "mac", mac);
+    cJSON_AddBoolToObject(o, "hub", c.preferred);
 }
 
 esp_err_t handle_get_peers(httpd_req_t* req) {
-    EXT_RAM_BSS_ATTR static char cache[4096];  // 16 boxes × ~200 B
-    static int64_t cache_us = 0;
-    const int64_t now       = esp_timer_get_time();
-    if (cache[0] == '\0' || now - cache_us > 5'000'000) {
-        build_peers_json(cache, sizeof(cache));
-        cache_us = now;
+    g_peers_asked.store(now_ms(), std::memory_order_relaxed);
+    EXT_RAM_BSS_ATTR static Peers peers;  // the server answers one request at a time
+    xSemaphoreTake(g_peers_mux, portMAX_DELAY);
+    peers = g_peers;
+    xSemaphoreGive(g_peers_mux);
+
+    char self_ip[16]   = "";
+    const uint32_t cur = ui::get_ip();
+    if (cur) fmt_ip(self_ip, sizeof(self_ip), cur);
+    // Which listed box holds pixfrog.local (same rule as the election).
+    hub::Candidate best = self_candidate();
+    cJSON* arr          = cJSON_CreateArray();
+    cJSON* best_item    = box_json(config::get_global().short_name, self_ip, 80,
+                                   esp_app_get_description()->version, true);
+    add_identity(best_item, mdns_host(), best);
+    cJSON_AddItemToArray(arr, best_item);
+
+    for (size_t i = 0; i < peers.n; ++i) {
+        const Peer& p = peers.p[i];
+        // An address is listed once, this box's own included.
+        bool dup = p.port == 80 && strcmp(p.ip, self_ip) == 0;
+        for (size_t k = 0; k < i && !dup; ++k)
+            dup = p.port == peers.p[k].port && strcmp(p.ip, peers.p[k].ip) == 0;
+        if (dup) continue;
+        cJSON* o = box_json(p.name, p.ip, p.port, p.fw, false);
+        if (p.has_mac) {
+            char host[hub::kHostnameMax];
+            hub::hostname_for(p.c.mac, host, sizeof(host));
+            add_identity(o, host, p.c);
+            if (hub::outranks(p.c, best)) {
+                best      = p.c;
+                best_item = o;
+            }
+        }
+        cJSON_AddItemToArray(arr, o);
     }
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-    return httpd_resp_sendstr(req, cache);
+    cJSON_AddBoolToObject(best_item, "alias", true);
+    return send_json(req, arr);
 }
 
 }  // namespace pixfrog::web::impl

@@ -2771,6 +2771,29 @@ def test_status_arrives_over_the_websocket_and_polling_stands_down(page, device)
     assert len(polls) <= 1, f"polling kept going while pushes arrive: {polls}"
 
 
+def test_a_tab_in_the_background_asks_for_no_leds(page, device):
+    said = []
+    page.on("websocket", lambda ws: ws.on(
+        "framesent", lambda f: said.append(f) if isinstance(f, str) else None))
+
+    def last_said(what):
+        for _ in range(60):
+            if said[-1:] == [what]:
+                return
+            page.wait_for_timeout(100)  # lets the events of the page in
+        raise AssertionError(f"{what} expected, the page said {said}")
+
+    page.reload()
+    nav(page, "stage")
+    last_said("leds 1")
+    hide = """on => { Object.defineProperty(document, 'hidden', {value: on, configurable: true});
+                      document.dispatchEvent(new Event('visibilitychange')); }"""
+    page.evaluate(hide, True)
+    last_said("leds 0")
+    page.evaluate(hide, False)
+    last_said("leds 1")
+
+
 @pytest.mark.device_args("--demo")
 def test_dashboard_tiles_draw_the_pushed_output_preview(page, device):
     # --demo plays Rainbow on outputs 5-6 and renders it: their tiles' strips
@@ -3049,7 +3072,7 @@ def test_boxes_that_go_along_are_in_step(boxes):
 
 def test_a_box_goes_on_when_the_search_misses_it(boxes):
     pg, a, b = boxes
-    pg.clock.install()  # the search is every ten seconds
+    pg.clock.install()  # the list is asked for every two seconds
     pg.reload()
     expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
     nav(pg, "live")
@@ -3290,7 +3313,7 @@ def test_a_box_without_power_keeps_its_place(boxes):
     pg, a, b = boxes
     for d in (a, b):
         small_stage(d)
-    pg.clock.install()  # the search is every ten seconds
+    pg.clock.install()  # the list is asked for every two seconds
     pg.reload()
     expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
     nav(pg, "live")

@@ -75,6 +75,8 @@ static_assert(kMaxClients + 3 + 4 <= CONFIG_LWIP_MAX_SOCKETS,
 
 extern httpd_handle_t g_server;
 extern SemaphoreHandle_t g_server_mux;    // g_server vs the push task's use of it
+extern SemaphoreHandle_t g_peers_mux;     // the boxes web_hub_task found, for /api/peers
+uint32_t now_ms();                        // since boot
 extern std::atomic<uint32_t> g_ws_seen;   // a WebSocket client connected since start
 extern std::atomic<uint32_t> g_push_run;  // web_push_task keeps going while 1
 

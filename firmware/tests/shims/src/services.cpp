@@ -1,4 +1,5 @@
 // OTA slots, core-dump partition, mDNS browse results, base64, heap figures.
+#include <atomic>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -28,6 +29,7 @@ struct Peer {
 };
 std::vector<Peer> g_peers;
 std::string g_mdns_host;
+std::atomic<uint32_t> g_mdns_queries{ 0 };
 std::map<std::string, uint32_t> g_delegates;  // host-order IPv4
 std::map<std::string, std::string> g_txt;
 
@@ -68,6 +70,9 @@ std::string mdns_txt(const char* key) {
 }
 void mdns_reset() {
     g_peers.clear();
+}
+uint32_t mdns_queries() {
+    return g_mdns_queries;
 }
 }  // namespace shim
 
@@ -174,6 +179,7 @@ esp_err_t mdns_service_add(const char*, const char*, const char*, uint16_t, mdns
     return ESP_OK;
 }
 esp_err_t mdns_query_ptr(const char*, const char*, uint32_t, size_t, mdns_result_t** results) {
+    ++g_mdns_queries;
     mdns_result_t* head = nullptr;
     for (auto it = g_peers.rbegin(); it != g_peers.rend(); ++it) {
         auto* r = new mdns_result_t{};

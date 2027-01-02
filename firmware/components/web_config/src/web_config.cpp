@@ -100,7 +100,8 @@ void start() {
     if (g_server) return;
     json_in_psram();
     if (!g_server_mux) g_server_mux = xSemaphoreCreateMutex();
-    if (!g_server_mux) return;
+    if (!g_peers_mux) g_peers_mux = xSemaphoreCreateMutex();
+    if (!g_server_mux || !g_peers_mux) return;
 
     init_log_capture();  // ensure capture is on even if app_main didn't call it
 

@@ -2,6 +2,7 @@
 // JSON shapes, validation, auth + CSRF gate, backup/restore, OTA, scenes,
 // FSEQ, logs, core dump, peers. Real config_store/dmx_manager/sacn beneath.
 
+#include <algorithm>
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -22,6 +23,7 @@
 #include "sacn.h"
 #include "shim_control.h"
 #include "web_config.h"
+#include "ws_outbox.h"
 
 using namespace pixfrog;
 using Headers = std::map<std::string, std::string>;
@@ -1473,10 +1475,21 @@ TEST(coredump_download_and_erase) {
     EXPECT_EQ(get("/api/coredump").status, 404);
 }
 
+namespace {
+// The hub task for `seconds` of fake time (one loop per second); each run
+// starts the task from the top, so it browses at once.
+void run_hub(int seconds) {
+    shim::run_task_for("web_hub", seconds + 1, nullptr, true);
+}
+}  // namespace
+
 TEST(peers_lists_self_and_pixfrog_siblings_only) {
+    shim::mdns_reset();
     shim::mdns_add_peer("rig-b", 0xC0A80233, "pixfrog", "rig-b", "v1");
     shim::mdns_add_peer("printer", 0xC0A80240, "other", nullptr, nullptr);
     shim::mdns_add_peer("rig-b-again", 0xC0A80233, "pixfrog", "dup", "v1");
+    shim::mdns_add_peer("me", 0xC0A80232, "pixfrog", "me", "v1");  // our address, no MAC
+    run_hub(1);
     Json peers(get("/api/peers").body);
     EXPECT_EQ(cJSON_GetArraySize(peers.j), 2);  // self + rig-b
     const cJSON* self = cJSON_GetArrayItem(peers.j, 0);
@@ -1661,19 +1674,74 @@ TEST(a_page_gets_every_led_when_it_asks) {
     config::set_global(g);
 }
 
-// Bench, 2026-10-05: a browser that stopped reading held the httpd task in
-// send(), the frames queued behind it ate the PSRAM and the web server went
-// silent. A client whose send fails is closed; the others keep their frames.
+// A tab in the background stops reading for seconds: it misses frames, the
+// others do not, and it goes on from a whole frame when it reads again.
+TEST(a_websocket_client_that_pauses_holds_nobody) {
+    const int good = shim::ws_open("/api/ws"), slow = shim::ws_open("/api/ws");
+    EXPECT_TRUE(shim::ws_send(slow, "leds 1"));
+    shim::ws_room(slow, 20);  // within the first frame
+    push_ticks(25);
+    shim::advance_ms(4000);
+    push_ticks(25);
+    EXPECT_TRUE(shim::ws_is_open(slow));
+    EXPECT_TRUE(shim::ws_frames(slow).empty());
+    EXPECT_EQ(shim::ws_frames(good).size(), 12u);  // 10 previews + 2 statuses
+    shim::ws_room(slow, SIZE_MAX);
+    push_ticks(5);
+    const auto f = shim::ws_frames(slow);
+    EXPECT_TRUE(f.size() >= 5);
+    for (const auto& x : f)
+        EXPECT_TRUE(x[0] == 'L' || x[0] == '{');
+    EXPECT_EQ(f[0].size(), f[1].size());  // the frame it left in the middle is whole
+    shim::ws_close(good);
+    shim::ws_close(slow);
+}
+
+// One that is not coming back is closed, and so is one whose connection is over.
 TEST(a_websocket_client_that_reads_no_more_is_closed) {
     const int good = shim::ws_open("/api/ws"), dead = shim::ws_open("/api/ws");
-    shim::ws_stall(dead);
+    shim::ws_room(dead, 0);
+    push_ticks(5);
+    EXPECT_TRUE(shim::ws_is_open(dead));
+    shim::advance_ms(10'000);
     push_ticks(5);
     EXPECT_FALSE(shim::ws_is_open(dead));
     EXPECT_TRUE(shim::ws_is_open(good));
-    EXPECT_EQ(shim::ws_frames(good).size(), 1u);
     push_ticks(25);
-    EXPECT_EQ(shim::ws_frames(good).size(), 7u);  // 6 previews + a status
+    EXPECT_EQ(shim::ws_frames(good).size(), 8u);  // 7 previews + a status
     shim::ws_close(good);
+}
+
+TEST(the_outbox_of_a_client_keeps_the_order_and_its_bounds) {
+    static web::Outbox box;
+    std::string got;
+    int room        = 0;  // what the socket takes, -1 when the connection is over
+    const auto sock = [&](const char* p, size_t n) {
+        const int took = room < 0 ? -1 : std::min(room, static_cast<int>(n));
+        if (took > 0) got.append(p, static_cast<size_t>(took)), room -= took;
+        return took;
+    };
+    room = 3;
+    EXPECT_TRUE(box.put("abcdef", 6, 0, sock));
+    EXPECT_TRUE(box.pending());
+    EXPECT_TRUE(box.put("ghi", 3, 100, sock));  // a pong: after the frame
+    EXPECT_STREQ(got.c_str(), "abc");
+    room = 1;
+    EXPECT_TRUE(box.flush(9000, sock));
+    EXPECT_FALSE(box.stuck(18'999));  // it took something at 9 s
+    EXPECT_TRUE(box.stuck(19'000));
+    room = 100;
+    EXPECT_TRUE(box.put("jk", 2, 19'000, sock));
+    EXPECT_STREQ(got.c_str(), "abcdefghijk");
+    EXPECT_FALSE(box.pending());
+    EXPECT_FALSE(box.stuck(99'000));
+    room = 0;
+    const std::string full(web::Outbox::kBytes, 'x');
+    EXPECT_TRUE(box.put(full.data(), full.size(), 0, sock));
+    EXPECT_FALSE(box.put("y", 1, 0, sock));  // no room left
+    room = -1;
+    EXPECT_FALSE(box.flush(0, sock));
+    EXPECT_FALSE(box.put("z", 1, 0, sock));
 }
 
 // ... and while the httpd task is busy, at most two frames wait for it: the
@@ -2760,12 +2828,61 @@ TEST(fseq_play_refuses_names_outside_the_card_root) {
 
 TEST(peers_fall_back_to_the_instance_name) {
     shim::mdns_reset();
-    shim::advance_ms(6000);  // past the 5 s peers cache
     shim::mdns_add_peer("anon-box", 0xC0A80244, "pixfrog", nullptr, nullptr);
     shim::mdns_add_peer("", 0xC0A80245, "pixfrog", nullptr, nullptr);
+    run_hub(1);
     const std::string body = get("/api/peers").body;
     EXPECT_TRUE(body.find("\"anon-box\"") != std::string::npos);
     EXPECT_TRUE(body.find("\"name\":\"pixfrog\"") != std::string::npos);
+    shim::mdns_reset();
+}
+
+// A search holds its task for 750 ms, and the server answers one request at a
+// time: it reads what the background search found last, and searches nothing.
+TEST(peers_are_answered_without_a_search) {
+    shim::mdns_reset();
+    shim::mdns_add_peer("rig-b", 0xC0A80233, "pixfrog", "rig-b", "v1");
+    run_hub(1);
+    const uint32_t before = shim::mdns_queries();
+    for (int i = 0; i < 4; ++i) {
+        shim::advance_ms(10'000);
+        Json peers(get("/api/peers").body);
+        EXPECT_EQ(cJSON_GetArraySize(peers.j), 2);
+    }
+    EXPECT_EQ(shim::mdns_queries(), before);
+    shim::mdns_reset();  // the box is off: gone at the next search
+    run_hub(16);
+    EXPECT_TRUE(shim::mdns_queries() > before);
+    Json alone(get("/api/peers").body);
+    EXPECT_EQ(cJSON_GetArraySize(alone.j), 1);
+}
+
+// The list an open page asks for every 2 s is searched as often; with no page,
+// the network is left alone.
+namespace {
+int g_hub_s, g_box_on, g_box_seen;
+void open_page_tick() {
+    ++g_hub_s;
+    if (g_hub_s == g_box_on) shim::mdns_add_peer("rig-b", 0xC0A80233, "pixfrog", "rig-b", "v1");
+    if (g_hub_s % 2) return;
+    Json peers(get("/api/peers").body);
+    if (!g_box_seen && cJSON_GetArraySize(peers.j) == 2) g_box_seen = g_hub_s;
+}
+}  // namespace
+
+TEST(a_box_switched_on_shows_within_seconds_on_an_open_page) {
+    for (const int on : { 20, 21, 22, 23 }) {
+        shim::mdns_reset();
+        g_hub_s = g_box_seen = 0;
+        g_box_on             = on;
+        shim::run_task_for("web_hub", 40, open_page_tick, true);
+        EXPECT_TRUE(g_box_seen >= on);
+        EXPECT_TRUE(g_box_seen - on <= 4);  // and a search lasts 750 ms
+    }
+    shim::advance_ms(10'000);  // the page is closed
+    const uint32_t before = shim::mdns_queries();
+    run_hub(60);
+    EXPECT_TRUE(shim::mdns_queries() - before <= 5);
     shim::mdns_reset();
 }
 
@@ -2825,14 +2942,6 @@ TEST(fseq_upload_writes_the_file_and_handles_card_errors) {
 // ── pixfrog.local with several boxes (hub_election.h + web_hub task) ───────
 
 namespace {
-void tick() {
-    shim::advance_ms(1000);
-}
-// The hub task for `seconds` of fake time (one loop per second); each run
-// starts the task from the top, so it browses at once.
-void run_hub(int seconds) {
-    shim::run_task_for("web_hub", seconds + 1, tick, true);
-}
 // A clean roster: every sibling a previous case left behind has expired.
 void hub_fresh() {
     shim::mdns_reset();
@@ -2906,7 +3015,6 @@ TEST(a_lower_mac_sibling_takes_pixfrog_local_until_it_goes_silent) {
     EXPECT_FALSE(cJSON_IsTrue(s["alias"]));
     EXPECT_EQ(s["siblings"]->valueint, 1);
 
-    shim::advance_ms(6000);  // past the peers cache
     Json peers(get("/api/peers").body);
     EXPECT_EQ(cJSON_GetArraySize(peers.j), 3);
     const cJSON* me  = cJSON_GetArrayItem(peers.j, 0);

@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -19,6 +21,10 @@
 
 #include "esp_http_server.h"
 #include "shim_control.h"
+
+// lwip/sockets.h: what the code under test calls on these connections.
+ssize_t lwip_send(int fd, const void* buf, size_t len, int flags);
+int shim_poll(struct pollfd* fds, nfds_t n, int timeout_ms);
 
 namespace {
 
@@ -35,7 +41,9 @@ struct Route {
 struct WsClient {
     int sock = -1;
     std::vector<std::string> frames;
-    bool stalled            = false;  // shim::ws_stall: every send to it fails
+    std::string raw;                     // in-process: what came after the last whole frame
+    size_t room             = SIZE_MAX;  // in-process: what it still reads (shim::ws_room)
+    httpd_send_func_t send  = nullptr;   // the server's own way to send to it
     void* sess_ctx          = nullptr;
     void (*free_ctx)(void*) = nullptr;
     esp_err_t (*handler)(httpd_req_t*);
@@ -48,7 +56,8 @@ int g_next_ws_fd = 100;
 // thread than the request loop, so both take this lock.
 std::recursive_mutex g_serve_mux;
 
-struct Ctx {  // per-request state behind httpd_req_t::aux
+struct Ctx {      // per-request state behind httpd_req_t::aux
+    int fd = -1;  // of a WebSocket connection
     std::string body;
     size_t read             = 0;
     httpd_ws_type_t ws_type = HTTPD_WS_TYPE_TEXT;    // of a frame, its payload in body
@@ -236,14 +245,16 @@ int ws_register(const Route& route, const std::string& uri, int sock) {
     r.aux        = &c;
     r.user_ctx   = route.user_ctx;
     const int fd = g_next_ws_fd++;
+    c.fd         = fd;
     if (sock < 0 && g_open_fn) g_open_fn(nullptr, fd);
-    route.handler(&r);
-    WsClient& cl = g_ws[fd];
-    cl.sock      = sock;
-    cl.handler   = route.handler;
-    cl.sess_ctx  = r.sess_ctx;
-    cl.free_ctx  = r.free_ctx;
-    return fd;
+    WsClient& cl  = g_ws[fd];
+    cl.sock       = sock;
+    cl.handler    = route.handler;
+    const bool ok = route.handler(&r) == ESP_OK;
+    cl.sess_ctx   = r.sess_ctx;
+    cl.free_ctx   = r.free_ctx;
+    if (!ok) ws_drop(g_ws.find(fd));
+    return ok ? fd : -1;
 }
 
 // A frame from the client reaches the same handler, with another method.
@@ -251,6 +262,7 @@ void ws_receive(std::map<int, WsClient>::iterator it, httpd_ws_type_t type,
                 const std::string& payload) {
     WsClient& cl = it->second;
     Ctx c;
+    c.fd      = it->first;
     c.body    = payload;
     c.ws_type = type;
     httpd_req_t r{};
@@ -382,21 +394,80 @@ void* httpd_sess_get_ctx(httpd_handle_t, int fd) {
     auto it = g_ws.find(fd);
     return it == g_ws.end() ? nullptr : it->second.sess_ctx;
 }
-esp_err_t httpd_ws_send_frame_async(httpd_handle_t, int fd, httpd_ws_frame_t* frame) {
+esp_err_t httpd_ws_send_frame_async(httpd_handle_t hd, int fd, httpd_ws_frame_t* frame) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
     auto it = g_ws.find(fd);
-    if (it == g_ws.end() || it->second.stalled) return ESP_FAIL;
+    if (it == g_ws.end()) return ESP_FAIL;
     const std::string payload(reinterpret_cast<const char*>(frame->payload), frame->len);
-    if (it->second.sock < 0) {
-        it->second.frames.push_back(payload);
-        return ESP_OK;
-    }
-    const std::string f = ws_frame(static_cast<uint8_t>(frame->type), payload);
-    if (::send(it->second.sock, f.data(), f.size(), MSG_NOSIGNAL) != ssize_t(f.size())) {
-        ws_drop(it);  // the browser went away
-        return ESP_FAIL;
-    }
+    const std::string f    = ws_frame(static_cast<uint8_t>(frame->type), payload);
+    const size_t head      = f.size() - payload.size();
+    httpd_send_func_t send = it->second.send;
+    if (!send)
+        send = [](httpd_handle_t, int to, const char* b, size_t n, int fl) {
+            return static_cast<int>(lwip_send(to, b, n, fl));
+        };
+    // The header, then the payload, as esp_http_server does.
+    return send(hd, fd, f.data(), head, 0) < 0 ||
+                   send(hd, fd, f.data() + head, payload.size(), 0) < 0
+             ? ESP_FAIL
+             : ESP_OK;
+}
+esp_err_t httpd_sess_set_send_override(httpd_handle_t, int fd, httpd_send_func_t send) {
+    std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+    auto it = g_ws.find(fd);
+    if (it == g_ws.end()) return ESP_FAIL;
+    it->second.send = send;
     return ESP_OK;
+}
+int httpd_req_to_sockfd(httpd_req_t* r) {
+    return ctx(r).fd;
+}
+// Without waiting, whatever the flags: the code under test never lets it.
+ssize_t lwip_send(int fd, const void* buf, size_t len, int) {
+    std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+    auto it = g_ws.find(fd);
+    if (it == g_ws.end()) {
+        errno = EBADF;
+        return -1;
+    }
+    WsClient& c = it->second;
+    if (c.sock >= 0) return ::send(c.sock, buf, len, MSG_NOSIGNAL | MSG_DONTWAIT);
+    const size_t n = std::min(len, c.room);
+    if (n == 0 && len) {
+        errno = EAGAIN;
+        return -1;
+    }
+    if (c.room != SIZE_MAX) c.room -= n;
+    c.raw.append(static_cast<const char*>(buf), n);
+    while (c.raw.size() >= 2) {  // whole frames, back to their payload
+        const auto at = [&](size_t i) {
+            return static_cast<size_t>(static_cast<uint8_t>(c.raw[i]));
+        };
+        size_t head = 2, size = at(1);
+        if (size == 126) {
+            if (c.raw.size() < 4) break;
+            size = at(2) << 8 | at(3);
+            head = 4;
+        }
+        if (c.raw.size() < head + size) break;
+        c.frames.push_back(c.raw.substr(head, size));
+        c.raw.erase(0, head + size);
+    }
+    return static_cast<ssize_t>(n);
+}
+int shim_poll(pollfd* p, nfds_t, int timeout_ms) {
+    int sock    = -1;
+    size_t room = 0;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
+        auto it = g_ws.find(p->fd);
+        if (it == g_ws.end()) return -1;
+        sock = it->second.sock;
+        room = it->second.room;
+    }
+    if (sock < 0) return room ? 1 : 0;
+    pollfd real{ sock, p->events, 0 };
+    return ::poll(&real, 1, timeout_ms);
 }
 httpd_ws_client_info_t httpd_ws_get_fd_info(httpd_handle_t, int fd) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
@@ -451,10 +522,10 @@ void ws_close(int fd) {
     auto it = g_ws.find(fd);
     if (it != g_ws.end()) ws_drop(it);
 }
-void ws_stall(int fd) {
+void ws_room(int fd, size_t bytes) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
     auto it = g_ws.find(fd);
-    if (it != g_ws.end()) it->second.stalled = true;
+    if (it != g_ws.end()) it->second.room = bytes;
 }
 bool ws_is_open(int fd) {
     std::lock_guard<std::recursive_mutex> lock(g_serve_mux);
