@@ -205,6 +205,7 @@ enum class NodeId : uint8_t {
     Settings,  // the box itself: screen, speaker, nerd stats
     Channel,   // one output: LED hardware, dead pixels, fixtures
     Scenes,
+    Triggers,  // the buttons: a click starts one, the next ends it
     Fseq,
     TestPattern,
     Gaps,
@@ -215,7 +216,6 @@ enum class NodeId : uint8_t {
     SceneList,    // scenes to edit (Scenes above plays them)
     SceneEdit,    // one scene: name, parts
     ScenePart,    // one part: where, effect, colours, fixture mode, direction
-    PartOutputs,  // its outputs, one toggle each
     PatchList,    // the outputs, for their DMX patch
     OutputPatch,  // one output's: pixel map, layout, universe, address, profiles
     Ribbit,       // the open channel's RibBit line: its cards and their settings
@@ -251,17 +251,23 @@ const char* across_label(uint8_t shape);
 constexpr int32_t kWays   = 24;
 constexpr int32_t kWayDeg = config::kAcrossTurns / kWays;
 void way_label(uint16_t turn, char* out, size_t cap);
-// The effect picker's ("Steady" for kPickSteady, else the bank's name, "Effect 3"
-// when it has none, "?" past the bank), the group picker's ("Outputs" for 0,
-// else group v-1's name) and the palette picker's ("Effect's" for 0: the
-// effect's own colours).
+// The effect picker's (the three picks below by name, else the bank's, "Effect 3"
+// when it has none, "?" past the bank), the group picker's ("All" for 0, else group
+// v-1's name) and the palette picker's ("Effect's" for 0: the effect's own colours).
 constexpr int32_t kPickSteady = -1;  // config::kSteadyEffect
-constexpr int32_t kPickScene  = -2;  // live: whatever the scene says
+constexpr int32_t kPickBlack  = -2;  // config::kBlackEffect
+constexpr int32_t kPickSame   = -3;  // that of everything; live: whatever the scene says
 inline int32_t effect_pick(int index) {
-    return index == config::kSteadyEffect ? kPickSteady : index;
+    return index == config::kSteadyEffect ? kPickSteady
+         : index == config::kBlackEffect  ? kPickBlack
+         : index == config::kSameEffect   ? kPickSame
+                                          : index;
 }
-inline int16_t effect_of_pick(int32_t v) {
-    return static_cast<int16_t>(v == kPickSteady ? config::kSteadyEffect : v);
+inline uint8_t effect_of_pick(int32_t v) {
+    return v == kPickSteady ? config::kSteadyEffect
+         : v == kPickBlack  ? config::kBlackEffect
+         : v == kPickSame   ? config::kSameEffect
+                            : static_cast<uint8_t>(v);
 }
 void effect_label(int32_t v, char* out, size_t cap);
 void group_label(int32_t v, char* out, size_t cap);
@@ -317,7 +323,8 @@ enum class Field : uint8_t {
     FixReversed,
     FixProfile,
     FixSplit,   // replace the list with N fixtures over the same LEDs
-    PartGroup,  // part g_part_index of scene g_scene_index: 0 = outputs, g + 1 = a group
+    PartRow,    // part g_part_index of scene g_scene_index: 0 = everything, g + 1 = a group
+    PartLayer,  // 1-based
     PartEffect,
     PartPalette,  // 0 = the effect's own colours, p + 1 = a palette
     PartMode,
@@ -337,7 +344,8 @@ enum class Field : uint8_t {
     CtlAddress,
     CtlPreset,
     CtlSlotFn,
-    CtlSlotMask,
+    CtlSlotRow,    // 0 = everything, g + 1 = a group
+    CtlSlotLayer,  // 1-based
     CtlSlotIndex,
     CtlSlotFine,
 };
@@ -363,18 +371,17 @@ enum class ValueKind : uint8_t {
     ClockHz,     // clocked-SPI rate, picked from kClockChoices (achievable divisors)
     CtlFn,       // control-universe function
     Preset,      // control-universe preset (Simple / Full)
-    Mask,        // outputs bitmask, shown as "1234----"
     Tenths,      // tenths shown as "2.5s"
     Percent,     // a level shown as "64%"
     WhiteMode,   // an RGBW fixture's white LED: substitute / off / add
     IpFallback,  // address without a DHCP server (link-local / Art-Net)
     Priority,    // config::kPriorityIds
     Packing,     // DMX layout of an output
-    FixMode,     // each / strip / chain / mirror
+    FixMode,     // each / chain / mirror / step
     Across,      // off / sweep / circles / radar
     Way,         // one of kWays, wrapping around
     Effect,      // an effect of the bank, by name
-    Group,       // "Outputs" or a fixture group, by name
+    Group,       // "All" or a fixture group, by name
     Palette,     // "Effect's" or a palette of the bank, by name
     Profile,     // a fixture DMX profile, by name
 };
@@ -404,8 +411,6 @@ bool is_gauge_kind(ValueKind k);
 // TFT labels of the control functions, indexed by config::CtlFn.
 const char* ctl_fn_label(uint8_t fn);
 
-// "12------" style: one digit per output in the mask.
-void format_mask(uint8_t mask, char* out, size_t cap);
 void format_priority(char* out, size_t cap, uint8_t order);
 
 struct EditCtx {
@@ -594,7 +599,7 @@ uint8_t build_fixture(ListItem* items, OnClick* fns);
 uint8_t build_scene_list(ListItem* items, OnClick* fns);
 uint8_t build_scene_edit(ListItem* items, OnClick* fns);
 uint8_t build_scene_part(ListItem* items, OnClick* fns);
-uint8_t build_part_outputs(ListItem* items, OnClick* fns);
+uint8_t build_triggers(ListItem* items, OnClick* fns);
 void enter_edit(Field field, ValueKind kind, int32_t cur, int32_t mn, int32_t mx, int32_t step,
                 const char* label, Screen return_screen, uint8_t channel = 0xFF);
 void render_edit_value();

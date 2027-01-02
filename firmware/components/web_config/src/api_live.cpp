@@ -23,10 +23,11 @@ static cJSON* build_ride_json(const dmx::EffectOverride& o) {
             cJSON_AddStringToObject(js, f.id, f.name(static_cast<uint8_t>(v)));
         else if (f.max == 1)
             cJSON_AddBoolToObject(js, f.id, v != 0);
-        else  // no effect of the bank: the colours alone
-            cJSON_AddNumberToObject(
-                js, f.id,
-                f.at == &dmx::EffectOverride::bank && v == config::kSteadyEffect ? -1 : v);
+        else
+            cJSON_AddNumberToObject(js, f.id,
+                                    f.at == &dmx::EffectOverride::bank
+                                        ? config::effect_number(static_cast<uint8_t>(v))
+                                        : v);
     }
     if (o.num_colors > 0) {
         uint8_t rgb[config::kSceneColorsMax][3];
@@ -47,35 +48,36 @@ static cJSON* build_ride_json(const dmx::EffectOverride& o) {
     return js;
 }
 
-// What is ridden, places ridden alike together:
-// [{"outputs":3,"groups":0,"set":{…}}, …].
-static cJSON* build_rides_json() {
+// The places that have something of their own:
+// [{"layer":0,"group":-1,"scene":3,"desk":false,"set":{…}}, …]. "group" -1 is
+// everything, "scene" -1 none, -2 a look of the live controls'.
+static cJSON* build_rows_json() {
     cJSON* jr = cJSON_CreateArray();
-    // 1.4 kB: neither on the stack of the httpd or the push task, nor in the
-    // internal RAM.
-    auto* v = static_cast<dmx::LiveView*>(
-        heap_caps_malloc(sizeof(dmx::LiveView), MALLOC_CAP_SPIRAM));
-    if (!v) return jr;
-    dmx::live_view(*v);
-    constexpr size_t kPlaces = config::kNumChannels + config::kMaxGroups;
-    const auto at            = [v](size_t i) -> const dmx::EffectOverride& {
-        return i < config::kNumChannels ? v->outputs[i] : v->groups[i - config::kNumChannels];
-    };
-    uint32_t done = 0;
-    for (size_t i = 0; i < kPlaces; ++i) {
-        if (((done >> i) & 1) || !dmx::override_asks(at(i))) continue;
-        uint32_t alike = 0;
-        for (size_t k = i; k < kPlaces; ++k)
-            if (dmx::same_override(at(i), at(k))) alike |= 1u << k;
-        done      |= alike;
-        cJSON* jo  = cJSON_CreateObject();
-        cJSON_AddNumberToObject(jo, "outputs", alike & dmx::kAllOutputs);
-        cJSON_AddNumberToObject(jo, "groups", alike >> config::kNumChannels);
-        cJSON_AddItemToObject(jo, "set", build_ride_json(at(i)));
-        cJSON_AddItemToArray(jr, jo);
-    }
-    heap_caps_free(v);
+    for (size_t l = 0; l < config::kLayers; ++l)
+        for (size_t r = 0; r < config::kRows; ++r) {
+            const dmx::PlaceView v = dmx::place_view(l, r);
+            if (v.scene == -1 && !dmx::override_asks(v.ride)) continue;
+            cJSON* jo = cJSON_CreateObject();
+            cJSON_AddNumberToObject(jo, "layer", static_cast<double>(l));
+            cJSON_AddNumberToObject(jo, "group", config::group_of_row(static_cast<uint8_t>(r)));
+            cJSON_AddNumberToObject(jo, "scene", v.scene);
+            if (v.desk) cJSON_AddBoolToObject(jo, "desk", true);
+            cJSON_AddItemToObject(jo, "set", build_ride_json(v.ride));
+            cJSON_AddItemToArray(jr, jo);
+        }
     return jr;
+}
+
+// [{"blend":"cover","level":100}, …], to the last one that is not just that.
+cJSON* build_layers_json(const config::SceneLayer* layers, size_t n) {
+    cJSON* jl = cJSON_CreateArray();
+    for (size_t l = 0; l < n; ++l) {
+        cJSON* jo = cJSON_CreateObject();
+        cJSON_AddStringToObject(jo, "blend", config::blend_id(layers[l].blend));
+        cJSON_AddNumberToObject(jo, "level", ((255 - layers[l].dim) * 100 + 127) / 255);
+        cJSON_AddItemToArray(jl, jo);
+    }
+    return jl;
 }
 
 cJSON* build_show_json() {
@@ -85,19 +87,17 @@ cJSON* build_show_json() {
         for (size_t i = 0; i < n; ++i)
             cJSON_AddItemToArray(ja, cJSON_CreateNumber(value(i)));
     };
-    constexpr size_t kOuts = config::kNumChannels;
-    const size_t groups    = config::get_groups().count;
+    const size_t groups = config::get_groups().count;
 
-    // The levels: "master" is what each output shows at, after the grand master
-    // and the desk's; "_local" and the others are the values set here.
-    cJSON_AddNumberToObject(js, "grand", percent_of(dmx::grand_master()));
-    list("master", kOuts, [](size_t o) { return percent_of(dmx::master_effective(o)); });
-    list("master_local", kOuts, [](size_t o) { return percent_of(dmx::master_local(o)); });
+    // The levels: "_local" is what is set here, its twin what shows after the desk's.
+    cJSON_AddNumberToObject(js, "grand", percent_of(dmx::grand_effective()));
+    cJSON_AddNumberToObject(js, "grand_local", percent_of(dmx::grand_master()));
     list("group_master", groups, [](size_t g) { return percent_of(dmx::group_master_local(g)); });
-    cJSON_AddNumberToObject(js, "blackout", dmx::blackout_effective());
-    cJSON_AddNumberToObject(js, "blackout_local", dmx::blackout_local());
+    cJSON_AddBoolToObject(js, "blackout", dmx::blackout_effective());
+    cJSON_AddBoolToObject(js, "blackout_local", dmx::blackout_local());
     cJSON_AddNumberToObject(js, "group_blackout", dmx::group_blackout_local());
-    list("strobe_hz", kOuts, [](size_t o) { return dmx::strobe_effective(o) / 10.0; });
+    cJSON_AddNumberToObject(js, "strobe_hz", dmx::strobe_effective() / 10.0);
+    cJSON_AddNumberToObject(js, "strobe_hz_local", dmx::strobe_local() / 10.0);
     list("group_strobe_hz", groups, [](size_t g) { return dmx::group_strobe_local(g) / 10.0; });
     cJSON_AddNumberToObject(js, "fade_ms", dmx::scene_fade_ms());
     cJSON_AddNumberToObject(js, "bpm", dmx::tempo() / 10.0);
@@ -108,31 +108,27 @@ cJSON* build_show_json() {
                             : dmx::control_live()          ? "live"
                                                            : "idle");
 
-    // What plays: per output, and on groups ([[scene, group], …], the bars they
-    // own). -1 = the live input, -2 = a look of the live controls'.
-    list("scenes", kOuts, [](size_t o) { return dmx::scene_on_output(o); });
-    // Outputs where it waits: their pixels come first (config "priority").
+    config::SceneLayer layers[config::kLayers];
+    for (size_t l = 0; l < config::kLayers; ++l)
+        layers[l] = dmx::layer(l);
+    cJSON_AddItemToObject(js, "layers", build_layers_json(layers, config::kLayers));
+    cJSON_AddItemToObject(js, "rows", build_rows_json());
+    cJSON_AddNumberToObject(js, "triggers", dmx::triggers_on());  // bit n = trigger n
+    // Outputs where what plays waits: their pixels come first (config "priority").
     cJSON_AddNumberToObject(js, "covered", dmx::covered_outputs());
-    dmx::PlayInfo plays[16];
-    const size_t np = dmx::active_plays(plays, 16);
-    cJSON* jpl      = cJSON_AddArrayToObject(js, "plays");
-    for (size_t i = 0; i < np && i < 16; ++i) {
-        cJSON* p = cJSON_CreateArray();
-        cJSON_AddItemToArray(p, cJSON_CreateNumber(plays[i].scene));
-        cJSON_AddItemToArray(p, cJSON_CreateNumber(plays[i].group));
-        cJSON_AddItemToArray(jpl, p);
-    }
-    cJSON_AddItemToObject(js, "live", build_rides_json());
     if (const dmx::Outline o = dmx::outline(); o.count)
         list("within", o.count * 2u, [&o](size_t i) { return o.corner[i / 2][i % 2] * 0.25; });
     return js;
 }
 
 // ── What it is told ──────────────────────────────────────────────────────────
-// A scene, an effect or a group goes by its place in its list, or by its name.
-// {"outputs":3,"groups":1}      where: bit masks, or a list of groups;
-//                               neither = everywhere
-//  "within": [x0,y0,x1,y1,…]    the stage the looks on the outputs cross, when
+// A scene, an effect, a trigger or a group goes by its place in its list, or by its name.
+// {"groups":1                   where: a bit mask, or a list of groups;
+//  "all":true                  and what the groups have not of their own.
+//                               Neither = everywhere
+//  "layer": 0..3               on that layer. Left out: the first for a look, where
+//                               its parts go for a scene, all of them to stop or clear
+//  "within": [x0,y0,x1,y1,…]    the stage the looks on everything cross, when
 //                               this rig is a part of a larger one: the corners
 //                               of it all, 1 to 16 points in LED pitches on this
 //                               box's own plan. null = this rig alone, as for a
@@ -143,15 +139,18 @@ cJSON* build_show_json() {
 //                               dmx::kOverrideFields and "colors" (1 to 4),
 //                               null = back to the scene's own; or "slots", up
 //                               to 4 of the look's colours one by one, null =
-//                               left as it is
+//                               left as it is. "effect" -1 is the colours alone,
+//                               -3 black
 //  "clear": true                nothing ridden there any more
 //  "now": true                  at once: no crossfade (a colour being dragged)
-//  "hold": id                   the scene, "set", "blackout" and "strobe_hz" of
-//                               this command only while it is held; said again
-//                               within dmx::kHoldMs, or let go
-//  "release": id
+//  "level": 0..100, "blend": "cover"|"add"|"max"|"mask"
+//                               of "layer", as a whole
 //  "master": 0..100, "blackout": true|false|"toggle", "strobe_hz": 0..25
-//                               there; "master" everywhere = the grand master
+//                               there; everywhere = the grand master's
+//  "triggers": {"2":"press", "Blinder":"release"}
+//                               "press" and "release" its button; "keep" while it
+//                               is down, said again within dmx::kHoldMs; "on" and
+//                               "off" whatever it was
 //  "bpm": 0..480, "beat": true, "freeze": true|false|"toggle", "fade_ms": n|null
 //                               of the whole box
 //  "clock": [show, flash]       the clocks of the box it goes along with, ms
@@ -160,6 +159,10 @@ cJSON* build_show_json() {
 // All of them optional, in that order, all or nothing.
 
 namespace {
+
+// What is done to a trigger.
+enum Press : uint8_t { kPress, kKeep, kRelease, kTurnOn, kTurnOff, kPresses };
+constexpr const char* kPressIds[kPresses] = { "press", "keep", "release", "on", "off" };
 
 struct ShowCommand {
     dmx::Targets on;
@@ -170,7 +173,8 @@ struct ShowCommand {
     bool within     = false;
     dmx::Outline outline;
     dmx::OverrideEdit set;
-    int hold = -1, release = -1;
+    int level = -1, blend = -1;
+    uint32_t triggers[kPresses]                                   = {};  // bit n = trigger n
     int master                                                    = -1;
     enum Switch : uint8_t { kLeave, kOff, kOn, kToggle } blackout = kLeave, freeze = kLeave;
     int strobe_hz10 = -1;
@@ -207,6 +211,16 @@ int listed_effect(const cJSON* it) {
         config::Effect e;
         return config::copy_effect(i, e) && std::snprintf(to, sizeof(to), "%s", e.name) > 0;
     });
+}
+int listed_trigger(const char* key) {
+    char* end    = nullptr;
+    const long n = std::strtol(key, &end, 10);
+    if (end != key && *end == '\0')
+        return n >= 0 && n < static_cast<long>(config::num_triggers()) ? static_cast<int>(n) : -1;
+    config::Trigger t;
+    for (size_t i = 0; config::copy_trigger(i, t); ++i)
+        if (strcasecmp(t.name, key) == 0) return static_cast<int>(i);
+    return -1;
 }
 int listed_group(const cJSON* it) {
     return listed(it, config::get_groups().count, [](size_t i, Name to) {
@@ -270,8 +284,9 @@ const char* parse_ridden(const cJSON* js, const cJSON* it, dmx::OverrideEdit& e)
     } else if (f.max == 1 && cJSON_IsBool(it)) {
         v = cJSON_IsTrue(it);
     } else if (f.at == &dmx::EffectOverride::bank) {
-        v = number_in(it, -1, -1) ? config::kSteadyEffect : listed_effect(it);
-        if (v < 0) return "set effect: one of the effect bank, or -1 (the colours alone)";
+        v = number_in(it, -3, -1) ? config::effect_of_number(it->valueint) : listed_effect(it);
+        if (v < 0 || v == config::kSameEffect)
+            return "set effect: one of the effect bank, -1 (the colours alone) or -3 (black)";
     } else if (f.at == &dmx::EffectOverride::palette) {
         if (!number_in(it, 0, static_cast<double>(config::num_palettes()) - 1))
             return "set palette: an index in the palette bank";
@@ -312,9 +327,7 @@ const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
         else
             refuse(refused);
     };
-    int outputs = 0;
-    int groups  = 0;
-    number("outputs", 0, dmx::kAllOutputs, 1, outputs, "outputs: 0..255");
+    int groups = 0;
     if (const cJSON* list = field("groups"); cJSON_IsArray(list)) {
         for (const cJSON* it = list->child; it; it = it->next)
             if (const int g = listed_group(it); g >= 0)
@@ -324,9 +337,14 @@ const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
     } else {
         number("groups", 0, (1u << config::kMaxGroups) - 1, 1, groups, "groups: 0..65535");
     }
-    c.nowhere = (field("outputs") || field("groups")) && !outputs && !groups;
-    if (c.nowhere) refuse("outputs, groups: one at least, or neither for everywhere");
-    c.on = dmx::Targets{ static_cast<uint8_t>(outputs), static_cast<uint32_t>(groups) };
+    const bool all = cJSON_IsTrue(field("all"));
+    c.nowhere      = field("groups") && !groups && !all;
+    if (c.nowhere) refuse("groups: one at least, or leave it out for everywhere");
+    c.on       = dmx::on_groups(static_cast<uint32_t>(groups));
+    c.on.rows |= all ? 1u : 0u;
+    int layer  = -1;
+    number("layer", 0, config::kLayers - 1.0, 1, layer, "layer: 0..3");
+    c.on.layer = static_cast<int8_t>(layer);
     if (const cJSON* it = field("stop")) {
         c.stop = listed_scene(it);
         if (c.stop < 0) refuse("stop: one of the scene list");
@@ -352,8 +370,24 @@ const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
     c.clear = cJSON_IsTrue(field("clear"));
     c.now   = cJSON_IsTrue(field("now"));
     c.beat  = cJSON_IsTrue(field("beat"));
-    number("hold", 1, 65535, 1, c.hold, "hold: 1..65535");  // 0: dmx::kHoldBox
-    number("release", 1, 65535, 1, c.release, "release: 1..65535");
+    number("level", 0, 100, 2.55, c.level, "level: 0..100");
+    if (const cJSON* it = field("blend")) {
+        for (uint8_t b = 0; cJSON_IsString(it) && b < config::kBlendCount; ++b)
+            if (std::strcmp(it->valuestring, config::blend_id(b)) == 0) c.blend = b;
+        if (c.blend < 0) refuse("blend: cover, add, max or mask");
+    }
+    if ((c.level >= 0 || c.blend >= 0) && layer < 0) refuse("level, blend: with a \"layer\"");
+    if (const cJSON* jt = field("triggers")) {
+        if (!cJSON_IsObject(jt)) refuse("triggers: an object");
+        for (const cJSON* it = cJSON_IsObject(jt) ? jt->child : nullptr; it; it = it->next) {
+            const int i = listed_trigger(it->string);
+            const int p = cJSON_IsString(it) ? lookup(kPressIds, kPresses, it->valuestring) : -1;
+            if (i < 0 || p < 0)
+                refuse("triggers: one of the list, to press, keep, release, on or off");
+            else
+                c.triggers[p] |= 1u << i;
+        }
+    }
     number("master", 0, 100, 655.35, c.master, "master: 0..100");
     onoff("blackout", c.blackout, "blackout: true|false|\"toggle\"");
     number("strobe_hz", 0, 25, 10, c.strobe_hz10, "strobe_hz: 0..25");
@@ -378,41 +412,43 @@ const char* parse_show(const cJSON* j, ShowCommand& c, bool afar) {
     return why;
 }
 
-void run_hold(const ShowCommand& c) {
-    dmx::Hold h;
-    h.id          = static_cast<uint16_t>(c.hold);
-    h.on          = c.on;
-    h.scene       = static_cast<int8_t>(c.scene_index);
-    h.edit        = c.set;
-    h.strobe_hz10 = static_cast<uint8_t>(c.strobe_hz10 > 0 ? c.strobe_hz10 : 0);
-    h.dark        = c.blackout == ShowCommand::kOn;
-    dmx::hold(h);
-}
-
 void run_levels(const ShowCommand& c) {
-    const bool all     = c.on.everywhere();
-    const uint8_t outs = all ? dmx::kAllOutputs : c.on.outputs;
+    const uint32_t groups = c.on.groups();
+    const bool all        = c.on.everything();
     if (c.master >= 0) {
         const auto level = static_cast<uint16_t>(c.master);
-        if (all)
-            dmx::grand_set(level);
-        else
-            dmx::master_set(outs, level);
-        dmx::group_master_set(c.on.groups, level);
+        if (all) dmx::grand_set(level);
+        dmx::group_master_set(groups, level);
     }
-    if (c.blackout == ShowCommand::kToggle) {
-        // Dark when anything there is lit.
-        const bool dark = (dmx::blackout_local() & outs) != outs ||
-                          (dmx::group_blackout_local() & c.on.groups) != c.on.groups;
-        dmx::blackout_set(outs, dark);
-        dmx::group_blackout_set(c.on.groups, dark);
-    } else if (c.blackout != ShowCommand::kLeave) {
-        dmx::blackout_set(outs, c.blackout == ShowCommand::kOn);
-        dmx::group_blackout_set(c.on.groups, c.blackout == ShowCommand::kOn);
+    if (c.blackout != ShowCommand::kLeave) {
+        bool dark = c.blackout == ShowCommand::kOn;
+        if (c.blackout == ShowCommand::kToggle)  // dark when anything there is lit
+            dark = (all && !dmx::blackout_local()) ||
+                   (dmx::group_blackout_local() & groups) != groups;
+        if (all) dmx::blackout_set(dark);
+        dmx::group_blackout_set(groups, dark);
     }
     if (c.strobe_hz10 >= 0) {
-        dmx::strobe_set(outs, static_cast<uint8_t>(c.strobe_hz10));
-        dmx::group_strobe_set(c.on.groups, static_cast<uint8_t>(c.strobe_hz10));
+        const auto hz10 = static_cast<uint8_t>(c.strobe_hz10);
+        if (all) dmx::strobe_set(hz10);
+        dmx::group_strobe_set(groups, hz10);
+    }
+    if (c.on.layer < 0) return;
+    const auto layer = static_cast<size_t>(c.on.layer);
+    if (c.level >= 0) dmx::layer_level_set(layer, static_cast<uint8_t>(c.level));
+    if (c.blend >= 0) dmx::layer_blend_set(layer, static_cast<uint8_t>(c.blend));
+}
+
+// "on" twice is on: what another box is told, it is told twice (tell_boxes).
+void run_triggers(const ShowCommand& c) {
+    const uint32_t on = dmx::triggers_on();
+    for (uint8_t i = 0; i < config::kMaxTriggers; ++i) {
+        const auto asked = [&](Press p) { return ((c.triggers[p] >> i) & 1) != 0; };
+        const bool is_on = ((on >> i) & 1) != 0;
+        if (asked(kPress) || (asked(kTurnOn) && !is_on)) dmx::trigger_press(i);
+        if (asked(kKeep) || (asked(kTurnOn) && is_on)) dmx::trigger_keep(i);
+        if (asked(kRelease)) dmx::trigger_release(i);
+        if (asked(kTurnOff)) dmx::trigger_release(i, true);
     }
 }
 
@@ -420,7 +456,6 @@ void run_levels(const ShowCommand& c) {
 void run_there(const ShowCommand& c) {
     const int32_t fade = c.now ? 0 : dmx::kDefaultFade;
     if (c.clear) dmx::live_clear(c.on);
-    if (c.hold >= 0) return run_hold(c);
     if (c.stop >= 0) dmx::scene_stop_scene(static_cast<uint8_t>(c.stop), c.on, fade);
     if (c.scene && c.scene_index >= 0)
         dmx::scene_start_at(static_cast<uint8_t>(c.scene_index), c.on, fade, c.outline);
@@ -506,9 +541,9 @@ const char* apply_show_json(const cJSON* j, bool afar) {
 
     // The time first: what follows fades over it.
     if (c.fade) dmx::fade_set(c.fade_ms);
-    if (c.release >= 0) dmx::hold_release(static_cast<uint16_t>(c.release));
     if (c.within) dmx::outline_set(c.outline);
     if (!c.nowhere) run_there(c);
+    run_triggers(c);
     if (c.bpm10 >= 0) dmx::tempo_set(static_cast<uint16_t>(c.bpm10));
     if (c.beat) dmx::tempo_beat();
     if (c.freeze != ShowCommand::kLeave)

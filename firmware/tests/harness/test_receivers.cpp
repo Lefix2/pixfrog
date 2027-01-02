@@ -173,7 +173,13 @@ TEST(artpoll_says_where_a_scene_hides_the_network) {
                             : std::string(reinterpret_cast<const char*>(&sent[0].bytes[108]));
     };
     EXPECT_STREQ(report().c_str(), "#0001 [1] pixfrog OK");
-    config::set_scene(0, config::make_scene("Three", 0x85, 0));
+    static config::GroupsConfig g{};
+    g.count           = 1;
+    g.groups[0].count = 3;
+    for (uint8_t k = 0; k < 3; ++k)
+        g.groups[0].members[k] = { static_cast<uint8_t>(k == 2 ? 7 : k * 2), 0 };
+    config::set_groups(g);
+    config::set_scene(0, config::make_scene("Three", 0, config::row_of_group(0)));
     dmx::scene_start(0);
     EXPECT_STREQ(report().c_str(), "#0001 [1] pixfrog OK, scene on output 1 3 8");
     dmx::scene_stop();
@@ -367,7 +373,7 @@ void control_off() {
     dmx::mark_global_dirty();
     dmx::handle_pending_remaps();
     dmx::update_show_control();
-    dmx::blackout_set(dmx::kAllOutputs, false);
+    dmx::blackout_set(false);
 }
 }  // namespace
 
@@ -379,8 +385,8 @@ TEST(artdmx_on_the_control_universe_drives_the_show) {
     dmx::swap_universes();
     dmx::update_show_control();
     EXPECT_TRUE(dmx::control_live());
-    EXPECT_EQ(dmx::master_effective(0), 0x4000);
-    EXPECT_EQ(dmx::blackout_effective(), 0xFF);
+    EXPECT_EQ(dmx::grand_effective(), 0x4000);
+    EXPECT_TRUE(dmx::blackout_effective());
     EXPECT_EQ(dmx::get_stats().artnet_packets_rx, before + 1);  // counted like any universe
     control_off();
 }
@@ -395,14 +401,14 @@ TEST(arttrigger_macro_key_drives_the_blackout) {
     };
     shim::net_push(kArt, macro(2));
     pump_artnet();
-    EXPECT_EQ(dmx::blackout_local(), 0xFF);
+    EXPECT_TRUE(dmx::blackout_local());
     shim::net_push(kArt, macro(1));  // toggle
     pump_artnet();
-    EXPECT_EQ(dmx::blackout_local(), 0);
+    EXPECT_FALSE(dmx::blackout_local());
     shim::net_push(kArt, macro(1));
     shim::net_push(kArt, macro(3));  // off
     pump_artnet();
-    EXPECT_EQ(dmx::blackout_local(), 0);
+    EXPECT_FALSE(dmx::blackout_local());
 }
 
 TEST(sacn_joins_the_control_universe_group) {
@@ -419,7 +425,7 @@ TEST(sacn_joins_the_control_universe_group) {
     pump_sacn();
     dmx::swap_universes();
     dmx::update_show_control();
-    EXPECT_EQ(dmx::scene_on_output(0), 1);  // band 2
+    EXPECT_EQ(dmx::active_scene(), 1);  // band 2
     dmx::scene_stop();
     control_off();
 }

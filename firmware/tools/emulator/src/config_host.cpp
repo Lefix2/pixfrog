@@ -16,7 +16,8 @@ namespace {
 GlobalConfig g_global{};
 ChannelConfig g_channels[kNumChannels]{};
 SceneBank g_bank{};
-bool g_inited = false;
+constexpr size_t kEmuScenes = 8;
+bool g_inited               = false;
 
 GlobalConfig make_default_global() {
     GlobalConfig g{};
@@ -49,11 +50,11 @@ void ensure_init() {
     g_global = make_default_global();
     for (size_t i = 0; i < kNumChannels; ++i)
         g_channels[i] = make_default_channel(i);
-    g_bank.count = kLegacyNumScenes;
-    for (size_t i = 0; i < kLegacyNumScenes; ++i) {
+    g_bank.count = kEmuScenes;
+    for (size_t i = 0; i < kEmuScenes; ++i) {
         char name[kSceneNameMax];
         std::snprintf(name, sizeof(name), "Scene %u", static_cast<unsigned>(i + 1));
-        g_bank.scenes[i] = make_scene(name, 0xFF, static_cast<uint8_t>(i));
+        g_bank.scenes[i] = make_scene(name, static_cast<uint8_t>(i));
     }
     g_inited = true;
 }
@@ -169,7 +170,7 @@ int add_scene(const Scene& scene) {
 // The effect bank the scene editor picks from (the menu only shows the
 // names). One effect short of the scenes, and the last without a name: the
 // last scene's effect is missing, as after a delete from the web.
-constexpr size_t kEmuEffects = kLegacyNumScenes - 1;
+constexpr size_t kEmuEffects = kEmuScenes - 1;
 
 size_t num_effects() {
     return kEmuEffects;
@@ -208,6 +209,20 @@ const Palette& get_palette(size_t i) {
     };
     static const Palette kBlank{};
     return i < kEmuPalettes ? kBank[i] : kBlank;
+}
+
+// The triggers to click on.
+constexpr size_t kEmuTriggers = 2;
+
+size_t num_triggers() {
+    return kEmuTriggers;
+}
+
+const Trigger& get_trigger(size_t i) {
+    static Trigger bank[kEmuTriggers];
+    std::snprintf(bank[0].name, sizeof(bank[0].name), "Strobe");
+    std::snprintf(bank[1].name, sizeof(bank[1].name), "Blinder");
+    return bank[i < kEmuTriggers ? i : 0];
 }
 
 // Three fixture groups for the "Plays on" picker, the last one unnamed.

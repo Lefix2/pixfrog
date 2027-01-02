@@ -106,7 +106,7 @@ void start() {
     init_log_capture();  // ensure capture is on even if app_main didn't call it
 
     httpd_config_t cfg   = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 50;  // 48 routes today
+    cfg.max_uri_handlers = 56;  // 52 routes today
     cfg.max_open_sockets = kMaxClients;
     cfg.uri_match_fn     = httpd_uri_match_wildcard;
     cfg.stack_size       = 8192;  // esp_ota_* calls need headroom over the 4 kB default
@@ -138,6 +138,10 @@ void start() {
         route("/api/palette/*", HTTP_POST, handle_post_palette),
         route("/api/palettes/add", HTTP_POST, handle_palettes_add),
         route("/api/palettes/move", HTTP_POST, handle_palettes_move),
+        route("/api/trigger/*", HTTP_POST, handle_post_trigger),
+        route("/api/triggers/add", HTTP_POST, handle_triggers_add),
+        route("/api/triggers/move", HTTP_POST, handle_triggers_move),
+        route("/api/live/layout", HTTP_POST, handle_post_layout),
         route("/api/scene/*", HTTP_POST, handle_post_scene),
         route("/api/scenes/add", HTTP_POST, handle_scenes_add),
         route("/api/scenes/move", HTTP_POST, handle_scenes_move),

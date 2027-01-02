@@ -58,6 +58,10 @@ const Route kRoutes[] = {
     { "POST", "/api/palettes/move", false },
     { "POST", "/api/midi", false },
     { "SHOW", "", false },  // not a route: a command from another box
+    { "POST", "/api/trigger", true },
+    { "POST", "/api/triggers/add", false },
+    { "POST", "/api/triggers/move", false },
+    { "POST", "/api/live/layout", false },
 };
 constexpr size_t kRouteCount = sizeof(kRoutes) / sizeof(kRoutes[0]);
 

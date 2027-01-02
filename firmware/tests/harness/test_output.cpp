@@ -507,11 +507,11 @@ TEST(a_dmx512_port_copies_a_universe_from_its_first_channel) {
     EXPECT_TRUE(lcd.last_drawn != last);
 
     // Nothing of the show reaches it: blackout, master, a blink.
-    dmx::blackout_set(dmx::kAllOutputs, true);
+    dmx::blackout_set(true);
     dmx::identify_start(2);
     EXPECT_TRUE(frame());
     EXPECT_TRUE(dmx_heard(2) == all);
-    dmx::blackout_set(dmx::kAllOutputs, false);
+    dmx::blackout_set(false);
     dmx::identify_stop();
 }
 

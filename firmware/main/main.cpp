@@ -530,8 +530,8 @@ extern "C" void app_main() {
     if (pixfrog::config::get_global().osc_enabled) pixfrog::osc::start();
     if (pixfrog::config::get_global().fpp_remote) pixfrog::fpp::start();
     if (pixfrog::config::get_global().boot_scene > 0)
-        pixfrog::dmx::scene_start_on(pixfrog::config::get_global().boot_scene - 1,
-                                     pixfrog::dmx::kAllOutputs, 0);  // lit at once
+        pixfrog::dmx::scene_start_at(pixfrog::config::get_global().boot_scene - 1, {},
+                                     0);  // lit at once
     if (pixfrog::config::get_global().web_enabled) pixfrog::web::start();
 
     // The frame pipeline: compose on core 0, just under the receivers (Art-Net

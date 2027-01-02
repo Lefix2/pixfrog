@@ -368,20 +368,24 @@ bool exec_cmd(const std::string& line) {
         std::fflush(stdout);
     } else if (line.rfind("dump scene ", 0) == 0) {
         // dump scene <idx> — the list's length, then that scene: name, parts as
-        // [mask, effect, mode, reversed, group, palette] (-1 = steady, its
-        // outputs, the effect's colours), and what each does over the stage,
-        // [shape, turn, phaser alone].
+        // [group, layer, effect, mode, reversed, palette] (group -1 = everything;
+        // effect -1 = steady, -2 = black, -3 = as everything; palette -1 = the
+        // effect's colours), and what each does over the stage, [shape, turn,
+        // phaser alone].
         const auto& sc = pixfrog::config::get_scene(
             static_cast<size_t>(std::atoi(line.c_str() + 11)));
         std::printf("{\"count\":%u,\"name\":\"%s\",\"parts\":[",
                     static_cast<unsigned>(pixfrog::config::num_scenes()), sc.name);
         for (size_t k = 0; k < sc.num_parts; ++k)
-            std::printf("%s[%u,%d,%u,%d,%d,%d]", k ? "," : "", sc.parts[k].mask,
-                        sc.parts[k].effect == pixfrog::config::kSteadyEffect ? -1
-                                                                             : sc.parts[k].effect,
+            std::printf("%s[%d,%d,%d,%u,%d,%d]", k ? "," : "",
+                        pixfrog::config::part_group(sc.parts[k]),
+                        pixfrog::config::part_layer(sc.parts[k]),
+                        sc.parts[k].effect == pixfrog::config::kSteadyEffect  ? -1
+                        : sc.parts[k].effect == pixfrog::config::kBlackEffect ? -2
+                        : sc.parts[k].effect == pixfrog::config::kSameEffect  ? -3
+                                                                              : sc.parts[k].effect,
                         pixfrog::config::scene_mode_of(sc.parts[k].fixture_mode),
                         pixfrog::config::scene_reverse_of(sc.parts[k].fixture_mode) ? 1 : 0,
-                        pixfrog::config::part_group(sc.parts[k]),
                         pixfrog::config::part_palette(sc.parts[k]));
         std::printf("],\"across\":[");
         for (size_t k = 0; k < sc.num_parts; ++k) {
@@ -393,8 +397,8 @@ bool exec_cmd(const std::string& line) {
         std::printf("]}\n");
         std::fflush(stdout);
     } else if (line == "dump show") {
-        // What the SHOW menu drives: the levels, the live [effect, palette] (-2 and
-        // -1 = the scene's) as kept and as seen while the knob turns.
+        // What the SHOW menu drives: the levels, the live [effect, palette] (-3 and
+        // -1 = the scene's), the scene that plays and the triggers that are on.
         emu_dmx_dump_show();
     } else if (line == "quit") {
         return false;

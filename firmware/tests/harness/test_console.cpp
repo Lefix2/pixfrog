@@ -462,9 +462,9 @@ TEST(palette_commands_manage_the_bank) {
     EXPECT_TRUE(run(line));
     EXPECT_TRUE(run("palette name 0 Yours"));
     EXPECT_STREQ(config::get_palette(0).name, "Yours");
-    EXPECT_TRUE(run("scene part 1 ff 1 pal=0"));
+    EXPECT_TRUE(run("scene part 1 all 1 pal=0"));
     EXPECT_FALSE(run("palette del 0"));  // a scene is in it
-    EXPECT_TRUE(run("scene part 1 ff 1"));
+    EXPECT_TRUE(run("scene part 1 all 1"));
     EXPECT_TRUE(run("palette del 0"));
     EXPECT_EQ(config::num_palettes(), n);
     for (const char* bad :
@@ -482,64 +482,81 @@ TEST(palette_commands_manage_the_bank) {
 
 TEST(scene_commands_manage_the_list) {
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("scene1 name=Chase mask=ff parts=ff:1:each"));
+    EXPECT_TRUE(has("scene1 name=Chase layers=0:cover:255 parts=all:1:each"));
     EXPECT_TRUE(run("scene add Extra"));
     EXPECT_TRUE(has("index="));
     const size_t n = config::num_scenes();
-    EXPECT_EQ(config::scene_mask(config::get_scene(n - 1)), 0xFF);  // first effect, everywhere
+    EXPECT_EQ(config::scene_rows(config::get_scene(n - 1)), 1u);  // first effect, everywhere
 
-    // Parts: outputs 5-8 take the rainbow chained; they leave the first part.
-    EXPECT_TRUE(run("scene part 0 f0 2 chain"));
+    // Parts: group 5 takes the rainbow chained, next to everything's.
+    EXPECT_TRUE(run("scene part 0 g5 2 chain"));
     EXPECT_EQ(config::get_scene(0).num_parts, 2);
-    EXPECT_EQ(config::get_scene(0).parts[0].mask, 0x0F);
-    EXPECT_EQ(config::get_scene(0).parts[1].mask, 0xF0);
+    EXPECT_EQ(config::get_scene(0).parts[1].row, config::row_of_group(5));
     EXPECT_EQ(config::get_scene(0).parts[1].effect, 2);
     EXPECT_EQ(config::get_scene(0).parts[1].fixture_mode, config::kFixtureModeChain);
-    EXPECT_TRUE(run("scene part 0 ff 3"));  // every output: the other parts go
+    EXPECT_TRUE(run("scene clear 0"));
+    EXPECT_TRUE(run("scene part 0 all 3"));
     EXPECT_EQ(config::get_scene(0).num_parts, 1);
     EXPECT_EQ(config::get_scene(0).parts[0].effect, 3);
     EXPECT_EQ(config::get_scene(0).parts[0].fixture_mode, config::kFixtureModeEach);
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("scene0 name=Warm white mask=ff parts=ff:3:each"));
+    EXPECT_TRUE(has("scene0 name=Warm white layers=0:cover:255 parts=all:3:each"));
     // From the far end, in a palette, and next to it a part on a group.
-    EXPECT_TRUE(run("scene part 0 ff 3 mirror rev pal=12"));
+    EXPECT_TRUE(run("scene part 0 all 3 mirror rev pal=12"));
     EXPECT_TRUE(config::scene_reverse_of(config::get_scene(0).parts[0].fixture_mode));
     EXPECT_EQ(config::part_palette(config::get_scene(0).parts[0]), 12);
     EXPECT_TRUE(run("scene part 0 g4 2 pal=0"));
-    EXPECT_TRUE(run("scene part 0 g15 2"));
-    EXPECT_TRUE(run("scene part 0 g4 1 chain"));  // the group's part, replaced
+    EXPECT_TRUE(run("scene part 0 g15 2 step"));
+    EXPECT_TRUE(run("scene part 0 g4 1 chain"));        // the group's part, replaced
+    EXPECT_TRUE(run("scene part 0 g4 black layer=2"));  // and on another layer
+    EXPECT_TRUE(run("scene part 0 g6 same pal=1"));
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("scene0 name=Warm white mask=ff "
-                    "parts=ff:3:mirror:rev:pal=12,g15:2:each,g4:1:chain"));
+    EXPECT_TRUE(has("scene0 name=Warm white layers=0:cover:255,2:cover:255 "));
+    for (const char* part : { "=all:3:mirror:rev:pal=12", ",g15:2:step", ",g4:1:chain,",
+                              ",g4:black:each:layer=2", ",g6:same:each:pal=1" })
+        EXPECT_TRUE(has(part));
     // Over the stage, in any order; what is left out is in the middle, rightwards.
-    EXPECT_TRUE(run("scene part 0 ff 3 turn=315 across=sweep rev"));
+    EXPECT_TRUE(run("scene part 0 all 3 turn=315 across=sweep rev"));
     EXPECT_TRUE(run("scene part 0 g4 1 chain across=radar turn=90 x=0 y=255 phaser_only pal=2"));
     EXPECT_TRUE(run("scene part 0 g15 2 across=off turn=90"));  // along its fixtures
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("parts=ff:3:each:rev:across=sweep:turn=315:x=128:y=128,"
-                    "g4:1:chain:pal=2:across=radar:turn=90:x=0:y=255:phaser_only,g15:2:each"));
+    for (const char* part :
+         { "=all:3:each:rev:across=sweep:turn=315:x=128:y=128,",
+           "g4:1:chain:pal=2:across=radar:turn=90:x=0:y=255:phaser_only", ",g15:2:each" })
+        EXPECT_TRUE(has(part));
     EXPECT_TRUE(run("scene clear 0"));
-    EXPECT_TRUE(run("scene part 0 ff 3 rev"));  // the mode left out: each
+    EXPECT_TRUE(run("scene part 0 all 3 rev"));  // the mode left out: each
     EXPECT_EQ(config::get_scene(0).parts[0].fixture_mode, config::kSceneReverseBit);
-    EXPECT_TRUE(run("scene part 0 ff 3"));
-    for (int o = 0; o < 8; ++o) {  // one part per output: the eight are taken
+    for (int g = 0; g < 12; ++g) {  // one of the twelve parts is everything's
         char line[40];
-        std::snprintf(line, sizeof(line), "scene part 0 %02x %d chain", 1 << o, o);
-        EXPECT_TRUE(run(line));
+        std::snprintf(line, sizeof(line), "scene part 0 g%d %d chain", g, g % 8);
+        EXPECT_EQ(run(line), g < 11);
     }
-    EXPECT_EQ(config::get_scene(0).num_parts, 8);
-    EXPECT_EQ(config::get_scene(0).parts[7].fixture_mode, config::kFixtureModeChain);
+    EXPECT_EQ(config::get_scene(0).num_parts, 12);
+    EXPECT_EQ(config::get_scene(0).parts[11].fixture_mode, config::kFixtureModeChain);
     EXPECT_TRUE(run("scene clear 0"));
     EXPECT_EQ(config::get_scene(0).num_parts, 0);
-    EXPECT_TRUE(run("scene part 0 ff 0"));
-    for (const char* bad :
-         { "scene part 0 ff", "scene part 0 00 1", "scene part 0 zz 1", "scene part 0 ff 99",
-           "scene part 99 ff 0", "scene part 0 ff 0 sideways", "scene part 0 g16 0",
-           "scene part 0 gx 0", "scene part 0 ff 0 pal=99", "scene part 0 ff 0 each rev pal=1 x",
-           "scene part 0 ff 0 across=spiral", "scene part 0 ff 0 across=sweep turn=360",
-           "scene part 0 ff 0 across=circles x=256", "scene part 0 ff 0 across=circles y=up",
-           "scene part 0 ff 0 across", "scene part 0 ff 0 turns=9", "scene group 0 1",
-           "scene clear", "scene clear 99" })
+    EXPECT_TRUE(run("scene part 0 all 0"));
+    for (const char* bad : { "scene part 0 all",
+                             "scene part 0 ff 1",
+                             "scene part 0 zz 1",
+                             "scene part 0 all 99",
+                             "scene part 99 all 0",
+                             "scene part 0 all 0 sideways",
+                             "scene part 0 g16 0",
+                             "scene part 0 gx 0",
+                             "scene part 0 all 0 pal=99",
+                             "scene part 0 all 0 each rev pal=1 x",
+                             "scene part 0 all 0 across=spiral",
+                             "scene part 0 all 0 across=sweep turn=360",
+                             "scene part 0 all 0 across=circles x=256",
+                             "scene part 0 all 0 across=circles y=up",
+                             "scene part 0 all 0 across",
+                             "scene part 0 all 0 turns=9",
+                             "scene group 0 1",
+                             "scene part 0 all 0 layer=4",
+                             "scene clear",
+                             "scene clear 99" })
         EXPECT_FALSE(run(bad));
 
     EXPECT_TRUE(run("scene play 0"));
@@ -552,9 +569,9 @@ TEST(scene_commands_manage_the_list) {
         g.groups[0].count      = 1;
         g.groups[0].members[0] = { 0, 0 };
         config::set_groups(g);
-        EXPECT_TRUE(run("scene play 0 group 0"));
-        EXPECT_TRUE(has("group=0"));
-        EXPECT_FALSE(run("scene play 0 group 3"));  // no such group
+        EXPECT_TRUE(run("scene play 0 g0"));
+        EXPECT_EQ(dmx::place_view(0, config::row_of_group(0)).scene, 0);
+        EXPECT_FALSE(run("scene play 0 g3"));  // no such group
         config::set_groups(config::GroupsConfig{});
     }
     EXPECT_TRUE(run("scene move 0 1"));
@@ -842,61 +859,112 @@ TEST(ribbit_commands_come_with_the_v2_shield) {
 // ── show / ctrl / zones ─────────────────────────────────────────────────────
 
 TEST(show_sets_master_blackout_strobe_and_fade) {
+    config::GroupsConfig groups{};
+    groups.count = 2;
+    config::set_groups(groups);
     EXPECT_TRUE(run("show master 50"));  // the grand master
     EXPECT_EQ(dmx::grand_master(), 32767);
-    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
     EXPECT_TRUE(run("show"));
     EXPECT_TRUE(has("grand=50"));
-    EXPECT_TRUE(has("master=50,50,50,50,50,50,50,50"));
     EXPECT_TRUE(run("show master 100"));
-    EXPECT_TRUE(run("show master 50 f0"));  // outputs 5-8 alone
-    EXPECT_EQ(dmx::master_local(0), dmx::kMasterFull);
-    EXPECT_EQ(dmx::master_local(7), 32767);
-    EXPECT_TRUE(run("show blackout on 02"));
-    EXPECT_TRUE(has("blackout=02"));
+    EXPECT_TRUE(run("show master 50 g1"));  // that group alone
+    EXPECT_EQ(dmx::group_master_local(0), dmx::kMasterFull);
+    EXPECT_EQ(dmx::group_master_local(1), 32767);
+    EXPECT_TRUE(run("show blackout on g1"));
+    EXPECT_EQ(dmx::group_blackout_local(), 2u);
+    EXPECT_FALSE(dmx::blackout_local());
+    EXPECT_TRUE(run("show strobe 7 g1"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_TRUE(has("group0 level=100 blackout=0 strobe_hz10=0"));
+    EXPECT_TRUE(has("group1 level=50 blackout=1 strobe_hz10=70"));
+    EXPECT_TRUE(run("show blackout toggle g1"));
+    EXPECT_EQ(dmx::group_blackout_local(), 0u);
     EXPECT_TRUE(run("show blackout toggle"));
-    EXPECT_EQ(dmx::blackout_local(), 0xFF);
+    EXPECT_TRUE(has("blackout=1"));
+    EXPECT_TRUE(dmx::blackout_local());
     EXPECT_TRUE(run("show blackout off"));
     EXPECT_TRUE(run("show strobe 5"));
-    EXPECT_EQ(dmx::strobe_local(3), 50);
+    EXPECT_EQ(dmx::strobe_local(), 50);
     EXPECT_TRUE(run("show fade 1500"));
     EXPECT_EQ(config::get_global().scene_fade_ms, 1500);
+    EXPECT_TRUE(run("show layer 1 128 max"));
+    EXPECT_TRUE(run("show layer 2 200"));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("master=100,100,100,100,50,50,50,50"));
+    EXPECT_TRUE(has("layer0 blend=cover level=255"));
+    EXPECT_TRUE(has("layer1 blend=max level=128"));
+    EXPECT_TRUE(has("layer2 blend=cover level=200"));
+    EXPECT_TRUE(has("strobe_hz10=50"));
     EXPECT_TRUE(has("control=off"));
-    EXPECT_FALSE(run("show master 101"));
-    EXPECT_FALSE(run("show strobe 26"));
-    EXPECT_FALSE(run("show blackout maybe"));
-    EXPECT_FALSE(run("show fade 30000"));
-    EXPECT_FALSE(run("show master 50 1"));  // mask must be 2 hex digits
+    for (const char* bad :
+         { "show master 101", "show strobe 26", "show blackout maybe", "show fade 30000",
+           "show master 50 1", "show master 50 all", "show blackout on g16", "show strobe 1 g0 g1",
+           "show layer 4 10", "show layer 0 256", "show layer 0 10 melt", "show layer 0" })
+        EXPECT_FALSE(run(bad));
+    run("show layer 1 255 cover");
+    run("show layer 2 255");
     run("show master 100");
-    run("show master 100 ff");
+    run("show master 100 g1");
     run("show strobe 0");
+    run("show strobe 0 g1");
     run("show fade 0");
+    config::set_groups(config::GroupsConfig{});
+}
+
+TEST(trigger_lists_and_presses_the_buttons) {
+    EXPECT_TRUE(run("trigger"));
+    EXPECT_TRUE(has("on=00000000"));
+    EXPECT_TRUE(has((std::string("trigger0 name=") + config::get_trigger(0).name).c_str()));
+    config::Trigger t          = config::get_trigger(0);
+    const config::Trigger kept = t;
+    t.scene                    = 2;
+    t.mode                     = config::kTriggerToggle;
+    t.groups                   = 5;
+    config::set_trigger(0, t);
+    EXPECT_TRUE(run("trigger press 0"));
+    EXPECT_TRUE(has("on=00000001"));
+    EXPECT_TRUE(run("trigger release 0"));
+    EXPECT_TRUE(has("on=00000001"));  // it stays until it is pressed again, or ended
+    EXPECT_TRUE(run("trigger off 0"));
+    EXPECT_TRUE(has("on=00000000"));
+    EXPECT_TRUE(run("trigger"));
+    EXPECT_TRUE(has("mode=toggle scene=1 groups=5 "));
+    t.scene  = 0;
+    t.effect = config::kBlackEffect;
+    config::set_trigger(0, t);
+    EXPECT_TRUE(run("trigger"));
+    EXPECT_TRUE(has("mode=toggle effect=black groups=5 "));
+    for (const char* bad : { "trigger press", "trigger press 99", "trigger squeeze 0" })
+        EXPECT_FALSE(run(bad));
+    config::set_trigger(0, kept);
 }
 
 TEST(show_look_rides_what_plays) {
     run("scene stop");
     EXPECT_TRUE(run("scene play 0"));
-    EXPECT_TRUE(run("show look speed 200 01"));
-    EXPECT_TRUE(run("show look palette 2 01"));
-    EXPECT_TRUE(run("show look wave ramp_up 01"));
+    EXPECT_TRUE(run("show look speed 200 all"));
+    EXPECT_TRUE(run("show look palette 2 all"));
+    EXPECT_TRUE(run("show look wave ramp_up all"));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("look_out0=palette:2 speed:200 wave:ramp_up"));
-    EXPECT_TRUE(run("show look colors ff0000,0000ff 01"));  // in place of the palette
-    EXPECT_TRUE(run("show look speed off 01"));
-    EXPECT_TRUE(run("show look effect steady 01"));
+    EXPECT_TRUE(has("look_0_all=palette:2 speed:200 wave:ramp_up"));
+    EXPECT_TRUE(run("show look colors ff0000,0000ff all"));  // in place of the palette
+    EXPECT_TRUE(run("show look speed off all"));
+    EXPECT_TRUE(run("show look effect steady all"));
+    EXPECT_TRUE(run("show look effect black all layer=3"));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("look_out0=effect:steady colors:ff0000,0000ff"));
-    EXPECT_FALSE(has("look_out1="));
-    EXPECT_TRUE(run("show look colors off 01"));
-    EXPECT_TRUE(run("show look effect off 01"));
-    EXPECT_TRUE(run("show look across circles 01"));
-    EXPECT_TRUE(run("show look turn 359 01"));
-    EXPECT_TRUE(run("show look x 0 01"));
-    EXPECT_TRUE(run("show look phaser_only 1 01"));
+    EXPECT_TRUE(has("look_0_all=effect:steady colors:ff0000,0000ff"));
+    EXPECT_TRUE(has("look_3_all=effect:black\n"));
+    EXPECT_TRUE(run("show look colors off all"));
+    EXPECT_TRUE(run("show look effect off all"));
+    EXPECT_TRUE(run("show look across circles all"));
+    EXPECT_TRUE(run("show look turn 359 all"));
+    EXPECT_TRUE(run("show look x 0 all"));
+    EXPECT_TRUE(run("show look phaser_only 1 all"));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("look_out0=across:circles turn:359 x:0 phaser_only:1"));
+    EXPECT_TRUE(has("look_0_all=across:circles turn:359 x:0 phaser_only:1"));
+    EXPECT_TRUE(run("show look clear"));
+    EXPECT_TRUE(run("show"));
+    EXPECT_FALSE(has("look_"));
+
     EXPECT_TRUE(run("show look clear"));
     EXPECT_TRUE(run("show"));
     EXPECT_FALSE(has("look_"));
@@ -907,13 +975,14 @@ TEST(show_look_rides_what_plays) {
     config::set_groups(groups);
     EXPECT_TRUE(run("show look effect 1 g0"));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("look_group0=effect:1"));
+    EXPECT_TRUE(has("look_0_g0=effect:1"));
     for (const char* bad :
          { "show look", "show look speed", "show look speed 256", "show look speed 10 zz",
-           "show look speed 10 00", "show look speed 10 g16", "show look tint 3",
-           "show look wave sine", "show look effect 99", "show look palette 99",
-           "show look colors zz", "show look colors 00", "show look clear 01 02 03",
-           "show look across spiral", "show look turn 360", "show look x 256" })
+           "show look speed 10 ff", "show look speed 10 g16", "show look tint 3",
+           "show look speed 10 g0 g1", "show look speed 10 layer=4", "show look wave sine",
+           "show look effect 99", "show look palette 99", "show look colors zz",
+           "show look colors 00", "show look clear 01 02 03", "show look across spiral",
+           "show look turn 360", "show look x 256" })
         EXPECT_FALSE(run(bad));
     run("scene stop");
     EXPECT_TRUE(run("show"));
@@ -956,20 +1025,20 @@ TEST(show_says_how_far_a_larger_stage_goes) {
 TEST(a_live_look_follows_the_banks) {
     run("scene stop");
     EXPECT_TRUE(run("scene play 0"));
-    EXPECT_TRUE(run("show look palette 5 01"));
-    EXPECT_TRUE(run("show look effect 5 01"));
+    EXPECT_TRUE(run("show look palette 5 all"));
+    EXPECT_TRUE(run("show look effect 5 all"));
     EXPECT_TRUE(run("palette move 5 1"));
     EXPECT_TRUE(run("fx move 5 2"));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("look_out0=effect:2 palette:1"));
+    EXPECT_TRUE(has("look_0_all=effect:2 palette:1"));
     EXPECT_TRUE(run("palette move 1 5"));
     EXPECT_TRUE(run("fx move 2 5"));
     EXPECT_TRUE(run("palette add Mine"));
     const auto last = std::to_string(config::num_palettes() - 1);
-    EXPECT_TRUE(run(("show look palette " + last + " 01").c_str()));
+    EXPECT_TRUE(run(("show look palette " + last + " all").c_str()));
     EXPECT_TRUE(run(("palette del " + last).c_str()));
     EXPECT_TRUE(run("show"));
-    EXPECT_TRUE(has("look_out0=effect:5\n"));
+    EXPECT_TRUE(has("look_0_all=effect:5\n"));
     run("scene stop");
 }
 
@@ -984,16 +1053,15 @@ TEST(scene_store_keeps_what_plays) {
     EXPECT_TRUE(run("show look palette 3"));
     EXPECT_TRUE(run("scene store Blue"));
     EXPECT_TRUE(has(("index=" + std::to_string(before)).c_str()));
-    EXPECT_TRUE(has("wider=0"));
     EXPECT_EQ(config::num_scenes(), before + 1);
     EXPECT_TRUE(run("scene"));
     EXPECT_TRUE(has(("scene" + std::to_string(before) + " name=Blue").c_str()));
     EXPECT_TRUE(has(":steady:"));
     EXPECT_TRUE(has(":pal=3"));
     // The same, by hand.
-    EXPECT_TRUE(run(("scene part " + std::to_string(before) + " 01 steady chain pal=4").c_str()));
+    EXPECT_TRUE(run(("scene part " + std::to_string(before) + " all steady chain pal=4").c_str()));
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("01:steady:chain:pal=4"));
+    EXPECT_TRUE(has("all:steady:chain:pal=4"));
     EXPECT_TRUE(run(("scene del " + std::to_string(before)).c_str()));
     run("scene stop");
 }
@@ -1002,28 +1070,28 @@ TEST(ctrl_composes_the_control_mode) {
     EXPECT_TRUE(run("ctrl preset full"));
     EXPECT_TRUE(has("slots=15"));
     EXPECT_TRUE(has("footprint=16"));
-    EXPECT_TRUE(has("slot0 dmx=1+1 fn=master mask=ff index=0 fine=1"));
+    EXPECT_TRUE(has("slot0 dmx=1+1 fn=master place=all layer=0 index=0 fine=1"));
     EXPECT_FALSE(run("ctrl address 500"));  // 16 channels from 500 would pass 512
     EXPECT_TRUE(run("ctrl universe 42"));
     EXPECT_TRUE(run("ctrl enable 1"));
     EXPECT_EQ(dmx::control_universe(), 42);
     EXPECT_TRUE(run("ctrl clear"));
     EXPECT_TRUE(run("ctrl address 500"));
-    EXPECT_TRUE(run("ctrl add bank 0f"));  // the functions on the effect a scene plays
+    EXPECT_TRUE(run("ctrl add bank g1 layer=2"));  // the functions on the effect a scene plays
     EXPECT_TRUE(run("ctrl add ph_wave"));
     EXPECT_TRUE(run("ctrl add wings"));
     EXPECT_TRUE(run("ctrl"));
-    EXPECT_TRUE(has("bank"));
+    EXPECT_TRUE(has("fn=bank place=g1 layer=2 index=0 fine=0"));
     EXPECT_TRUE(has("ph_wave"));
     EXPECT_TRUE(has("wings"));
     EXPECT_TRUE(run("ctrl clear"));
-    EXPECT_TRUE(run("ctrl add scene 0f"));
-    EXPECT_TRUE(run("ctrl add scene f0"));  // two zones from one desk
-    EXPECT_TRUE(run("ctrl add red ff 2"));
-    EXPECT_TRUE(run("ctrl add master ff 0 1"));
+    EXPECT_TRUE(run("ctrl add scene all"));
+    EXPECT_TRUE(run("ctrl add scene g3"));  // two zones from one desk
+    EXPECT_TRUE(run("ctrl add red index=2"));
+    EXPECT_TRUE(run("ctrl add master fine"));
     EXPECT_TRUE(has("slot3 dmx=503+1 fn=master"));
-    EXPECT_TRUE(run("ctrl set 2 blue 01 3"));
-    EXPECT_TRUE(has("slot2 dmx=502 fn=blue mask=01 index=3"));
+    EXPECT_TRUE(run("ctrl set 2 blue g0 index=3"));
+    EXPECT_TRUE(has("slot2 dmx=502 fn=blue place=g0 layer=0 index=3"));
     EXPECT_TRUE(run("ctrl del 0"));
     EXPECT_TRUE(has("slots=3"));
     EXPECT_FALSE(run("ctrl add nope"));
@@ -1031,7 +1099,7 @@ TEST(ctrl_composes_the_control_mode) {
     EXPECT_FALSE(run("ctrl set 9 master"));
     // 509..512 fits; one more 16-bit master would end past 512.
     EXPECT_TRUE(run("ctrl address 509"));
-    EXPECT_FALSE(run("ctrl add master ff 0 1"));
+    EXPECT_FALSE(run("ctrl add master fine"));
     EXPECT_TRUE(has("past DMX channel 512"));
     EXPECT_TRUE(run("ctrl enable 0"));
     EXPECT_EQ(dmx::control_universe(), -1);
@@ -1039,22 +1107,32 @@ TEST(ctrl_composes_the_control_mode) {
     run("ctrl preset simple");
     EXPECT_TRUE(run("ctrl clear"));
     EXPECT_TRUE(run("ctrl add direction g1"));  // on fixture group 1
-    EXPECT_TRUE(has("group=1"));
-    EXPECT_FALSE(run("ctrl add scene g99"));
+    EXPECT_TRUE(has("place=g1"));
+    EXPECT_TRUE(run("ctrl add trigger index=31"));
+    EXPECT_TRUE(has("fn=trigger place=all layer=0 index=31"));
+    for (const char* bad : { "ctrl add scene g99", "ctrl add red index=4", "ctrl add bank layer=4",
+                             "ctrl add trigger index=32", "ctrl add scene ff" })
+        EXPECT_FALSE(run(bad));
 }
 
-TEST(scene_play_on_a_zone_and_stop_one_scene) {
-    EXPECT_TRUE(run("scene play 1 0f"));
-    EXPECT_TRUE(has("outputs=0f"));
-    EXPECT_TRUE(run("scene play 2 f0"));
+TEST(scene_play_on_a_place_and_stop_one_scene) {
+    config::GroupsConfig groups{};
+    groups.count = 2;
+    config::set_groups(groups);
+    EXPECT_TRUE(run("scene play 1 all"));
+    EXPECT_TRUE(run("scene play 2 g1"));
+    EXPECT_TRUE(run("scene play 3 g1 layer=2"));
+    EXPECT_TRUE(run("show look effect 1 g0"));
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("outputs=1,1,1,1,2,2,2,2"));
+    EXPECT_TRUE(has("plays=0:all:1,0:g0:-2,0:g1:2,2:g1:3\n"));
     EXPECT_TRUE(run("scene stop 1"));
-    EXPECT_EQ(dmx::scene_on_output(0), -1);
-    EXPECT_EQ(dmx::scene_on_output(4), 2);
+    EXPECT_FALSE(dmx::scene_plays(1));
+    EXPECT_TRUE(dmx::scene_plays(2));
     EXPECT_FALSE(run("scene play 1 zz"));
+    EXPECT_FALSE(run("scene play 1 layer=4"));
     EXPECT_TRUE(run("scene stop"));
     EXPECT_EQ(dmx::active_scene(), -1);
+    config::set_groups(config::GroupsConfig{});
 }
 
 // ── Every key, every usage error ────────────────────────────────────────────
@@ -1159,7 +1237,7 @@ TEST(cal_loglevel_identify_and_usage_errors) {
     EXPECT_TRUE(run("identify stop"));
     EXPECT_EQ(dmx::identify_channel(), -1);
     const char* bad[] = { "identify",      "identify 9",       "crash",
-                          "scene name 0",  "scene part 0 ff",  "scene move 0",
+                          "scene name 0",  "scene part 0 all", "scene move 0",
                           "fseq bogus",    "show blackout",    "show sparkle",
                           "ctrl universe", "ctrl preset huge", "ctrl del",
                           "ctrl sparkle" };

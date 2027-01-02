@@ -28,7 +28,7 @@ def crossed_stage(board, c):
     board.cmd("scene clear 0")
     for look in ("fire ff3000 128 60", "blobs ff0000,0000ff 128 4", "twinkle ffffff 128 128"):
         board.cmd(f"fx set 0 {look}")
-        board.cmd("scene part 0 ff 0 across=sweep turn=30")
+        board.cmd("scene part 0 all 0 across=sweep turn=30")
         board.cmd("scene play 0")
         fps = fps_after(board, 60)
         stats = board.cmd("stats")
@@ -40,7 +40,7 @@ def crossed_stage(board, c):
     c.check(f"compose keeps 512 bytes of its stack ({free and free[1]})",
             free is not None and int(free[1]) >= 512)
     board.cmd("scene stop")
-    board.cmd("scene part 0 ff 0")
+    board.cmd("scene part 0 all 0")
     for n, (protocol, fixtures) in enumerate(before):
         board.cmd(f"ch {n} fixtures {fixtures}")
         board.cmd(f"ch {n} protocol {protocol}")

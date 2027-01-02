@@ -324,8 +324,8 @@ void handle_trigger(const uint8_t* buf, size_t len) {
     if (oem != 0xFFFF) return;  // not a global trigger
     if (key == 1) {             // KeyMacro: blackout 1 = toggle, 2 = on, 3 = off
         if (sub == 1) dmx::blackout_toggle();
-        if (sub == 2) dmx::blackout_set(dmx::kAllOutputs, true);
-        if (sub == 3) dmx::blackout_set(dmx::kAllOutputs, false);
+        if (sub == 2) dmx::blackout_set(true);
+        if (sub == 3) dmx::blackout_set(false);
         ESP_LOGI(TAG, "ArtTrigger: blackout macro %u", static_cast<unsigned>(sub));
         return;
     }

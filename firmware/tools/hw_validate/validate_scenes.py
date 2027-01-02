@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """Standalone scenes: the effect bank's generators, scene parts (which effect on
-which outputs, or across the stage plan), network priority, ArtTrigger, boot
+which group and layer, or across the stage plan), network priority, ArtTrigger, boot
 scene."""
 import json, sys, time
 from pixfrog_uart import Board, Checks, artnet_trigger, http, udp_send, main_guard
 
 JSON_POST = ["-X", "POST", "-H", "Content-Type: application/json", "-d"]
+
+
+def groups(*of):
+    """The fixture groups, each a list of [output, fixture], in place of the board's."""
+    return http("/api/groups", *JSON_POST, json.dumps(
+        {"groups": [{"name": f"Hw{k}", "members": m} for k, m in enumerate(of)]}))[0]
 
 
 def run(board: Board):
@@ -18,10 +24,16 @@ def run(board: Board):
     fixtures0 = [board.get(f"ch {n}", "fixtures") or "1:48" for n in (0, 1)]
     for n in (0, 1):
         board.cmd(f"ch {n} fixtures 1:48")
+    try:
+        groups0 = json.loads(http("/api/config")[1])["groups"]
+    except (ValueError, KeyError):
+        groups0 = []
+    c.check("groups are created over REST", groups([[0, 0]], [[1, 0]]) == 200)
 
-    # Scene n plays effect n on every output; the looks are set on the effects.
+    # Scene n plays effect n on everything; the looks are set on the effects.
     for n in (0, 1, 2):
-        board.cmd(f"scene part {n} ff {n}")
+        board.cmd(f"scene clear {n}")
+        board.cmd(f"scene part {n} all {n}")
         board.cmd(f"fx phaser {n} none 0 0 0 0 forward")
         board.cmd(f"fx invert {n} 0")
         board.cmd(f"fx matricks {n} 0 0 0")
@@ -33,21 +45,35 @@ def run(board: Board):
 
     board.cmd("dmxw 1 1 000000")  # deterministic universe content for the mask test
     board.cmd("scene clear 0")
-    board.cmd("scene part 0 02 0")  # one part: ch1 only
+    board.cmd("scene part 0 g1 0")  # one part: the group of ch1 only
+    board.cmd("scene play 0")
     board.cmd("status")
     c.check("ch0 outside the scene decodes (black)", board.get("pixr 0 0 3", "data") == "000000")
     c.check("ch1 in the scene keeps it", board.get("pixr 1 0 3", "data") == "102030")
 
-    # Two parts: one scene, an effect per output group.
+    # Two parts: one scene, an effect per group.
     board.cmd("fx set 1 solid 405060 0 0")
-    board.cmd("scene part 0 01 1")
+    board.cmd("scene part 0 g0 1")
     board.cmd("scene play 0")
     board.cmd("status")
     c.check("part 2 plays its own effect on ch0", board.get("pixr 0 0 3", "data") == "405060")
     c.check("part 1 keeps its effect on ch1", board.get("pixr 1 0 3", "data") == "102030")
-    c.check("the scene lists both parts", "parts=02:0:each,01:1:each" in board.cmd("scene"))
+    c.check("the scene lists both parts", "parts=g1:0:each,g0:1:each" in board.cmd("scene"))
 
-    board.cmd("scene part 0 ff 0")
+    # A layer over it: added to what is under it, at its level.
+    board.cmd("scene part 0 g0 0 layer=1")
+    board.cmd("scene play 0")
+    board.cmd("show layer 1 255 add")
+    board.cmd("status")
+    c.check("a second layer adds its light", board.get("pixr 0 0 3", "data") == "507090")
+    board.cmd("show layer 1 0")
+    board.cmd("status")
+    c.check("its level takes it out", board.get("pixr 0 0 3", "data") == "405060")
+    board.cmd("show layer 1 255 cover")
+
+    board.cmd("scene clear 0")
+    board.cmd("scene part 0 all 0")
+    board.cmd("scene play 0")
     board.cmd("dmxw 1 1 aabbcc")
     board.cmd("status")
     c.check("scene overrides traffic", board.get("pixr 0 0 3", "data") == "102030")
@@ -142,19 +168,20 @@ def run(board: Board):
     # second one. That bar plays the scene, the first keeps the output's live
     # data; the part's direction runs the effect from the far end.
     board.cmd("ch 0 fixtures 1:4,5:4")  # the output is those eight LEDs
-    code, _ = http("/api/groups", *JSON_POST, '{"groups":[{"name":"HwBar","members":[[0,1]]}]}')
-    c.check("a group is created over REST", code == 200)
+    groups([[0, 1]])
     board.cmd("fx set 0 solid 102030 0 0")
     board.cmd("dmxw 1 1 " + "00" * 24)
-    board.cmd("scene play 0 group 0")
+    board.cmd("scene play 0 g0")
     board.cmd("status")
     c.check("the group's bar plays the scene, the other stays live",
             board.get("pixr 0 0 24", "data") == "000000" * 4 + "102030" * 4)
     board.cmd("fx set 0 gradient ff0000,0000ff 0 1")
-    board.cmd("scene part 0 ff 0 chain")
+    board.cmd("scene part 0 all 0 chain")
+    board.cmd("scene play 0 g0")
     board.cmd("status")
     fwd = board.get("pixr 0 12 12", "data") or ""
-    board.cmd("scene part 0 ff 0 chain rev")
+    board.cmd("scene part 0 all 0 chain rev")
+    board.cmd("scene play 0 g0")
     board.cmd("status")
     rev = board.get("pixr 0 12 12", "data") or ""
     bar = lambda d: [d[i:i + 6] for i in range(0, len(d), 6)]
@@ -165,8 +192,18 @@ def run(board: Board):
     board.cmd("status")
     c.check("stop gives the bar back to the output",
             board.get("pixr 0 12 12", "data") == "000000" * 4)
-    http("/api/groups", *JSON_POST, '{"groups":[]}')
     board.cmd("ch 0 fixtures 1:48")
+    # A group of the two outputs in steps: one fixture, then the other.
+    groups([[1, 0], [0, 0]])
+    board.cmd("scene clear 0")
+    board.cmd("scene part 0 g0 0 step")
+    board.cmd("scene play 0")
+    board.cmd("status")
+    ends = [board.get(f"pixr {n} 0 3", "data") for n in (0, 1)]
+    c.check(f"in steps a fixture is one colour, in the group's order ({ends})",
+            ends[1] == "ff0000" and ends[0] not in ("ff0000", "000000", None))
+    board.cmd("scene stop")
+    groups()
 
     # Across the stage: outputs 1 and 2 as two upright lines, side by side. Sent
     # down, a gradient runs along both alike; sent to the right, each is of one
@@ -180,12 +217,13 @@ def run(board: Board):
     c.check("a stage plan is taken over REST", code == 200)
 
     def lines(way):
-        board.cmd(f"scene part 0 03 0 across={way}")
+        board.cmd(f"scene part 0 all 0 across={way}")
+        board.cmd("scene play 0")
         board.cmd("status")
         return [bar(board.get(f"pixr {n}", "data", deadline=8) or "") for n in (0, 1)]
 
     board.cmd("scene clear 0")
-    board.cmd("scene part 0 03 0")
+    board.cmd("scene part 0 all 0")
     board.cmd("scene play 0")
     a, b = lines("sweep turn=90")
     c.check("a sweep down runs along both lines alike",
@@ -196,9 +234,9 @@ def run(board: Board):
     a, b = lines("circles")
     c.check("circles spread from the middle", a == b and a == a[::-1] and a[0] != a[23])
     board.cmd("scene stop")
-    board.cmd("scene part 0 ff 0")
+    board.cmd("scene part 0 all 0")
     board.cmd("fx set 0 solid 102030 0 0")
-    board.cmd("scene part 2 ff 2 across=radar turn=45 x=64")
+    board.cmd("scene part 2 all 2 across=radar turn=45 x=64")
 
     # Scene list: add / rename / move / delete, persisted across a reboot.
     count = lambda: sum(1 for l in board.cmd("scene").splitlines()
@@ -232,11 +270,12 @@ def run(board: Board):
 
     board.cmd("scene stop")
     board.cmd("global boot_scene 0")
-    board.cmd("scene part 2 ff 2")
+    board.cmd("scene part 2 all 2")
     board.cmd("ch 1 protocol Off")
     for n in (0, 1):
         board.cmd(f"ch {n} fixtures {fixtures0[n]}")
     http("/api/stage", *JSON_POST, json.dumps({"stage": plan0}))
+    http("/api/groups", *JSON_POST, json.dumps({"groups": groups0}))
     return c.finish()
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Show control on the board: grand master / blackout / strobe (console and
-ArtTrigger), scene zones and crossfade, the live controls (console, and the
-ArtCommand of another pixfrog), and the DMX control universe driven by real
+ArtTrigger), scenes on groups and crossfade, the live controls and the triggers
+(console, and the ArtCommand of another pixfrog), and the DMX control universe driven by real
 Art-Net packets (master, blackout, scene band, release on loss)."""
 import json
 import random
@@ -12,6 +12,7 @@ from pixfrog_uart import (Board, Checks, artnet_command, artnet_dmx, artnet_trig
                           main_guard, prime_network, udp_send)
 
 CTRL_UNI = 100
+JSON_POST = ["-X", "POST", "-H", "Content-Type: application/json", "-d"]
 
 
 def px0(board):
@@ -74,21 +75,35 @@ def run(board: Board):
 
     udp_send(macro(2), 6454, repeat=5, gap=0.1)
     time.sleep(0.2)
-    c.check("ArtTrigger KeyMacro 2 = blackout on", board.get("show", "blackout_local") == "ff")
+    c.check("ArtTrigger KeyMacro 2 = blackout on", board.get("show", "blackout_local") == "1")
     udp_send(macro(3), 6454, repeat=5, gap=0.1)
     time.sleep(0.2)
-    c.check("ArtTrigger KeyMacro 3 = blackout off", board.get("show", "blackout_local") == "00")
+    c.check("ArtTrigger KeyMacro 3 = blackout off", board.get("show", "blackout_local") == "0")
 
-    # ── zones + crossfade ───────────────────────────────────────────────────
-    # Scene n plays effect n, a steady colour, on every output.
+    # ── groups + crossfade ──────────────────────────────────────────────────
+    # Scene n plays effect n, a steady colour, on everything.
     board.cmd("fx set 0 solid ff0000 0 0")
     board.cmd("fx set 1 solid 0000ff 0 0")
-    board.cmd("scene part 0 ff 0")
-    board.cmd("scene part 1 ff 1")
-    board.cmd("scene play 0 0f")
-    board.cmd("scene play 1 f0")
-    c.check("two scenes on two zones",
-            board.get("scene", "outputs") == "0,0,0,0,1,1,1,1")
+    for n in (0, 1):
+        board.cmd(f"scene clear {n}")
+        board.cmd(f"scene part {n} all {n}")
+    board.cmd("ch 0 fixtures 1:30,31:30")
+    try:
+        groups0 = json.loads(http("/api/config")[1])["groups"]
+    except (ValueError, KeyError):
+        groups0 = []
+    http("/api/groups", *JSON_POST, '{"groups":[{"name":"HwEnd","members":[[0,1]]}]}')
+    board.cmd("scene play 0")
+    board.cmd("scene play 1 g0")
+    c.check("a scene on everything, another on a group",
+            board.get("scene", "plays") == "0:all:0,0:g0:1" and
+            board.get("pixr 0 87 6", "data") == "ff00000000ff")
+    board.cmd("show master 50 g0")
+    c.check("a group has its own level", board.get("pixr 0 87 6", "data") in
+            ("ff000000007f", "ff0000000080"))
+    board.cmd("show master 100 g0")
+    http("/api/groups", *JSON_POST, json.dumps({"groups": groups0}))
+    board.cmd("ch 0 fixtures 1:60")
     board.cmd("scene stop")
     board.cmd("show fade 1500")
     board.cmd("scene play 1")
@@ -107,6 +122,19 @@ def run(board: Board):
     c.check("a colour put on by hand goes over the scene", px0(board) == (0, 255, 0))
     board.cmd("show look clear")
     c.check("released, the scene is back", px0(board) == (255, 0, 0))
+
+    # ── triggers ────────────────────────────────────────────────────────────
+    n = sum(1 for l in board.cmd("trigger").splitlines() if "name=" in l)
+    code, _ = http("/api/triggers/add", *JSON_POST, json.dumps(
+        {"name": "HwHit", "effect": -1, "palette": None, "fade_in": 0, "fade_out": 0}))
+    c.check("a trigger is added over REST", code == 200)
+    board.cmd(f"trigger press {n}")
+    hit = px0(board)
+    c.check(f"held, it goes over the scene ({hit})", hit not in (None, (255, 0, 0)))
+    board.cmd(f"trigger release {n}")
+    c.check("let go, the scene is back", px0(board) == (255, 0, 0))
+    http(f"/api/trigger/{n}", "-X", "DELETE")
+
     board.cmd("fx set 0 rainbow ff0000 200 64")
     moves = board.get("pixr 0 0 180", "data") != board.get("pixr 0 0 180", "data")
     board.cmd("show freeze 1")
@@ -150,9 +178,8 @@ def run(board: Board):
     desk([0x20, 0x00, 255, 0, 0, 0])  # dark + dim, then walk away
     time.sleep(3.5)
     c.check("desk silent → control idle", board.get("show", "control") == "idle")
-    c.check("desk silent → blackout released", board.get("show", "blackout") == "00")
-    c.check("desk silent → master back to 100",
-            (board.get("show", "master") or "").startswith("100,"))
+    c.check("desk silent → blackout released", board.get("show", "blackout") == "0")
+    c.check("desk silent → master back to 100", board.get("show", "grand") == "100")
 
     # ── fixture profile (web) ───────────────────────────────────────────────
     web_was_on = board.get("global", "web_enabled") == "1"

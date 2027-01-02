@@ -68,7 +68,7 @@ starts at HOME for deterministic runs.
 | `set scenes <n>` | cut the scene list down to n |
 | `set across <scene> <part> <shape> <turn>` | a scene part across the stage: shape 0–3 (off, sweep, circles, radar), 0–359° |
 | `dump chan <i>` / `dump scene <i>` | one JSON line of what the menu stored: a channel's pixels, layout, fixtures and their settings; a scene's name and parts |
-| `dump show` | one JSON line of what the SHOW menu drives: levels, tempo, the live effect and colours |
+| `dump show` | one JSON line of what the SHOW menu drives: levels, tempo, the live effect and colours, the scene and the triggers that are on |
 | `set sd <n>`       | fake a microSD with n `.fseq` files (0 = none)     |
 | `quit`             | exit                                               |
 

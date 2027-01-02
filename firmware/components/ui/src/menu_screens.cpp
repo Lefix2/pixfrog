@@ -80,11 +80,10 @@ void render_home() {
         // Show control: blackout outranks a dimmed master.
         if (dmx::blackout_effective()) {
             strip.label("BO", color::Red);
-        } else if (dmx::master_effective(0) < dmx::kMasterFull) {
+        } else if (dmx::grand_effective() < dmx::kMasterFull) {
             static char mst[8];
             std::snprintf(mst, sizeof(mst), "M%u%%",
-                          (static_cast<unsigned>(dmx::master_effective(0)) * 100u + 32767u) /
-                              65535u);
+                          (static_cast<unsigned>(dmx::grand_effective()) * 100u + 32767u) / 65535u);
             strip.label(mst, color::Gold);
         }
         if (dmx::control_live()) strip.label("CTL", color::FrogLine);
@@ -261,9 +260,9 @@ void render_home() {
     px = draw_pill(px, py, line, color::HeaderBg, color::DarkGray, color::Black);
     if (dmx::blackout_effective()) {
         draw_pill(px, py, "BO", color::Red, color::Black, color::Black);
-    } else if (dmx::master_effective(0) < dmx::kMasterFull) {
+    } else if (dmx::grand_effective() < dmx::kMasterFull) {
         std::snprintf(line, sizeof(line), "M%u%%",
-                      (static_cast<unsigned>(dmx::master_effective(0)) * 100u + 32767u) / 65535u);
+                      (static_cast<unsigned>(dmx::grand_effective()) * 100u + 32767u) / 65535u);
         draw_pill(px, py, line, color::Gold, color::Black, color::Black);
     }
     char playing[13];

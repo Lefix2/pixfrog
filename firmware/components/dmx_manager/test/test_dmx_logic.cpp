@@ -37,26 +37,43 @@ static int g_fail = 0;
         }                                                                                          \
     } while (0)
 
-// The generators are exercised in their own speed units, through the v3 scene
-// record that carried a look before the effect bank.
-static void fill_scene_pattern(uint8_t* dst, size_t cap, uint16_t n, uint8_t bpp,
-                               const config::SceneV3& s, uint64_t t) {
-    config::Effect e = config::effect_from_scene_v3(s);
-    fill_generator(dst, cap, n, bpp, e.generator, effect_palette(e), s.speed, s.param, t);
+// A look whose speed is in the generators' own units.
+struct Look {
+    config::Effect e;
+    uint8_t speed, param, fixture_mode;
+};
+
+static void fill_scene_pattern(uint8_t* dst, size_t cap, uint16_t n, uint8_t bpp, const Look& s,
+                               uint64_t t) {
+    fill_generator(dst, cap, n, bpp, s.e.generator, effect_palette(s.e), s.speed, s.param, t);
 }
 
-static void fill_scene_on_channel(uint8_t* dst, size_t cap, const config::ChannelConfig& cc,
-                                  uint8_t bpp, const config::SceneV3& s, uint64_t t) {
-    fill_on_channel(dst, cap, cc, bpp, s.fixture_mode, [&](uint8_t* d, size_t c, uint16_t n) {
-        fill_scene_pattern(d, c, n, bpp, s, t);
-    });
+static config::Effect effect_of(const Look& s) {
+    config::Effect e = s.e;
+    e.speed          = e.generator == config::kSceneFxSolid ? s.speed
+                                                            : static_cast<uint8_t>((s.speed + 1) / 2);
+    e.param          = s.param;
+    return e;
 }
 
-// A v3 scene along a group's strip: its look, with its packed mode byte.
 static uint32_t render_group_strip(uint8_t* strip, size_t cap, const uint16_t* lens, size_t n,
-                                   const config::SceneV3& s, uint64_t t) {
-    return render_group_strip(strip, cap, lens, n, config::effect_from_scene_v3(s), s.fixture_mode,
-                              t);
+                                   const Look& s, uint64_t t) {
+    return render_group_strip(strip, cap, lens, n, effect_of(s), s.fixture_mode, t);
+}
+
+// Along the fixtures of one output, as into its buffer.
+static void fill_scene_on_channel(uint8_t* dst, const config::ChannelConfig& cc, uint8_t bpp,
+                                  const Look& s, uint64_t t) {
+    Span sp[config::kMaxFixtures];
+    uint16_t lens[config::kMaxFixtures];
+    const size_t n = fixture_spans(cc, sp);
+    for (size_t i = 0; i < n; ++i)
+        lens[i] = sp[i].count;
+    uint8_t strip[64 * 3];
+    EXPECT_EQ(render_group_strip(strip, sizeof(strip), lens, n, s, t), cc.pixel_count);
+    const uint8_t* at = strip;
+    for (size_t i = 0; i < n; at += size_t{ lens[i++] } * 3)
+        put_member(dst, bpp, sp[i], at, lens[i]);
 }
 
 // ── Sizing helpers ──────────────────────────────────────────────────────────
@@ -851,26 +868,23 @@ static void test_failsafe_fill_overflow_is_noop() {
     EXPECT_EQ(buf[0], 0);
 }
 
-// ── SceneV3 generators ────────────────────────────────────────────────────────
+// ── Generators ──────────────────────────────────────────────────────────────
 
-static pixfrog::config::SceneV3 mk_scene(uint8_t effect, uint8_t r, uint8_t g, uint8_t b,
-                                         uint8_t speed, uint8_t param) {
-    pixfrog::config::SceneV3 s{};
-    s.effect     = effect;
-    s.r          = r;
-    s.g          = g;
-    s.b          = b;
-    s.speed      = speed;
-    s.param      = param;
-    s.num_colors = 1;
+static Look with_color(Look s, uint8_t r, uint8_t g, uint8_t b) {
+    uint8_t* c = s.e.colors[s.e.num_colors++];
+    c[0]       = r;
+    c[1]       = g;
+    c[2]       = b;
     return s;
 }
 
-static pixfrog::config::SceneV3 with_color(pixfrog::config::SceneV3 s, uint8_t r, uint8_t g,
-                                           uint8_t b) {
-    pixfrog::config::set_scene_color(s, s.num_colors, r, g, b);
-    ++s.num_colors;
-    return s;
+static Look mk_scene(uint8_t effect, uint8_t r, uint8_t g, uint8_t b, uint8_t speed,
+                     uint8_t param) {
+    Look s{};
+    s.e.generator = effect;
+    s.speed       = speed;
+    s.param       = param;
+    return with_color(s, r, g, b);
 }
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
@@ -961,24 +975,24 @@ static void test_fixture_modes_each_chain_mirror() {
     // Chain: one pattern over all the pixels of the fixtures.
     sc.fixture_mode = pixfrog::config::kFixtureModeChain;
     std::memset(buf, 0xEE, sizeof(buf));
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_on_channel(buf, cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(buf, ref, 8 * 3) == 0);
     EXPECT_EQ(buf[8 * 3], 0xEE);  // the LEDs in no fixture have no pixel
     // Each: both fixtures show the same 4-pixel pattern.
     sc.fixture_mode = pixfrog::config::kFixtureModeEach;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_on_channel(buf, cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 4, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(buf, ref, 4 * 3) == 0);
     EXPECT_TRUE(std::memcmp(buf + 4 * 3, ref, 4 * 3) == 0);
     // From the far end: the whole run back to front, or each fixture's own.
     const uint8_t kRev = pixfrog::config::kSceneReverseBit;
     sc.fixture_mode    = pixfrog::config::kFixtureModeEach | kRev;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_on_channel(buf, cc, 3, sc, 0);
     for (int j = 0; j < 4; ++j)
         EXPECT_TRUE(std::memcmp(buf + (4 + j) * 3, ref + (3 - j) * 3, 3) == 0);
     sc.fixture_mode = pixfrog::config::kFixtureModeChain | kRev;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_on_channel(buf, cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);
     for (int j = 0; j < 8; ++j)
         EXPECT_TRUE(std::memcmp(buf + j * 3, ref + (7 - j) * 3, 3) == 0);
@@ -987,7 +1001,7 @@ static void test_fixture_modes_each_chain_mirror() {
     cc.fixtures[2] = config::make_fixture(8, 4);
     config::count_pixels(cc);
     sc.fixture_mode = pixfrog::config::kFixtureModeMirror;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_on_channel(buf, cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);  // chained over fixtures 1-2
     EXPECT_TRUE(std::memcmp(buf, ref, 8 * 3) == 0);
     for (int j = 0; j < 4; ++j)
@@ -996,7 +1010,7 @@ static void test_fixture_modes_each_chain_mirror() {
     cc.fixtures[2] = config::make_fixture(8, 2);
     config::count_pixels(cc);
     std::memset(buf, 0xEE, sizeof(buf));
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_on_channel(buf, cc, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(buf + 8 * 3, buf + 3 * 3, 3) == 0);
     EXPECT_TRUE(std::memcmp(buf + 9 * 3, buf + 1 * 3, 3) == 0);
     EXPECT_EQ(buf[10 * 3], 0xEE);  // past the short fixture: no pixel
@@ -1013,11 +1027,11 @@ static void test_reversed_fixture_has_the_same_pixels() {
     for (const uint8_t mode :
          { pixfrog::config::kFixtureModeEach, pixfrog::config::kFixtureModeChain }) {
         sc.fixture_mode = mode;
-        fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+        fill_scene_on_channel(buf, cc, 3, sc, 0);
         auto straight                 = cc;
         straight.fixtures[1].reversed = false;
         uint8_t ref[8 * 3];
-        fill_scene_on_channel(ref, sizeof(ref), straight, 3, sc, 0);
+        fill_scene_on_channel(ref, straight, 3, sc, 0);
         EXPECT_TRUE(std::memcmp(buf, ref, sizeof(buf)) == 0);
     }
     // On the wire, LED by LED as it hangs (the live preview).
@@ -1041,29 +1055,44 @@ static void test_group_strip_modes() {
     const uint16_t lens[4] = { 4, 6, 6, 4 };
     auto sc                = with_color(mk_scene(4 /*gradient*/, 255, 0, 0, 0, 1), 0, 0, 255);
     uint8_t strip[20 * 3], ref[20 * 3];
-    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeChain, false,
-                                                       -1);
+    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeChain, false);
     EXPECT_EQ(render_group_strip(strip, sizeof(strip), lens, 4, sc, 0), 20u);
     fill_scene_pattern(ref, sizeof(ref), 20, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(strip, ref, sizeof(ref)) == 0);  // one strip, end to end
-    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeChain, true,
-                                                       -1);
+    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeChain, true);
     render_group_strip(strip, sizeof(strip), lens, 4, sc, 0);
     for (int j = 0; j < 20; ++j)  // reversed: from the far end
         EXPECT_TRUE(std::memcmp(strip + j * 3, ref + (19 - j) * 3, 3) == 0);
-    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeEach, false,
-                                                       -1);
+    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeEach, false);
     render_group_strip(strip, sizeof(strip), lens, 4, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 6, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(strip + 4 * 3, ref, 6 * 3) == 0);  // member 2 on its own
-    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeMirror, false,
-                                                       -1);
+    sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeMirror, false);
     render_group_strip(strip, sizeof(strip), lens, 4, sc, 0);
     for (int j = 0; j < 4; ++j)  // last member = first, back to front
         EXPECT_TRUE(std::memcmp(strip + (16 + j) * 3, strip + (3 - j) * 3, 3) == 0);
     for (int j = 0; j < 6; ++j)  // third = second, back to front
         EXPECT_TRUE(std::memcmp(strip + (10 + j) * 3, strip + (9 - j) * 3, 3) == 0);
     EXPECT_EQ(render_group_strip(strip, 10, lens, 4, sc, 0), 0u);  // does not fit
+    // Step: as many pixels as members with one, each filling its own.
+    const uint16_t some[4] = { 2, 0, 5, 3 };
+    for (const bool rev : { false, true }) {
+        sc.fixture_mode = pixfrog::config::pack_scene_mode(pixfrog::config::kFixtureModeStep, rev);
+        EXPECT_EQ(render_group_strip(strip, sizeof(strip), some, 4, sc, 0), 10u);
+        fill_scene_pattern(ref, sizeof(ref), 3, 3, sc, 0);
+        for (int j = 0; j < 10; ++j) {
+            const int m = j < 2 ? 0 : j < 7 ? 1 : 2;
+            EXPECT_TRUE(std::memcmp(strip + j * 3, ref + (rev ? 2 - m : m) * 3, 3) == 0);
+        }
+    }
+    // Only the members asked for are drawn on their own.
+    std::memset(strip, 0xEE, sizeof(strip));
+    const bool want[4] = { false, true, false, false };
+    render_group_strip(strip, sizeof(strip), lens, 4, effect_of(sc),
+                       pixfrog::config::kFixtureModeEach, wall_time(effect_of(sc), 0), want);
+    EXPECT_EQ(strip[0], 0xEE);
+    EXPECT_EQ(strip[4 * 3], 255);
+    EXPECT_EQ(strip[10 * 3], 0xEE);
     // A slice into a fixture of an RGBW output.
     uint8_t out[6 * 4];
     std::memset(out, 0xEE, sizeof(out));
@@ -1227,23 +1256,23 @@ static void test_scene_overflow_is_noop() {
 // flashes of colour 2 at speed×60/255 Hz.
 static void test_scene_solid_strobe() {
     using namespace pixfrog::config;
-    const SceneV3 base = with_color(mk_scene(kSceneFxSolid, 10, 0, 0, 0, 0), 0, 0, 200);
+    const Look base = with_color(mk_scene(kSceneFxSolid, 10, 0, 0, 0, 0), 0, 0, 200);
     uint8_t buf[2 * 3];
     for (uint32_t t : { 0u, 7u, 999u, 123456u }) {
         fill_scene_pattern(buf, sizeof(buf), 2, 3, base, t);
         EXPECT_EQ(buf[0], 10);  // speed 0: never flashes
         EXPECT_EQ(buf[2], 0);
     }
-    SceneV3 full = base;
-    full.speed   = 255;
+    Look full  = base;
+    full.speed = 255;
     for (uint32_t t : { 0u, 7u, 999u, 123456u }) {
         fill_scene_pattern(buf, sizeof(buf), 2, 3, full, t);
         EXPECT_EQ(buf[0], 0);  // 60 Hz of 1/60 s flashes: always colour 2
         EXPECT_EQ(buf[2], 200);
     }
     // 51 → 12 Hz: period 83.3 ms, flash for the first 16.7 ms of each.
-    SceneV3 mid = base;
-    mid.speed   = 51;
+    Look mid  = base;
+    mid.speed = 51;
     fill_scene_pattern(buf, sizeof(buf), 2, 3, mid, 5);
     EXPECT_EQ(buf[2], 200);
     fill_scene_pattern(buf, sizeof(buf), 2, 3, mid, 40);
@@ -1251,14 +1280,14 @@ static void test_scene_solid_strobe() {
     fill_scene_pattern(buf, sizeof(buf), 2, 3, mid, 90);  // next period's flash
     EXPECT_EQ(buf[2], 200);
     // One colour: the flash is black (classic strobe on a lit strip).
-    SceneV3 single = mk_scene(kSceneFxSolid, 50, 50, 50, 255, 0);
+    Look single = mk_scene(kSceneFxSolid, 50, 50, 50, 255, 0);
     fill_scene_pattern(buf, sizeof(buf), 2, 3, single, 3);
     EXPECT_EQ(buf[0], 0);
 }
 
 static void test_scene_chase_one_head_per_colour() {
     using namespace pixfrog::config;
-    const SceneV3 s     = with_color(mk_scene(kSceneFxChase, 255, 0, 0, 0, 1), 0, 0, 255);
+    const Look s        = with_color(mk_scene(kSceneFxChase, 255, 0, 0, 0, 1), 0, 0, 255);
     uint8_t buf[10 * 3] = {};
     fill_scene_pattern(buf, sizeof(buf), 10, 3, s, 0);
     EXPECT_EQ(buf[0 * 3 + 0], 255);  // head 1 at 0
@@ -1275,7 +1304,7 @@ static int lit_pixels(const uint8_t* buf, int n) {
 
 static void test_scene_blobs_move_and_stay_in_bounds() {
     using namespace pixfrog::config;
-    const SceneV3 s  = with_color(mk_scene(kSceneFxBlobs, 0, 0, 255, 60, 3), 255, 0, 0);
+    const Look s     = with_color(mk_scene(kSceneFxBlobs, 0, 0, 255, 60, 3), 255, 0, 0);
     constexpr int kN = 120;
     uint8_t a[kN * 3 + 3], b[kN * 3 + 3];
     std::memset(a, 0xAB, sizeof(a));
@@ -1293,7 +1322,7 @@ static void test_scene_blobs_move_and_stay_in_bounds() {
 
 static void test_scene_fire_hot_base_dark_tip() {
     using namespace pixfrog::config;
-    SceneV3 s        = with_color(mk_scene(kSceneFxFire, 255, 0, 0, 60, 0), 255, 255, 0);
+    Look s           = with_color(mk_scene(kSceneFxFire, 255, 0, 0, 60, 0), 255, 255, 0);
     constexpr int kN = 60;
     uint8_t buf[kN * 3];
     fill_scene_pattern(buf, sizeof(buf), kN, 3, s, 4321);
@@ -1304,7 +1333,7 @@ static void test_scene_fire_hot_base_dark_tip() {
 static void test_scene_scanner_bounces() {
     using namespace pixfrog::config;
     // The reference bar: 60 px, a leg of 59, speed 100 px/s, a 1-px eye.
-    const SceneV3 s = mk_scene(kSceneFxScanner, 0, 255, 0, 100, 1);
+    const Look s = mk_scene(kSceneFxScanner, 0, 255, 0, 100, 1);
     uint8_t buf[60 * 3];
     fill_scene_pattern(buf, sizeof(buf), 60, 3, s, 50);  // 5 px along the first leg
     EXPECT_EQ(buf[5 * 3 + 1], 255);
@@ -1332,7 +1361,7 @@ static void test_scene_scanner_bounces() {
 static void test_scene_stripes_alternate_palette() {
     using namespace pixfrog::config;
     // 2-px bands on the reference bar: 60 px.
-    const SceneV3 s = with_color(mk_scene(kSceneFxStripes, 255, 0, 0, 0, 2), 0, 255, 0);
+    const Look s = with_color(mk_scene(kSceneFxStripes, 255, 0, 0, 0, 2), 0, 255, 0);
     uint8_t buf[60 * 3];
     fill_scene_pattern(buf, sizeof(buf), 60, 3, s, 0);
     EXPECT_EQ(buf[0 * 3 + 0], 255);
@@ -1349,7 +1378,7 @@ static void test_scene_stripes_alternate_palette() {
 
 static void test_scene_fade_crosses_palette() {
     using namespace pixfrog::config;
-    const SceneV3 s = with_color(mk_scene(kSceneFxFade, 255, 0, 0, 255, 0), 0, 0, 255);
+    const Look s = with_color(mk_scene(kSceneFxFade, 255, 0, 0, 255, 0), 0, 0, 255);
     uint8_t buf[3];
     fill_scene_pattern(buf, sizeof(buf), 1, 3, s, 0);
     EXPECT_EQ(buf[0], 255);
@@ -1360,41 +1389,23 @@ static void test_scene_fade_crosses_palette() {
     EXPECT_TRUE(buf[0] < 15);
 }
 
-// Every effect must stay within pixel_count × bpp, zero the W die, and cope
-// with 1-pixel strips, max-size strips and extreme parameters.
-// A v3 scene and the effect it migrates to draw the same frame, on a plain
-// run and through every fixture mode: an even v3 speed halves exactly, and
-// Solid's strobe speed is carried over as is.
-static void test_migrated_effect_matches_v3_scene() {
+// An effect is its generator at two of its speed units for one (Solid's strobe
+// apart), through every mode; an RGBW output lights its white LEDs after.
+static void test_effect_run_is_its_generator() {
     using namespace pixfrog::config;
     constexpr int kN = 60;
     uint8_t a[kN * 4], b[kN * 4];
-    ChannelConfig cc{};
-    cc.protocol    = pixfrog::led::Protocol::SK6812;
-    cc.fixtures[0] = config::make_fixture(0, 20);
-    cc.fixtures[1] = config::make_fixture(25, 10, true);
-    cc.fixtures[2] = config::make_fixture(40, 20);
-    count_pixels(cc);
-    for (Fixture& f : cc.fixtures)
-        f.white = kWhiteOff;  // the generators compared, not the white LED
     bool same = true;
     for (uint8_t fx = 0; fx < kSceneFxCount; ++fx)
         for (uint8_t speed : { 0, 36, 254, 255 }) {
-            if (fx != kSceneFxSolid && (speed & 1)) continue;  // odd speeds round up
+            if (fx != kSceneFxSolid && (speed & 1)) continue;
             for (uint64_t t : { 0ull, 1234ull, 987654321ull }) {
-                SceneV3 s      = with_color(mk_scene(fx, 200, 30, 10, speed, 3), 0, 90, 255);
-                const Effect e = effect_from_scene_v3(s);
+                const Look s = with_color(mk_scene(fx, 200, 30, 10, speed, 3), 0, 90, 255);
                 std::memset(a, 0xAA, sizeof(a));
                 std::memset(b, 0xAA, sizeof(b));
                 fill_scene_pattern(a, sizeof(a), kN, 4, s, t);
-                fill_effect_run(b, sizeof(b), kN, 4, e, t);
+                fill_effect_run(b, sizeof(b), kN, 4, effect_of(s), t);
                 same = same && std::memcmp(a, b, sizeof(a)) == 0;
-                for (uint8_t mode = 0; mode < kFixtureModeCount; ++mode) {
-                    s.fixture_mode = mode;
-                    fill_scene_on_channel(a, sizeof(a), cc, 4, s, t);
-                    fill_effect_on_channel(b, sizeof(b), cc, 4, e, mode, t);
-                    same = same && std::memcmp(a, b, sizeof(a)) == 0;
-                }
             }
         }
     EXPECT_TRUE(same);
@@ -1427,10 +1438,6 @@ static void test_effect_speed_counts_double() {
     EXPECT_EQ(buf[50 * 3], 0);
     e.generator = kSceneFxSolid;  // a strobe frequency: its own scale
     EXPECT_EQ(effect_rate(e), 255);
-    EXPECT_EQ(effect_speed_from_v3(kSceneFxChase, 255), 128);
-    EXPECT_EQ(effect_speed_from_v3(kSceneFxChase, 1), 1);
-    EXPECT_EQ(effect_speed_from_v3(kSceneFxChase, 0), 0);
-    EXPECT_EQ(effect_speed_from_v3(kSceneFxSolid, 255), 255);
 }
 
 // ── Dimmer phaser ───────────────────────────────────────────────────────────
@@ -2581,6 +2588,8 @@ static void test_pixels_plus_fixtures() {
     EXPECT_EQ(map[1], kNoSlot);
 }
 
+// Every effect must stay within pixel_count × bpp, zero the W die, and cope
+// with 1-pixel strips, max-size strips and extreme parameters.
 static void test_scene_all_effects_bounded() {
     using namespace pixfrog::config;
     constexpr int kN = 1024;
@@ -2589,9 +2598,9 @@ static void test_scene_all_effects_bounded() {
         for (int n : { 1, 2, 7, kN })
             for (uint8_t speed : { 0, 1, 255 })
                 for (uint8_t param : { 0, 1, 255 }) {
-                    SceneV3 s = with_color(
-                        with_color(mk_scene(fx, 255, 1, 2, speed, param), 3, 4, 5), 6, 7, 8);
-                    s = with_color(s, 9, 10, 11);
+                    Look s = with_color(with_color(mk_scene(fx, 255, 1, 2, speed, param), 3, 4, 5),
+                                        6, 7, 8);
+                    s      = with_color(s, 9, 10, 11);
                     std::memset(buf, 0xCD, sizeof(buf));
                     fill_scene_pattern(buf, sizeof(buf), static_cast<uint16_t>(n), 4, s,
                                        0xFFFFFFF0u);
@@ -2849,14 +2858,14 @@ static void test_control_sanitize() {
     c.universe              = 0x9000;
     c.slots[1].fn           = 99;                    // unknown
     c.slots[2].flags        = config::kCtlFlagFine;  // fine on a Blackout
-    c.slots[3].mask         = 0;
+    c.slots[3].row          = config::kRows;         // no such group
     config::sanitize_control(c);
     EXPECT_EQ(c.count, config::kMaxControlSlots);
     EXPECT_EQ(c.address, 1);
     EXPECT_EQ(c.universe, config::kDefaultControlUniverse);
     EXPECT_TRUE(c.slots[1].fn == static_cast<uint8_t>(config::CtlFn::None));
     EXPECT_EQ(c.slots[2].flags, 0);
-    EXPECT_EQ(c.slots[3].mask, 0xFF);
+    EXPECT_EQ(c.slots[3].row, config::kRowEverything);
     // A mode that would run past slot 512 is trimmed to what fits.
     config::ControlConfig d = config::default_control();  // 6 channels
     d.address               = 509;
@@ -2865,21 +2874,23 @@ static void test_control_sanitize() {
     EXPECT_EQ(d.count, 3);
 }
 
-// Slots aimed at a fixture group: their values land on the group, not on
-// any output; Direction / FixMode bands; group 0 survives sanitize (mask 0).
+// Slots aimed at a fixture group: their values land on it, not on everything;
+// Direction / FixMode bands; a look's layer.
 static void test_control_group_slots() {
+    using config::CtlFn;
+    using config::row_of_group;
     config::ControlConfig c{};
     c.enabled  = 1;
     c.address  = 1;
-    c.count    = 6;
-    c.slots[0] = config::control_slot(config::CtlFn::Master, 1, 0, config::kCtlFlagGroup);
-    c.slots[1] = config::control_slot(config::CtlFn::Scene, 0, 0, config::kCtlFlagGroup);
-    c.slots[2] = config::control_slot(config::CtlFn::Direction, 1, 0, config::kCtlFlagGroup);
-    c.slots[3] = config::control_slot(config::CtlFn::FixMode, 1, 0, config::kCtlFlagGroup);
-    c.slots[4] = config::control_slot(config::CtlFn::Red, 1, 2, config::kCtlFlagGroup);
-    c.slots[5] = config::control_slot(config::CtlFn::Blackout, 0, 0, config::kCtlFlagGroup);
+    c.count    = 7;
+    c.slots[0] = config::control_slot(CtlFn::Master, row_of_group(1));
+    c.slots[1] = config::control_slot(CtlFn::Scene, row_of_group(0));
+    c.slots[2] = config::control_slot(CtlFn::Direction, row_of_group(1));
+    c.slots[3] = config::control_slot(CtlFn::FixMode, row_of_group(1));
+    c.slots[4] = config::control_slot(CtlFn::Red, row_of_group(1), 2);
+    c.slots[5] = config::control_slot(CtlFn::Blackout, row_of_group(0));
+    c.slots[6] = config::control_slot(CtlFn::Strobe, row_of_group(2));
     config::sanitize_control(c);
-    EXPECT_EQ(config::control_slot_group(c.slots[1]), 0);  // group 0 kept
     uint8_t u[16]{};
     u[0] = 0x80;  // group 1 master half
     u[1] = 24;    // group 0: scene band 3
@@ -2887,113 +2898,124 @@ static void test_control_group_slots() {
     u[3] = 150;   // group 1: mirror
     u[4] = 90;    // group 1: colour 3 red
     u[5] = 255;   // group 0 blackout
+    u[6] = 255;
     ControlEval ev;
     evaluate_control(c, u, sizeof(u), ev);
     EXPECT_EQ(ev.gmaster[1], 0x8080);
-    EXPECT_EQ(ev.master[0], kMasterFull);  // no output dimmed
+    EXPECT_EQ(ev.grand, kMasterFull);  // the rest is not dimmed
     EXPECT_EQ(ev.n_scene, 1);
-    EXPECT_EQ(ev.scene_group[0], 0);
+    EXPECT_EQ(ev.scene_row[0], row_of_group(0));
     EXPECT_EQ(ev.scene_band[0], 3);
-    EXPECT_EQ(ev.govr[1].reverse, 1);
-    EXPECT_EQ(ev.govr[1].fix_mode, config::kFixtureModeMirror);
-    EXPECT_EQ(ev.govr[1].color[2][0], 90);
+    const EffectOverride& one = ev.ovr[0][row_of_group(1)];
+    EXPECT_EQ(one.reverse, 1);
+    EXPECT_EQ(one.fix_mode, config::kFixtureModeMirror);
+    EXPECT_EQ(one.color[2][0], 90);
     EXPECT_EQ(ev.gblackout, 1u);
+    EXPECT_TRUE(!ev.blackout);
+    EXPECT_EQ(ev.gstrobe[2], 250);
+    EXPECT_EQ(ev.strobe_hz10 + ev.gstrobe[1], 0);
     EXPECT_EQ(fix_mode_from_dmx(0), -1);
     EXPECT_EQ(fix_mode_from_dmx(10), config::kFixtureModeEach);
     EXPECT_EQ(fix_mode_from_dmx(100), config::kFixtureModeChain);
     EXPECT_EQ(fix_mode_from_dmx(128), config::kFixtureModeMirror);
-    EXPECT_EQ(fix_mode_from_dmx(255), config::kFixtureModeMirror);
+    EXPECT_EQ(fix_mode_from_dmx(191), config::kFixtureModeMirror);
+    EXPECT_EQ(fix_mode_from_dmx(192), config::kFixtureModeStep);
+    EXPECT_EQ(fix_mode_from_dmx(255), config::kFixtureModeStep);
     // Applied to a part: mode and direction land in its mode byte.
-    const uint8_t pm = apply_mode_override(config::kFixtureModeEach, ev.govr[1]);
+    const uint8_t pm = apply_mode_override(config::kFixtureModeEach, one);
     EXPECT_EQ(config::scene_mode_of(pm), config::kFixtureModeMirror);
     EXPECT_TRUE(config::scene_reverse_of(pm));
-    // Speed / Param / Effect on a group; Direction / FixMode on outputs.
-    config::ControlConfig d{};
-    d.enabled          = 1;
-    d.address          = 1;
-    d.count            = 5;
-    d.slots[0]         = config::control_slot(config::CtlFn::Speed, 2, 0, config::kCtlFlagGroup);
-    d.slots[1]         = config::control_slot(config::CtlFn::Param, 2, 0, config::kCtlFlagGroup);
-    d.slots[2]         = config::control_slot(config::CtlFn::Effect, 2, 0, config::kCtlFlagGroup);
-    d.slots[3]         = config::control_slot(config::CtlFn::Direction, 0x01);
-    d.slots[4]         = config::control_slot(config::CtlFn::FixMode, 0x01);
-    const uint8_t w[5] = { 40, 50, 255, 10, 70 };
-    evaluate_control(d, w, sizeof(w), ev);
-    EXPECT_EQ(ev.govr[2].speed, 40);
-    EXPECT_EQ(ev.govr[2].param, 50);
-    EXPECT_TRUE(ev.govr[2].generator >= 0);
-    EXPECT_EQ(ev.ovr[0].reverse, 0);  // 10: forward
-    EXPECT_EQ(ev.ovr[0].fix_mode, config::kFixtureModeChain);
-    EXPECT_EQ(ev.ovr[1].reverse, -1);  // output 2 not in the mask
     EffectOverride only_dir;
     only_dir.reverse  = 0;  // the mode stays the part's own
     const uint8_t pm2 = apply_mode_override(
-        config::pack_scene_mode(config::kFixtureModeMirror, true, -1), only_dir);
+        config::pack_scene_mode(config::kFixtureModeMirror, true), only_dir);
     EXPECT_EQ(config::scene_mode_of(pm2), config::kFixtureModeMirror);
     EXPECT_TRUE(!config::scene_reverse_of(pm2));
     EXPECT_EQ(apply_mode_override(pm2, EffectOverride{}), pm2);  // nothing asked: untouched
-    // Palettes, on outputs and on a group, in bands of 8 (band 0: none picked).
-    config::ControlConfig pal{};
-    pal.enabled        = 1;
-    pal.address        = 1;
-    pal.count          = 3;
-    pal.slots[0]       = config::control_slot(config::CtlFn::Palette, 0x03);
-    pal.slots[1]       = config::control_slot(config::CtlFn::Palette, 2, 0, config::kCtlFlagGroup);
-    pal.slots[2]       = config::control_slot(config::CtlFn::Palette, 0x80);
-    const uint8_t y[3] = { 8, 250, 7 };
-    evaluate_control(pal, y, sizeof(y), ev);
-    EXPECT_EQ(ev.ovr[1].palette, 0);
-    EXPECT_EQ(ev.ovr[2].palette, -1);
-    EXPECT_EQ(ev.ovr[7].palette, -1);
-    EXPECT_EQ(ev.govr[2].palette, 30);
-    // The effect bank, the phaser and the MAtricks on a group.
-    config::ControlConfig e{};
-    e.enabled                   = 1;
-    e.address                   = 1;
-    e.count                     = 8;
-    const config::CtlFn kFns[8] = { config::CtlFn::Bank,    config::CtlFn::PhWave,
-                                    config::CtlFn::PhRate,  config::CtlFn::PhSpread,
-                                    config::CtlFn::PhWidth, config::CtlFn::Block,
-                                    config::CtlFn::Groups,  config::CtlFn::Wings };
-    for (size_t i = 0; i < 8; ++i)
-        e.slots[i] = config::control_slot(kFns[i], 3, 0, config::kCtlFlagGroup);
-    config::sanitize_control(e);
-    EXPECT_EQ(config::control_slot_group(e.slots[0]), 3);
-    const uint8_t x[8] = { 16, 16, 30, 40, 50, 2, 3, 4 };
-    evaluate_control(e, x, sizeof(x), ev);
-    EXPECT_EQ(ev.govr[3].bank, 1);  // band 2 = the second effect
-    EXPECT_EQ(ev.govr[3].ph_wave, phaser_wave_from_dmx(16));
-    EXPECT_EQ(ev.govr[3].ph_rate, 30);
-    EXPECT_EQ(ev.govr[3].ph_spread, 40);
-    EXPECT_EQ(ev.govr[3].ph_width, 50);
-    EXPECT_EQ(ev.govr[3].block, 2);
-    EXPECT_EQ(ev.govr[3].groups, 3);
-    EXPECT_EQ(ev.govr[3].wings, 4);
-    EXPECT_EQ(ev.ovr[3].bank, -1);  // no output touched
-    // A group target on a function that has none is dropped.
-    c.slots[0] = config::control_slot(config::CtlFn::Strobe, 3, 0, config::kCtlFlagGroup);
+
+    // Every function of a look, on everything and on a group of another layer.
+    const struct {
+        CtlFn fn;
+        uint8_t v;
+        int16_t EffectOverride::* to;
+        int is;
+    } kFns[] = {
+        { CtlFn::Speed, 40, &EffectOverride::speed, 40 },
+        { CtlFn::Param, 50, &EffectOverride::param, 50 },
+        { CtlFn::Effect, 255, &EffectOverride::generator, effect_from_dmx(255) },
+        { CtlFn::Direction, 10, &EffectOverride::reverse, 0 },
+        { CtlFn::FixMode, 70, &EffectOverride::fix_mode, config::kFixtureModeChain },
+        { CtlFn::Bank, 16, &EffectOverride::bank, 1 },  // band 2 = the second effect
+        { CtlFn::Bank, 7, &EffectOverride::bank, -1 },
+        { CtlFn::Palette, 3, &EffectOverride::palette, -1 },  // bands of 4
+        { CtlFn::Palette, 4, &EffectOverride::palette, 0 },
+        { CtlFn::Palette, 255, &EffectOverride::palette, 62 },
+        { CtlFn::PhWave, 16, &EffectOverride::ph_wave, phaser_wave_from_dmx(16) },
+        { CtlFn::PhRate, 30, &EffectOverride::ph_rate, 30 },
+        { CtlFn::PhSpread, 40, &EffectOverride::ph_spread, 40 },
+        { CtlFn::PhWidth, 50, &EffectOverride::ph_width, 50 },
+        { CtlFn::Block, 2, &EffectOverride::block, 2 },
+        { CtlFn::Groups, 3, &EffectOverride::groups, 3 },
+        { CtlFn::Wings, 4, &EffectOverride::wings, 4 },
+    };
+    for (const auto& k : kFns) {
+        config::ControlConfig d{};
+        d.enabled  = 1;
+        d.address  = 1;
+        d.count    = 2;
+        d.slots[0] = config::control_slot(k.fn);
+        d.slots[1] = config::control_slot(k.fn, row_of_group(3), 0, 2 << 4);
+        config::sanitize_control(d);
+        const uint8_t at_all[2] = { k.v, 0 }, at_group[2] = { 0, k.v };
+        evaluate_control(d, at_all, 2, ev);
+        EXPECT_EQ(ev.ovr[0][0].*k.to, k.is);
+        EXPECT_TRUE(same_override(ev.ovr[2][row_of_group(3)], EffectOverride{}));
+        evaluate_control(d, at_group, 2, ev);
+        EXPECT_EQ(ev.ovr[2][row_of_group(3)].*k.to, k.is);
+        EXPECT_TRUE(same_override(ev.ovr[0][0], EffectOverride{}));
+        EXPECT_TRUE(same_override(ev.ovr[0][row_of_group(3)], EffectOverride{}));
+    }
+
+    // A trigger and the level of a layer have no place; what is not about a look,
+    // no layer.
+    c          = config::ControlConfig{};
+    c.enabled  = 1;
+    c.address  = 1;
+    c.count    = 4;
+    c.slots[0] = config::control_slot(CtlFn::Trigger, 3, 31);
+    c.slots[1] = config::control_slot(CtlFn::Layer, 3, 0, 3 << 4);
+    c.slots[2] = config::control_slot(CtlFn::Strobe, 3, 0, 3 << 4);
+    c.slots[3] = config::control_slot(CtlFn::Trigger, 0, 32);
     config::sanitize_control(c);
-    EXPECT_EQ(config::control_slot_group(c.slots[0]), -1);
+    EXPECT_EQ(c.slots[0].row + c.slots[1].row, 0);
+    EXPECT_EQ(c.slots[2].row, 3);
+    EXPECT_EQ(c.slots[2].flags, 0);
+    EXPECT_EQ(c.slots[3].index, 0);
+    const uint8_t x[4] = { 128, 77, 0, 127 };
+    evaluate_control(c, x, sizeof(x), ev);
+    EXPECT_EQ(ev.triggers, 1u << 31);
+    EXPECT_EQ(ev.level[3], 77);
+    EXPECT_EQ(ev.level[0], -1);
 }
 
 // Over the stage: the shape in bands, the phaser alone in the upper half, the way
-// it goes and its point; each on outputs as on a group, 0 leaving it alone.
+// it goes and its point; each on everything as on a group, 0 leaving it alone.
 static void test_control_across_the_stage() {
     using config::CtlFn;
     config::ControlConfig c{};
     c.enabled = 1;
     c.address = 1;
     for (CtlFn fn : { CtlFn::Across, CtlFn::Turn, CtlFn::CentreX, CtlFn::CentreY })
-        c.slots[c.count++] = config::control_slot(fn, 0x01);
+        c.slots[c.count++] = config::control_slot(fn);
     for (CtlFn fn : { CtlFn::Across, CtlFn::Turn, CtlFn::CentreX, CtlFn::CentreY })
-        c.slots[c.count++] = config::control_slot(fn, 5, 0, config::kCtlFlagGroup);
+        c.slots[c.count++] = config::control_slot(fn, 5);
     config::sanitize_control(c);
     EXPECT_EQ(c.count, 8);
     ControlEval ev;
     uint8_t u[8]{};
     evaluate_control(c, u, sizeof(u), ev);
-    EXPECT_TRUE(same_override(ev.ovr[0], EffectOverride{}));
-    EXPECT_TRUE(same_override(ev.govr[5], EffectOverride{}));
+    EXPECT_TRUE(same_override(ev.ovr[0][0], EffectOverride{}));
+    EXPECT_TRUE(same_override(ev.ovr[0][5], EffectOverride{}));
     const struct {
         int from, to, shape, phaser_only;
     } kBands[] = {
@@ -3006,7 +3028,7 @@ static void test_control_across_the_stage() {
         for (int v = b.from; v <= b.to; ++v) {
             u[0] = u[4] = static_cast<uint8_t>(v);
             evaluate_control(c, u, sizeof(u), ev);
-            for (const EffectOverride* o : { &ev.ovr[0], &ev.govr[5] }) {
+            for (const EffectOverride* o : { &ev.ovr[0][0], &ev.ovr[0][5] }) {
                 EXPECT_EQ(o->across, b.shape);
                 EXPECT_EQ(o->phaser_only, b.phaser_only);
             }
@@ -3016,16 +3038,16 @@ static void test_control_across_the_stage() {
     for (const auto& t : kTurns) {
         u[1] = u[5] = static_cast<uint8_t>(t[0]);
         evaluate_control(c, u, sizeof(u), ev);
-        EXPECT_EQ(ev.ovr[0].turn, t[1]);
-        EXPECT_EQ(ev.govr[5].turn, t[1]);
+        EXPECT_EQ(ev.ovr[0][0].turn, t[1]);
+        EXPECT_EQ(ev.ovr[0][5].turn, t[1]);
     }
     u[2] = 1;
     u[7] = 255;
     evaluate_control(c, u, sizeof(u), ev);
-    EXPECT_EQ(ev.ovr[0].cx, 1);
-    EXPECT_EQ(ev.ovr[0].cy, -1);
-    EXPECT_EQ(ev.govr[5].cy, 255);
-    EXPECT_EQ(ev.ovr[1].across, -1);  // not in the slots' mask
+    EXPECT_EQ(ev.ovr[0][0].cx, 1);
+    EXPECT_EQ(ev.ovr[0][0].cy, -1);
+    EXPECT_EQ(ev.ovr[0][5].cy, 255);
+    EXPECT_EQ(ev.ovr[0][1].across, -1);  // another group
 
     // On a part: what is asked, over what it does. Its fixture mode asked for
     // brings it back on its fixtures, unless its phaser crosses alone.
@@ -3085,21 +3107,21 @@ static void test_control_evaluate() {
     config::ControlConfig c{};
     c.enabled  = 1;
     c.address  = 10;
-    c.slots[0] = config::control_slot(config::CtlFn::Master, 0xFF, 0, config::kCtlFlagFine);
-    c.slots[1] = config::control_slot(config::CtlFn::Master, 0x0F);  // group dimmer, multiplies
-    c.slots[2] = config::control_slot(config::CtlFn::Blackout, 0xF0);
+    c.slots[0] = config::control_slot(config::CtlFn::Master, 0, 0, config::kCtlFlagFine);
+    c.slots[1] = config::control_slot(config::CtlFn::Master);  // a second one multiplies
+    c.slots[2] = config::control_slot(config::CtlFn::Blackout);
     c.slots[3] = config::control_slot(config::CtlFn::Strobe);
-    c.slots[4] = config::control_slot(config::CtlFn::Scene, 0x03);
-    c.slots[5] = config::control_slot(config::CtlFn::Red, 0xFF, 1);
-    c.slots[6] = config::control_slot(config::CtlFn::Blue, 0xFF, 1);
+    c.slots[4] = config::control_slot(config::CtlFn::Scene);
+    c.slots[5] = config::control_slot(config::CtlFn::Red, 0, 1);
+    c.slots[6] = config::control_slot(config::CtlFn::Blue, 0, 1);
     c.slots[7] = config::control_slot(config::CtlFn::Fade);
     c.slots[8] = config::control_slot(config::CtlFn::Speed);
     c.count    = 9;
     uint8_t u[512]{};
     u[9]  = 0x80;  // master coarse
     u[10] = 0x00;  // master fine → 0x8000
-    u[11] = 255;   // group master full
-    u[12] = 200;   // blackout outputs 5-8
+    u[11] = 255;   // the second master full
+    u[12] = 200;   // blackout
     u[13] = 10;    // strobe 1 Hz (0-9: none)
     u[14] = 17;    // scene band 2
     u[15] = 255;   // colour 2 red
@@ -3108,33 +3130,32 @@ static void test_control_evaluate() {
     u[18] = 0;     // speed: the scene's own
     ControlEval ev;
     evaluate_control(c, u, sizeof(u), ev);
-    EXPECT_EQ(ev.master[0], 0x8000);
-    EXPECT_EQ(ev.master[7], 0x8000);
-    EXPECT_EQ(ev.blackout, 0xF0);
-    EXPECT_EQ(ev.strobe_hz10[3], 10);
+    const EffectOverride& o = ev.ovr[0][0];
+    EXPECT_EQ(ev.grand, 0x8000);
+    EXPECT_EQ(ev.gmaster[7], kMasterFull);
+    EXPECT_TRUE(ev.blackout);
+    EXPECT_EQ(ev.strobe_hz10, 10);
     EXPECT_EQ(ev.n_scene, 1);
     EXPECT_EQ(ev.scene_band[0], 2);
-    EXPECT_EQ(ev.scene_mask[0], 0x03);
+    EXPECT_EQ(ev.scene_row[0], config::kRowEverything);
     EXPECT_EQ(ev.fade_ms, 3000);
-    EXPECT_EQ(ev.ovr[0].speed, -1);
-    EXPECT_EQ(ev.ovr[0].color[1][0], 255);
-    EXPECT_EQ(ev.ovr[0].color[1][1], 0);   // unpatched component reads 0
-    EXPECT_EQ(ev.ovr[0].color[0][0], -1);  // colour 1 untouched
-    EXPECT_EQ(ev.fseq_band, -1);           // no FSEQ slot
-    // Group master: outputs 1-4 at half × half.
-    u[11] = 128;
+    EXPECT_EQ(o.speed, -1);
+    EXPECT_EQ(o.color[1][0], 255);
+    EXPECT_EQ(o.color[1][1], 0);   // unpatched component reads 0
+    EXPECT_EQ(o.color[0][0], -1);  // colour 1 untouched
+    EXPECT_EQ(ev.fseq_band, -1);   // no FSEQ slot
+    u[11] = 128;                   // half × half
     evaluate_control(c, u, sizeof(u), ev);
-    EXPECT_TRUE(ev.master[0] > 0x3F00 && ev.master[0] < 0x4100);
-    EXPECT_EQ(ev.master[4], 0x8000);
+    EXPECT_TRUE(ev.grand > 0x3F00 && ev.grand < 0x4100);
     // Colour at 0,0,0 = the scene's own; a short packet reads as zeros.
     u[15] = 0;
     evaluate_control(c, u, 12, ev);
-    EXPECT_EQ(ev.ovr[0].color[1][0], -1);
-    EXPECT_EQ(ev.blackout, 0);
+    EXPECT_EQ(o.color[1][0], -1);
+    EXPECT_TRUE(!ev.blackout);
     EXPECT_EQ(ev.fade_ms, 0);
 }
 
-// The desk's channels on the effect an output plays: bank, phaser, MAtricks.
+// The desk's channels on the effect a place plays: bank, phaser, MAtricks.
 static void test_control_effect_functions() {
     using config::CtlFn;
     EXPECT_EQ(phaser_wave_from_dmx(0), -1);  // band 0: the effect's own
@@ -3151,11 +3172,11 @@ static void test_control_effect_functions() {
     const CtlFn fns[] = { CtlFn::Bank,    CtlFn::PhWave, CtlFn::PhRate, CtlFn::PhSpread,
                           CtlFn::PhWidth, CtlFn::Block,  CtlFn::Groups, CtlFn::Wings };
     for (CtlFn fn : fns)
-        c.slots[c.count++] = config::control_slot(fn, 0x0F);
+        c.slots[c.count++] = config::control_slot(fn);
     uint8_t u[8] = { 24, 16, 40, 16, 128, 3, 4, 2 };  // effect 3, sine
     ControlEval ev;
     evaluate_control(c, u, sizeof(u), ev);
-    const EffectOverride& o = ev.ovr[0];
+    const EffectOverride& o = ev.ovr[0][0];
     EXPECT_EQ(o.bank, 2);
     EXPECT_EQ(o.ph_wave, config::kPhaserSin);
     EXPECT_EQ(o.ph_rate, 40);
@@ -3164,8 +3185,7 @@ static void test_control_effect_functions() {
     EXPECT_EQ(o.block, 3);
     EXPECT_EQ(o.groups, 4);
     EXPECT_EQ(o.wings, 2);
-    EXPECT_EQ(ev.ovr[4].bank, -1);  // outside the slots' group
-    EXPECT_EQ(ev.ovr[4].wings, -1);
+    EXPECT_TRUE(same_override(ev.ovr[0][4], EffectOverride{}));
 
     // Everything at 0: the effect's own, nothing overridden.
     std::memset(u, 0, sizeof(u));
@@ -3173,32 +3193,32 @@ static void test_control_effect_functions() {
     EXPECT_EQ(o.bank, -1);
     EXPECT_EQ(o.ph_wave, -1);
     EXPECT_EQ(o.ph_rate + o.ph_spread + o.ph_width + o.block + o.groups + o.wings, -6);
-    // A PWM's attack and decay, on outputs and on a group.
+    // A PWM's attack and decay, on everything and on a group.
     config::ControlConfig env{};
     env.enabled        = 1;
     env.address        = 1;
     env.count          = 4;
-    env.slots[0]       = config::control_slot(CtlFn::PhAttack, 0x01);
-    env.slots[1]       = config::control_slot(CtlFn::PhDecay, 0x01);
-    env.slots[2]       = config::control_slot(CtlFn::PhAttack, 2, 0, config::kCtlFlagGroup);
-    env.slots[3]       = config::control_slot(CtlFn::PhDecay, 2, 0, config::kCtlFlagGroup);
+    env.slots[0]       = config::control_slot(CtlFn::PhAttack);
+    env.slots[1]       = config::control_slot(CtlFn::PhDecay);
+    env.slots[2]       = config::control_slot(CtlFn::PhAttack, 2);
+    env.slots[3]       = config::control_slot(CtlFn::PhDecay, 2);
     const uint8_t x[4] = { 80, 1, 0, 200 };
     ControlEval ee;
     evaluate_control(env, x, sizeof(x), ee);
-    EXPECT_EQ(ee.ovr[0].ph_attack, 80);
-    EXPECT_EQ(ee.ovr[0].ph_decay, 0);  // 1: none
-    EXPECT_EQ(ee.ovr[1].ph_attack, -1);
-    EXPECT_EQ(ee.govr[2].ph_attack, -1);  // 0: the effect's own
-    EXPECT_EQ(ee.govr[2].ph_decay, 200);
+    EXPECT_EQ(ee.ovr[0][0].ph_attack, 80);
+    EXPECT_EQ(ee.ovr[0][0].ph_decay, 0);  // 1: none
+    EXPECT_EQ(ee.ovr[0][1].ph_attack, -1);
+    EXPECT_EQ(ee.ovr[0][2].ph_attack, -1);  // 0: the effect's own
+    EXPECT_EQ(ee.ovr[0][2].ph_decay, 200);
     config::Effect soft{};
     soft.ph_attack = 9;
-    apply_effect_override(soft, ee.ovr[0]);
+    apply_effect_override(soft, ee.ovr[0][0]);
     EXPECT_EQ(soft.ph_attack, 80);
     const uint8_t y[4] = { 0, 0, 90, 0 };  // the other way round
     evaluate_control(env, y, sizeof(y), ee);
-    EXPECT_EQ(ee.ovr[0].ph_attack + ee.ovr[0].ph_decay, -2);
-    EXPECT_EQ(ee.govr[2].ph_attack, 90);
-    EXPECT_EQ(ee.govr[2].ph_decay, -1);
+    EXPECT_EQ(ee.ovr[0][0].ph_attack + ee.ovr[0][0].ph_decay, -2);
+    EXPECT_EQ(ee.ovr[0][2].ph_attack, 90);
+    EXPECT_EQ(ee.ovr[0][2].ph_decay, -1);
     u[5] = 1;  // 1 switches a count off, which is not "the effect's own"
     evaluate_control(c, u, sizeof(u), ev);
     EXPECT_EQ(o.block, 1);
@@ -3312,7 +3332,7 @@ static void test_scene_clock_has_no_wrap_jump() {
     constexpr uint16_t kN = 60;
     const uint64_t wrap   = 1ull << 32;
     for (uint8_t fx : fxs) {
-        SceneV3 s = with_color(mk_scene(fx, 255, 0, 0, 200, 0), 0, 0, 255);
+        Look s = with_color(mk_scene(fx, 255, 0, 0, 200, 0), 0, 0, 255);
         uint8_t a[kN * 3], b[kN * 3], c[kN * 3], d[kN * 3];
         // Steady state: one ms apart, far from any wrap.
         fill_scene_pattern(a, sizeof(a), kN, 3, s, 1'000'000);
@@ -3521,7 +3541,7 @@ int main() {
     test_scene_scanner_bounces();
     test_scene_stripes_alternate_palette();
     test_scene_fade_crosses_palette();
-    test_migrated_effect_matches_v3_scene();
+    test_effect_run_is_its_generator();
     test_effect_speed_counts_double();
     test_phaser_waveforms();
     test_phaser_dimmer_rate_spread_and_floor();

@@ -88,7 +88,7 @@ using pixfrog::led::Protocol;
 
 // A stage on seven lines: five bars standing on each side, a ring around a
 // matrix, a truss across the top, a festoon, and on the floor four bars on
-// their DMX profiles — hung on the plan, the bars in a group. The factory
+// their DMX profiles — hung on the plan, in four groups. The factory
 // effects plus one with a phaser and wings, a two-part scene and one that crosses
 // the stage, the full control preset on universe 100, a three-item playlist.
 void seed_stage() {
@@ -123,8 +123,16 @@ void seed_stage() {
         hang(6, k, cfg::kStagePath, 0, { 57 + 32 * k, 70, 87 + 32 * k, 70 });
     cfg::set_stage(plan);
     cfg::GroupsConfig groups{};
-    groups.count     = 1;
+    groups.count     = 4;
     groups.groups[0] = bars;
+    const auto group = [&](size_t at, const char* name, std::initializer_list<cfg::FixtureRef> on) {
+        std::strcpy(groups.groups[at].name, name);
+        for (const cfg::FixtureRef& f : on)
+            groups.groups[at].members[groups.groups[at].count++] = f;
+    };
+    group(1, "Centre", { { 2, 0 }, { 3, 0 } });
+    group(2, "Lines", { { 4, 0 }, { 5, 0 } });
+    group(3, "Front", { { 6, 0 }, { 6, 1 }, { 6, 2 }, { 6, 3 } });
     cfg::set_groups(groups);
 }
 
@@ -176,13 +184,13 @@ void seed_demo() {
     breathe.ph_spread    = 16;
     breathe.wings        = 2;
     const int fx         = cfg::add_effect(breathe);
-    cfg::Scene wash      = cfg::make_scene("Wash", 0x0F, 0);  // warm white on 1-4…
+    cfg::Scene wash      = cfg::make_scene("Wash", 0);  // warm white…
     wash.num_parts       = 2;
     wash.parts[1]        = {
-        0x70, static_cast<uint8_t>(fx), cfg::kFixtureModeEach, 0, {}
-    };  // …breathing 5-7
+        cfg::row_of_group(3), static_cast<uint8_t>(fx), cfg::kFixtureModeChain, 0, {}
+    };  // …the front breathing
     cfg::set_scene(0, wash);
-    cfg::Scene diagonal      = cfg::make_scene("Diagonal", 0x7F, 2);  // Rainbow
+    cfg::Scene diagonal      = cfg::make_scene("Diagonal", 2);  // Rainbow
     diagonal.parts[0].across = cfg::make_across(cfg::kAcrossSweep, 30);
     cfg::add_scene(diagonal);
     auto ctl     = cfg::default_control();
@@ -202,7 +210,7 @@ void seed_demo() {
     cfg::set_playlist(pl);
     pixfrog::dmx::mark_global_dirty();
     pixfrog::dmx::handle_pending_remaps();
-    pixfrog::dmx::scene_start_on(2, 0x30, 0);  // Rainbow on outputs 5-6
+    pixfrog::dmx::scene_start_at(2, pixfrog::dmx::on_groups(1u << 2), 0);  // Rainbow on "Lines"
     pixfrog::fseq::start("show.fseq", true);
     pixfrog::fseq::fake::set(pixfrog::fseq::Status::Playing, 42'000);
 }

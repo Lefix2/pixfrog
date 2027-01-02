@@ -1,9 +1,11 @@
 // What the OSC addresses do: each is one of the live controls of dmx_manager.h,
 // asked for as By::Osc.
 //
-//   /pixfrog/<command> …                  the whole box
-//   /pixfrog/output/<1..8>/<command> …    an output, or several by a pattern
-//   /pixfrog/group/<1..16 or name>/<command> …
+//   /pixfrog/<command> …                         everywhere
+//   /pixfrog/group/<1..16 or name>/<command> …   a group, or several by a pattern
+//   /pixfrog/all/<command> …                     what the groups have not of their own
+//   /pixfrog/layer/<1..4>/…                      the same on a layer, the first otherwise
+//   /pixfrog/trigger/<1..32 or name>             1 down, 0 up
 //
 // Lists count from 1 as the pages do, 0 being none; a name does as well as a
 // number. An integer is the value itself, a float a share of its range (0 to 1)
@@ -113,6 +115,12 @@ int effect_of(const Arg& a) {
     return listed(a, config::num_effects(), [](size_t i, Name to) {
         config::Effect e;
         return config::copy_effect(i, e) && copy_name(to, e.name);
+    });
+}
+int trigger_of(string_view asked) {
+    return listed(asked, config::num_triggers(), [](size_t i, Name to) {
+        config::Trigger t;
+        return config::copy_trigger(i, t) && copy_name(to, t.name);
     });
 }
 int palette_of(const Arg& a) {
@@ -251,6 +259,10 @@ bool run_field(const Command& c, size_t n) {
     if (released(a)) return ride(-1);
     if (f.at == &dmx::EffectOverride::bank || f.at == &dmx::EffectOverride::palette) {
         config::ScopedLock lock;
+        if (f.at == &dmx::EffectOverride::bank && says(a, "solid"))
+            return ride(config::kSteadyEffect);
+        if (f.at == &dmx::EffectOverride::bank && says(a, "black"))
+            return ride(config::kBlackEffect);
         const int at = f.at == &dmx::EffectOverride::bank ? effect_of(*a) : palette_of(*a);
         return at != kUnknown && ride(at);
     }
@@ -266,32 +278,25 @@ bool run_field(const Command& c, size_t n) {
     return ride(v);
 }
 
-uint8_t outputs_of(const dmx::Targets& on) {
-    return on.everywhere() ? dmx::kAllOutputs : on.outputs;
-}
-
 bool run_master(const Command& c) {
     const Arg* a = first(c.m);
     if (!a || !a->is_number()) return false;
     const float share = a->kind == Arg::Int ? a->number / 100.f : a->number;
     const auto level  = static_cast<uint16_t>(
         round_to(share * static_cast<float>(dmx::kMasterFull), 0, dmx::kMasterFull));
-    if (c.on.everywhere())
-        dmx::grand_set(level);
-    else
-        dmx::master_set(c.on.outputs, level);
-    dmx::group_master_set(c.on.groups, level);
+    if (c.on.everything()) dmx::grand_set(level);
+    dmx::group_master_set(c.on.groups(), level);
     return true;
 }
 
 bool run_blackout(const Command& c) {
-    const uint8_t outs = outputs_of(c.on);
-    bool dark          = pressed(c.m) && !released(first(c.m));
+    const uint32_t groups = c.on.groups();
+    bool dark             = pressed(c.m) && !released(first(c.m));
     if (says(first(c.m), "toggle"))  // dark when anything there is lit
-        dark = (dmx::blackout_local() & outs) != outs ||
-               (dmx::group_blackout_local() & c.on.groups) != c.on.groups;
-    dmx::blackout_set(outs, dark);
-    dmx::group_blackout_set(c.on.groups, dark);
+        dark = (c.on.everything() && !dmx::blackout_local()) ||
+               (dmx::group_blackout_local() & groups) != groups;
+    if (c.on.everything()) dmx::blackout_set(dark);
+    dmx::group_blackout_set(groups, dark);
     return true;
 }
 
@@ -299,9 +304,27 @@ bool run_strobe(const Command& c) {
     const Arg* a = first(c.m);
     if (!a || !(a->is_number() || released(a))) return false;
     const auto hz10 = static_cast<uint8_t>(round_to(a->number * 10.f, 0, 250));
-    dmx::strobe_set(outputs_of(c.on), hz10);
-    dmx::group_strobe_set(c.on.groups, hz10);
+    if (c.on.everything()) dmx::strobe_set(hz10);
+    dmx::group_strobe_set(c.on.groups(), hz10);
     return true;
+}
+
+// ── Of a layer ───────────────────────────────────────────────────────────────
+
+bool run_level(const Command& c) {
+    const Arg* a = first(c.m);
+    if (!a || !a->is_number()) return false;
+    const float share = a->kind == Arg::Int ? a->number / 100.f : a->number;
+    dmx::layer_level_set(static_cast<size_t>(c.on.layer),
+                         static_cast<uint8_t>(round_to(share * 255.f, 0, 255)));
+    return true;
+}
+
+bool run_blend(const Command& c) {
+    for (uint8_t b = 0; b < config::kBlendCount; ++b)
+        if (says(first(c.m), config::blend_id(b)))
+            return dmx::layer_blend_set(static_cast<size_t>(c.on.layer), b), true;
+    return false;
 }
 
 bool run_release(const Command& c) {
@@ -310,6 +333,23 @@ bool run_release(const Command& c) {
 }
 
 // ── Of the whole box ─────────────────────────────────────────────────────────
+
+// Down on 1 until its 0, as a button of a control surface says both. A message
+// without a value is a press of a button that says nothing when it comes up: on,
+// then off.
+bool run_trigger(const Command& c) {
+    config::ScopedLock lock;
+    const int i = trigger_of(c.sub);
+    if (i < 0) return false;
+    const auto at = static_cast<uint8_t>(i);
+    if (!first(c.m) && ((dmx::triggers_on() >> i) & 1))
+        dmx::trigger_release(at, true);
+    else if (pressed(c.m))
+        dmx::trigger_press(at, true);
+    else
+        dmx::trigger_release(at);
+    return true;
+}
 
 void set_bpm(float bpm) {
     dmx::tempo_set(static_cast<uint16_t>(round_to(bpm * 10.f, 0, dmx::kTempoMax)));
@@ -385,38 +425,46 @@ bool run_fseq(const Command& c) {
     return true;
 }
 
+// Where a command can be asked.
+enum Where : uint8_t {
+    kBox,      // of the whole box
+    kPlace,    // of everything or a group
+    kLook,     // of a place, on a layer
+    kOnLayer,  // of a layer as a whole
+};
 struct Verb {
     const char* name;
     bool (*run)(const Command&);
-    bool placed;  // it can be asked of an output or a group
+    Where where;
     size_t most;  // parts after its name
 };
 constexpr Verb kVerbs[] = {
-    { "scene", run_scene, true, 1 },       { "color", run_colour, true, 2 },
-    { "colors", run_colours, true, 0 },    { "master", run_master, true, 0 },
-    { "blackout", run_blackout, true, 0 }, { "strobe", run_strobe, true, 0 },
-    { "release", run_release, true, 0 },   { "bpm", run_bpm, false, 2 },
-    { "beat", run_beat, false, 0 },        { "tap", run_tap, false, 0 },
-    { "freeze", run_freeze, false, 0 },    { "fade", run_fade, false, 0 },
-    { "fseq", run_fseq, false, 2 },
+    { "scene", run_scene, kLook, 1 },    { "color", run_colour, kLook, 2 },
+    { "colors", run_colours, kLook, 0 }, { "release", run_release, kLook, 0 },
+    { "master", run_master, kPlace, 0 }, { "blackout", run_blackout, kPlace, 0 },
+    { "strobe", run_strobe, kPlace, 0 }, { "level", run_level, kOnLayer, 0 },
+    { "blend", run_blend, kOnLayer, 0 }, { "trigger", run_trigger, kBox, 1 },
+    { "bpm", run_bpm, kBox, 2 },         { "beat", run_beat, kBox, 0 },
+    { "tap", run_tap, kBox, 0 },         { "freeze", run_freeze, kBox, 0 },
+    { "fade", run_fade, kBox, 0 },       { "fseq", run_fseq, kBox, 2 },
 };
+bool fits(Where where, const dmx::Targets& on) {
+    if (where == kOnLayer) return on.layer >= 0 && on.everywhere();
+    return where == kLook || (on.layer < 0 && (where == kPlace || on.everywhere()));
+}
 
-// The outputs or the groups `pattern` names, by number or by name.
-bool places(string_view kind, string_view pattern, dmx::Targets& on) {
-    const auto numbered = [&](size_t i) {
+// The groups `pattern` names, by number or by name.
+uint32_t groups_of(string_view pattern) {
+    uint32_t groups  = 0;
+    const auto& bank = config::get_groups();
+    for (size_t g = 0; g < bank.count; ++g) {
         char number[4];
-        const int n = std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(i + 1));
-        return parser::fits(pattern, { number, static_cast<size_t>(n) });
-    };
-    if (same_name(kind, "output")) {
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            if (numbered(o)) on.outputs |= static_cast<uint8_t>(1u << o);
-    } else if (same_name(kind, "group")) {
-        const auto& bank = config::get_groups();
-        for (size_t g = 0; g < bank.count; ++g)
-            if (numbered(g) || parser::fits(pattern, bank.groups[g].name)) on.groups |= 1u << g;
+        const int n = std::snprintf(number, sizeof(number), "%u", static_cast<unsigned>(g + 1));
+        if (parser::fits(pattern, { number, static_cast<size_t>(n) }) ||
+            parser::fits(pattern, bank.groups[g].name))
+            groups |= 1u << g;
     }
-    return !on.everywhere();
+    return groups;
 }
 
 bool run(const Message& m) {
@@ -425,16 +473,25 @@ bool run(const Message& m) {
     const auto next         = [&] { return at < path.count ? path.part[at++] : string_view{}; };
     if (path.count > parser::Path::kMost || !same_name(next(), "pixfrog")) return false;
     Command c{ {}, next(), {}, {}, m };
-    if (same_name(c.what, "output") || same_name(c.what, "group")) {
-        if (!places(c.what, next(), c.on)) return false;
+    if (same_name(c.what, "layer")) {
+        float n = 0;
+        if (!number_of(next(), n) || n < 1 || n > static_cast<float>(config::kLayers)) return false;
+        c.on.layer = static_cast<int8_t>(n - 1);
+        c.what     = next();
+    }
+    if (same_name(c.what, "all")) {
+        c.on.rows = 1;
+        c.what    = next();
+    } else if (same_name(c.what, "group")) {
+        c.on.rows = dmx::on_groups(groups_of(next())).rows;
+        if (c.on.everywhere()) return false;
         c.what = next();
     }
     const size_t after = path.count - at;
     c.sub              = next();
     c.last             = next();
     for (const Verb& v : kVerbs)
-        if (same_name(c.what, v.name))
-            return after <= v.most && (v.placed || c.on.everywhere()) && v.run(c);
+        if (same_name(c.what, v.name)) return after <= v.most && fits(v.where, c.on) && v.run(c);
     for (size_t n = 0; n < dmx::kNumOverrideFields; ++n)
         if (same_name(c.what, dmx::kOverrideFields[n].id)) return after == 0 && run_field(c, n);
     return false;

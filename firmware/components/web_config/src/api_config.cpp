@@ -102,37 +102,77 @@ static cJSON* build_effects_json() {
     return jfx;
 }
 
+// The look a scene's part and a trigger have in common. "effect": -1 = the colours
+// alone, -2 = the one everything plays, -3 = black.
+static void add_look_json(cJSON* jp, const config::ScenePart& p) {
+    cJSON_AddNumberToObject(jp, "effect", config::effect_number(p.effect));
+    cJSON_AddNumberToObject(jp, "palette", config::part_palette(p));  // -1 = the effect's
+    cJSON_AddStringToObject(jp, "fixture_mode",
+                            config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)));
+    cJSON_AddBoolToObject(jp, "reverse", config::scene_reverse_of(p.fixture_mode));
+    if (const uint8_t shape = config::across_shape(p.across)) {
+        cJSON_AddStringToObject(jp, "across", config::across_id(shape));
+        cJSON_AddNumberToObject(jp, "turn", config::across_turn(p.across));
+        cJSON_AddNumberToObject(jp, "x", config::across_x(p.across));
+        cJSON_AddNumberToObject(jp, "y", config::across_y(p.across));
+        cJSON_AddBoolToObject(jp, "phaser_only", config::across_phaser_only(p.across));
+    }
+}
+
 static cJSON* build_scenes_json() {
     cJSON* jscenes = cJSON_CreateArray();
     for (size_t i = 0; i < config::num_scenes(); ++i) {
         const auto& sc = config::get_scene(i);
         cJSON* js      = cJSON_CreateObject();
         cJSON_AddStringToObject(js, "name", sc.name);
-        cJSON_AddNumberToObject(js, "mask", config::scene_mask(sc));
         cJSON* jparts = cJSON_AddArrayToObject(js, "parts");
+        size_t layers = 0;
         for (size_t k = 0; k < sc.num_parts; ++k) {
             const auto& p = sc.parts[k];
             cJSON* jp     = cJSON_CreateObject();
-            cJSON_AddNumberToObject(jp, "mask", p.mask);
-            cJSON_AddNumberToObject(jp, "group", config::part_group(p));  // -1 = its outputs
-            cJSON_AddNumberToObject(jp, "effect",
-                                    p.effect == config::kSteadyEffect ? -1 : p.effect);
-            cJSON_AddNumberToObject(jp, "palette", config::part_palette(p));  // -1 = the effect's
-            cJSON_AddStringToObject(jp, "fixture_mode",
-                                    config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)));
-            cJSON_AddBoolToObject(jp, "reverse", config::scene_reverse_of(p.fixture_mode));
-            if (const uint8_t shape = config::across_shape(p.across)) {
-                cJSON_AddStringToObject(jp, "across", config::across_id(shape));
-                cJSON_AddNumberToObject(jp, "turn", config::across_turn(p.across));
-                cJSON_AddNumberToObject(jp, "x", config::across_x(p.across));
-                cJSON_AddNumberToObject(jp, "y", config::across_y(p.across));
-                cJSON_AddBoolToObject(jp, "phaser_only", config::across_phaser_only(p.across));
-            }
+            cJSON_AddNumberToObject(jp, "group", config::part_group(p));  // -1 = everything
+            cJSON_AddNumberToObject(jp, "layer", config::part_layer(p));
+            add_look_json(jp, p);
             cJSON_AddItemToArray(jparts, jp);
+            if (config::part_layer(p) >= layers) layers = config::part_layer(p) + 1u;
         }
+        cJSON_AddItemToObject(js, "layers", build_layers_json(sc.layers, layers));
         cJSON_AddItemToArray(jscenes, js);
     }
     return jscenes;
+}
+
+// The look of a trigger, as a part has it.
+static config::ScenePart trigger_look(const config::Trigger& t) {
+    return { config::kRowEverything, t.effect, t.fixture_mode, t.palette, t.across };
+}
+static cJSON* build_triggers_json() {
+    cJSON* jts = cJSON_CreateArray();
+    config::Trigger t;
+    for (size_t i = 0; config::copy_trigger(i, t); ++i) {
+        cJSON* jt = cJSON_CreateObject();
+        cJSON_AddStringToObject(jt, "name", t.name);
+        cJSON_AddStringToObject(jt, "mode", config::trigger_mode_id(t.mode));
+        cJSON_AddNumberToObject(jt, "groups", t.groups);    // a bit each, 0 = everything
+        cJSON_AddNumberToObject(jt, "scene", t.scene - 1);  // -1 = the look below
+        add_look_json(jt, trigger_look(t));
+        cJSON_AddNumberToObject(jt, "speed", t.speed);
+        cJSON_AddNumberToObject(jt, "strobe_hz", t.strobe_hz10 / 10.0);
+        cJSON_AddStringToObject(jt, "blend", config::blend_id(t.blend));
+        cJSON_AddNumberToObject(jt, "level", ((255 - t.dim) * 100 + 127) / 255);
+        cJSON_AddNumberToObject(jt, "fade_in", t.fade_in);
+        cJSON_AddNumberToObject(jt, "fade_out", t.fade_out);
+        cJSON_AddNumberToObject(jt, "length", t.length);
+        cJSON_AddItemToArray(jts, jt);
+    }
+    return jts;
+}
+
+// The layout of the Live screen, as the page wrote it; null = its own.
+cJSON* build_layout_json() {
+    config::ScopedLock lock;
+    const config::LiveLayout& l = config::get_live_layout();
+    return l.bytes ? cJSON_CreateRaw(l.text) : cJSON_CreateNull();
 }
 
 // A fixture with its settings; "white" where there is a white LED to set.
@@ -280,6 +320,8 @@ esp_err_t handle_get_config(httpd_req_t* req) {
     cJSON_AddItemToObject(root, "effects", build_effects_json());
     cJSON_AddItemToObject(root, "palettes", build_palettes_json());
     cJSON_AddItemToObject(root, "scenes", build_scenes_json());
+    cJSON_AddItemToObject(root, "triggers", build_triggers_json());
+    cJSON_AddItemToObject(root, "live_layout", build_layout_json());
     cJSON_AddItemToObject(root, "channels", build_channels_json());
     cJSON_AddItemToObject(root, "control", build_control_json());
     cJSON_AddItemToObject(root, "playlist", build_playlist_json());
@@ -327,14 +369,17 @@ static void backup_filename(httpd_req_t* req, char* out, size_t cap) {
 
 esp_err_t handle_backup(httpd_req_t* req) {
     cJSON* root = cJSON_CreateObject();
-    // 2: effect bank, scenes of parts; 3: the profiles' Shutter split from Strobe
-    cJSON_AddNumberToObject(root, "backup_version", 3);
+    // 2: effect bank, scenes of parts; 3: the profiles' Shutter split from Strobe;
+    // 4: scenes of groups and layers, triggers
+    cJSON_AddNumberToObject(root, "backup_version", 4);
     cJSON_AddStringToObject(root, "firmware", esp_app_get_description()->version);
     cJSON_AddItemToObject(root, "global", build_global_json());
     cJSON_AddItemToObject(root, "channels", build_channels_json());
     cJSON_AddItemToObject(root, "effects", build_effects_json());
     cJSON_AddItemToObject(root, "palettes", build_palettes_json());
     cJSON_AddItemToObject(root, "scenes", build_scenes_json());
+    cJSON_AddItemToObject(root, "triggers", build_triggers_json());
+    cJSON_AddItemToObject(root, "live_layout", build_layout_json());
     cJSON_AddItemToObject(root, "control", build_control_json());
     cJSON_AddItemToObject(root, "playlist", build_playlist_json());
     cJSON_AddItemToObject(root, "groups", build_groups_json());
@@ -714,19 +759,15 @@ void apply_effect_json(const cJSON* je, config::Effect& e) {
     flag(jp, "reverse", config::kEffectPhaserReverse);
 }
 
-// One part: {"mask"} or {"group"}, "effect" (-1 = none, the colours alone), and
-// optionally "palette" (-1 = the effect's own colours), "fixture_mode" and
-// "reverse"; and "across" the stage, with its "turn", "x", "y" and
-// "phaser_only". nullptr, or the reason it is refused.
-static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
+// The fields of a look `jp` has, over those of `p`. nullptr, or the reason it is
+// refused.
+static const char* parse_look_json(const cJSON* jp, config::ScenePart& p) {
     auto field = [&](const char* key) { return cJSON_GetObjectItemCaseSensitive(jp, key); };
-    // An optional index, -1 = none; false when it is out of range.
-    auto index = [&](const char* key, size_t count, int& out) {
+    // An optional whole number; false when it is out of range.
+    auto index = [&](const char* key, int lo, int hi, int& out) {
         const cJSON* n = field(key);
         if (!n) return true;
-        if (!cJSON_IsNumber(n) ||
-            !(n->valuedouble >= -1 && n->valuedouble < static_cast<double>(count)))
-            return false;
+        if (!cJSON_IsNumber(n) || !(n->valuedouble >= lo && n->valuedouble <= hi)) return false;
         out = static_cast<int>(n->valuedouble);
         return true;
     };
@@ -741,140 +782,212 @@ static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
             }
         return false;
     };
-    int group = -1, effect = -1, palette = -1, mode = config::kFixtureModeEach;
-    int across = config::kAcrossOff, turn = 0, x = 128, y = 128;
-    const cJSON* jm = field("mask");
-    if (!index("group", config::kMaxGroups, group)) return "part group: 0..15 (-1 = its outputs)";
-    if (group < 0 && !jm) return "part mask: 0..255";
-    if (jm && (!cJSON_IsNumber(jm) || !(jm->valuedouble >= 0 && jm->valuedouble <= 255)))
-        return "part mask: 0..255";
-    if (!field("effect") || !index("effect", config::kMaxEffects, effect))
-        return "part effect: an index in the effect bank (-1 = the colours alone)";
-    if (!index("palette", config::kMaxPalettes, palette))
-        return "part palette: an index in the palette bank (-1 = the effect's colours)";
+    int effect = config::effect_number(p.effect), palette = config::part_palette(p);
+    int mode = config::scene_mode_of(p.fixture_mode), across = config::across_shape(p.across);
+    int turn = config::across_turn(p.across);
+    int x = config::across_x(p.across), y = config::across_y(p.across);
+    bool reverse     = config::scene_reverse_of(p.fixture_mode);
+    bool phaser_only = config::across_phaser_only(p.across);
+    if (!index("effect", -3, config::kMaxEffects - 1, effect))
+        return "effect: an index in the effect bank (-1 = the colours alone, -2 = the one "
+               "everything plays, -3 = black)";
+    if (!index("palette", -1, config::kMaxPalettes - 1, palette))
+        return "palette: an index in the palette bank (-1 = the effect's colours)";
     if (!named("fixture_mode", config::kFixtureModeCount, config::fixture_mode_id, mode))
-        return "part fixture_mode: each, chain or mirror";
+        return "fixture_mode: each, chain, mirror or step";
     if (!named("across", config::kAcrossCount, config::across_id, across))
-        return "part across: off, sweep, circles or radar";
-    if (!index("turn", config::kAcrossTurns, turn) || turn < 0) return "part turn: 0..359";
-    if (!index("x", 256, x) || !index("y", 256, y) || x < 0 || y < 0) return "part x, y: 0..255";
-    p.mask         = jm ? static_cast<uint8_t>(jm->valuedouble) : 0;
-    p.effect       = effect < 0 ? config::kSteadyEffect : static_cast<uint8_t>(effect);
-    p.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode),
-                                             cJSON_IsTrue(field("reverse")), group);
+        return "across: off, sweep, circles or radar";
+    if (!index("turn", 0, config::kAcrossTurns - 1, turn)) return "turn: 0..359";
+    if (!index("x", 0, 255, x) || !index("y", 0, 255, y)) return "x, y: 0..255";
+    if (const cJSON* b = field("reverse")) reverse = cJSON_IsTrue(b);
+    if (const cJSON* b = field("phaser_only")) phaser_only = cJSON_IsTrue(b);
+    p.effect       = config::effect_of_number(effect);
+    p.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode), reverse,
+                                             config::part_layer(p));
     p.palette      = static_cast<uint8_t>(palette + 1);
     p.across = config::make_across(static_cast<uint8_t>(across), turn, static_cast<uint8_t>(x),
-                                   static_cast<uint8_t>(y), cJSON_IsTrue(field("phaser_only")));
+                                   static_cast<uint8_t>(y), phaser_only);
     return nullptr;
 }
 
-// Partial update. "parts", when present, replaces the scene's parts — and is
-// taken whole or not at all: false, with the reason in *why, on a bad part.
-bool apply_scene_json(const cJSON* js, config::Scene& sc, const char** why) {
-    apply_name_json(js, sc.name, sizeof(sc.name));
-    // A scene-wide "group" comes from before the parts had their own.
-    const cJSON* jg = cJSON_GetObjectItemCaseSensitive(js, "group");
-    if (cJSON_IsNumber(jg) && jg->valuedouble >= 0 &&
-        jg->valuedouble < static_cast<double>(config::kMaxGroups))
-        sc.legacy_group = static_cast<uint8_t>(static_cast<int>(jg->valuedouble) + 1);
-    const cJSON* jparts = cJSON_GetObjectItemCaseSensitive(js, "parts");
-    if (!jparts) return true;
-    if (!cJSON_IsArray(jparts) ||
-        static_cast<size_t>(cJSON_GetArraySize(jparts)) > config::kMaxSceneParts) {
-        *why = "parts: an array of up to 8 parts";
-        return false;
+// What a layer, or a trigger, does to what is under it: "blend" and "level", 0 to 100.
+// False when one of them is no such thing.
+static bool parse_blend_json(const cJSON* j, uint8_t& blend, uint8_t& dim) {
+    if (const cJSON* it = cJSON_GetObjectItemCaseSensitive(j, "blend")) {
+        int b = -1;
+        for (uint8_t k = 0; cJSON_IsString(it) && k < config::kBlendCount; ++k)
+            if (std::strcmp(it->valuestring, config::blend_id(k)) == 0) b = k;
+        if (b < 0) return false;
+        blend = static_cast<uint8_t>(b);
     }
-    config::ScenePart parts[config::kMaxSceneParts] = {};
-    size_t n                                        = 0;
-    for (const cJSON* jp = jparts->child; jp; jp = jp->next)
-        if (const char* bad = parse_part_json(jp, parts[n++])) {
-            *why = bad;
-            return false;
-        }
-    std::memcpy(sc.parts, parts, sizeof(parts));
-    sc.num_parts = static_cast<uint8_t>(n);
+    if (const cJSON* it = cJSON_GetObjectItemCaseSensitive(j, "level")) {
+        if (!cJSON_IsNumber(it) || !(it->valuedouble >= 0 && it->valuedouble <= 100)) return false;
+        dim = static_cast<uint8_t>(255 - static_cast<int>(it->valuedouble * 2.55 + 0.5));
+    }
     return true;
 }
 
-// A scene as backups up to version 1 wrote it: the look and its outputs in one
-// object ("effect" was the generator, "speed" in the old, half-as-fast scale).
-static void apply_scene_v3_json(const cJSON* js, config::SceneV3& sc) {
-    apply_name_json(js, sc.name, sizeof(sc.name));
-    apply_u8_json(js, "effect", config::kSceneFxCount - 1, &sc.effect);
-    apply_u8_json(js, "speed", 255, &sc.speed);
-    apply_u8_json(js, "param", 255, &sc.param);
-    apply_u8_json(js, "mask", 255, &sc.channel_mask);
-    // fixture_mode, reverse and group share one byte (pack_scene_mode).
-    uint8_t mode    = config::scene_mode_of(sc.fixture_mode);
-    bool reverse    = config::scene_reverse_of(sc.fixture_mode);
-    int group       = config::scene_group_of(sc.fixture_mode);
-    const cJSON* fm = cJSON_GetObjectItemCaseSensitive(js, "fixture_mode");
-    for (uint8_t m = 0; cJSON_IsString(fm) && m < config::kFixtureModeCount; ++m)
-        if (std::strcmp(fm->valuestring, config::fixture_mode_id(m)) == 0) mode = m;
-    const cJSON* jrv = cJSON_GetObjectItemCaseSensitive(js, "reverse");
-    if (cJSON_IsBool(jrv)) reverse = cJSON_IsTrue(jrv);
-    const cJSON* jgr = cJSON_GetObjectItemCaseSensitive(js, "group");  // -1 = its outputs
-    if (cJSON_IsNumber(jgr) && jgr->valuedouble >= -1 &&
-        jgr->valuedouble < static_cast<double>(config::kMaxGroups))
-        group = static_cast<int>(jgr->valuedouble);
-    sc.fixture_mode = config::pack_scene_mode(mode, reverse, group);
-    uint8_t rgb[3];
-    uint8_t parsed[config::kSceneColorsMax][3];
-    const int n = parse_colors_json(js, parsed);
-    if (n) {
-        for (int k = 0; k < n; ++k)
-            config::set_scene_color(sc, static_cast<size_t>(k), parsed[k][0], parsed[k][1],
-                                    parsed[k][2]);
-        sc.num_colors = static_cast<uint8_t>(n);
-    } else if (parse_hex_color(cJSON_GetObjectItemCaseSensitive(js, "color"), rgb)) {
-        config::set_scene_color(sc, 0, rgb[0], rgb[1], rgb[2]);
+// One part: where, "group" (-1 = everything) and "layer", and its look.
+static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
+    int at[2]                    = { -1, 0 };
+    static const char* const k[] = { "group", "layer" };
+    const int lo[2] = { -1, 0 }, hi[2] = { config::kMaxGroups - 1, config::kLayers - 1 };
+    for (size_t i = 0; i < 2; ++i) {
+        const cJSON* n = cJSON_GetObjectItemCaseSensitive(jp, k[i]);
+        if (!n) continue;
+        if (!cJSON_IsNumber(n) || !(n->valuedouble >= lo[i] && n->valuedouble <= hi[i]))
+            return "parts: group -1..15, layer 0..3";
+        at[i] = static_cast<int>(n->valuedouble);
     }
+    if (!cJSON_HasObjectItem(jp, "effect")) return "parts: each with its effect";
+    p.row          = config::row_of_group(at[0]);
+    p.fixture_mode = config::pack_scene_mode(config::kFixtureModeEach, false,
+                                             static_cast<uint8_t>(at[1]));
+    return parse_look_json(jp, p);
 }
 
-// The backup's effect and palette banks and its scene list replace the current
-// ones wholesale (lengths included). A backup without "effects" comes from a
-// firmware whose scenes carried their own look: each becomes an effect and a
-// scene. One without "palettes" leaves the box its own: no part of it asks for
-// one.
-static void restore_scenes(const cJSON* jfx, const cJSON* jpal, const cJSON* jsc) {
-    struct Work {  // 5 kB: neither on the httpd stack nor in internal RAM for good
+// Partial update. "parts" and "layers", when present, replace the scene's — and are
+// taken whole or not at all: false, with the reason in *why, on a bad one.
+bool apply_scene_json(const cJSON* js, config::Scene& sc, const char** why) {
+    config::Scene to = sc;
+    apply_name_json(js, to.name, sizeof(to.name));
+    if (const cJSON* jparts = cJSON_GetObjectItemCaseSensitive(js, "parts")) {
+        if (!cJSON_IsArray(jparts) ||
+            static_cast<size_t>(cJSON_GetArraySize(jparts)) > config::kMaxSceneParts) {
+            *why = "parts: an array of up to 12 parts";
+            return false;
+        }
+        to.num_parts = 0;
+        for (const cJSON* jp = jparts->child; jp; jp = jp->next) {
+            config::ScenePart& p = to.parts[to.num_parts++];
+            p                    = config::ScenePart{};
+            if (const char* bad = parse_part_json(jp, p)) {
+                *why = bad;
+                return false;
+            }
+        }
+    }
+    if (const cJSON* jl = cJSON_GetObjectItemCaseSensitive(js, "layers")) {
+        size_t l = 0;
+        for (auto& layer : to.layers)
+            layer = config::SceneLayer{};
+        bool ok = cJSON_IsArray(jl);
+        for (const cJSON* it = ok ? jl->child : nullptr; it && ok; it = it->next, ++l)
+            ok = l < config::kLayers && parse_blend_json(it, to.layers[l].blend, to.layers[l].dim);
+        if (!ok) {
+            *why = "layers: up to 4, blend cover|add|max|mask and level 0..100";
+            return false;
+        }
+    }
+    sc = to;
+    return true;
+}
+
+// Partial update of a trigger: nullptr, or why nothing of it was taken.
+const char* apply_trigger_json(const cJSON* j, config::Trigger& trigger) {
+    auto field        = [&](const char* key) { return cJSON_GetObjectItemCaseSensitive(j, key); };
+    config::Trigger t = trigger;
+    config::ScenePart look = trigger_look(t);
+    apply_name_json(j, t.name, sizeof(t.name));
+    if (const char* bad = parse_look_json(j, look)) return bad;
+    t.effect       = look.effect;
+    t.fixture_mode = look.fixture_mode;
+    t.palette      = look.palette;
+    t.across       = look.across;
+    if (!parse_blend_json(j, t.blend, t.dim))
+        return "blend: cover, add, max or mask; level: 0..100";
+    if (const cJSON* it = field("mode")) {
+        int m = -1;
+        for (uint8_t k = 0; cJSON_IsString(it) && k < config::kTriggerCount; ++k)
+            if (std::strcmp(it->valuestring, config::trigger_mode_id(k)) == 0) m = k;
+        if (m < 0) return "mode: held, toggle or once";
+        t.mode = static_cast<uint8_t>(m);
+    }
+    const char* bad   = nullptr;
+    const auto number = [&](const char* key, double lo, double hi, double unit, auto& out,
+                            const char* refused) {
+        const cJSON* it = field(key);
+        if (!it) return;
+        if (!cJSON_IsNumber(it) || !(it->valuedouble >= lo && it->valuedouble <= hi)) {
+            bad = refused;
+            return;
+        }
+        out = static_cast<std::remove_reference_t<decltype(out)>>(it->valuedouble * unit + 0.5);
+    };
+    int scene = t.scene - 1;
+    if (const cJSON* it = field("scene")) {
+        if (!cJSON_IsNumber(it) || !(it->valuedouble >= -1 && it->valuedouble < config::kMaxScenes))
+            return "scene: an index in the scene list (-1 = an effect)";
+        scene = static_cast<int>(it->valuedouble);
+    }
+    t.scene = static_cast<uint8_t>(scene + 1);
+    number("groups", 0, (1u << config::kMaxGroups) - 1, 1, t.groups,
+           "groups: a bit each, 0 = everything");
+    number("speed", 0, 255, 1, t.speed, "speed: 0..255");
+    number("strobe_hz", 0, config::kMaxTriggerHz10 / 10.0, 10, t.strobe_hz10, "strobe_hz: 0..25");
+    number("fade_in", 0, config::kMaxTriggerMs, 1, t.fade_in, "fade_in: 0..30000 ms");
+    number("fade_out", 0, config::kMaxTriggerMs, 1, t.fade_out, "fade_out: 0..30000 ms");
+    number("length", 0, config::kMaxTriggerMs, 1, t.length, "length: 0..30000 ms");
+    if (!bad) trigger = t;
+    return bad;
+}
+
+// The layout of the Live screen: an object or a list the box keeps as it is, null =
+// the page's own.
+bool set_layout_json(const cJSON* j, const char** why) {
+    if (cJSON_IsNull(j)) return config::set_live_layout("", 0), true;
+    char* text    = cJSON_IsObject(j) || cJSON_IsArray(j) ? cJSON_PrintUnformatted(j) : nullptr;
+    const bool ok = text && std::strlen(text) <= config::kLiveLayoutMax;
+    if (ok)
+        config::set_live_layout(text, std::strlen(text));
+    else
+        *why = "layout: at most 2000 characters of JSON";
+    cJSON_free(text);
+    return ok;
+}
+
+// The backup's effect and palette banks, its scenes and its triggers replace the
+// current ones wholesale (lengths included). One without "palettes" or "triggers"
+// leaves the box its own.
+static void restore_scenes(const cJSON* j) {
+    const auto list = [&](const char* key) -> const cJSON* {
+        const cJSON* it = cJSON_GetObjectItemCaseSensitive(j, key);
+        return cJSON_IsArray(it) ? it : nullptr;
+    };
+    const cJSON *jfx = list("effects"), *jsc = list("scenes"), *jpal = list("palettes"),
+                *jtr = list("triggers");
+    struct Work {  // 9 kB: neither on the httpd stack nor in internal RAM for good
         config::EffectBank effects;
         config::PaletteBank palettes;
         config::SceneBank scenes;
-        config::SceneBankV3 old;
+        config::TriggerBank triggers;
     };
     auto* w = static_cast<Work*>(heap_caps_malloc(sizeof(Work), MALLOC_CAP_SPIRAM));
     if (!w) w = static_cast<Work*>(malloc(sizeof(Work)));
     if (!w) return;
     std::memset(w, 0, sizeof(Work));
-    if (cJSON_IsArray(jfx)) {
-        for (const cJSON* je = jfx->child; je && w->effects.count < config::kMaxEffects;
-             je              = je->next) {
-            config::Effect& e = w->effects.effects[w->effects.count++];
-            e.num_colors      = 1;
-            apply_effect_json(je, e);
-        }
-        for (const cJSON* js = cJSON_IsArray(jsc) ? jsc->child : nullptr;
-             js && w->scenes.count < config::kMaxScenes; js = js->next) {
-            const char* why = nullptr;
-            apply_scene_json(js, w->scenes.scenes[w->scenes.count++], &why);
-        }
-    } else {
-        for (const cJSON* js = jsc->child; js && w->old.count < config::kMaxScenes; js = js->next) {
-            config::SceneV3& sc = w->old.scenes[w->old.count++];
-            sc.channel_mask     = 0xFF;
-            sc.num_colors       = 1;
-            apply_scene_v3_json(js, sc);
-        }
-        config::migrate_scenes_v3(w->old, w->effects, w->scenes);
+    for (const cJSON* je = jfx ? jfx->child : nullptr; je && w->effects.count < config::kMaxEffects;
+         je              = je->next) {
+        config::Effect& e = w->effects.effects[w->effects.count++];
+        e.num_colors      = 1;
+        apply_effect_json(je, e);
     }
-    for (const cJSON* jp = cJSON_IsArray(jpal) ? jpal->child : nullptr;
+    for (const cJSON* js = jsc ? jsc->child : nullptr; js && w->scenes.count < config::kMaxScenes;
+         js              = js->next) {
+        const char* why = nullptr;
+        apply_scene_json(js, w->scenes.scenes[w->scenes.count++], &why);
+    }
+    for (const cJSON* jp                                    = jpal ? jpal->child : nullptr;
          jp && w->palettes.count < config::kMaxPalettes; jp = jp->next)
         apply_palette_json(jp, w->palettes.palettes[w->palettes.count++]);
+    for (const cJSON* jt                                    = jtr ? jtr->child : nullptr;
+         jt && w->triggers.count < config::kMaxTriggers; jt = jt->next)
+        apply_trigger_json(jt, w->triggers.triggers[w->triggers.count++]);
     dmx::scene_stop();  // the playing index may point elsewhere now
-    if (cJSON_IsArray(jpal)) config::replace_palettes(w->palettes.palettes, w->palettes.count);
-    config::replace_effects(w->effects.effects, w->effects.count);
-    config::replace_scenes(w->scenes.scenes, w->scenes.count);
+    if (jpal) config::replace_palettes(w->palettes.palettes, w->palettes.count);
+    if (jfx) config::replace_effects(w->effects.effects, w->effects.count);
+    if (jsc) config::replace_scenes(w->scenes.scenes, w->scenes.count);
+    if (jtr) config::replace_triggers(w->triggers.triggers, w->triggers.count);
     heap_caps_free(w);
 }
 
@@ -895,10 +1008,11 @@ void add_network_applied(cJSON* resp, const config::GlobalConfig& g) {
 
 esp_err_t handle_restore(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
-    // Full backup ≈ 3 kB + ~300 B per effect and ~70 B per palette (31 max) +
-    // up to ~1.4 kB per scene (30 max, 8 parts each) + up to ~4 kB of fixtures
-    // per channel + the groups + the stage plan (9 kB max) + the MIDI map (4 kB
-    // max). In PSRAM, once: that much internal RAM is dear.
+    // Full backup ≈ 3 kB + ~300 B per effect (31 max), ~70 B per palette (63 max)
+    // and ~350 B per trigger (32 max) + up to ~2 kB per scene (30 max, 12 parts
+    // each) + up to ~4 kB of fixtures per channel + the groups + the stage plan
+    // (9 kB max) + the MIDI map (4 kB max) + the Live layout (2 kB max). In PSRAM,
+    // once: that much internal RAM is dear.
     constexpr size_t kRestoreMax = 131072;
     static char* buf             = nullptr;
     if (!buf) buf = static_cast<char*>(heap_caps_malloc(kRestoreMax, MALLOC_CAP_SPIRAM));
@@ -908,10 +1022,11 @@ esp_err_t handle_restore(httpd_req_t* req) {
     cJSON* j = cJSON_Parse(buf);
     if (!j) return send_err(req, 400, "invalid JSON");
 
-    cJSON* jfx = cJSON_GetObjectItemCaseSensitive(j, "effects");
-    cJSON* jsc = cJSON_GetObjectItemCaseSensitive(j, "scenes");
-    if (cJSON_IsArray(jfx) || cJSON_IsArray(jsc))
-        restore_scenes(jfx, cJSON_GetObjectItemCaseSensitive(j, "palettes"), jsc);
+    restore_scenes(j);
+    if (const cJSON* jl = cJSON_GetObjectItemCaseSensitive(j, "live_layout")) {
+        const char* why = nullptr;
+        set_layout_json(jl, &why);
+    }
     const config::GlobalConfig before = config::get_global();
     cJSON* jg                         = cJSON_GetObjectItemCaseSensitive(j, "global");
     if (cJSON_IsObject(jg)) restore_global(jg);

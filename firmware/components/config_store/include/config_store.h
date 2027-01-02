@@ -5,13 +5,15 @@
 //   ChannelConfig  : per-LED-channel settings (×8)
 //   EffectBank     : the looks (generator, palette, phaser, MAtricks)
 //   PaletteBank    : the colours the scenes and the desk play them in
-//   SceneBank      : the standalone scenes — which effect plays where
+//   SceneBank      : the scenes — which effect plays where, on which layer
+//   TriggerBank    : what a button throws over the show
 //   ControlConfig  : the DMX control universe
 //   FseqPlaylist   : the FSEQ playlist
 //   GroupsConfig   : ordered sets of fixtures, on any outputs
 //   ProfileBank    : the DMX channels a fixture answers to
 //   StageConfig    : where the strips and the fixtures hang
 //   MidiMap        : what a MIDI controller's pads and faders do on the web UI
+//   LiveLayout     : what the Live screen shows, and where
 //
 // init() loads everything into a RAM cache. get_*() return references into
 // that cache (no NVS access, safe from the render path); set_*() update the
@@ -327,8 +329,6 @@ constexpr uint8_t kMergeLtp = 1;
 // reordered at run time. Scenes are addressed by list position.
 constexpr size_t kMaxScenes    = 30;
 constexpr size_t kSceneNameMax = 16;
-// Fixed slot count of the v1/v2 layouts, kept for their migration.
-constexpr size_t kLegacyNumScenes = 8;
 
 // Effect ids are persisted: append only, never renumber.
 constexpr uint8_t kSceneFxSolid    = 0;
@@ -343,27 +343,46 @@ constexpr uint8_t kSceneFxScanner  = 8;
 constexpr uint8_t kSceneFxWave     = 9;
 constexpr uint8_t kSceneFxStripes  = 10;
 constexpr uint8_t kSceneFxCount    = 11;
+constexpr size_t kSceneColorsMax   = 4;
 
-constexpr size_t kSceneColorsMax = 4;
+// Where a look plays: on everything — all the fixtures, output after output — or
+// along a fixture group, over it. The outputs are wiring: no part of the show.
+constexpr uint8_t kRowEverything = 0;
+constexpr size_t kRows           = kMaxGroups + 1;
+inline uint8_t row_of_group(int group) {
+    return static_cast<uint8_t>(group + 1);
+}
+inline int group_of_row(uint8_t row) {  // -1 = everything
+    return static_cast<int>(row) - 1;
+}
 
-// How a scene's effect spreads over a channel's fixtures (Scene::fixture_mode).
-// Per fixture is the default (zero): on an output of one fixture, every mode
-// draws the same.
+// How an effect spreads over the fixtures it plays on, in their order.
 constexpr uint8_t kFixtureModeEach   = 0;  // each fixture plays the effect on its own
 constexpr uint8_t kFixtureModeChain  = 1;  // the fixtures end to end, as one strip
 constexpr uint8_t kFixtureModeMirror = 2;  // chained over the first half, mirrored on the rest
-constexpr uint8_t kFixtureModeCount  = 3;
+constexpr uint8_t kFixtureModeStep   = 3;  // a fixture is one pixel: it goes from one to the next
+constexpr uint8_t kFixtureModeCount  = 4;
 inline const char* fixture_mode_id(uint8_t m) {
-    static const char* const kIds[] = { "each", "chain", "mirror" };
+    static const char* const kIds[] = { "each", "chain", "mirror", "step" };
     return m < kFixtureModeCount ? kIds[m] : "each";
+}
+
+// The layers of the show, one over the other: what each does to what is under it.
+constexpr size_t kLayers      = 4;
+constexpr uint8_t kBlendCover = 0;  // in its place
+constexpr uint8_t kBlendAdd   = 1;  // on top of it
+constexpr uint8_t kBlendMax   = 2;  // the brighter of the two
+constexpr uint8_t kBlendMask  = 3;  // through it: dark where the layer is dark
+constexpr uint8_t kBlendCount = 4;
+inline const char* blend_id(uint8_t b) {
+    static const char* const kIds[] = { "cover", "add", "max", "mask" };
+    return b < kBlendCount ? kIds[b] : "cover";
 }
 
 // A fixture-mode byte packs three settings:
 //   bits 0-1  the mode above
 //   bit  2    reverse: the effect runs from the far end (edges → centre)
-//   bits 3-7  the fixture group + 1 it plays on (0 = none: on its outputs)
-// In a scene part (ScenePart::fixture_mode) as in a v3 scene, whose layout is
-// frozen (SceneV3::fixture_mode).
+//   bits 3-4  the layer it plays on
 constexpr uint8_t kSceneReverseBit = 0x04;
 inline uint8_t scene_mode_of(uint8_t packed) {
     return packed & 0x03;
@@ -371,23 +390,13 @@ inline uint8_t scene_mode_of(uint8_t packed) {
 inline bool scene_reverse_of(uint8_t packed) {
     return (packed & kSceneReverseBit) != 0;
 }
-inline int scene_group_of(uint8_t packed) {
-    return static_cast<int>(packed >> 3) - 1;
+inline uint8_t scene_layer_of(uint8_t packed) {
+    return (packed >> 3) & 0x03;
 }
-inline uint8_t pack_scene_mode(uint8_t mode, bool reverse, int group) {
-    const int g = group < 0 || group > 30 ? 0 : group + 1;
+inline uint8_t pack_scene_mode(uint8_t mode, bool reverse = false, uint8_t layer = 0) {
     if (mode >= kFixtureModeCount) mode = kFixtureModeEach;
-    return static_cast<uint8_t>(mode | (reverse ? kSceneReverseBit : 0) | (g << 3));
-}
-// The same byte in a stored scene, v3 or today's: its mode says chain by 1 or 2,
-// and mirror by 3.
-inline uint8_t mode_to_record(uint8_t packed) {
-    const uint8_t mode = scene_mode_of(packed);
-    return static_cast<uint8_t>((packed & ~0x03) | (mode ? mode + 1 : 0));
-}
-inline uint8_t mode_from_record(uint8_t packed) {
-    const uint8_t mode = scene_mode_of(packed);
-    return static_cast<uint8_t>((packed & ~0x03) | (mode > 1 ? mode - 1 : mode));
+    return static_cast<uint8_t>(mode | (reverse ? kSceneReverseBit : 0) |
+                                ((layer < kLayers ? layer : 0) << 3));
 }
 
 // Display names, indexed by effect id (fixture profiles, TFT).
@@ -397,59 +406,6 @@ inline const char* scene_fx_label(uint8_t fx) {
                                            "Scanner",  "Wave",  "Stripes" };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == kSceneFxCount, "one label per effect");
     return fx < kSceneFxCount ? kLabels[fx] : "Solid";
-}
-
-// ── Layouts v1..v3 (legacy) ─────────────────────────────────────────────────
-// Up to v3 a scene was a look and its target outputs in one record. Kept to
-// read the NVS blob and the backups of those firmwares (migrate_scenes_v3).
-// The first 25 bytes are the pre-palette layout, unchanged (see
-// migrate_scenes_v1): colour 1 stays in r/g/b, colours 2.. are appended.
-struct SceneV3 {
-    char name[kSceneNameMax];  // null-padded
-    uint8_t channel_mask;      // bit n = channel n participates
-    uint8_t effect;            // kSceneFx*
-    uint8_t r, g, b;           // colour 1
-    uint8_t speed;             // per effect, in the generator's own units
-    uint8_t param;             // per effect; 0 = the effect's default
-    uint8_t num_colors;        // 1..kSceneColorsMax; 0 (pre-palette blob) reads as 1
-    uint8_t fixture_mode;      // how the effect spreads over fixtures: mode_from_record
-    uint8_t extra[kSceneColorsMax - 1][3];  // colours 2..kSceneColorsMax, RGB
-};
-
-constexpr size_t kSceneV1Size = 25;
-static_assert(offsetof(SceneV3, num_colors) == 23, "pre-palette SceneV3 layout moved");
-static_assert(sizeof(SceneV3) == kSceneV1Size + 9, "SceneV3 layout changed");
-
-inline uint8_t scene_num_colors(const SceneV3& s) {
-    if (s.num_colors == 0) return 1;
-    return s.num_colors > kSceneColorsMax ? static_cast<uint8_t>(kSceneColorsMax) : s.num_colors;
-}
-
-// Colour k (0-based) as RGB; k past the configured count reads as black.
-inline void scene_color(const SceneV3& s, size_t k, uint8_t rgb[3]) {
-    if (k == 0) {
-        rgb[0] = s.r;
-        rgb[1] = s.g;
-        rgb[2] = s.b;
-    } else if (k < scene_num_colors(s)) {
-        rgb[0] = s.extra[k - 1][0];
-        rgb[1] = s.extra[k - 1][1];
-        rgb[2] = s.extra[k - 1][2];
-    } else {
-        rgb[0] = rgb[1] = rgb[2] = 0;
-    }
-}
-
-inline void set_scene_color(SceneV3& s, size_t k, uint8_t r, uint8_t g, uint8_t b) {
-    if (k == 0) {
-        s.r = r;
-        s.g = g;
-        s.b = b;
-    } else if (k < kSceneColorsMax) {
-        s.extra[k - 1][0] = r;
-        s.extra[k - 1][1] = g;
-        s.extra[k - 1][2] = b;
-    }
 }
 
 // An effect: a reusable look, with no target — what a scene part or a
@@ -522,83 +478,7 @@ inline void sanitize_effect(Effect& e) {
     std::memset(e.reserved, 0, sizeof(e.reserved));
 }
 
-// One unit of Effect::speed is worth two of the v3 scale: twice the top speed,
-// half the resolution. Solid is the exception — its speed is a strobe
-// frequency whose top value means "steady colour 2".
-inline uint8_t effect_speed_from_v3(uint8_t generator, uint8_t speed) {
-    return generator == kSceneFxSolid ? speed : static_cast<uint8_t>((speed + 1) / 2);
-}
-
-// The look of a v3 scene, without its target, at the same apparent speed.
-inline Effect effect_from_scene_v3(const SceneV3& s) {
-    Effect e{};
-    std::memcpy(e.name, s.name, kEffectNameMax);
-    e.name[kEffectNameMax - 1] = '\0';
-    e.generator                = s.effect < kSceneFxCount ? s.effect : kSceneFxSolid;
-    e.speed                    = effect_speed_from_v3(e.generator, s.speed);
-    e.param                    = s.param;
-    e.num_colors               = scene_num_colors(s);
-    for (size_t k = 0; k < kSceneColorsMax; ++k)
-        scene_color(s, k, e.colors[k]);
-    return e;
-}
-
-// v1 stored exactly kLegacyNumScenes × 25-byte records in one blob; the grown
-// record no longer lines up with it, so it is re-packed record by record.
-// Solid used to ignore speed, which now drives its strobe: an upgraded solid
-// scene must stay static. Returns false unless old_size is that exact layout.
-inline bool migrate_scenes_v1(const uint8_t* old_data, size_t old_size, SceneV3* dst) {
-    if (old_size != kLegacyNumScenes * kSceneV1Size) return false;
-    for (size_t i = 0; i < kLegacyNumScenes; ++i) {
-        std::memset(&dst[i], 0, sizeof(SceneV3));
-        std::memcpy(&dst[i], old_data + i * kSceneV1Size, kSceneV1Size);
-        dst[i].name[kSceneNameMax - 1] = '\0';
-        dst[i].num_colors              = 1;
-        dst[i].fixture_mode            = kFixtureModeEach;
-        if (dst[i].effect >= kSceneFxCount) dst[i].effect = kSceneFxSolid;
-        if (dst[i].effect == kSceneFxSolid) dst[i].speed = 0;
-    }
-    return true;
-}
-
-// NVS image of the v3 scene list: a count byte, then that many records.
-// SceneV3 is byte-aligned, so the struct has no padding and the blob is the
-// first 1 + count × sizeof(SceneV3) bytes of it. v1 (200 B) and v2 (8 fixed
-// records, 272 B) sizes can never be 1 + k × 34, so the three never collide.
-struct SceneBankV3 {
-    uint8_t count;
-    SceneV3 scenes[kMaxScenes];
-};
-static_assert(sizeof(SceneBankV3) == 1 + kMaxScenes * sizeof(SceneV3), "SceneBankV3 is packed");
-
-inline size_t scene_bank_v3_bytes(size_t count) {
-    return 1 + count * sizeof(SceneV3);
-}
-
-// Parses a stored scene blob of any known layout into `bank`. Returns false
-// for an unknown size or an inconsistent count (caller falls back to defaults).
-inline bool load_scene_bank_v3(const uint8_t* blob, size_t size, SceneBankV3& bank) {
-    std::memset(&bank, 0, sizeof(bank));
-    if (migrate_scenes_v1(blob, size, bank.scenes)) {
-        bank.count = kLegacyNumScenes;
-    } else if (size == kLegacyNumScenes * sizeof(SceneV3)) {
-        std::memcpy(bank.scenes, blob, size);
-        bank.count = kLegacyNumScenes;
-    } else if (size >= 1 && blob[0] <= kMaxScenes && size == scene_bank_v3_bytes(blob[0])) {
-        std::memcpy(&bank, blob, size);
-    } else {
-        return false;
-    }
-    for (size_t i = 0; i < bank.count; ++i) {
-        SceneV3& sc                = bank.scenes[i];
-        sc.name[kSceneNameMax - 1] = '\0';
-        sc.num_colors              = scene_num_colors(sc);
-        if (sc.effect >= kSceneFxCount) sc.effect = kSceneFxSolid;
-    }
-    return true;
-}
-
-// ── Effect bank and scenes (v4) ─────────────────────────────────────────────
+// ── Effect bank, palettes, scenes ───────────────────────────────────────────
 // The effect bank: 0..kMaxEffects looks, addressed by list position. 31 so the
 // bank fits one DMX channel in bands of 8 (band 0 = none). NVS image: the
 // header then `count` records.
@@ -616,9 +496,9 @@ inline size_t effect_bank_bytes(size_t count) {
 // The palette bank: named colour presets. An effect is a pattern that takes a
 // number of colours; a palette is where a scene, the Live screen or a desk
 // takes them from. The effect's own colours are what it plays without one.
-// 31 for the same reason as the effects. NVS image: the header then `count`
-// records.
-constexpr size_t kMaxPalettes = 31;
+// One colour makes a solid, several a palette. 63 fit one DMX channel in bands
+// of 4. NVS image: the header then `count` records.
+constexpr size_t kMaxPalettes = 63;
 struct Palette {
     char name[kEffectNameMax];           // NUL-terminated
     uint8_t num_colors;                  // 1..kSceneColorsMax; 0 reads as 1
@@ -659,12 +539,23 @@ inline void apply_palette(Effect& e, const Palette& p) {
 }
 
 // A scene: a memory of which effect plays where, in which colours. Each part
-// sends one effect of the bank to a set of outputs, or along a fixture group;
-// an output or a group belongs to one part at most.
-constexpr size_t kMaxSceneParts = 8;
+// sends one effect of the bank to everything or along a fixture group, on one of
+// the layers; a place of a layer belongs to one part at most.
+constexpr size_t kMaxSceneParts = 12;
 // In place of an effect of the bank: the colours alone, still — one over the
 // whole run, or several blended along it. White without a palette.
 constexpr uint8_t kSteadyEffect = 0xFE;
+// The one everything plays on that layer, in the colours of the part.
+constexpr uint8_t kSameEffect = 0xFD;
+// No light at all.
+constexpr uint8_t kBlackEffect = 0xFC;
+// They follow the indices down from -1 where an effect is written as a number.
+inline int effect_number(uint8_t effect) {
+    return effect >= kBlackEffect ? effect - 0xFF : effect;
+}
+inline uint8_t effect_of_number(int n) {
+    return static_cast<uint8_t>(n < 0 ? 0xFF + n : n);
+}
 
 // How an effect crosses the stage plan rather than run along its fixtures: it
 // is drawn on one line laid over the stage, and every LED takes the colour of
@@ -724,192 +615,117 @@ inline Across sanitize_across(const Across& a) {
 }
 
 struct ScenePart {
-    uint8_t mask;          // bit n = output n; 0 for a part on a group
-    uint8_t effect;        // index in the effect bank, or kSteadyEffect; a missing one is black
-    uint8_t fixture_mode;  // pack_scene_mode: kFixtureMode*, the direction, the group
+    uint8_t row;           // kRowEverything or row_of_group
+    uint8_t effect;        // index in the effect bank, or k*Effect; a missing one is black
+    uint8_t fixture_mode;  // pack_scene_mode: kFixtureMode*, the direction, the layer
     uint8_t palette;       // index in the palette bank + 1; 0 (or missing) = the effect's colours
     Across across;         // over the stage; the mode then holds for what does not cross it
 };
 static_assert(sizeof(ScenePart) == 8, "bytes only: parts are compared and packed as they are");
+struct SceneLayer {
+    uint8_t blend;  // kBlend*
+    uint8_t dim;    // what its level leaves out: 0 = full, 255 = none of it
+};
 struct Scene {
     char name[kSceneNameMax];  // NUL-terminated
     uint8_t num_parts;
-    // The group (+ 1) an older record or client gave the whole scene, which
-    // played its first part there and nothing else. sanitize_scene turns it
-    // into that part's group: always 0 in the bank.
-    uint8_t legacy_group;
-    uint8_t reserved[2];
+    uint8_t reserved[3];
+    SceneLayer layers[kLayers];
     ScenePart parts[kMaxSceneParts];
 };
-
 struct SceneBank {
     uint8_t count;
     uint8_t reserved[3];
     Scene scenes[kMaxScenes];
 };
 
-// What NVS keeps of a scene. Its size is frozen: a rolled-back firmware that
-// does not read its list writes the factory scenes and effects over the user's.
-// How the parts cross the stage is therefore a record of its own, below.
-struct SceneRecord {
-    char name[kSceneNameMax];
-    uint8_t num_parts, legacy_group, reserved[2];
-    uint8_t parts[kMaxSceneParts][4];  // the first four bytes of a ScenePart
-};
-static_assert(sizeof(SceneRecord) == 52 && offsetof(ScenePart, across) == 4,
-              "SceneRecord is an NVS record");
-struct SceneBankRecord {
-    uint8_t count;
-    uint8_t reserved[3];
-    SceneRecord scenes[kMaxScenes];
-};
-static_assert(sizeof(SceneBankRecord) == 4 + kMaxScenes * sizeof(SceneRecord),
-              "SceneBankRecord is packed");
-inline size_t scene_bank_bytes(size_t count) {
-    return 4 + count * sizeof(SceneRecord);
-}
-inline SceneRecord scene_record(const Scene& s) {
-    SceneRecord r{};
-    std::memcpy(r.name, s.name, sizeof(r.name));
-    r.num_parts    = s.num_parts;
-    r.legacy_group = s.legacy_group;
-    for (size_t k = 0; k < kMaxSceneParts; ++k)
-        std::memcpy(r.parts[k], &s.parts[k], sizeof(r.parts[k]));
-    for (auto& p : r.parts)
-        p[offsetof(ScenePart, fixture_mode)] = mode_to_record(p[offsetof(ScenePart, fixture_mode)]);
-    return r;
-}
-inline Scene scene_from_record(const SceneRecord& r) {
-    Scene s{};
-    std::memcpy(s.name, r.name, sizeof(s.name));
-    s.num_parts    = r.num_parts;
-    s.legacy_group = r.legacy_group;
-    for (size_t k = 0; k < kMaxSceneParts; ++k)
-        std::memcpy(&s.parts[k], r.parts[k], sizeof(r.parts[k]));
-    for (ScenePart& p : s.parts)
-        p.fixture_mode = mode_from_record(p.fixture_mode);
-    return s;
-}
-
-// How the scenes cross the stage, as NVS keeps it: a version, then for each
-// scene with parts that do its index, those parts (a bit each), a sum of its
-// record and an Across a part. A firmware that knows nothing of this may have
-// moved or changed the scenes since: the sum says which one each belongs to,
-// and one that is no longer there is left out.
-constexpr uint8_t kAcrossVersion = 1;
-constexpr size_t kAcrossBytesMax = 1 + kMaxScenes * (4 + kMaxSceneParts * sizeof(Across));
-inline uint16_t record_sum(const SceneRecord& r) {  // FNV-1a, folded
-    uint32_t h    = 2166136261u;
-    const auto* b = reinterpret_cast<const uint8_t*>(&r);
-    for (size_t i = 0; i < sizeof(r); ++i)
-        h = (h ^ b[i]) * 16777619u;
-    return static_cast<uint16_t>(h ^ (h >> 16));
-}
-// Returns the bytes written to `out` (kAcrossBytesMax at most), 0 when no part
-// crosses it.
-inline size_t pack_across(const SceneBank& bank, uint8_t* out) {
-    size_t n = 1;
-    out[0]   = kAcrossVersion;
+// What NVS keeps of the scenes: the count, then each one to its last part.
+constexpr size_t kSceneHead     = offsetof(Scene, parts);
+constexpr size_t kSceneBytesMax = 1 + kMaxScenes * sizeof(Scene);
+static_assert(kSceneHead == kSceneNameMax + 4 + 2 * kLayers, "Scene is packed: no padding");
+inline size_t pack_scenes(const SceneBank& bank, uint8_t* out) {
+    size_t n = 0;
+    out[n++] = bank.count;
     for (size_t i = 0; i < bank.count && i < kMaxScenes; ++i) {
-        const Scene& s = bank.scenes[i];
-        size_t at      = n + 4;
-        uint8_t mask   = 0;
-        for (size_t k = 0; k < s.num_parts && k < kMaxSceneParts; ++k) {
-            if (across_shape(s.parts[k].across) == kAcrossOff) continue;
-            mask |= static_cast<uint8_t>(1u << k);
-            std::memcpy(out + at, &s.parts[k].across, sizeof(Across));
-            at += sizeof(Across);
-        }
-        if (!mask) continue;
-        const uint16_t sum = record_sum(scene_record(s));
-        out[n]             = static_cast<uint8_t>(i);
-        out[n + 1]         = mask;
-        out[n + 2]         = static_cast<uint8_t>(sum);
-        out[n + 3]         = static_cast<uint8_t>(sum >> 8);
-        n                  = at;
+        const size_t bytes = kSceneHead + bank.scenes[i].num_parts * sizeof(ScenePart);
+        std::memcpy(out + n, &bank.scenes[i], bytes);
+        n += bytes;
     }
-    return n > 1 ? n : 0;
+    return n;
 }
-inline void unpack_across(const uint8_t* in, size_t bytes, SceneBank& bank) {
-    if (bytes < 1 || in[0] != kAcrossVersion) return;
-    const size_t scenes = bank.count < kMaxScenes ? bank.count : kMaxScenes;
-    for (size_t n = 1; n + 4 <= bytes;) {
-        const size_t index  = in[n];
-        const uint8_t mask  = in[n + 1];
-        const auto sum      = static_cast<uint16_t>(in[n + 2] | (in[n + 3] << 8));
-        n                  += 4;
-        // Its own place first: two scenes may well be the same.
-        Scene* s = nullptr;
-        for (size_t k = 0; k < scenes && !s; ++k) {
-            Scene& at = bank.scenes[(index + k) % scenes];
-            if (record_sum(scene_record(at)) == sum) s = &at;
-        }
-        for (size_t k = 0; k < kMaxSceneParts; ++k) {
-            if (!((mask >> k) & 1)) continue;
-            if (n + sizeof(Across) > bytes) return;
-            if (s && k < s->num_parts) std::memcpy(&s->parts[k].across, in + n, sizeof(Across));
-            n += sizeof(Across);
-        }
+// False, the bank empty, when that is not what `in` holds.
+inline bool unpack_scenes(const uint8_t* in, size_t bytes, SceneBank& bank) {
+    std::memset(&bank, 0, sizeof(bank));
+    if (bytes < 1 || in[0] > kMaxScenes) return false;
+    size_t n = 1, i = 0;
+    for (; i < in[0] && n + kSceneHead <= bytes; ++i) {
+        const size_t parts = in[n + offsetof(Scene, num_parts)];
+        const size_t size  = kSceneHead + parts * sizeof(ScenePart);
+        if (parts > kMaxSceneParts || n + size > bytes) break;
+        std::memcpy(&bank.scenes[i], in + n, size);
+        n += size;
     }
+    if (i == in[0] && n == bytes) {
+        bank.count = in[0];
+        return true;
+    }
+    std::memset(&bank, 0, sizeof(bank));
+    return false;
 }
 
-// The fixture group a part plays on, -1 = its outputs.
+// The fixture group a part plays on, -1 = everything.
 inline int part_group(const ScenePart& p) {
-    return scene_group_of(p.fixture_mode);
+    return group_of_row(p.row);
 }
-
+inline uint8_t part_layer(const ScenePart& p) {
+    return scene_layer_of(p.fixture_mode);
+}
 // The palette a part gives its effect, -1 = the effect's own colours.
 inline int part_palette(const ScenePart& p) {
     return static_cast<int>(p.palette) - 1;
 }
 
-// Every output the scene plays on.
-inline uint8_t scene_mask(const Scene& s) {
-    uint8_t m = 0;
-    for (size_t i = 0; i < s.num_parts && i < kMaxSceneParts; ++i)
-        m |= s.parts[i].mask;
-    return m;
-}
-
-// Every fixture group it plays on, bit g = group g.
-inline uint32_t scene_groups(const Scene& s) {
+// The places the scene plays on, bit r = row r, on one layer or on any of them (-1).
+inline uint32_t scene_rows(const Scene& s, int layer = -1) {
     uint32_t m = 0;
     for (size_t i = 0; i < s.num_parts && i < kMaxSceneParts; ++i)
-        if (const int g = part_group(s.parts[i]); g >= 0) m |= 1u << g;
+        if (layer < 0 || part_layer(s.parts[i]) == layer) m |= 1u << s.parts[i].row;
     return m;
 }
 
-// The part that holds `output`, nullptr when the scene leaves it alone.
-inline const ScenePart* scene_part_for(const Scene& s, size_t output) {
+// What the scene plays on a place of a layer, nullptr when it leaves it alone.
+inline const ScenePart* scene_part(const Scene& s, size_t layer, uint8_t row) {
     for (size_t i = 0; i < s.num_parts && i < kMaxSceneParts; ++i)
-        if ((s.parts[i].mask >> output) & 1) return &s.parts[i];
+        if (s.parts[i].row == row && part_layer(s.parts[i]) == layer) return &s.parts[i];
     return nullptr;
 }
-
-// The part a scene plays on `group`: the one aimed at it, else the first —
-// any scene can be called on any group. nullptr when it has no part.
-inline const ScenePart* scene_part_for_group(const Scene& s, int group) {
-    for (size_t i = 0; i < s.num_parts && i < kMaxSceneParts; ++i)
-        if (part_group(s.parts[i]) == group) return &s.parts[i];
-    return s.num_parts ? &s.parts[0] : nullptr;
+// The layer whose parts it plays on `layer`, which it can be put on with none there:
+// that of its first part then.
+inline size_t scene_layer_for(const Scene& s, size_t layer) {
+    return s.num_parts && !scene_rows(s, static_cast<int>(layer)) ? part_layer(s.parts[0]) : layer;
+}
+// The same when it is called on a place, which any scene can be: failing a part
+// of its own, what everything plays on that layer, then the scene's first part.
+inline const ScenePart* scene_part_for(const Scene& s, size_t layer, uint8_t row) {
+    layer = scene_layer_for(s, layer);
+    if (const ScenePart* p = scene_part(s, layer, row)) return p;
+    if (const ScenePart* p = scene_part(s, layer, kRowEverything)) return p;
+    return s.num_parts && part_layer(s.parts[0]) == layer ? &s.parts[0] : nullptr;
 }
 
-// Puts `p` in place of the scene's part `k` (num_parts = a new one). The other
-// parts give up the outputs or the group it asks for, and go when nothing is
-// left of them. Returns its index then, -1 (nothing done) when the scene is full.
+// Puts `p` in place of the scene's part `k` (num_parts = a new one). A part that
+// was there on the same place goes. Returns its index then, -1 (nothing done)
+// when the scene is full.
 inline int scene_set_part(Scene& s, size_t k, const ScenePart& p) {
     ScenePart kept[kMaxSceneParts] = {};
     size_t n                       = 0;
     int at                         = -1;
     for (size_t i = 0; i < s.num_parts || i == k; ++i) {
-        ScenePart q = i == k ? p : s.parts[i];
-        if (i == k) {
+        const ScenePart q = i == k ? p : s.parts[i];
+        if (i == k)
             at = static_cast<int>(n);
-        } else if (part_group(q) >= 0) {
-            if (part_group(q) == part_group(p)) continue;
-        } else if ((q.mask = static_cast<uint8_t>(q.mask & ~p.mask)) == 0) {
+        else if (q.row == p.row && part_layer(q) == part_layer(p))
             continue;
-        }
         if (n == kMaxSceneParts) return -1;
         kept[n++] = q;
     }
@@ -918,83 +734,101 @@ inline int scene_set_part(Scene& s, size_t k, const ScenePart& p) {
     return at;
 }
 
-// Parts without a target go; an output or a group claimed twice stays with
-// the first part. A scene left with none keeps its first part, aimed nowhere:
-// it is still the look the scene plays when it is called on a group.
+// Parts without a place go; one claimed twice stays with the first part.
 inline void sanitize_scene(Scene& s) {
     close_name(s.name);
-    size_t n = s.num_parts > kMaxSceneParts ? kMaxSceneParts : s.num_parts;
-    if (n && s.legacy_group && s.legacy_group <= kMaxGroups && part_group(s.parts[0]) < 0) {
-        s.parts[0].fixture_mode = pack_scene_mode(scene_mode_of(s.parts[0].fixture_mode),
-                                                  scene_reverse_of(s.parts[0].fixture_mode),
-                                                  s.legacy_group - 1);
-        n                       = 1;
-    }
-    s.legacy_group  = 0;
-    uint8_t seen    = 0;
-    uint32_t groups = 0;
-    size_t out      = 0;
+    const size_t n = s.num_parts > kMaxSceneParts ? kMaxSceneParts : s.num_parts;
+    s.num_parts    = 0;
     for (size_t i = 0; i < n; ++i) {
         ScenePart p = s.parts[i];
-        int g       = part_group(p);
-        if (g >= static_cast<int>(kMaxGroups)) g = -1;
+        if (p.row >= kRows || scene_part(s, part_layer(p), p.row)) continue;
         p.fixture_mode = pack_scene_mode(scene_mode_of(p.fixture_mode),
-                                         scene_reverse_of(p.fixture_mode), g);
+                                         scene_reverse_of(p.fixture_mode), part_layer(p));
         p.across       = sanitize_across(p.across);
         if (p.palette > kMaxPalettes) p.palette = 0;
-        p.mask = g >= 0 ? 0 : static_cast<uint8_t>(p.mask & ~seen);
-        if (i == 0) s.parts[0] = p;
-        const bool homeless = g >= 0 ? ((groups >> g) & 1) != 0 : p.mask == 0;
-        if (homeless) continue;
-        if (g >= 0) groups |= 1u << g;
-        seen           |= p.mask;
-        s.parts[out++]  = p;
+        s.parts[s.num_parts++] = p;
     }
-    if (out == 0 && n > 0) out = 1;
-    for (size_t i = out; i < kMaxSceneParts; ++i)
+    for (size_t i = s.num_parts; i < kMaxSceneParts; ++i)
         s.parts[i] = ScenePart{};
-    s.num_parts = static_cast<uint8_t>(out);
+    for (size_t l = 0; l < kLayers; ++l)
+        if (s.layers[l].blend >= kBlendCount || !scene_rows(s, static_cast<int>(l)))
+            s.layers[l] = SceneLayer{};
     std::memset(s.reserved, 0, sizeof(s.reserved));
 }
 
-// A one-part scene: `effect` on the outputs of `mask`, or on `group` when it
-// is not -1. `fixture_mode` may carry the reverse bit.
-inline Scene make_scene(const char* name, uint8_t mask, uint8_t effect,
-                        uint8_t fixture_mode = kFixtureModeEach, int group = -1) {
+// A one-part scene: `effect` on `row`. `fixture_mode` may carry the reverse bit.
+inline Scene make_scene(const char* name, uint8_t effect, uint8_t row = kRowEverything,
+                        uint8_t fixture_mode = kFixtureModeEach) {
     Scene s{};
     for (size_t i = 0; i + 1 < kSceneNameMax && name[i]; ++i)
         s.name[i] = name[i];
     s.num_parts = 1;
-    s.parts[0]  = ScenePart{ mask,
-                            effect,
-                            pack_scene_mode(scene_mode_of(fixture_mode),
-                                             scene_reverse_of(fixture_mode), group),
-                            0,
-                             {} };
+    s.parts[0]  = ScenePart{ row, effect, fixture_mode, 0, {} };
     sanitize_scene(s);
     return s;
 }
 
-// A v3 list becomes one effect and one single-part scene per entry, at the
-// same index — references to a scene (boot, failsafe) keep pointing at it.
-inline void migrate_scenes_v3(const SceneBankV3& old, EffectBank& effects, SceneBank& scenes) {
-    std::memset(&effects, 0, sizeof(effects));
-    std::memset(&scenes, 0, sizeof(scenes));
-    const size_t n = old.count > kMaxScenes ? kMaxScenes : old.count;
-    for (size_t i = 0; i < n; ++i) {
-        const SceneV3& o   = old.scenes[i];
-        effects.effects[i] = effect_from_scene_v3(o);
-        // The v3 byte held the mode, the direction and the default group.
-        scenes.scenes[i] = make_scene(effects.effects[i].name, o.channel_mask,
-                                      static_cast<uint8_t>(i), mode_from_record(o.fixture_mode),
-                                      scene_group_of(o.fixture_mode));
-    }
-    effects.count = static_cast<uint8_t>(n);
-    scenes.count  = static_cast<uint8_t>(n);
+// ── Triggers ────────────────────────────────────────────────────────────────
+// What a button throws over the show, above its layers, for as long as it is
+// down, until it is pressed again, or once: a strobe, a blinder, a sweep, a
+// blackout. An effect in its colours — or a whole scene, cut in.
+constexpr size_t kMaxTriggers    = 32;
+constexpr uint8_t kTriggerHeld   = 0;
+constexpr uint8_t kTriggerToggle = 1;
+constexpr uint8_t kTriggerOnce   = 2;
+constexpr uint8_t kTriggerCount  = 3;
+inline const char* trigger_mode_id(uint8_t m) {
+    static const char* const kIds[] = { "held", "toggle", "once" };
+    return m < kTriggerCount ? kIds[m] : "held";
+}
+constexpr uint16_t kMaxTriggerMs  = 30000;
+constexpr uint8_t kMaxTriggerHz10 = 250;
+struct Trigger {
+    char name[kEffectNameMax];  // NUL-terminated
+    uint8_t scene;              // index in the scene list + 1, in place of what follows; 0 = none
+    uint8_t effect;             // as ScenePart's, and so the next three
+    uint8_t fixture_mode;
+    uint8_t palette;
+    Across across;
+    uint8_t mode;         // kTrigger*
+    uint8_t blend;        // kBlend*
+    uint8_t dim;          // what its level leaves out
+    uint8_t strobe_hz10;  // tenths of Hz, 0 = steady
+    uint8_t speed;        // a tempo over the effect's own, 0 = as stored (EffectOverride::speed)
+    uint8_t reserved;
+    uint16_t fade_in, fade_out;  // ms
+    uint16_t length;             // ms: of one that plays once
+    uint32_t groups;             // bit g = group g, 0 = everything
+};
+static_assert(sizeof(Trigger) == 40, "Trigger is an NVS record: no padding");
+struct TriggerBank {
+    uint8_t count;
+    uint8_t reserved[3];
+    Trigger triggers[kMaxTriggers];
+};
+inline size_t trigger_bank_bytes(size_t count) {
+    return offsetof(TriggerBank, triggers) + count * sizeof(Trigger);
+}
+inline void sanitize_trigger(Trigger& t) {
+    close_name(t.name);
+    if (t.scene > kMaxScenes) t.scene = 0;
+    if (t.effect == kSameEffect) t.effect = kSteadyEffect;
+    t.fixture_mode = pack_scene_mode(scene_mode_of(t.fixture_mode),
+                                     scene_reverse_of(t.fixture_mode));
+    if (t.palette > kMaxPalettes) t.palette = 0;
+    t.across = sanitize_across(t.across);
+    if (t.mode >= kTriggerCount) t.mode = kTriggerHeld;
+    if (t.blend >= kBlendCount) t.blend = kBlendCover;
+    if (t.strobe_hz10 > kMaxTriggerHz10) t.strobe_hz10 = kMaxTriggerHz10;
+    for (uint16_t* ms : { &t.fade_in, &t.fade_out, &t.length })
+        if (*ms > kMaxTriggerMs) *ms = kMaxTriggerMs;
+    if (t.mode == kTriggerOnce && t.length == 0) t.length = 1000;
+    t.groups   &= (1u << kMaxGroups) - 1;
+    t.reserved  = 0;
 }
 
-// Where scene `idx` lands after the list is edited; -1 when it was deleted.
-// Keeps boot/failsafe/active references on the same scene, not the same slot.
+// Where the item `idx` of a list lands after the list is edited; -1 when it was
+// deleted. Keeps what refers to it on the same item, not the same slot.
 enum class SceneEdit : uint8_t { Delete, Move };
 inline int remap_scene_index(int idx, SceneEdit op, size_t a, size_t b = 0) {
     if (idx < 0) return idx;
@@ -1003,7 +837,7 @@ inline int remap_scene_index(int idx, SceneEdit op, size_t a, size_t b = 0) {
         if (i == a) return -1;
         return i > a ? idx - 1 : idx;
     }
-    if (i == a) return static_cast<int>(b);        // the moved scene
+    if (i == a) return static_cast<int>(b);        // the moved one
     if (a < b && i > a && i <= b) return idx - 1;  // moved down: gap closes up
     if (b < a && i >= b && i < a) return idx + 1;  // moved up: others shift down
     return idx;
@@ -1365,7 +1199,7 @@ bool copy_effect(size_t effect_index, Effect& out);
 bool set_effect(size_t effect_index, const Effect& effect);
 // add_effect returns the new index, -1 when the bank is full.
 int add_effect(const Effect& effect);
-// True while a scene part plays the effect.
+// True while a scene part or a trigger plays the effect.
 bool effect_in_use(size_t effect_index);
 // Refused (false) while the effect is in use: the scenes would lose their look.
 // The parts that pointed past it follow their effect.
@@ -1374,8 +1208,8 @@ bool move_effect(size_t from, size_t to);
 // Replaces the whole bank (backup restore). count is clamped to kMaxEffects.
 bool replace_effects(const Effect* effects, size_t count);
 
-// Palette bank, with the effect bank's rules: a palette a scene part uses is
-// not deleted, and the parts follow the list's edits.
+// Palette bank, with the effect bank's rules: a palette a scene part or a trigger
+// uses is not deleted, and they follow the list's edits.
 size_t num_palettes();
 const Palette& get_palette(size_t palette_index);
 bool copy_palette(size_t palette_index, Palette& out);
@@ -1392,26 +1226,22 @@ const Scene& get_scene(size_t scene_index);
 // A consistent copy of a scene without the config lock (render path).
 // False, with `out` blanked, past the last scene.
 bool copy_scene(size_t scene_index, Scene& out);
-// What scene `scene_index` plays on `output`: its part there, and the part's
-// effect in the part's colours. `bank` and `palette` (-1 = the scene's own) put
-// another effect or palette of the banks in their place. Read in one go, so a
-// list edit on another task cannot pair a part with the wrong effect. False,
-// with both blanked, when the scene leaves that output alone; a part whose
-// effect is gone gives a blank one. `which`: the effect's place in the bank, or
-// kSteadyEffect.
+// What scene `scene_index` plays on `row` of a layer (scene_part_for): its part
+// there, and the part's effect in the part's colours. `bank` and `palette` (-1 =
+// the scene's own) put another effect or palette of the banks in their place.
+// Read in one go, so a list edit on another task cannot pair a part with the
+// wrong effect. False, with both blanked, when the scene has nothing on that
+// layer; a part whose effect is gone gives a blank one. `which`: the effect's
+// place in the bank, or k*Effect.
 constexpr int kNoPalette = -2;  // as `palette`: the effect in its own colours
-bool copy_scene_part(size_t scene_index, size_t output, Effect& effect, ScenePart& part,
+bool copy_scene_look(size_t scene_index, size_t layer, uint8_t row, Effect& effect, ScenePart& part,
                      int bank = -1, int palette = -1, uint8_t* which = nullptr);
-// The same on a fixture group (scene_part_for_group). False when the scene has
-// no part.
-bool copy_scene_look(size_t scene_index, int group, Effect& effect, ScenePart& part, int bank = -1,
-                     int palette = -1, uint8_t* which = nullptr);
-// The effect of a part that is in no scene (the live controls').
+// The effect of a part that is in no scene (the live controls', a trigger's).
 void copy_part_look(const ScenePart& part, Effect& effect, int bank = -1, int palette = -1,
                     uint8_t* which = nullptr);
 bool set_scene(size_t scene_index, const Scene& scene);
-// Structural edits also remap boot_scene / failsafe_scene; a deleted
-// reference is cleared (boot → none, failsafe scene mode → blackout).
+// Structural edits also remap boot_scene / failsafe_scene and the triggers'; a
+// deleted reference is cleared (boot → none, failsafe scene mode → blackout).
 // The playing scene lives in dmx_manager: callers remap it with
 // dmx::scene_list_edited(). add_scene returns the new index, -1 when full.
 int add_scene(const Scene& scene);
@@ -1419,6 +1249,17 @@ bool delete_scene(size_t scene_index);
 bool move_scene(size_t from, size_t to);
 // Replaces the whole list (backup restore). count is clamped to kMaxScenes.
 bool replace_scenes(const Scene* scenes, size_t count);
+
+// Trigger list. Out-of-range reads return a blank one. Edits move the MIDI links
+// to them; what is pressed lives in dmx_manager (dmx::trigger_list_edited).
+size_t num_triggers();
+const Trigger& get_trigger(size_t index);
+bool copy_trigger(size_t index, Trigger& out);
+bool set_trigger(size_t index, const Trigger& trigger);
+int add_trigger(const Trigger& trigger);  // the new index, -1 = full
+bool delete_trigger(size_t index);
+bool move_trigger(size_t from, size_t to);
+bool replace_triggers(const Trigger* triggers, size_t count);  // backup restore
 
 // ── Web UI admin password ───────────────────────────────────────────────────
 // Empty/null password clears the hash (auth disabled). Setting a password
@@ -1442,7 +1283,7 @@ void pbkdf2_sha256(const uint8_t* password, size_t password_len, const uint8_t* 
 // ────────────────────────────────────────────────────────────────────────────
 // A user-composed fixture mode: from `address` in `universe`, each slot takes
 // one DMX channel (two for a 16-bit Master) and drives one show function on
-// the outputs in its mask. The list order is the channel order.
+// everything or on a fixture group. The list order is the channel order.
 
 constexpr size_t kMaxControlSlots = 32;
 
@@ -1462,7 +1303,8 @@ enum class CtlFn : uint8_t {
     Fade      = 11,  // scene crossfade, value × 100 ms
     Fseq      = 12,  // bands of 8: 0-7 = stop, 8-15 = file 1, ...
     Direction = 13,  // 0 = the part's own, 1-127 = forward, 128-255 = from the far end
-    FixMode   = 14,  // 0 = the part's own, 1-63 each, 64-127 chain, 128-255 mirror
+    FixMode   = 14,  // 0 = the part's own, 1-63 each, 64-127 chain, 128-191 mirror,
+                     // 192-255 step
     // What follows acts, like Speed and Param, on the effect a scene plays.
     Bank     = 15,  // bands of 8: 0-7 = the scene's own effect, 8-15 = effect 1 of the bank, ...
     PhWave   = 16,  // bands of 8: 0-7 = the effect's own, 8-15 = no phaser, 16-23 = sine, ...
@@ -1474,19 +1316,19 @@ enum class CtlFn : uint8_t {
     Wings    = 22,
     PhAttack = 23,  // 0 = the effect's own, 1 = none, 2..255 = override
     PhDecay  = 24,
-    Palette  = 25,  // bands of 8: 0-7 = the scene's own colours, 8-15 = palette 1, ...
+    Palette  = 25,  // bands of 4: 0-3 = the scene's own colours, 4-7 = palette 1, ...
     // Over the stage (Across), 0 = the part's own each.
     Across = 26,   // 1-31 along its fixtures, 32-63 sweep, 64-95 circles, 96-127 radar;
                    // 128-159, 160-191 and 192-255 the same, only the phaser crossing
     Turn    = 27,  // 1 = to the right, 65 down, 129 left, 193 up, and between
     CentreX = 28,  // 1 = the left edge, 128 the middle, 255 the right edge
     CentreY = 29,  // 1 = the top, 255 the bottom
+    Trigger = 30,  // trigger `index`: pressed from 128 on
+    Layer   = 31,  // the level of the slot's layer, 0..100 %
     Count,
 };
-constexpr uint8_t kCtlFlagFine = 0x01;  // Master only: coarse + fine channel
-// The slot acts on a fixture group instead of outputs: `mask` holds the group
-// index (every function but Strobe, Fade and Fseq, which ignore it).
-constexpr uint8_t kCtlFlagGroup = 0x02;
+constexpr uint8_t kCtlFlagFine  = 0x01;  // Master only: coarse + fine channel
+constexpr uint8_t kCtlLayerBits = 0x30;  // the layer a look function, or Layer, acts on
 
 // Lower-case ids (console, REST, backup) — indexed by CtlFn.
 inline const char* ctl_fn_id(uint8_t fn) {
@@ -1495,7 +1337,8 @@ inline const char* ctl_fn_id(uint8_t fn) {
                                         "effect",  "fade",    "fseq",     "direction", "fixmode",
                                         "bank",    "ph_wave", "ph_rate",  "ph_spread", "ph_width",
                                         "block",   "groups",  "wings",    "ph_attack", "ph_decay",
-                                        "palette", "across",  "turn",     "centre_x",  "centre_y" };
+                                        "palette", "across",  "turn",     "centre_x",  "centre_y",
+                                        "trigger", "layer" };
     static_assert(sizeof(kIds) / sizeof(kIds[0]) == static_cast<size_t>(CtlFn::Count),
                   "one id per control function");
     return fn < static_cast<uint8_t>(CtlFn::Count) ? kIds[fn] : "none";
@@ -1509,10 +1352,23 @@ inline int ctl_fn_from_id(const char* s) {
 
 struct ControlSlot {
     uint8_t fn;     // CtlFn
-    uint8_t mask;   // outputs it acts on (bit n = output n); 0 reads as all
-    uint8_t index;  // Red/Green/Blue: colour 0..kSceneColorsMax-1
-    uint8_t flags;  // kCtlFlag*
+    uint8_t row;    // kRowEverything or row_of_group; Fade, Fseq, Trigger and Layer have none
+    uint8_t index;  // Red/Green/Blue: colour 0..kSceneColorsMax-1; Trigger: which one
+    uint8_t flags;  // kCtlFlag*, the layer
 };
+inline uint8_t control_slot_layer(const ControlSlot& s) {
+    return static_cast<uint8_t>((s.flags & kCtlLayerBits) >> 4);
+}
+// Whether the function acts at a place, and on a layer of it.
+inline bool ctl_fn_placed(CtlFn fn) {
+    return fn != CtlFn::None && fn != CtlFn::Fade && fn != CtlFn::Fseq && fn != CtlFn::Trigger &&
+           fn != CtlFn::Layer;
+}
+inline bool ctl_fn_layered(CtlFn fn) {
+    return fn == CtlFn::Layer ||
+           (ctl_fn_placed(fn) && fn != CtlFn::Master && fn != CtlFn::Blackout &&
+            fn != CtlFn::Strobe && fn != CtlFn::Scene);
+}
 
 struct ControlConfig {
     uint8_t enabled;
@@ -1524,11 +1380,6 @@ struct ControlConfig {
 };
 
 constexpr uint16_t kDefaultControlUniverse = 100;
-
-// The group a slot targets, -1 = its outputs.
-inline int control_slot_group(const ControlSlot& s) {
-    return (s.flags & kCtlFlagGroup) ? s.mask : -1;
-}
 
 inline uint8_t control_slot_width(const ControlSlot& s) {
     return (s.fn == static_cast<uint8_t>(CtlFn::Master) && (s.flags & kCtlFlagFine)) ? 2 : 1;
@@ -1542,9 +1393,9 @@ inline size_t control_footprint(const ControlConfig& c) {
     return n;
 }
 
-inline ControlSlot control_slot(CtlFn fn, uint8_t mask = 0xFF, uint8_t index = 0,
+inline ControlSlot control_slot(CtlFn fn, uint8_t row = kRowEverything, uint8_t index = 0,
                                 uint8_t flags = 0) {
-    return ControlSlot{ static_cast<uint8_t>(fn), mask, index, flags };
+    return ControlSlot{ static_cast<uint8_t>(fn), row, index, flags };
 }
 
 // Starting points for the editor. They replace the slot list only.
@@ -1552,7 +1403,7 @@ enum class ControlPreset : uint8_t { Simple, Full };
 inline void control_apply_preset(ControlConfig& c, ControlPreset p) {
     std::memset(c.slots, 0, sizeof(c.slots));
     size_t n     = 0;
-    c.slots[n++] = control_slot(CtlFn::Master, 0xFF, 0, kCtlFlagFine);
+    c.slots[n++] = control_slot(CtlFn::Master, kRowEverything, 0, kCtlFlagFine);
     c.slots[n++] = control_slot(CtlFn::Blackout);
     c.slots[n++] = control_slot(CtlFn::Strobe);
     c.slots[n++] = control_slot(CtlFn::Scene);
@@ -1561,9 +1412,9 @@ inline void control_apply_preset(ControlConfig& c, ControlPreset p) {
         c.slots[n++] = control_slot(CtlFn::Param);
         c.slots[n++] = control_slot(CtlFn::Effect);
         for (uint8_t k = 0; k < 2; ++k) {
-            c.slots[n++] = control_slot(CtlFn::Red, 0xFF, k);
-            c.slots[n++] = control_slot(CtlFn::Green, 0xFF, k);
-            c.slots[n++] = control_slot(CtlFn::Blue, 0xFF, k);
+            c.slots[n++] = control_slot(CtlFn::Red, kRowEverything, k);
+            c.slots[n++] = control_slot(CtlFn::Green, kRowEverything, k);
+            c.slots[n++] = control_slot(CtlFn::Blue, kRowEverything, k);
         }
     }
     c.slots[n++] = control_slot(CtlFn::Fade);
@@ -1595,18 +1446,13 @@ inline void sanitize_control(ControlConfig& c) {
             continue;
         }
         if (s.fn >= static_cast<uint8_t>(CtlFn::Count)) s.fn = static_cast<uint8_t>(CtlFn::None);
-        // A group target needs a group (its index in `mask`) and a function
-        // that acts on one.
-        const auto fn       = static_cast<CtlFn>(s.fn);
-        const bool group_fn = fn != CtlFn::None && fn != CtlFn::Strobe && fn != CtlFn::Fade &&
-                              fn != CtlFn::Fseq;
-        const bool group_valid = (s.flags & kCtlFlagGroup) && group_fn && s.mask < kMaxGroups;
-        if (!group_valid) s.flags &= static_cast<uint8_t>(~kCtlFlagGroup);
-        if (!group_valid && s.mask == 0) s.mask = 0xFF;
-        if (s.index >= kSceneColorsMax) s.index = 0;
-        if (s.fn != static_cast<uint8_t>(CtlFn::Master))
-            s.flags &= static_cast<uint8_t>(~kCtlFlagFine);
-        s.flags &= kCtlFlagFine | kCtlFlagGroup;
+        const auto fn = static_cast<CtlFn>(s.fn);
+        if (s.row >= kRows || !ctl_fn_placed(fn)) s.row = kRowEverything;
+        const size_t indexes = fn == CtlFn::Trigger ? kMaxTriggers : kSceneColorsMax;
+        if (s.index >= indexes) s.index = 0;
+        uint8_t keep = fn == CtlFn::Master ? kCtlFlagFine : uint8_t{ 0 };
+        if (ctl_fn_layered(fn)) keep |= kCtlLayerBits;
+        s.flags &= keep;
     }
     size_t used = 0, keep = 0;
     for (; keep < c.count; ++keep) {
@@ -1878,8 +1724,7 @@ bool set_profiles(const ProfileBank& b);
 // "Centre", one bar…): where a scene plays. The order is the virtual strip a
 // scene runs along (chain / mirror), whatever the wiring. A member is a
 // fixture by output and index in that output's strip order — editing an
-// output's fixture list can shift what a group points at. Own NVS blob,
-// absent on an upgrade (= no groups).
+// output's fixture list can shift what a group points at.
 constexpr size_t kMaxGroupMembers = 64;
 constexpr size_t kGroupNameMax    = 16;
 struct FixtureRef {
@@ -2035,8 +1880,7 @@ bool set_stage(const StageConfig& s);
 // computer — does on the web UI's Live screen, where it is not what that
 // screen gives it by itself. The browser has the controller; the box keeps the
 // map, so that any computer finds it, the backup carries it, and a pad stays
-// on its scene when the list is reordered. Own NVS blob, absent on an upgrade
-// (= nothing mapped). Both enums are persisted: append only.
+// on its scene when the list is reordered. Both enums are persisted: append only.
 enum class MidiFrom : uint8_t {
     Note,     // the MIDI messages, on a channel
     Control,  // a control change
@@ -2047,18 +1891,21 @@ enum class MidiFrom : uint8_t {
 };
 enum class MidiDo : uint8_t {
     None,  // nothing: takes away what the screen would give it
-    // On an item of a list, or kMidiAll for the scene's own again
+    // On an item of a list; for a palette and an effect, kMidiOwn too: the scene's own again
     Scene,
     Palette,
     Effect,
-    // At a place: an output, kNumChannels + a group, or kMidiAll
+    Trigger,
+    // At a place, which the link names
     Level,
     Pick,
     Dark,
     // One of a few
-    Bump,
     Wave,
     Mode,
+    Across,
+    Layer,       // the one the screen acts on
+    LayerLevel,  // a slider
     // The sliders
     Speed,
     Param,
@@ -2070,72 +1917,88 @@ enum class MidiDo : uint8_t {
     Block,
     Groups,
     Wings,
+    Turn,
+    CentreX,
+    CentreY,
     Bpm,
     Strobe,
     Fade,
     // The buttons
     Reverse,
+    PhaserOnly,
     Beat,
     Half,
     Double,
     Freeze,
     Clear,
     Stop,
-    Flash,
-    // Over the stage: one of its shapes, three sliders, a button
-    Across,
-    Turn,
-    CentreX,
-    CentreY,
-    PhaserOnly,
     Count
 };
-constexpr uint8_t kMidiAll     = 0xFF;  // MidiLink::arg
-constexpr uint8_t kMidiHeld    = 0x80;  // in MidiLink::does: only while it is held
-constexpr uint8_t kMidiBumps   = 3;     // white, strobe, dark
+constexpr uint8_t kMidiOwn     = 0xFF;  // MidiLink::arg
+constexpr uint8_t kMidiHere    = 0;     // MidiLink::at: where the screen points; else a row + 1
 constexpr size_t kMaxMidiLinks = 128;
 struct MidiLink {
     uint8_t from;    // MidiFrom << 4 | the MIDI channel, 0 where there is none
     uint8_t number;  // 0..127, 0 for a bend
-    uint8_t does;    // MidiDo, with kMidiHeld
+    uint8_t does;    // MidiDo
     uint8_t arg;     // 0 for an action that takes none
+    uint8_t at;      // kMidiHere, or the row it acts on + 1
 };
 struct MidiMap {
     uint8_t count;
     uint8_t reserved[3];
     MidiLink links[kMaxMidiLinks];
 };
-static_assert(sizeof(MidiMap) == 4 + kMaxMidiLinks * 4, "MidiMap is packed");
+static_assert(sizeof(MidiMap) == 4 + kMaxMidiLinks * 5, "MidiMap is packed");
 
-// How many arguments an action takes besides kMidiAll, 0 = none at all.
+// How many arguments an action takes besides kMidiOwn, 0 = none at all.
 inline uint8_t midi_args(MidiDo d) {
     switch (d) {
     case MidiDo::Scene: return kMaxScenes;
     case MidiDo::Palette: return kMaxPalettes;
     case MidiDo::Effect: return kMaxEffects;
-    case MidiDo::Level:
-    case MidiDo::Pick:
-    case MidiDo::Dark: return kNumChannels + kMaxGroups;
-    case MidiDo::Bump: return kMidiBumps;
+    case MidiDo::Trigger: return kMaxTriggers;
     case MidiDo::Wave: return kPhaserWaveCount;
     case MidiDo::Mode: return kFixtureModeCount;
     case MidiDo::Across: return kAcrossCount;
+    case MidiDo::Layer:
+    case MidiDo::LayerLevel: return kLayers;
     default: return 0;
     }
 }
+// Whether it takes a place, and whether it must.
+inline bool midi_needs_place(MidiDo d) {
+    return d == MidiDo::Level || d == MidiDo::Pick || d == MidiDo::Dark;
+}
+inline bool midi_takes_place(MidiDo d) {
+    switch (d) {
+    case MidiDo::None:
+    case MidiDo::Trigger:
+    case MidiDo::Layer:
+    case MidiDo::LayerLevel:
+    case MidiDo::Bpm:
+    case MidiDo::Fade:
+    case MidiDo::Beat:
+    case MidiDo::Half:
+    case MidiDo::Double:
+    case MidiDo::Freeze: return false;
+    default: return d < MidiDo::Count;
+    }
+}
 inline bool midi_link_valid(const MidiLink& l) {
-    const uint8_t from = l.from >> 4, channel = l.from & 0x0F, does = l.does & 0x7F;
+    const uint8_t from = l.from >> 4, channel = l.from & 0x0F;
     if (from >= static_cast<uint8_t>(MidiFrom::Count) ||
-        does >= static_cast<uint8_t>(MidiDo::Count))
+        l.does >= static_cast<uint8_t>(MidiDo::Count))
         return false;
     if (l.number > 127 || (channel && from > static_cast<uint8_t>(MidiFrom::Bend))) return false;
     if (l.number && from == static_cast<uint8_t>(MidiFrom::Bend)) return false;
-    const auto d       = static_cast<MidiDo>(does);
+    const auto d = static_cast<MidiDo>(l.does);
+    if (l.at > kRows || (l.at && !midi_takes_place(d))) return false;
+    if (!l.at && midi_needs_place(d)) return false;
     const uint8_t args = midi_args(d);
     if (l.arg < args || (args == 0 && l.arg == 0)) return true;
-    if (d == MidiDo::Effect && l.arg == kSteadyEffect) return true;
-    // The scenes have no "own": what stops them is an action of its own.
-    return l.arg == kMidiAll && d >= MidiDo::Palette && d <= MidiDo::Dark;
+    if (d == MidiDo::Effect && (l.arg == kSteadyEffect || l.arg == kBlackEffect)) return true;
+    return l.arg == kMidiOwn && (d == MidiDo::Palette || d == MidiDo::Effect);
 }
 
 // Adds a link. False, the map unchanged, when it is not one, does not fit or
@@ -2163,7 +2026,7 @@ inline bool remap_midi(MidiMap& m, MidiDo list, SceneEdit op, size_t a, size_t b
     size_t keep  = 0;
     for (size_t i = 0; i < m.count; ++i) {
         MidiLink l = m.links[i];
-        if (static_cast<MidiDo>(l.does & 0x7F) == list && l.arg < midi_args(list)) {
+        if (static_cast<MidiDo>(l.does) == list && l.arg < midi_args(list)) {
             const int to  = remap_scene_index(l.arg, op, a, b);
             changed      |= to != l.arg;
             if (to < 0) continue;
@@ -2181,6 +2044,18 @@ inline bool remap_midi(MidiMap& m, MidiDo list, SceneEdit op, size_t a, size_t b
 // of the scenes, effects and palettes, changes it in place.
 const MidiMap& get_midi();
 bool set_midi(const MidiMap& m);
+
+// ── Live layout ─────────────────────────────────────────────────────────────
+// Which blocks the Live screen shows, in which order and how wide, as the page
+// writes it: JSON the box keeps without reading it, so that every screen opens
+// on the same one. Empty = the page's own.
+constexpr size_t kLiveLayoutMax = 2000;
+struct LiveLayout {
+    uint16_t bytes;
+    char text[kLiveLayoutMax + 1];  // NUL-terminated
+};
+const LiveLayout& get_live_layout();
+bool set_live_layout(const char* text, size_t bytes);  // false = too long
 
 // Restore defaults (factory reset). Does NOT reboot.
 void reset_to_defaults();

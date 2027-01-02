@@ -1341,103 +1341,74 @@ inline void reverse_px(uint8_t* d, uint8_t bpp, uint32_t n) {
     }
 }
 
-// Draws on channel `cc` with `fill_run(dst, capacity, pixels)`, spread over its
-// fixtures as `mode` says: a part's fixture-mode byte, the mode (kFixtureMode*)
-// and the direction bit — the pattern then runs from the far end (each: of every
-// fixture; chain, mirror: of the run).
-template <typename FillRun>
-inline void fill_on_channel(uint8_t* dst, size_t dst_capacity, const config::ChannelConfig& cc,
-                            uint8_t bpp, uint8_t mode, FillRun fill_run) {
-    const size_t total = static_cast<size_t>(cc.pixel_count) * bpp;
-    if (bpp == 0 || total > dst_capacity) return;
-    const bool rev = config::scene_reverse_of(mode);
-    mode           = config::scene_mode_of(mode);
-    if (mode == config::kFixtureModeChain) {
-        fill_run(dst, dst_capacity, cc.pixel_count);
-        if (rev) reverse_px(dst, bpp, cc.pixel_count);
-        return;
-    }
-    Span sp[config::kMaxFixtures];
-    const size_t n = fixture_spans(cc, sp);
-    if (mode == config::kFixtureModeEach) {
-        for (size_t i = 0; i < n; ++i) {
-            uint8_t* at = dst + static_cast<size_t>(sp[i].first) * bpp;
-            fill_run(at, dst_capacity - static_cast<size_t>(sp[i].first) * bpp, sp[i].count);
-            if (rev) reverse_px(at, bpp, sp[i].count);
-        }
-        return;
-    }
-    // Mirror: one pattern over the first half, then fixture n-1-i is fixture i
-    // back to front (resampled when the two differ in length), so the look is
-    // symmetric about the middle.
-    const size_t half  = (n + 1) / 2;
-    const uint32_t len = half < n ? sp[half].first : cc.pixel_count;
-    fill_run(dst, dst_capacity, static_cast<uint16_t>(len));
-    if (rev) reverse_px(dst, bpp, len);
-    for (size_t i = half; i < n; ++i) {
-        const Span& from = sp[n - 1 - i];
-        for (uint32_t j = 0; j < sp[i].count; ++j) {
-            const uint32_t src = from.count ? from.count - 1 - j * from.count / sp[i].count : 0;
-            std::memcpy(dst + (static_cast<size_t>(sp[i].first) + j) * bpp,
-                        dst + (static_cast<size_t>(from.first) + src) * bpp, bpp);
-        }
-    }
-}
-
-// Renders `effect` on channel `cc`, spread over its fixtures as `mode` says.
-inline void fill_effect_on_channel(uint8_t* dst, size_t dst_capacity,
-                                   const config::ChannelConfig& cc, uint8_t bpp,
-                                   const config::Effect& effect, uint8_t mode, const FxTime& t) {
-    if (static_cast<size_t>(cc.pixel_count) * bpp > dst_capacity) return;
-    fill_on_channel(dst, dst_capacity, cc, bpp, mode, [&](uint8_t* d, size_t cap, uint16_t n) {
-        fill_effect_run(d, cap, n, bpp, effect, t);
-    });
-    white_of_fixtures(dst, cc, bpp);
-}
-
-inline void fill_effect_on_channel(uint8_t* dst, size_t dst_capacity,
-                                   const config::ChannelConfig& cc, uint8_t bpp,
-                                   const config::Effect& effect, uint8_t mode, uint64_t phase_ms) {
-    fill_effect_on_channel(dst, dst_capacity, cc, bpp, effect, mode, wall_time(effect, phase_ms));
-}
-
-// ── Scenes on groups ────────────────────────────────────────────────────────
+// ── Along a run of fixtures ─────────────────────────────────────────────────
 //
-// A group is an ordered list of fixtures on any outputs (config::FixtureGroup).
-// A scene playing on it is drawn once along the group's "virtual strip" — the
-// members end to end, in group order — then each member's slice is copied
-// into its fixture on its output.
+// A look is drawn once along the fixtures it plays on — those of a group in its
+// order (config::FixtureGroup), or all of them — end to end as one virtual strip;
+// each one's slice then goes into its output.
 
-// Draws `effect` along a virtual strip of members `lens[0..n)` (pixels each,
-// end to end) into `strip` (RGB, 3 bytes a pixel), honouring the fixture mode
-// and direction packed in `fixture_mode` (config::scene_mode_of / _reverse_of):
+// Draws `effect` along a strip of members `lens[0..n)` (pixels each, end to end)
+// into `strip` (RGB, 3 bytes a pixel), honouring the fixture mode and direction
+// packed in `fixture_mode` (config::scene_mode_of / _reverse_of):
 //   each           every member plays the effect on its own
 //   chain          one effect over all of them, end to end
 //   mirror         over the first half of the members, mirrored on the rest
+//   step           one effect over as many pixels as there are members, one each
 //   reverse        the effect runs from the far end (each: from each member's)
+// `want`: the members to draw, nullptr = all; the others may be left as they were.
 // Returns the strip length, 0 when it does not fit `cap` bytes.
 inline uint32_t render_group_strip(uint8_t* strip, size_t cap, const uint16_t* lens, size_t n,
                                    const config::Effect& effect, uint8_t fixture_mode,
-                                   const FxTime& t) {
+                                   const FxTime& t, const bool* want = nullptr) {
     constexpr uint8_t bpp = 3;
     uint32_t total        = 0;
-    for (size_t i = 0; i < n; ++i)
+    uint16_t lit          = 0;  // members with a pixel
+    for (size_t i = 0; i < n; ++i) {
         total += lens[i];
+        if (lens[i]) ++lit;
+    }
     if (total == 0 || static_cast<size_t>(total) * bpp > cap) return 0;
     const uint8_t mode = config::scene_mode_of(fixture_mode);
     const bool rev     = config::scene_reverse_of(fixture_mode);
     if (mode == config::kFixtureModeEach) {
-        uint32_t at = 0;
+        // Members of one length show the same.
+        uint32_t at = 0, drawn = 0;
+        uint16_t of = 0;
         for (size_t i = 0; i < n; at += lens[i++]) {
-            fill_effect_run(strip + static_cast<size_t>(at) * bpp, cap - at * bpp, lens[i], bpp,
-                            effect, t);
-            if (rev) reverse_px(strip + static_cast<size_t>(at) * bpp, bpp, lens[i]);
+            if (!lens[i] || (want && !want[i])) continue;
+            uint8_t* d = strip + static_cast<size_t>(at) * bpp;
+            if (lens[i] == of) {
+                std::memcpy(d, strip + static_cast<size_t>(drawn) * bpp, size_t{ of } * bpp);
+                continue;
+            }
+            fill_effect_run(d, cap - static_cast<size_t>(at) * bpp, lens[i], bpp, effect, t);
+            if (rev) reverse_px(d, bpp, lens[i]);
+            drawn = at;
+            of    = lens[i];
         }
         return total;
     }
-    if (mode != config::kFixtureModeMirror) {
+    if (mode == config::kFixtureModeChain) {
         fill_effect_run(strip, cap, static_cast<uint16_t>(total), bpp, effect, t);
         if (rev) reverse_px(strip, bpp, total);
+        return total;
+    }
+    if (mode == config::kFixtureModeStep) {
+        // One pixel a member at the head of the strip, spread from the last one: what
+        // is still to be read sits before what is written.
+        fill_effect_run(strip, cap, lit, bpp, effect, t);
+        if (rev) reverse_px(strip, bpp, lit);
+        uint32_t at = total;
+        for (size_t i = n; i-- > 0;) {
+            if (!lens[i]) continue;
+            --lit;
+            at               -= lens[i];
+            const uint8_t* c  = strip + size_t{ lit } * bpp;
+            const Rgb colour{ c[0], c[1], c[2] };
+            for (uint32_t j = 0; j < lens[i]; ++j)
+                set_px(strip + static_cast<size_t>(at) * bpp, bpp, static_cast<uint16_t>(j),
+                       colour);
+        }
         return total;
     }
     // Mirror: the first half drawn as one strip, then member n-1-i is member
@@ -1448,16 +1419,15 @@ inline uint32_t render_group_strip(uint8_t* strip, size_t cap, const uint16_t* l
         hlen += lens[i];
     fill_effect_run(strip, cap, static_cast<uint16_t>(hlen), bpp, effect, t);
     if (rev) reverse_px(strip, bpp, hlen);
-    uint32_t offs[config::kMaxGroupMembers + 1];
-    offs[0] = 0;
-    for (size_t i = 0; i < n && i < config::kMaxGroupMembers; ++i)
-        offs[i + 1] = offs[i] + lens[i];
-    for (size_t i = half; i < n; ++i) {
-        const size_t from = n - 1 - i;
+    uint32_t to   = hlen;
+    uint32_t from = hlen - (n & 1 ? lens[half - 1] : 0);  // the end of the one to mirror
+    for (size_t i = half; i < n; to += lens[i++]) {
+        const uint16_t len  = lens[n - 1 - i];
+        from               -= len;
         for (uint32_t j = 0; j < lens[i]; ++j) {
-            const uint32_t src = lens[from] ? lens[from] - 1 - j * lens[from] / lens[i] : 0;
-            std::memcpy(strip + static_cast<size_t>(offs[i] + j) * bpp,
-                        strip + static_cast<size_t>(offs[from] + src) * bpp, bpp);
+            const uint32_t src = len ? len - 1 - j * len / lens[i] : 0;
+            std::memcpy(strip + static_cast<size_t>(to + j) * bpp,
+                        strip + static_cast<size_t>(from + src) * bpp, bpp);
         }
     }
     return total;
@@ -2190,7 +2160,7 @@ inline uint8_t apply_mode_override(uint8_t fixture_mode, const EffectOverride& o
     if (o.reverse < 0 && o.fix_mode < 0) return fixture_mode;
     return config::pack_scene_mode(
         o.fix_mode >= 0 ? static_cast<uint8_t>(o.fix_mode) : config::scene_mode_of(fixture_mode),
-        o.reverse >= 0 ? o.reverse == 1 : config::scene_reverse_of(fixture_mode), -1);
+        o.reverse >= 0 ? o.reverse == 1 : config::scene_reverse_of(fixture_mode));
 }
 
 // And its way across the stage. A mode asked for alone brings a pattern that
@@ -2223,7 +2193,7 @@ inline uint8_t tempo_scaled(uint8_t rate, uint8_t tempo, bool solid) {
 }
 
 // Everything but `bank`, `palette` and the fixture mode: another effect or
-// palette comes out of the banks, with the scene's part (config::copy_scene_part).
+// palette comes out of the banks, with the scene's part (config::copy_scene_look).
 inline void apply_effect_override(config::Effect& e, const EffectOverride& o) {
     auto take = [](uint8_t& field, int16_t v) {
         if (v >= 0) field = static_cast<uint8_t>(v);
@@ -2271,41 +2241,42 @@ inline int phaser_wave_from_dmx(uint8_t v) {
 }
 
 // What one control-universe frame asks for. Masters multiply, blackouts OR,
-// the fastest strobe wins; per-output fields follow the slots' masks.
+// the fastest strobe wins.
 struct ControlEval {
-    uint16_t master[config::kNumChannels];
-    uint8_t blackout;  // outputs forced dark
-    uint8_t strobe_hz10[config::kNumChannels];
-    EffectOverride ovr[config::kNumChannels];
-    int32_t fade_ms;    // -1 = no Fade slot
-    int16_t fseq_band;  // -1 = no Fseq slot
-    // Scene selectors in slot order: band (0 = none) + outputs, or a group.
+    uint16_t grand;
+    bool blackout;
+    uint8_t strobe_hz10;
+    uint16_t gmaster[config::kMaxGroups];  // the same over the fixtures of a group
+    uint32_t gblackout;
+    uint8_t gstrobe[config::kMaxGroups];
+    EffectOverride ovr[config::kLayers][config::kRows];  // of the looks there
+    int16_t level[config::kLayers];                      // 0..255, -1 = no Layer slot
+    uint32_t triggers;                                   // pressed, a bit each
+    int32_t fade_ms;                                     // -1 = no Fade slot
+    int16_t fseq_band;                                   // -1 = no Fseq slot
+    // Scene selectors in slot order: band (0 = none) and place.
     uint8_t n_scene;
     uint8_t scene_band[config::kMaxControlSlots];
-    uint8_t scene_mask[config::kMaxControlSlots];
-    int8_t scene_group[config::kMaxControlSlots];  // -1 = on scene_mask
-    // Group-targeted slots: what they ask of the scenes playing on each group,
-    // and a master / blackout over its fixtures.
-    EffectOverride govr[config::kMaxGroups];
-    uint16_t gmaster[config::kMaxGroups];
-    uint32_t gblackout;  // bit per group
+    uint8_t scene_row[config::kMaxControlSlots];
 
     ControlEval() { reset(); }
     void reset() {
-        for (auto& m : master)
-            m = kMasterFull;
-        blackout = 0;
-        std::memset(strobe_hz10, 0, sizeof(strobe_hz10));
-        for (auto& o : ovr)
-            o = EffectOverride{};
-        fade_ms   = -1;
-        fseq_band = -1;
-        n_scene   = 0;
-        for (auto& o : govr)
-            o = EffectOverride{};
+        grand       = kMasterFull;
+        blackout    = false;
+        strobe_hz10 = 0;
         for (auto& m : gmaster)
             m = kMasterFull;
         gblackout = 0;
+        std::memset(gstrobe, 0, sizeof(gstrobe));
+        for (auto& layer : ovr)
+            for (auto& o : layer)
+                o = EffectOverride{};
+        for (auto& l : level)
+            l = -1;
+        triggers  = 0;
+        fade_ms   = -1;
+        fseq_band = -1;
+        n_scene   = 0;
     }
 };
 
@@ -2314,7 +2285,7 @@ inline int fix_mode_from_dmx(uint8_t v) {
     if (v == 0) return -1;
     if (v < 64) return config::kFixtureModeEach;
     if (v < 128) return config::kFixtureModeChain;
-    return config::kFixtureModeMirror;
+    return v < 192 ? config::kFixtureModeMirror : config::kFixtureModeStep;
 }
 
 // An Across channel's value on `o`: 0 = the scene's own, then along the fixtures,
@@ -2345,7 +2316,7 @@ inline void apply_look_slot(EffectOverride& o, config::CtlFn fn, uint8_t v) {
         if (dmx_band(v)) o.bank = static_cast<int16_t>(dmx_band(v) - 1);
         break;
     case config::CtlFn::Palette:
-        if (dmx_band(v)) o.palette = static_cast<int16_t>(dmx_band(v) - 1);
+        if (v / 4) o.palette = static_cast<int16_t>(v / 4 - 1);
         break;
     case config::CtlFn::PhWave: o.ph_wave = static_cast<int16_t>(phaser_wave_from_dmx(v)); break;
     case config::CtlFn::PhRate: o.ph_rate = n; break;
@@ -2362,33 +2333,10 @@ inline void apply_look_slot(EffectOverride& o, config::CtlFn fn, uint8_t v) {
     case config::CtlFn::Turn: o.turn = turn_from_dmx(v); break;
     case config::CtlFn::CentreX: o.cx = n; break;
     case config::CtlFn::CentreY: o.cy = n; break;
-    default: break;
-    }
-}
-
-// One group-targeted slot (its value `v`, `v2` the next channel for a fine
-// Master) into the group's fields of `out`; colours gathered in `gcol`.
-inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneColorsMax][3],
-                             int group, config::CtlFn fn, const config::ControlSlot& s, uint8_t v,
-                             uint8_t v2) {
-    if (group < 0 || group >= static_cast<int>(config::kMaxGroups)) return;
-    switch (fn) {
-    case config::CtlFn::Master: {
-        const uint32_t lvl = (s.flags & config::kCtlFlagFine) ? (static_cast<uint32_t>(v) << 8) | v2
-                                                              : static_cast<uint32_t>(v) * 257u;
-        out.gmaster[group] = static_cast<uint16_t>(out.gmaster[group] * lvl / kMasterFull);
-        break;
-    }
-    case config::CtlFn::Blackout:
-        if (v >= 128) out.gblackout |= 1u << group;
-        break;
     case config::CtlFn::Red:
     case config::CtlFn::Green:
-    case config::CtlFn::Blue:
-        gcol[group][s.index % config::kSceneColorsMax]
-            [static_cast<size_t>(fn) - static_cast<size_t>(config::CtlFn::Red)] = v;
-        break;
-    default: apply_look_slot(out.govr[group], fn, v); break;
+    case config::CtlFn::Blue: break;  // by three: evaluate_control
+    default: break;
     }
 }
 
@@ -2397,76 +2345,65 @@ inline void apply_group_slot(ControlEval& out, int16_t (*gcol)[config::kSceneCol
 // when R, G or B is non-zero, so an idle desk leaves the scene's palette.
 inline void evaluate_control(const config::ControlConfig& c, const uint8_t* dmx, size_t len,
                              ControlEval& out) {
+    using config::CtlFn;
     out.reset();
     size_t at = c.address - 1u;
     auto slot = [&](size_t i) -> uint8_t { return i < len ? dmx[i] : 0; };
-    // Colour channels are gathered first, then applied per colour triple.
-    int16_t col[config::kNumChannels][config::kSceneColorsMax][3];
-    std::memset(col, 0xFF, sizeof(col));  // -1
-    int16_t gcol[config::kMaxGroups][config::kSceneColorsMax][3];
-    std::memset(gcol, 0xFF, sizeof(gcol));
     for (size_t i = 0; i < c.count && i < config::kMaxControlSlots; ++i) {
         const config::ControlSlot& s = c.slots[i];
         const uint8_t v              = slot(at);
-        const int group              = config::control_slot_group(s);
-        const uint8_t mask           = group >= 0 ? 0 : (s.mask ? s.mask : 0xFF);
-        const auto fn                = static_cast<config::CtlFn>(s.fn);
-        if (group >= 0) apply_group_slot(out, gcol, group, fn, s, v, slot(at + 1));
-        for (size_t o = 0; o < config::kNumChannels; ++o) {
-            if (!((mask >> o) & 1)) continue;
-            switch (fn) {
-            case config::CtlFn::Master: {
-                uint32_t lvl  = (s.flags & config::kCtlFlagFine)
-                                  ? (static_cast<uint32_t>(v) << 8) | slot(at + 1)
-                                  : static_cast<uint32_t>(v) * 257u;
-                out.master[o] = static_cast<uint16_t>(out.master[o] * lvl / kMasterFull);
-                break;
-            }
-            case config::CtlFn::Blackout:
-                if (v >= 128) out.blackout |= static_cast<uint8_t>(1u << o);
-                break;
-            case config::CtlFn::Strobe: {
-                const uint8_t hz = strobe_hz10_from_dmx(v);
-                if (hz > out.strobe_hz10[o]) out.strobe_hz10[o] = hz;
-                break;
-            }
-            case config::CtlFn::Red:
-            case config::CtlFn::Green:
-            case config::CtlFn::Blue: {
-                const size_t comp = static_cast<size_t>(fn) -
-                                    static_cast<size_t>(config::CtlFn::Red);
-                col[o][s.index % config::kSceneColorsMax][comp] = v;
-                break;
-            }
-            default: apply_look_slot(out.ovr[o], fn, v); break;
-            }
+        const auto fn                = static_cast<CtlFn>(s.fn);
+        const int group              = config::group_of_row(s.row);
+        const uint8_t layer          = config::control_slot_layer(s);
+        switch (fn) {
+        case CtlFn::Master: {
+            const uint32_t lvl = (s.flags & config::kCtlFlagFine)
+                                   ? (static_cast<uint32_t>(v) << 8) | slot(at + 1)
+                                   : static_cast<uint32_t>(v) * 257u;
+            uint16_t& m        = group < 0 ? out.grand : out.gmaster[group];
+            m                  = static_cast<uint16_t>(m * lvl / kMasterFull);
+            break;
         }
-        if (fn == config::CtlFn::Scene) {
-            out.scene_band[out.n_scene]  = dmx_band(v);
-            out.scene_mask[out.n_scene]  = mask;
-            out.scene_group[out.n_scene] = static_cast<int8_t>(group);
+        case CtlFn::Blackout:
+            if (v < 128) break;
+            if (group < 0)
+                out.blackout = true;
+            else
+                out.gblackout |= 1u << group;
+            break;
+        case CtlFn::Strobe: {
+            uint8_t& hz = group < 0 ? out.strobe_hz10 : out.gstrobe[group];
+            if (const uint8_t to = strobe_hz10_from_dmx(v); to > hz) hz = to;
+            break;
+        }
+        case CtlFn::Scene:
+            out.scene_band[out.n_scene] = dmx_band(v);
+            out.scene_row[out.n_scene]  = s.row;
             ++out.n_scene;
-        } else if (fn == config::CtlFn::Fade) {
-            out.fade_ms = static_cast<int32_t>(v) * 100;
-        } else if (fn == config::CtlFn::Fseq) {
-            out.fseq_band = dmx_band(v);
+            break;
+        case CtlFn::Fade: out.fade_ms = static_cast<int32_t>(v) * 100; break;
+        case CtlFn::Fseq: out.fseq_band = dmx_band(v); break;
+        case CtlFn::Trigger:
+            if (v >= 128) out.triggers |= 1u << s.index;
+            break;
+        case CtlFn::Layer: out.level[layer] = v; break;
+        case CtlFn::Red:
+        case CtlFn::Green:
+        case CtlFn::Blue:
+            out.ovr[layer][s.row]
+                .color[s.index][static_cast<size_t>(fn) - static_cast<size_t>(CtlFn::Red)] = v;
+            break;
+        default: apply_look_slot(out.ovr[layer][s.row], fn, v); break;
         }
         at += config::control_slot_width(s);
     }
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        for (size_t k = 0; k < config::kSceneColorsMax; ++k) {
-            const int16_t* c3 = col[o][k];
-            if (c3[0] <= 0 && c3[1] <= 0 && c3[2] <= 0) continue;  // unpatched or all zero
-            for (int j = 0; j < 3; ++j)
-                out.ovr[o].color[k][j] = c3[j] < 0 ? 0 : c3[j];
-        }
-    for (size_t g = 0; g < config::kMaxGroups; ++g)
-        for (size_t k = 0; k < config::kSceneColorsMax; ++k) {
-            const int16_t* c3 = gcol[g][k];
-            if (c3[0] <= 0 && c3[1] <= 0 && c3[2] <= 0) continue;
-            for (int j = 0; j < 3; ++j)
-                out.govr[g].color[k][j] = c3[j] < 0 ? 0 : c3[j];
-        }
+    for (auto& rows : out.ovr)
+        for (EffectOverride& o : rows)
+            for (auto& rgb : o.color) {
+                const bool none = rgb[0] <= 0 && rgb[1] <= 0 && rgb[2] <= 0;  // or not patched
+                for (int16_t& v : rgb)
+                    v = none ? int16_t{ -1 } : v < 0 ? int16_t{ 0 } : v;
+            }
 }
 
 // ── DMX control mode ────────────────────────────────────────────────────────
@@ -2693,6 +2630,44 @@ inline void render_fixtures(uint8_t* dst, size_t dst_capacity, const config::Cha
                        white);
         blend_into(d, scratch, len, fade_weight(now - st->fade.start, st->fade.len));
     });
+}
+
+// ── Laying one picture over another ─────────────────────────────────────────
+
+// `n` pixels `src` (RGB) over `dst`, `bpp` bytes each, at `level` of 255. `px`: the
+// same pixels with their white LED, in `bpp` bytes.
+inline void lay_over(uint8_t* dst, const uint8_t* src, const uint8_t* px, size_t n, uint8_t bpp,
+                     uint8_t blend, uint32_t level) {
+    const size_t bytes = n * bpp;
+    const auto part    = [level](uint32_t v) { return level == 255 ? v : (v * level + 127) / 255; };
+    switch (blend) {
+    case config::kBlendAdd:
+        for (size_t i = 0; i < bytes; ++i) {
+            const uint32_t v = dst[i] + part(px[i]);
+            dst[i]           = static_cast<uint8_t>(v < 255 ? v : 255);
+        }
+        break;
+    case config::kBlendMax:
+        for (size_t i = 0; i < bytes; ++i) {
+            const uint32_t v = part(px[i]);
+            if (v > dst[i]) dst[i] = static_cast<uint8_t>(v);
+        }
+        break;
+    case config::kBlendMask:
+        for (size_t i = 0; i < n; ++i, src += 3, dst += bpp) {
+            const uint8_t rg = src[0] > src[1] ? src[0] : src[1];
+            const uint32_t v = 255 - part(255u - (rg > src[2] ? rg : src[2]));
+            for (uint8_t k = 0; v < 255 && k < bpp; ++k)
+                dst[k] = static_cast<uint8_t>((dst[k] * v + 127) / 255);
+        }
+        break;
+    default:
+        if (level == 255)
+            std::memcpy(dst, px, bytes);
+        else
+            for (size_t i = 0; i < bytes; ++i)
+                dst[i] = static_cast<uint8_t>((dst[i] * (255 - level) + px[i] * level + 127) / 255);
+    }
 }
 
 }  // namespace pixfrog::dmx::logic

@@ -34,6 +34,7 @@ const Node kNodes[static_cast<uint8_t>(NodeId::Count)] = {
     { "SETTINGS", NodeId::Box, build_settings },
     { g_channel_title, NodeId::Rig, build_channel },
     { "SCENES", NodeId::Show, build_scenes },
+    { "TRIGGERS", NodeId::Show, build_triggers },
     { "FSEQ", NodeId::Show, build_fseq },
     { "TEST PATTERN", NodeId::Rig, build_testpattern },
     { "DEAD PIXELS", NodeId::Channel, build_gaps },
@@ -44,7 +45,6 @@ const Node kNodes[static_cast<uint8_t>(NodeId::Count)] = {
     { "EDIT SCENES", NodeId::Looks, build_scene_list },
     { g_scene_title, NodeId::SceneList, build_scene_edit },
     { g_part_title, NodeId::SceneEdit, build_scene_part },
-    { "OUTPUTS", NodeId::ScenePart, build_part_outputs },
     { "PATCH", NodeId::Dmx, build_patch_list },
     { g_patch_title, NodeId::PatchList, build_output_patch },
     { g_channel_title, NodeId::Channel, build_ribbit },
@@ -245,11 +245,11 @@ void menu_debug_state(const char** screen_name, int* cursor, int* channel) {
     // Node names mirror the old per-screen names so the emulator agent API and
     // existing navigation scripts keep matching.
     static const char* const kNodeNames[] = {
-        "MainMenu",        "ShowMenu",        "LooksMenu",       "RigMenu",       "DmxMenu",
-        "BoxMenu",         "NetworkMenu",     "SettingsMenu",    "ChannelMenu",   "ScenesMenu",
-        "FSeqMenu",        "TestPatternMenu", "GapsMenu",        "ControlMenu",   "ControlSlotMenu",
-        "FixturesMenu",    "FixtureMenu",     "SceneListMenu",   "SceneEditMenu", "ScenePartMenu",
-        "PartOutputsMenu", "PatchListMenu",   "OutputPatchMenu", "RibbitMenu",    "BarsMenu",
+        "MainMenu",        "ShowMenu",      "LooksMenu",       "RigMenu",       "DmxMenu",
+        "BoxMenu",         "NetworkMenu",   "SettingsMenu",    "ChannelMenu",   "ScenesMenu",
+        "TriggersMenu",    "FSeqMenu",      "TestPatternMenu", "GapsMenu",      "ControlMenu",
+        "ControlSlotMenu", "FixturesMenu",  "FixtureMenu",     "SceneListMenu", "SceneEditMenu",
+        "ScenePartMenu",   "PatchListMenu", "OutputPatchMenu", "RibbitMenu",    "BarsMenu",
         "BarMenu",
     };
 
