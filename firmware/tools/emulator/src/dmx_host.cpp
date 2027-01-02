@@ -112,6 +112,9 @@ bool scene_plays(uint8_t index) {
 uint8_t hiding_outputs() {
     return g_scene >= 0 || override_asks(g_ride, kRideShows) ? 0xFF : 0;
 }
+bool scene_edit(size_t scene_index, const config::Scene& scene) {
+    return config::set_scene(scene_index, scene);
+}
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b) {
     g_scene = config::remap_scene_index(g_scene, op, a, b);
 }

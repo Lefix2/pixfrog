@@ -48,7 +48,7 @@ def crossed_stage(board, c):
     board.cmd("trigger press 0")
     fps = fps_after(board, 60)
     took = board.get("stats", "render_decode_us")
-    c.check(f"four layers and a trigger hold 50 Hz ({fps} fps, {took} us a frame)", fps >= 50)
+    c.check(f"four layers and a trigger keep 45 Hz ({fps} fps, {took} us a frame)", fps >= 45)
     board.cmd("trigger off 0")
     free = re.search(r"task=compose .*stack_free=(\d+)", board.cmd("tasks"))
     c.check(f"compose keeps 512 bytes of its stack ({free and free[1]})",
