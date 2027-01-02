@@ -40,6 +40,14 @@ The default build is for the NV3007 bar display. The others have a build directo
 | ST7789V or ILI9341, 320×240 | `idf.py -B build.st7789 -D SDKCONFIG=build.st7789/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.st7789" build` |
 | SSD1306, 128×64 OLED | `idf.py -B build.oled -D SDKCONFIG=build.oled/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.oled" build` |
 
+`sdkconfig.bench.v2` makes a V1 board behave as if it had the V2 shield, with RibBit lines that
+do not exist, another one on each output. It is for trying [RibBit](../docs/RIBBIT.md) without the
+boards, never for a show:
+
+```bash
+idf.py -B build.v2 -D SDKCONFIG=build.v2/sdkconfig -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.bench.v2" build
+```
+
 > `sdkconfig` is generated once. After a change of `sdkconfig.defaults` or of display, delete it.
 
 ## Test

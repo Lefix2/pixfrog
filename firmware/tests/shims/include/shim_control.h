@@ -124,6 +124,8 @@ enum class Fault {
     ParlioNew,       // parlio_new_tx_unit → ESP_FAIL
     ParlioEnable,    // parlio_tx_unit_enable → ESP_FAIL
     ParlioTransmit,  // parlio_tx_unit_transmit → ESP_FAIL
+    DwGdmaNew,       // dw_gdma_new_channel → ESP_FAIL
+    DwGdmaStuck,     // a copy of the DW-GDMA never ends
     MdnsInit,        // mdns_init → ESP_FAIL
     LcdNewPanel,     // esp_lcd_new_rgb_panel / _st7789 → ESP_FAIL
     LcdPanelReset,   // esp_lcd_panel_reset → ESP_FAIL
@@ -140,6 +142,9 @@ enum class Fault {
     I2cAddDevice,    // i2c_master_bus_add_device → ESP_FAIL
     I2cTransmit,     // i2c_master_transmit → ESP_FAIL
     I2cReceive,      // i2c_master_receive / _transmit_receive → ESP_FAIL
+    I2cStuck,        // i2c_master_probe → ESP_ERR_TIMEOUT (a device holds the bus)
+    UartInstall,     // uart_driver_install → ESP_FAIL
+    UartConfig,      // uart_param_config → ESP_FAIL
     QueueCreate,     // xQueueCreate → nullptr
     I2sNew,          // i2s_new_channel → ESP_FAIL
     I2sWrite,        // i2s_channel_write → ESP_FAIL
@@ -180,13 +185,21 @@ void parlio_reset();
 int gpio_calls();
 unsigned gpio_level(int pin);              // last level driven, 2 if never driven
 void gpio_input(int pin, unsigned level);  // what gpio_get_level() reads (default 1)
-void psram_present(bool present);          // heap_caps_get_total_size(SPIRAM)
-void psram_largest_block(size_t bytes);    // heap_caps_get_largest_free_block (0 = default)
+// The GPIO matrix (esp_rom_gpio_connect_out_signal): what drives a pin.
+struct GpioOut {
+    int signal    = -1;     // -1 = never connected
+    bool inverted = false;  // on its way out
+    bool enabled  = false;  // an input lets go of the pin
+};
+GpioOut gpio_out(int pin);
+int gpio_in_signal(int signal);          // the pin a peripheral input reads, -1 = none
+void psram_present(bool present);        // heap_caps_get_total_size(SPIRAM)
+void psram_largest_block(size_t bytes);  // heap_caps_get_largest_free_block (0 = default)
 
 // ── LCD (esp_lcd_panel_rgb.h, esp_lcd_panel_io.h, esp_lcd_panel_vendor.h) ───
 struct LcdLog {
     int panels_created = 0, panels_deleted = 0, draws = 0, refreshes = 0, vsyncs = 0;
-    uint32_t pclk_hz = 0, h_res = 0, v_res = 0;  // RGB panel geometry
+    uint32_t pclk_hz = 0, h_res = 0, v_res = 0, v_front = 0;  // RGB panel geometry
     int data_gpios[16]     = {};
     const void* last_drawn = nullptr;  // buffer of the last draw_bitmap
     int last_x1 = 0, last_y1 = 0, last_x2 = 0, last_y2 = 0;
@@ -210,6 +223,8 @@ LcdLog& lcd_log();
 void lcd_reset();
 // false: refresh never raises on_vsync (an emission that never completes).
 void lcd_auto_vsync(bool on);
+// The end of a frame of the panel that runs by itself (not refresh_on_demand).
+void lcd_vsync();
 
 // ── I2C (driver/i2c_master.h) — a device model per address ─────────────────
 struct I2cDevice {
@@ -219,6 +234,17 @@ struct I2cDevice {
 };
 void i2c_attach(uint16_t addr, I2cDevice* dev);  // nullptr detaches (address NACKs)
 void i2c_nack_probes(int n);                     // the next n probes NACK anyway
+int i2c_bus_resets();                            // i2c_master_bus_reset() calls
+
+// ── UART (driver/uart.h, hal/uart_ll.h) — one line at a time ────────────────
+struct UartDevice {
+    virtual ~UartDevice() = default;
+    // A frame has left the UART: what followed a BREAK, and whether the pin was
+    // let go of after it. Returns what comes back, read by uart_read_bytes().
+    virtual std::vector<uint8_t> heard(const std::vector<uint8_t>& frame, bool listening) = 0;
+};
+void uart_attach(UartDevice* dev);  // nullptr: nobody on the line
+int uart_baud();                    // 0 = no driver installed
 
 // ── I2S (driver/i2s_std.h) ──────────────────────────────────────────────────
 struct I2sLog {
@@ -257,6 +283,11 @@ struct NetifLog {
 };
 NetifLog& netif_log();
 void boot_reset();
+// No DHCP server answered: lwIP looks for a free link-local address. found()
+// ends the search: unless it was stopped, 169.254.7.7 lands on the netif and
+// is posted. Returns whether it did.
+void autoip_search();
+bool autoip_found();
 // Runs the handlers registered for (base, id) synchronously.
 void event_post(const char* base, int32_t id, void* data = nullptr);
 int wdt_resets();  // esp_task_wdt_reset() calls — one per render frame

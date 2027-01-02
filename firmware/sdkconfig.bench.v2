@@ -1,0 +1,3 @@
+# A board without the V2 shield that behaves as if it had one, with simulated
+# cards: components/shield/Kconfig. On top of sdkconfig.defaults.
+CONFIG_PIXFROG_SHIELD_V2_SIMULATED=y

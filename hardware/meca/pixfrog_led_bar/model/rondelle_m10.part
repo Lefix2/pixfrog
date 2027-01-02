@@ -1,0 +1,12 @@
+partdown 3
+part "Rondelle de 22" {
+  material "1018 steel"
+  color "#c4c8ce"
+  bought
+
+  // Rondelle M10 large, 22 x 2
+  forme = import("rondelle_m10.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame fente = place(origin: [18 mm, 0, 15.3 mm], z: [0, 1, 0], x: [1, 0, 0])
+}

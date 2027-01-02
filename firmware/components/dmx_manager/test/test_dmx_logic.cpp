@@ -63,15 +63,15 @@ static uint32_t render_group_strip(uint8_t* strip, size_t cap, const uint16_t* l
 
 static void test_total_bytes_rgb() {
     config::ChannelConfig cc{};
-    cc.protocol    = led::Protocol::WS2815;
-    cc.pixel_count = 100;
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 100);
     EXPECT_EQ(channel_total_bytes(cc), 300);
 }
 
 static void test_total_bytes_rgbw() {
     config::ChannelConfig cc{};
-    cc.protocol    = led::Protocol::SK6812;
-    cc.pixel_count = 100;
+    cc.protocol = led::Protocol::SK6812;
+    config::set_one_fixture(cc, 100);
     EXPECT_EQ(channel_total_bytes(cc), 400);
 }
 
@@ -79,35 +79,35 @@ static void test_universes_used() {
     config::ChannelConfig cc{};
     cc.protocol = led::Protocol::WS2815;
 
-    cc.pixel_count = 100;
+    config::set_one_fixture(cc, 100);
     EXPECT_EQ(channel_universes_used(cc), 1);  // 300 bytes → 1 universe
 
-    cc.pixel_count = 200;
+    config::set_one_fixture(cc, 200);
     EXPECT_EQ(channel_universes_used(cc), 2);  // 600 bytes → 2
 
-    cc.pixel_count = 1024;
+    config::set_one_fixture(cc, 1024);
     EXPECT_EQ(channel_universes_used(cc), 6);  // 3072 bytes → 6
 }
 
 static void test_universes_off() {
     config::ChannelConfig cc{};
-    cc.protocol    = led::Protocol::Off;
-    cc.pixel_count = 1024;  // stale pixel_count is ignored when Off
+    cc.protocol = led::Protocol::Off;
+    config::set_one_fixture(cc, 1024);  // stale pixel_count is ignored when Off
     EXPECT_EQ(channel_total_bytes(cc), 0);
     EXPECT_EQ(channel_universes_used(cc), 0);  // disabled → claims no universe
 }
 
 static void test_auto_patch_cascade() {
     config::ChannelConfig chans[8]{};
-    chans[0].protocol    = led::Protocol::WS2815;
-    chans[0].pixel_count = 100;  // 1 universe
-    chans[1].protocol    = led::Protocol::WS2815;
-    chans[1].pixel_count = 200;  // 2 universes
-    chans[2].protocol    = led::Protocol::Off;
-    chans[2].pixel_count = 144;  // disabled → 0 universes
+    chans[0].protocol = led::Protocol::WS2815;
+    config::set_one_fixture(chans[0], 100);  // 1 universe
+    chans[1].protocol = led::Protocol::WS2815;
+    config::set_one_fixture(chans[1], 200);  // 2 universes
+    chans[2].protocol = led::Protocol::Off;
+    config::set_one_fixture(chans[2], 144);  // disabled → 0 universes
     for (int i = 3; i < 8; ++i) {
-        chans[i].protocol    = led::Protocol::WS2815;
-        chans[i].pixel_count = 50;  // 1 universe each
+        chans[i].protocol = led::Protocol::WS2815;
+        config::set_one_fixture(chans[i], 50);  // 1 universe each
     }
 
     uint16_t out[8]{}, dmx[8]{};
@@ -125,12 +125,78 @@ static void test_auto_patch_cascade() {
     EXPECT_EQ(next, 22);  // first free universe past the last channel
 }
 
+// ── DMX512 ports ────────────────────────────────────────────────────────────
+
+static void test_dmx_port() {
+    config::ChannelConfig cc{};
+    cc.protocol = led::Protocol::DMX512;
+    config::set_one_fixture(cc, 300);  // what it was before: kept, and no part in this
+    cc.universe_start = 7;
+    cc.dmx_start      = 1;
+    uint8_t uni[512], out[513];
+    for (size_t i = 0; i < 512; ++i)
+        uni[i] = static_cast<uint8_t>(i * 7 + 1);
+    out[512] = 0xA5;
+    port_slots(out, cc, uni);
+    EXPECT_TRUE(std::memcmp(out, uni, 512) == 0);
+    for (const uint16_t first : { 2, 101, 512 }) {
+        cc.dmx_start   = first;
+        const size_t n = 513u - first;
+        std::memset(out, 0xEE, 512);
+        port_slots(out, cc, uni);
+        EXPECT_TRUE(std::memcmp(out, uni + first - 1, n) == 0);
+        for (size_t i = n; i < 512; ++i)
+            EXPECT_EQ(out[i], 0);
+    }
+    port_slots(out, cc, nullptr);  // a universe the box has no room for
+    for (size_t i = 0; i < 512; ++i)
+        EXPECT_EQ(out[i], 0);
+    EXPECT_EQ(out[512], 0xA5);
+
+    // One universe, whatever the switches of the pixels and the fixtures say; no
+    // pixel, no time on the bus, no limit.
+    const config::ProfileBank bank = config::default_profiles();
+    config::set_dmx_modes(cc, false, true);
+    EXPECT_EQ(channel_universes_used(cc, &bank), 1u);
+    EXPECT_EQ(channel_total_bytes(cc), 0u);
+    EXPECT_EQ(channel_t_dma_us(cc, led::kPclkHz), 0u);
+    EXPECT_EQ(emitted_leds(cc, led::kPclkHz, 60, led::kMaxSamplesPerFrame), 300);
+
+    // The auto-patch leaves it where it is, and the others do as without it. To
+    // read what another output reads is what it is for, not a clash.
+    config::ChannelConfig rig[3]{};
+    rig[0].protocol = rig[2].protocol = led::Protocol::WS2815;
+    config::set_one_fixture(rig[0], 100);
+    config::set_one_fixture(rig[2], 100);
+    rig[1]                = cc;
+    rig[1].universe_start = 3;
+    rig[1].dmx_start      = 50;
+    uint16_t at[3]{}, dmx[3]{};
+    AutoPatchOptions o;
+    o.base = 3;
+    EXPECT_EQ(compute_auto_patch(o, rig, 3, at, dmx), 5);
+    EXPECT_TRUE(at[0] == 3 && at[1] == 3 && at[2] == 4);
+    EXPECT_EQ(dmx[1], 50);
+    EXPECT_TRUE(rig[1].universe_start == 3 && rig[1].dmx_start == 50);
+    PatchRange r[kMaxPatchRanges];
+    config::ControlConfig ctl{};
+    const auto get  = [&](size_t i) -> const config::ChannelConfig& { return rig[i]; };
+    const size_t nr = collect_patch_ranges(get, 3, bank, ctl, r, kMaxPatchRanges);
+    PatchClash c[4];
+    EXPECT_EQ(nr, 2u);
+    EXPECT_EQ(find_patch_clashes(r, nr, c, 4), 0u);
+    config::ChannelConfig edit = rig[0];  // fixtures on the universe it copies
+    config::set_dmx_modes(edit, false, true);
+    rig[1].universe_start = 9;
+    config::set_fix_address(edit, 9, 1);
+    EXPECT_TRUE(!fixtures_clear_of_pixels(edit, 0, 3, get, &bank));
+}
+
 // ── DMX layout (packing) ────────────────────────────────────────────────────
 
 static config::ChannelConfig rgb_chan(uint16_t px, uint8_t packing, uint16_t dmx_start = 1) {
     config::ChannelConfig c{};
     c.protocol       = led::Protocol::WS2815;
-    c.grouping       = 1;
     c.universe_start = 1;
     c.dmx_start      = dmx_start;
     c.packing        = packing;
@@ -227,7 +293,7 @@ static void test_layout_counts_the_start_address() {
 static void test_layout_one_fixture_per_universe() {
     auto c = rgb_chan(295, config::kPackPerFixture);  // 5 bars of 59, a dead LED between
     for (uint16_t k = 0; k < 5; ++k)
-        c.fixtures[k] = { static_cast<uint16_t>(k * 60), 59 };
+        c.fixtures[k] = config::make_fixture(static_cast<uint16_t>(k * 60), 59);
     for (uint16_t k = 0; k < 4; ++k)
         c.gaps[k] = { static_cast<uint16_t>(59 + k * 60), 1 };
     DmxRun r[kMaxDmxRuns];
@@ -241,14 +307,14 @@ static void test_layout_one_fixture_per_universe() {
     // A 200-pixel fixture runs into a second universe (whole pixels), the next
     // fixture still opens its own.
     auto big        = rgb_chan(300, config::kPackPerFixture);
-    big.fixtures[0] = { 0, 200 };
-    big.fixtures[1] = { 200, 100 };
+    big.fixtures[0] = config::make_fixture(0, 200);
+    big.fixtures[1] = config::make_fixture(200, 100);
     EXPECT_EQ(channel_layout(big, r, kMaxDmxRuns), 3u);
     EXPECT_EQ(r[1].uni_off, 1);
     EXPECT_EQ(r[1].bytes, 90);  // pixels 171-200
     EXPECT_EQ(r[2].uni_off, 2);
     EXPECT_EQ(r[2].dst, 600);
-    // No fixtures: whole pixels.
+    // One fixture: whole pixels.
     auto none = rgb_chan(200, config::kPackPerFixture);
     EXPECT_EQ(channel_universes_used(none), 2u);
     EXPECT_EQ(channel_layout(none, r, kMaxDmxRuns), 2u);
@@ -260,8 +326,9 @@ static void test_layout_one_fixture_per_universe() {
 static void test_one_colour_per_fixture() {
     auto c = rgb_chan(20, config::kPackFixtureColour);
     for (uint16_t k = 0; k < 5; ++k)
-        c.fixtures[k] = { static_cast<uint16_t>(k * 4), 4 };
-    c.invert_direction = true;  // DMX bar 1 = strip bar 1 whatever the direction
+        c.fixtures[k] = config::make_fixture(static_cast<uint16_t>(k * 4), 4);
+    for (auto& f : c.fixtures)
+        f.reversed = true;  // DMX bar 1 = strip bar 1, whichever way round they hang
     DmxRun r[kMaxDmxRuns];
     EXPECT_EQ(channel_layout(c, r, kMaxDmxRuns), 5u);
     EXPECT_EQ(r[1].slot, 3);
@@ -273,10 +340,10 @@ static void test_one_colour_per_fixture() {
     auto get = [&](uint16_t u) -> const uint8_t* { return u == 1 ? u1 : nullptr; };
     uint8_t px[20 * 3];
     EXPECT_TRUE(decode_pixels(px, sizeof(px), c, get));
-    EXPECT_EQ(px[(19 - 0) * 3], 10);  // inverted: bar 1 at the buffer's end
-    EXPECT_EQ(px[(19 - 3) * 3], 10);
-    EXPECT_EQ(px[0], 50);  // bar 5 at its start
-    // No fixtures: one colour for the whole strip.
+    EXPECT_EQ(px[0], 10);
+    EXPECT_EQ(px[3 * 3], 10);
+    EXPECT_EQ(px[19 * 3], 50);
+    // One fixture: one colour for the whole strip.
     auto all = rgb_chan(20, config::kPackFixtureColour);
     EXPECT_EQ(channel_layout(all, r, kMaxDmxRuns), 1u);
     EXPECT_EQ(r[0].fill, 20);
@@ -286,10 +353,14 @@ static void test_one_colour_per_fixture() {
     EXPECT_EQ(r[0].uni_off, 1);
 }
 
-static void test_decode_per_fixture_leaves_the_rest_dark() {
+// The buffer holds the pixels of the fixtures, one after the other: the LEDs in
+// none of them have no data.
+static void test_decode_per_fixture() {
     auto c        = rgb_chan(10, config::kPackPerFixture);
-    c.fixtures[0] = { 0, 3 };
-    c.fixtures[1] = { 6, 2 };  // pixels 3-5 and 8-9 are in no fixture
+    c.fixtures[0] = config::make_fixture(0, 3);
+    c.fixtures[1] = config::make_fixture(6, 2);  // LEDs 4-6 are in no fixture
+    config::count_pixels(c);
+    EXPECT_EQ(c.pixel_count, 5);
     uint8_t u1[512], u2[512];
     std::memset(u1, 0x11, sizeof(u1));
     std::memset(u2, 0x22, sizeof(u2));
@@ -298,14 +369,14 @@ static void test_decode_per_fixture_leaves_the_rest_dark() {
     std::memset(px, 0xEE, sizeof(px));
     EXPECT_TRUE(decode_pixels(px, sizeof(px), c, get));
     EXPECT_EQ(px[0], 0x11);
-    EXPECT_EQ(px[3 * 3], 0);     // no fixture: no data
-    EXPECT_EQ(px[6 * 3], 0x22);  // fixture 2 from universe 2
-    EXPECT_EQ(px[9 * 3], 0);
+    EXPECT_EQ(px[2 * 3], 0x11);
+    EXPECT_EQ(px[3 * 3], 0x22);  // fixture 2 from universe 2
+    EXPECT_EQ(px[5 * 3], 0xEE);  // past the output's pixels
     // A missing universe darkens its run only and is reported.
     auto only1 = [&](uint16_t u) -> const uint8_t* { return u == 1 ? u1 : nullptr; };
     EXPECT_TRUE(!decode_pixels(px, sizeof(px), c, only1));
     EXPECT_EQ(px[0], 0x11);
-    EXPECT_EQ(px[6 * 3], 0);
+    EXPECT_EQ(px[3 * 3], 0);
 }
 
 static void test_auto_patch_compact_and_forced_packing() {
@@ -368,9 +439,9 @@ static void test_universe_map_shares_a_universe() {
 static void fill_channels(config::ChannelConfig* chans, size_t n, led::Protocol proto,
                           uint16_t pixels, uint16_t first_universe, uint16_t stride) {
     for (size_t i = 0; i < n; ++i) {
-        chans[i]                = config::ChannelConfig{};
-        chans[i].protocol       = proto;
-        chans[i].pixel_count    = pixels;
+        chans[i]          = config::ChannelConfig{};
+        chans[i].protocol = proto;
+        config::set_one_fixture(chans[i], pixels);
         chans[i].universe_start = static_cast<uint16_t>(first_universe + i * stride);
     }
 }
@@ -446,8 +517,8 @@ static void test_universe_routable_range() {
 
 static void test_t_dma_ws2815() {
     config::ChannelConfig cc{};
-    cc.protocol    = led::Protocol::WS2815;
-    cc.pixel_count = 1024;
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 1024);
     // 1024 px × 24 bits × 20 samples + 4480 reset = 496 000 samples
     // / 16 MHz = 31 000 µs
     EXPECT_EQ(channel_t_dma_us(cc, led::kPclkHz), 31000);
@@ -464,15 +535,15 @@ static void test_capacity_check() {
     cc.protocol = led::Protocol::WS2815;
 
     // 555 px @ 60 Hz: t_dma ≈ 16930 µs > 15666 → FAIL
-    cc.pixel_count = 555;
+    config::set_one_fixture(cc, 555);
     EXPECT_TRUE(!channel_fits_budget(cc, led::kPclkHz, emission_budget_us(60)));
 
     // 300 px @ 60 Hz: t_dma ≈ 9280 µs ≤ 15666 → OK
-    cc.pixel_count = 300;
+    config::set_one_fixture(cc, 300);
     EXPECT_TRUE(channel_fits_budget(cc, led::kPclkHz, emission_budget_us(60)));
 
     // 1024 px @ 30 Hz: t_dma = 31000 µs ≤ 32333 → OK
-    cc.pixel_count = 1024;
+    config::set_one_fixture(cc, 1024);
     EXPECT_TRUE(channel_fits_budget(cc, led::kPclkHz, emission_budget_us(30)));
 }
 
@@ -489,9 +560,9 @@ static void test_max_pixels_ws2815() {
     EXPECT_EQ(max_pixels_for(cc, led::kPclkHz, 30, buf), 1024);
 
     // The result must pass the capacity check, and one pixel more must not.
-    cc.pixel_count = max_pixels_for(cc, led::kPclkHz, 60, buf);
+    config::set_one_fixture(cc, max_pixels_for(cc, led::kPclkHz, 60, buf));
     EXPECT_TRUE(channel_fits_refresh(cc, led::kPclkHz, 60));
-    cc.pixel_count = static_cast<uint16_t>(cc.pixel_count + 1);
+    config::set_one_fixture(cc, static_cast<uint16_t>(cc.pixel_count + 1));
     EXPECT_TRUE(!channel_fits_refresh(cc, led::kPclkHz, 60));
 }
 
@@ -508,8 +579,8 @@ static void test_max_pixels_off_and_zero_refresh() {
 
 static void test_decode_single_universe() {
     config::ChannelConfig cc{};
-    cc.protocol       = led::Protocol::WS2815;
-    cc.pixel_count    = 5;
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 5);
     cc.universe_start = 1;
     cc.dmx_start      = 1;
 
@@ -533,8 +604,8 @@ static void test_decode_single_universe() {
 
 static void test_decode_dmx_start_offset() {
     config::ChannelConfig cc{};
-    cc.protocol       = led::Protocol::WS2815;
-    cc.pixel_count    = 2;
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 2);
     cc.universe_start = 1;
     cc.dmx_start      = 10;  // 1-based → offset 9
 
@@ -557,8 +628,8 @@ static void test_decode_dmx_start_offset() {
 
 static void test_decode_multi_universe() {
     config::ChannelConfig cc{};
-    cc.protocol       = led::Protocol::WS2815;
-    cc.pixel_count    = 200;  // 600 bytes → spans 2 universes
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 200);  // 600 bytes → spans 2 universes
     cc.universe_start = 5;
     cc.dmx_start      = 1;
 
@@ -585,8 +656,8 @@ static void test_decode_multi_universe() {
 
 static void test_decode_missing_universe() {
     config::ChannelConfig cc{};
-    cc.protocol       = led::Protocol::WS2815;
-    cc.pixel_count    = 200;
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 200);
     cc.universe_start = 5;
     cc.dmx_start      = 1;
 
@@ -603,8 +674,8 @@ static void test_decode_missing_universe() {
 
 static void test_decode_dst_too_small() {
     config::ChannelConfig cc{};
-    cc.protocol       = led::Protocol::WS2815;
-    cc.pixel_count    = 100;  // 300 bytes
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 100);  // 300 bytes
     cc.universe_start = 1;
     cc.dmx_start      = 1;
 
@@ -619,8 +690,8 @@ static void test_decode_dst_too_small() {
 
 static void test_decode_dmx_start_in_second_universe() {
     config::ChannelConfig cc{};
-    cc.protocol       = led::Protocol::WS2815;
-    cc.pixel_count    = 1;  // 3 bytes
+    cc.protocol = led::Protocol::WS2815;
+    config::set_one_fixture(cc, 1);  // 3 bytes
     cc.universe_start = 1;
     cc.dmx_start      = 513;  // exactly past universe 1
 
@@ -807,7 +878,6 @@ static pixfrog::config::SceneV3 with_color(pixfrog::config::SceneV3 s, uint8_t r
 static pixfrog::config::ChannelConfig fixture_chan(uint16_t live) {
     pixfrog::config::ChannelConfig cc{};
     cc.protocol = pixfrog::led::Protocol::WS2815;
-    cc.grouping = 1;
     pixfrog::config::set_one_fixture(cc, live);
     return cc;
 }
@@ -816,89 +886,106 @@ static pixfrog::config::ChannelConfig fixture_chan(uint16_t live) {
 static void test_fixture_spans_skip_the_dead_leds() {
     auto cc = fixture_chan(295);
     for (uint16_t k = 0; k < 5; ++k)
-        cc.fixtures[k] = { static_cast<uint16_t>(k * 60), 59 };
+        cc.fixtures[k] = config::make_fixture(static_cast<uint16_t>(k * 60), 59);
     for (uint16_t k = 0; k < 4; ++k)
         cc.gaps[k] = { static_cast<uint16_t>(59 + k * 60), 1 };
     Span sp[pixfrog::config::kMaxFixtures];
-    EXPECT_EQ(fixture_spans(cc, sp, pixfrog::config::kMaxFixtures), 5u);
+    EXPECT_EQ(fixture_spans(cc, sp), 5u);
     for (uint16_t k = 0; k < 5; ++k) {
         EXPECT_EQ(sp[k].first, k * 59);
         EXPECT_EQ(sp[k].count, 59);
     }
-    cc.pixel_count = 200;  // the strip now ends inside bar 4: cut, bar 5 dropped
-    EXPECT_EQ(fixture_spans(cc, sp, pixfrog::config::kMaxFixtures), 4u);
-    EXPECT_EQ(sp[3].count, 200 - 3 * 59);
+    EXPECT_EQ(sp[5].count, 0);
+    config::cut_wire(cc, 200);  // the wire ends inside bar 4: cut, bar 5 dropped
+    EXPECT_EQ(fixture_spans(cc, sp), 4u);
+    EXPECT_EQ(sp[3].count, 20);
+    EXPECT_EQ(cc.pixel_count, 3 * 59 + 20);
 }
 
-static void test_fixture_spans_follow_invert_and_grouping() {
+// Each groups its own LEDs, whichever way round it hangs: no pixel is on two.
+static void test_fixture_spans_follow_grouping() {
     auto cc        = fixture_chan(15);  // A: 0-9, dead 10-11, B: 12-16
-    cc.fixtures[0] = { 0, 10 };
-    cc.fixtures[1] = { 12, 5 };
+    cc.fixtures[0] = config::make_fixture(0, 10, true, 3);
+    cc.fixtures[1] = config::make_fixture(12, 5);
     cc.gaps[0]     = { 10, 2 };
-    Span sp[4];
-    cc.invert_direction = true;  // B comes first in the buffer
-    EXPECT_EQ(fixture_spans(cc, sp, 4), 2u);
+    config::count_pixels(cc);
+    EXPECT_EQ(cc.pixel_count, 15);
+    cc.fixtures[1].grouping = 2;  // two LEDs per pixel, the last one alone
+    cc.fixtures[1].white    = config::kWhiteAdd;
+    config::count_pixels(cc);
+    EXPECT_EQ(cc.pixel_count, 13);
+    EXPECT_EQ(channel_total_bytes(cc), 13 * 3);
+    EXPECT_EQ(channel_physical_pixels(cc), 17u);  // the wire is as long
+    Span sp[config::kMaxFixtures];
+    EXPECT_EQ(fixture_spans(cc, sp), 2u);
     EXPECT_EQ(sp[0].first, 0);
-    EXPECT_EQ(sp[0].count, 5);
-    EXPECT_EQ(sp[1].first, 5);
-    EXPECT_EQ(sp[1].count, 10);
-    cc.invert_direction = false;
-    cc.grouping         = 2;  // two LEDs per buffer pixel
-    EXPECT_EQ(fixture_spans(cc, sp, 4), 2u);
-    EXPECT_EQ(sp[0].count, 5);
-    EXPECT_EQ(sp[1].first, 5);
+    EXPECT_EQ(sp[0].count, 10);
+    EXPECT_EQ(sp[0].profile, 3);
+    EXPECT_EQ(sp[1].first, 10);
     EXPECT_EQ(sp[1].count, 3);
+    EXPECT_EQ(sp[1].white, config::kWhiteAdd);
+}
+
+// What each does with its white LED, on the colours of its pixels only.
+static void test_white_of_fixtures() {
+    auto cc     = fixture_chan(6);
+    cc.protocol = led::Protocol::SK6812;
+    for (uint16_t k = 0; k < 3; ++k) {
+        cc.fixtures[k]       = config::make_fixture(static_cast<uint16_t>(k * 2), 2);
+        cc.fixtures[k].white = static_cast<uint8_t>(k);  // substitute, off, add
+    }
+    uint8_t px[6 * 4];
+    for (int i = 0; i < 6; ++i) {
+        const uint8_t one[4] = { 200, 120, 50, 0 };
+        std::memcpy(px + i * 4, one, 4);
+    }
+    white_of_fixtures(px, cc, 4);
+    EXPECT_EQ(px[1 * 4], 150);  // what is white in it goes to the white LED
+    EXPECT_EQ(px[1 * 4 + 3], 50);
+    EXPECT_EQ(px[2 * 4], 200);
+    EXPECT_EQ(px[2 * 4 + 3], 0);
+    EXPECT_EQ(px[5 * 4], 200);
+    EXPECT_EQ(px[5 * 4 + 3], 50);
+    px[3] = 7;
+    white_of_fixtures(px, cc, 3);  // no white LED in the buffer: left alone
+    EXPECT_EQ(px[3], 7);
 }
 
 static void test_fixture_modes_each_chain_mirror() {
-    auto cc        = fixture_chan(12);  // 0-3 and 8-11; 4-7 are no fixture
-    cc.fixtures[0] = { 0, 4 };
-    cc.fixtures[1] = { 8, 4 };
-    auto sc        = with_color(mk_scene(4 /*gradient*/, 255, 0, 0, 0, 1), 0, 0, 255);
+    auto cc        = fixture_chan(12);  // 0-3 and 8-11; 4-7 are in no fixture
+    cc.fixtures[0] = config::make_fixture(0, 4);
+    cc.fixtures[1] = config::make_fixture(8, 4);
+    config::count_pixels(cc);
+    auto sc = with_color(mk_scene(4 /*gradient*/, 255, 0, 0, 0, 1), 0, 0, 255);
     uint8_t buf[12 * 3], ref[12 * 3];
-    // Strip: the plain pattern, fixtures ignored.
-    sc.fixture_mode = pixfrog::config::kFixtureModeStrip;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    fill_scene_pattern(ref, sizeof(ref), 12, 3, sc, 0);
-    EXPECT_TRUE(std::memcmp(buf, ref, sizeof(buf)) == 0);
-    // Each: both fixtures show the same 4-pixel pattern, dark between.
-    sc.fixture_mode = pixfrog::config::kFixtureModeEach;
+    // Chain: one pattern over all the pixels of the fixtures.
+    sc.fixture_mode = pixfrog::config::kFixtureModeChain;
     std::memset(buf, 0xEE, sizeof(buf));
     fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);
+    EXPECT_TRUE(std::memcmp(buf, ref, 8 * 3) == 0);
+    EXPECT_EQ(buf[8 * 3], 0xEE);  // the LEDs in no fixture have no pixel
+    // Each: both fixtures show the same 4-pixel pattern.
+    sc.fixture_mode = pixfrog::config::kFixtureModeEach;
+    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 4, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(buf, ref, 4 * 3) == 0);
-    EXPECT_TRUE(std::memcmp(buf + 8 * 3, ref, 4 * 3) == 0);
-    for (int i = 4 * 3; i < 8 * 3; ++i)
-        EXPECT_EQ(buf[i], 0);
-    // Chain: one 8-pixel pattern, its second half on the second fixture.
-    sc.fixture_mode = pixfrog::config::kFixtureModeChain;
+    EXPECT_TRUE(std::memcmp(buf + 4 * 3, ref, 4 * 3) == 0);
+    // From the far end: the whole run back to front, or each fixture's own.
+    const uint8_t kRev = pixfrog::config::kSceneReverseBit;
+    sc.fixture_mode    = pixfrog::config::kFixtureModeEach | kRev;
+    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+    for (int j = 0; j < 4; ++j)
+        EXPECT_TRUE(std::memcmp(buf + (4 + j) * 3, ref + (3 - j) * 3, 3) == 0);
+    sc.fixture_mode = pixfrog::config::kFixtureModeChain | kRev;
     fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);
-    EXPECT_TRUE(std::memcmp(buf, ref, 4 * 3) == 0);
-    EXPECT_TRUE(std::memcmp(buf + 8 * 3, ref + 4 * 3, 4 * 3) == 0);
-    EXPECT_EQ(buf[5 * 3], 0);
-    // From the far end: the chained run back to front, each fixture's own
-    // run back to front, the whole strip back to front.
-    const uint8_t kRev = pixfrog::config::kSceneReverseBit;
-    sc.fixture_mode    = pixfrog::config::kFixtureModeChain | kRev;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    for (int j = 0; j < 4; ++j) {
+    for (int j = 0; j < 8; ++j)
         EXPECT_TRUE(std::memcmp(buf + j * 3, ref + (7 - j) * 3, 3) == 0);
-        EXPECT_TRUE(std::memcmp(buf + (8 + j) * 3, ref + (3 - j) * 3, 3) == 0);
-    }
-    sc.fixture_mode = pixfrog::config::kFixtureModeEach | kRev;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    fill_scene_pattern(ref, sizeof(ref), 4, 3, sc, 0);
-    for (int j = 0; j < 4; ++j)
-        EXPECT_TRUE(std::memcmp(buf + (8 + j) * 3, ref + (3 - j) * 3, 3) == 0);
-    sc.fixture_mode = pixfrog::config::kFixtureModeStrip | kRev;
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    fill_scene_pattern(ref, sizeof(ref), 12, 3, sc, 0);
-    for (int j = 0; j < 12; ++j)
-        EXPECT_TRUE(std::memcmp(buf + j * 3, ref + (11 - j) * 3, 3) == 0);
     // Mirror over three fixtures: the third is the first reversed.
-    cc.fixtures[1]  = { 4, 4 };
-    cc.fixtures[2]  = { 8, 4 };
+    cc.fixtures[1] = config::make_fixture(4, 4);
+    cc.fixtures[2] = config::make_fixture(8, 4);
+    config::count_pixels(cc);
     sc.fixture_mode = pixfrog::config::kFixtureModeMirror;
     fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
     fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);  // chained over fixtures 1-2
@@ -906,39 +993,46 @@ static void test_fixture_modes_each_chain_mirror() {
     for (int j = 0; j < 4; ++j)
         EXPECT_TRUE(std::memcmp(buf + (8 + j) * 3, buf + (3 - j) * 3, 3) == 0);
     // Mirror with a longer partner: resampled, still reversed end to end.
-    cc.fixtures[2] = { 8, 2 };
+    cc.fixtures[2] = config::make_fixture(8, 2);
+    config::count_pixels(cc);
+    std::memset(buf, 0xEE, sizeof(buf));
     fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
     EXPECT_TRUE(std::memcmp(buf + 8 * 3, buf + 3 * 3, 3) == 0);
     EXPECT_TRUE(std::memcmp(buf + 9 * 3, buf + 1 * 3, 3) == 0);
-    EXPECT_EQ(buf[10 * 3], 0);  // past the short fixture: dark
+    EXPECT_EQ(buf[10 * 3], 0xEE);  // past the short fixture: no pixel
 }
 
-// A fixture mounted the other way round runs the effect backwards, in every
-// mode but the whole strip; the flag survives the sort.
-static void test_reversed_fixture_runs_backwards() {
-    auto cc         = fixture_chan(8);
-    cc.fixtures[0]  = { 0, 4 };
-    cc.fixtures[1]  = { 4, static_cast<uint16_t>(4 | pixfrog::config::kFixtureReversed) };
-    auto sc         = with_color(mk_scene(4 /*gradient*/, 255, 0, 0, 0, 1), 0, 0, 255);
-    sc.fixture_mode = pixfrog::config::kFixtureModeEach;
+// A fixture mounted the other way round draws the same pixels: the encoder turns
+// them, those of a desk like those of an effect. The setting survives the sort.
+static void test_reversed_fixture_has_the_same_pixels() {
+    auto cc        = fixture_chan(8);
+    cc.fixtures[0] = config::make_fixture(0, 4);
+    cc.fixtures[1] = config::make_fixture(4, 4, true);
+    auto sc        = with_color(mk_scene(4 /*gradient*/, 255, 0, 0, 0, 1), 0, 0, 255);
     uint8_t buf[8 * 3];
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    for (int j = 0; j < 4; ++j)  // the second fixture is the first one flipped
-        EXPECT_TRUE(std::memcmp(buf + (4 + j) * 3, buf + (3 - j) * 3, 3) == 0);
-    sc.fixture_mode = pixfrog::config::kFixtureModeChain;
-    uint8_t ref[8 * 3];
-    fill_scene_pattern(ref, sizeof(ref), 8, 3, sc, 0);
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    EXPECT_TRUE(std::memcmp(buf, ref, 4 * 3) == 0);
-    for (int j = 0; j < 4; ++j)
-        EXPECT_TRUE(std::memcmp(buf + (4 + j) * 3, ref + (7 - j) * 3, 3) == 0);
-    sc.fixture_mode = pixfrog::config::kFixtureModeStrip;  // fixtures ignored
-    fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
-    EXPECT_TRUE(std::memcmp(buf, ref, sizeof(buf)) == 0);
+    for (const uint8_t mode :
+         { pixfrog::config::kFixtureModeEach, pixfrog::config::kFixtureModeChain }) {
+        sc.fixture_mode = mode;
+        fill_scene_on_channel(buf, sizeof(buf), cc, 3, sc, 0);
+        auto straight                 = cc;
+        straight.fixtures[1].reversed = false;
+        uint8_t ref[8 * 3];
+        fill_scene_on_channel(ref, sizeof(ref), straight, 3, sc, 0);
+        EXPECT_TRUE(std::memcmp(buf, ref, sizeof(buf)) == 0);
+    }
+    // On the wire, LED by LED as it hangs (the live preview).
+    uint8_t out[8 * 3];
+    for (int i = 0; i < 8; ++i)
+        buf[i * 3] = static_cast<uint8_t>(i + 1);
+    EXPECT_EQ(downsample_strip(desc_of(cc), buf, out, 8), 8u);
+    EXPECT_EQ(out[0], 1);
+    EXPECT_EQ(out[3 * 3], 4);
+    EXPECT_EQ(out[4 * 3], 8);
+    EXPECT_EQ(out[7 * 3], 5);
     pixfrog::config::Fixture f[2] = { cc.fixtures[1], cc.fixtures[0] };
     pixfrog::config::normalize_fixtures(f, 2);
-    EXPECT_TRUE(pixfrog::config::fixture_reversed(f[1]));
-    EXPECT_EQ(pixfrog::config::fixture_len(f[1]), 4);
+    EXPECT_TRUE(f[1].reversed);
+    EXPECT_EQ(f[1].len, 4);
 }
 
 // A scene along a group's virtual strip: chained over members of any
@@ -970,37 +1064,20 @@ static void test_group_strip_modes() {
     for (int j = 0; j < 6; ++j)  // third = second, back to front
         EXPECT_TRUE(std::memcmp(strip + (10 + j) * 3, strip + (9 - j) * 3, 3) == 0);
     EXPECT_EQ(render_group_strip(strip, 10, lens, 4, sc, 0), 0u);  // does not fit
-    // A slice into a fixture: RGBW output, flipped (bar reversed).
+    // A slice into a fixture of an RGBW output.
     uint8_t out[6 * 4];
     std::memset(out, 0xEE, sizeof(out));
     const uint8_t slice[3 * 3] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-    put_member(out, 4, Span{ 2, 3, true, 0 }, slice, 3);
-    EXPECT_EQ(out[2 * 4], 7);      // its first pixel holds the slice's last
+    put_member(out, 4, Span{ 2, 3, 0, 1 }, slice, 3);
+    EXPECT_EQ(out[2 * 4], 1);
     EXPECT_EQ(out[2 * 4 + 3], 0);  // W off
-    EXPECT_EQ(out[4 * 4], 1);
+    EXPECT_EQ(out[4 * 4], 7);
     EXPECT_EQ(out[0], 0xEE);  // outside the span: untouched
 }
 
-// Spans by fixture index; flip = reversed bar XOR inverted output.
-static void test_fixture_spans_by_index() {
-    auto cc        = fixture_chan(10);
-    cc.fixtures[0] = { 0, 4 };
-    cc.fixtures[1] = { 4, static_cast<uint16_t>(6 | pixfrog::config::kFixtureReversed) };
-    Span sp[pixfrog::config::kMaxFixtures];
-    fixture_spans_by_index(cc, sp);
-    EXPECT_EQ(sp[1].first, 4);
-    EXPECT_TRUE(sp[1].reversed);
-    EXPECT_TRUE(!sp[0].reversed);
-    EXPECT_EQ(sp[2].count, 0);
-    cc.invert_direction = true;
-    fixture_spans_by_index(cc, sp);
-    EXPECT_EQ(sp[0].first, 6);  // index order kept, positions from the far end
-    EXPECT_TRUE(sp[0].reversed);
-    EXPECT_TRUE(!sp[1].reversed);  // reversed twice
-}
-
 static void test_fixtures_normalize_drops_overlaps() {
-    pixfrog::config::Fixture f[4] = { { 20, 5 }, { 0, 10 }, { 5, 3 }, { 2000, 4 } };
+    pixfrog::config::Fixture f[4] = { config::make_fixture(20, 5), config::make_fixture(0, 10),
+                                      config::make_fixture(5, 3), config::make_fixture(2000, 4) };
     EXPECT_EQ(pixfrog::config::normalize_fixtures(f, 4), 2u);
     EXPECT_EQ(f[0].pos, 0);
     EXPECT_EQ(f[1].pos, 20);
@@ -1009,41 +1086,44 @@ static void test_fixtures_normalize_drops_overlaps() {
 
 // The stored count survives a refresh change; only the emitted count follows
 // the budget (it used to be rewritten in NVS: 1024 px @30 Hz → 512 @60 Hz for good).
-static void test_effective_pixel_count_non_destructive() {
+static void test_emitted_leds_non_destructive() {
     pixfrog::config::ChannelConfig cc{};
-    cc.protocol         = pixfrog::led::Protocol::WS2815;
-    cc.pixel_count      = 1024;
+    cc.protocol = pixfrog::led::Protocol::WS2815;
+    config::set_one_fixture(cc, 1024);
     const size_t buf    = pixfrog::led::kMaxSamplesPerFrame;
     const uint32_t pclk = pixfrog::led::kPclkHz;
-    EXPECT_EQ(effective_pixel_count(cc, pclk, 30, buf), 1024);
-    EXPECT_EQ(effective_pixel_count(cc, pclk, 60, buf), 512);
+    EXPECT_EQ(emitted_leds(cc, pclk, 30, buf), 1024);
+    EXPECT_EQ(emitted_leds(cc, pclk, 60, buf), 512);
     EXPECT_EQ(cc.pixel_count, 1024);  // untouched
-    const uint16_t at120 = effective_pixel_count(cc, pclk, 120, buf);
-    EXPECT_TRUE(at120 > 200 && at120 < 250);                    // ≈235 px: the wire is the limit
-    EXPECT_EQ(effective_pixel_count(cc, pclk, 20, buf), 1024);  // buffer cap
-    cc.pixel_count = 100;
-    EXPECT_EQ(effective_pixel_count(cc, pclk, 120, buf), 100);  // under budget: as set
-    cc.pixel_count = 600;
-    cc.protocol    = pixfrog::led::Protocol::Off;
-    EXPECT_EQ(effective_pixel_count(cc, pclk, 60, buf), 600);
+    const uint16_t at120 = emitted_leds(cc, pclk, 120, buf);
+    EXPECT_TRUE(at120 > 200 && at120 < 250);           // ≈235 px: the wire is the limit
+    EXPECT_EQ(emitted_leds(cc, pclk, 20, buf), 1024);  // buffer cap
+    config::set_one_fixture(cc, 100);
+    EXPECT_EQ(emitted_leds(cc, pclk, 120, buf), 100);  // under budget: as set
+    config::set_one_fixture(cc, 600);
+    cc.protocol = pixfrog::led::Protocol::Off;
+    EXPECT_EQ(emitted_leds(cc, pclk, 60, buf), 600);
 }
 
 // Dead pixels take their share of the physical budget: at 60 Hz a WS2815 line
 // carries 512 physical pixels, so 3 dead ones leave 509 live.
 static void test_gaps_budget_and_physical_count() {
     pixfrog::config::ChannelConfig cc{};
-    cc.protocol         = pixfrog::led::Protocol::WS2815;
-    cc.pixel_count      = 1024;
-    cc.gaps[0]          = { 0, 1 };
-    cc.gaps[1]          = { 200, 2 };
+    cc.protocol = pixfrog::led::Protocol::WS2815;
+    config::set_one_fixture(cc, 1024);
+    cc.gaps[0] = { 0, 1 };
+    cc.gaps[1] = { 200, 2 };
+    config::count_pixels(cc);
     const size_t buf    = pixfrog::led::kMaxSamplesPerFrame;
     const uint32_t pclk = pixfrog::led::kPclkHz;
     EXPECT_EQ(max_live_pixels_for(cc, pclk, 60, buf), 509);
-    EXPECT_EQ(effective_pixel_count(cc, pclk, 60, buf), 509);
-    cc.pixel_count = 300;
+    EXPECT_EQ(cc.pixel_count, 1021);
+    EXPECT_EQ(emitted_leds(cc, pclk, 60, buf), 512);  // on the wire, the dead ones with them
+    config::cut_wire(cc, 512);
+    EXPECT_EQ(cc.pixel_count, 509);
+    config::set_one_fixture(cc, 303);
     EXPECT_EQ(channel_physical_pixels(cc), 303);
-    cc.pixel_count = 150;  // line ends before the mid gap
-    EXPECT_EQ(channel_physical_pixels(cc), 151);
+    EXPECT_EQ(cc.pixel_count, 300);
     // Gaps mean nothing on a disabled channel.
     cc.protocol = pixfrog::led::Protocol::Off;
     EXPECT_EQ(channel_gap_count(cc), 0u);
@@ -1291,12 +1371,12 @@ static void test_migrated_effect_matches_v3_scene() {
     uint8_t a[kN * 4], b[kN * 4];
     ChannelConfig cc{};
     cc.protocol    = pixfrog::led::Protocol::SK6812;
-    cc.pixel_count = kN;
-    cc.grouping    = 1;
-    cc.fixtures[0] = { 0, 20 };
-    cc.fixtures[1] = { 25, 10 | kFixtureReversed };
-    cc.fixtures[2] = { 40, 20 };
-    set_white_mode(cc, kWhiteOff);  // the generators compared, not the white LED
+    cc.fixtures[0] = config::make_fixture(0, 20);
+    cc.fixtures[1] = config::make_fixture(25, 10, true);
+    cc.fixtures[2] = config::make_fixture(40, 20);
+    count_pixels(cc);
+    for (Fixture& f : cc.fixtures)
+        f.white = kWhiteOff;  // the generators compared, not the white LED
     bool same = true;
     for (uint8_t fx = 0; fx < kSceneFxCount; ++fx)
         for (uint8_t speed : { 0, 36, 254, 255 }) {
@@ -1820,12 +1900,13 @@ static void test_matricks_on_an_effect() {
 static pixfrog::config::ChannelConfig control_chan() {
     using namespace pixfrog::config;
     ChannelConfig cc  = fixture_chan(60);
-    cc.packing        = kPackControl;
+    cc.packing        = kChanNoPixelMap | kChanFixtureCtl;
     cc.universe_start = 10;
     cc.dmx_start      = 1;
-    cc.fixtures[0]    = make_fixture(0, 20, false, 0);
-    cc.fixtures[1]    = make_fixture(20, 20, false, 2);
-    cc.fixtures[2]    = make_fixture(40, 20, true, 1);
+    set_fix_address(cc, 10, 1);
+    cc.fixtures[0] = make_fixture(0, 20, false, 0);
+    cc.fixtures[1] = make_fixture(20, 20, false, 2);
+    cc.fixtures[2] = make_fixture(40, 20, true, 1);
     return cc;
 }
 
@@ -1847,23 +1928,17 @@ static void test_control_layout() {
     EXPECT_EQ(got[1].count, 20);
     EXPECT_EQ(got[2].slot, 9);
     EXPECT_EQ(got[2].footprint, 4);
-    EXPECT_TRUE(got[2].reversed);
     EXPECT_EQ(got[2].profile, 1);
     EXPECT_EQ(channel_universes_used(cc, &bank), 1);  // 13 channels, where pixels took 180
     EXPECT_EQ(channel_universes_used(cc), 0);         // no bank: no layout
+    DmxRun runs[8];
+    EXPECT_EQ(channel_layout(cc, runs, 8), 0);  // not pixel-mapped
     cc.packing = kPackContinuous;
     EXPECT_EQ(channel_universes_used(cc, &bank), 1);  // a pixel layout ignores the bank
-    cc.packing = kPackControl;
-
-    // The runs are the fixtures: rank in dst, footprint in bytes.
-    DmxRun runs[8];
-    EXPECT_EQ(channel_layout(cc, runs, 8, &bank), 3);
-    EXPECT_EQ(runs[1].slot, 3);
-    EXPECT_EQ(runs[1].dst, 1);
-    EXPECT_EQ(runs[1].bytes, 6);
+    cc.packing = kChanNoPixelMap | kChanFixtureCtl;
 
     // A fixture never straddles two universes: the one that would starts the next.
-    cc.dmx_start = 505;  // 504: RGB fits (504..506), RGB FX (6 ch) would end at 513
+    set_fix_address(cc, 10, 505);  // 504: RGB fits (504..506), RGB FX (6 ch) would end at 513
     collect(cc);
     EXPECT_EQ(got[0].uni_off, 0);
     EXPECT_EQ(got[0].slot, 504);
@@ -1872,25 +1947,13 @@ static void test_control_layout() {
     EXPECT_EQ(got[2].uni_off, 1);
     EXPECT_EQ(got[2].slot, 6);
     EXPECT_EQ(channel_universes_used(cc, &bank), 2);
-    cc.dmx_start = 510;  // exactly to the end: the next fixture opens a universe
+    set_fix_address(cc, 10, 510);  // exactly to the end: the next fixture opens a universe
     collect(cc);
     EXPECT_EQ(got[0].slot, 509);
     EXPECT_EQ(got[1].uni_off, 1);
     EXPECT_EQ(got[1].slot, 0);
-    cc.dmx_start = 600;  // past the universe: rolls, like a pixel layout
-    collect(cc);
-    EXPECT_EQ(got[0].uni_off, 1);
-    EXPECT_EQ(got[0].slot, 87);
+    set_fix_address(cc, 10, 1);
     cc.dmx_start = 1;
-
-    // The wiring order holds whatever the strip's direction.
-    cc.invert_direction = true;
-    collect(cc);
-    EXPECT_EQ(got[0].footprint, 3);  // still the first fixture listed
-    EXPECT_EQ(got[0].first, 40);     // which the inverted strip puts at its far end
-    EXPECT_EQ(got[2].footprint, 4);
-    EXPECT_EQ(got[2].first, 0);
-    cc.invert_direction = false;
 
     // A profile that left the bank reads as the first.
     cc.fixtures[1] = make_fixture(20, 20, false, 7);
@@ -1904,16 +1967,18 @@ static void test_control_layout() {
     EXPECT_EQ(got[0].first, 0);
     EXPECT_EQ(got[0].count, 60);
     EXPECT_EQ(got[0].footprint, 3);
-    cc.grouping = 4;  // the buffer the encoder reads is that much shorter
+    cc.fixtures[0].grouping = 4;  // that many pixels fewer
+    count_pixels(cc);
     collect(cc);
     EXPECT_EQ(got[0].count, 15);
-    cc.grouping = 1;
+    cc.fixtures[0].grouping = 1;
 
     // Off, empty, or an empty bank: nothing.
-    cc.pixel_count = 0;
+    cc.fixtures[0] = Fixture{};
+    count_pixels(cc);
     EXPECT_EQ(collect(cc), 0);
-    cc.pixel_count = 60;
-    cc.protocol    = pixfrog::led::Protocol::Off;
+    config::set_one_fixture(cc, 60);
+    cc.protocol = pixfrog::led::Protocol::Off;
     EXPECT_EQ(collect(cc), 0);
     cc.protocol = pixfrog::led::Protocol::WS2815;
     EXPECT_EQ(for_each_fixture_patch(cc, ProfileBank{}, [](const FixturePatch&) {}), 0);
@@ -2065,40 +2130,40 @@ static void test_control_render_fixture() {
 
     // No effect: the fixture's colour, steady, on every pixel.
     std::memset(b, 0xEE, sizeof(b));
-    render_fixture(b, sizeof(b), 4, 3, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 0, bank);
     EXPECT_EQ(b[0], 100);
     EXPECT_EQ(b[10], 50);
     EXPECT_EQ(b[11], 25);
     EXPECT_EQ(b[12], 0xEE);  // nothing past the fixture
     // The dimmer scales it; at 0 the fixture is dark.
     f.dimmer = 0x8000;
-    render_fixture(b, sizeof(b), 4, 3, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 0, bank);
     EXPECT_EQ(b[0], 50);
     f.dimmer = 0;
-    render_fixture(b, sizeof(b), 4, 3, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 0, bank);
     EXPECT_EQ(b[0] + b[1] + b[2], 0);
     f.dimmer = kMasterFull;
     // The strobe: lit at the start of a period, dark after the flash.
     f.strobe = ShutterState{ kShutterStrobe, 10 };  // 1 Hz
-    render_fixture(b, sizeof(b), 4, 3, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 0, bank);
     EXPECT_EQ(b[0], 100);
-    render_fixture(b, sizeof(b), 4, 3, f, false, 500, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 500, bank);
     EXPECT_EQ(b[0], 0);
     f.strobe = ShutterState{};
     // A closed shutter darkens the fixture whatever its dimmer; a pulse at its
     // crest is full, at its trough dark.
     f.shutter = ShutterState{ kShutterClosed, 0 };
-    render_fixture(b, sizeof(b), 4, 3, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 0, bank);
     EXPECT_EQ(b[0], 0);
     f.shutter = ShutterState{ kShutterPulse, 10 };  // 1 Hz
-    render_fixture(b, sizeof(b), 4, 3, f, false, 500, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 500, bank);
     EXPECT_EQ(b[0], 100);
-    render_fixture(b, sizeof(b), 4, 3, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, f, 0, bank);
     EXPECT_EQ(b[0], 0);
     f.shutter = ShutterState{};
     // RGBW: the white channel lights the white LED, the generators leave it at 0.
     f.white = 66;
-    render_fixture(b, sizeof(b), 4, 4, f, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 4, f, 0, bank);
     EXPECT_EQ(b[0], 100);
     EXPECT_EQ(b[3], 66);
     EXPECT_EQ(b[15], 66);
@@ -2108,36 +2173,32 @@ static void test_control_render_fixture() {
     FixtureFrame g;
     g.bank = 0;
     std::memset(g.color[0], 0, sizeof(g.color[0]));
-    render_fixture(b, sizeof(b), 4, 3, g, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, g, 0, bank);
     EXPECT_EQ(b[0], 0);
     EXPECT_EQ(b[1], 180);
     g.color[0][0] = 200;  // a desk colour replaces the effect's
-    render_fixture(b, sizeof(b), 4, 3, g, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, g, 0, bank);
     EXPECT_EQ(b[0], 200);
     EXPECT_EQ(b[1], 0);
     g.color[1][2] = 9;  // a second colour raises the palette
     g.bank        = 1;
     g.color[0][0] = 0;
-    render_fixture(b, sizeof(b), 8, 3, g, false, 0, bank);
+    render_fixture(b, sizeof(b), 8, 3, g, 0, bank);
     EXPECT_EQ(b[0], 255);        // the chase's own first head
     EXPECT_EQ(b[4 * 3 + 2], 9);  // the second colour's head, half the run on
     // A band past the bank is no effect: plain colour 1, the desk's.
     g.bank = 5;
-    render_fixture(b, sizeof(b), 4, 3, g, false, 0, bank);
+    render_fixture(b, sizeof(b), 4, 3, g, 0, bank);
     EXPECT_EQ(b[0] + b[1] + b[2], 0);
 
-    // A fixture mounted the other way round runs backwards; the override
-    // channels act on the effect.
+    // The override channels act on the effect.
     FixtureFrame h;
     h.bank = 1;
-    render_fixture(b, sizeof(b), 8, 3, h, false, 0, bank);
+    render_fixture(b, sizeof(b), 8, 3, h, 0, bank);
     EXPECT_EQ(b[0], 255);
     EXPECT_EQ(b[7 * 3], 0);
-    render_fixture(b, sizeof(b), 8, 3, h, true, 0, bank);
-    EXPECT_EQ(b[0], 0);
-    EXPECT_EQ(b[7 * 3], 255);
     h.fx.wings = 2;  // both ends lit
-    render_fixture(b, sizeof(b), 8, 3, h, false, 0, bank);
+    render_fixture(b, sizeof(b), 8, 3, h, 0, bank);
     EXPECT_EQ(b[0], 255);
     EXPECT_EQ(b[7 * 3], 255);
     EXPECT_EQ(b[3 * 3], 0);
@@ -2149,14 +2210,14 @@ static void test_control_render_fixture() {
     k.color[0][0]  = 240;
     k.fx.ph_wave   = kPhaserRampDown;
     k.fx.ph_spread = 16;
-    render_fixture(b, sizeof(b), 8, 3, k, false, 0, bank);
+    render_fixture(b, sizeof(b), 8, 3, k, 0, bank);
     EXPECT_EQ(b[0], 240 * 16 >> 8);
     EXPECT_EQ(b[4 * 3], 240 * 144 >> 8);
     EXPECT_EQ(b[7 * 3], 240 * 240 >> 8);
 
     // A buffer too small for the fixture is left alone.
     b[0] = 0x5A;
-    render_fixture(b, 5, 8, 3, k, false, 0, bank);
+    render_fixture(b, 5, 8, 3, k, 0, bank);
     EXPECT_EQ(b[0], 0x5A);
 }
 
@@ -2192,7 +2253,6 @@ static void test_fixture_effect_fade() {
     bank.profiles[0].slots[1] = profile_slot(FixFn::FxFade);
     ChannelConfig cc{};
     cc.protocol = led::Protocol::WS2815;
-    cc.grouping = 1;
     cc.packing  = kChanNoPixelMap | kChanFixtureCtl;
     set_one_fixture(cc, 10);
     set_fix_address(cc, 10, 1);
@@ -2267,15 +2327,15 @@ static void test_control_render_channel() {
     EXPECT_EQ(buf[59 * 3], 30);
     EXPECT_EQ(buf[60 * 3], 0xEE);  // nothing past the strip
 
-    // LEDs in no fixture stay dark; a fixture whose universe is missing too.
+    // LEDs in no fixture have no pixel; a fixture whose universe is missing is dark.
     cc.fixtures[1] = make_fixture(25, 10, false, 2);
+    count_pixels(cc);
     render_fixtures(buf, sizeof(buf), cc, bank, 0, get_uni, no_fx);
-    EXPECT_EQ(buf[22 * 3 + 2], 0);
-    EXPECT_EQ(buf[25 * 3 + 2], 200);
-    EXPECT_EQ(buf[36 * 3 + 2], 0);
-    cc.universe_start = 11;
+    EXPECT_EQ(buf[20 * 3 + 2], 200);
+    EXPECT_EQ(buf[30 * 3], 30);
+    set_fix_address(cc, 11, 1);
     render_fixtures(buf, sizeof(buf), cc, bank, 0, get_uni, no_fx);
-    EXPECT_EQ(buf[0] + buf[25 * 3 + 2] + buf[40 * 3], 0);
+    EXPECT_EQ(buf[0] + buf[20 * 3 + 2] + buf[30 * 3], 0);
     // A buffer too small is left alone.
     buf[0] = 0x5A;
     render_fixtures(buf, 10, cc, bank, 0, get_uni, no_fx);
@@ -2290,9 +2350,9 @@ static void test_control_auto_patch() {
     ChannelConfig chans[4];
     for (auto& c : chans)
         c = fixture_chan(60);
-    chans[0]             = control_chan();  // 13 channels (a raw legacy "control" layout)
-    chans[1].packing     = kPackControl;    // one RGB fixture, 3 channels
-    chans[3].packing     = kPackControl;
+    chans[0]             = control_chan();                     // 13 channels
+    chans[1].packing     = kChanNoPixelMap | kChanFixtureCtl;  // one RGB fixture, 3 channels
+    chans[3].packing     = kChanNoPixelMap | kChanFixtureCtl;
     chans[3].fixtures[0] = make_fixture(0, 60, false, 3);  // Full: 16 channels
     uint16_t uni[4], dmx[4], after = 9;
     size_t used = 0;
@@ -2309,9 +2369,8 @@ static void test_control_auto_patch() {
     EXPECT_EQ(dmx[0] + dmx[1] + dmx[2] + dmx[3], 4);
     EXPECT_EQ(after, 0);
     EXPECT_EQ(used, 4u);
-    // The old value became the two switches, the fixtures at their own address.
+    // The fixtures at their own address.
     EXPECT_TRUE(!pixel_mapped(chans[0]) && fixture_controlled(chans[0]));
-    EXPECT_TRUE(!legacy_control(chans[0]));
     EXPECT_EQ(fix_universe(chans[0]), 20);
     EXPECT_EQ(fix_dmx_start(chans[0]), 1);
     EXPECT_EQ(chans[0].universe_start, 20);  // not pixel-mapped: its address mirrors it
@@ -2400,7 +2459,7 @@ static void test_pixels_plus_fixtures() {
     set_fix_address(cc, 10, 101);
     EXPECT_EQ(fix_universe(cc), 10);
     EXPECT_EQ(fix_dmx_start(cc), 101);
-    EXPECT_EQ(pixel_universes_used(cc, &bank), 1u);
+    EXPECT_EQ(pixel_universes_used(cc), 1u);
     EXPECT_EQ(fixture_universes_used(cc, &bank), 1u);
     EXPECT_EQ(channel_universes_used(cc, &bank), 2u);
     // Both ranges feed the output.
@@ -2516,7 +2575,7 @@ static void test_pixels_plus_fixtures() {
     EXPECT_EQ(build_universe_map(&cc, 1, map, slots, 4, &unmapped, &bank), 0);
     // Fixtures alone, from their own address: the pixel address plays no part.
     set_dmx_modes(cc, false, true);
-    EXPECT_EQ(pixel_universes_used(cc, &bank), 0u);
+    EXPECT_EQ(pixel_universes_used(cc), 0u);
     EXPECT_EQ(build_universe_map(&cc, 1, map, slots, 4, &unmapped, &bank), 1);
     EXPECT_EQ(map[10], 0);
     EXPECT_EQ(map[1], kNoSlot);
@@ -2842,7 +2901,8 @@ static void test_control_group_slots() {
     EXPECT_EQ(fix_mode_from_dmx(0), -1);
     EXPECT_EQ(fix_mode_from_dmx(10), config::kFixtureModeEach);
     EXPECT_EQ(fix_mode_from_dmx(100), config::kFixtureModeChain);
-    EXPECT_EQ(fix_mode_from_dmx(250), config::kFixtureModeStrip);
+    EXPECT_EQ(fix_mode_from_dmx(128), config::kFixtureModeMirror);
+    EXPECT_EQ(fix_mode_from_dmx(255), config::kFixtureModeMirror);
     // Applied to a part: mode and direction land in its mode byte.
     const uint8_t pm = apply_mode_override(config::kFixtureModeEach, ev.govr[1]);
     EXPECT_EQ(config::scene_mode_of(pm), config::kFixtureModeMirror);
@@ -2979,11 +3039,11 @@ static void test_control_across_the_stage() {
     o.cy   = 0;
     EXPECT_TRUE(
         is(apply_across_override(own, o), config::make_across(config::kAcrossCircles, 200, 10, 0)));
-    o.fix_mode = config::kFixtureModeStrip;
+    o.fix_mode = config::kFixtureModeChain;
     EXPECT_TRUE(is(apply_across_override(own, o), config::Across{}));
     const auto levels = config::make_across(config::kAcrossSweep, 0, 128, 128, true);
     o                 = EffectOverride{};
-    o.fix_mode        = config::kFixtureModeStrip;
+    o.fix_mode        = config::kFixtureModeChain;
     EXPECT_TRUE(is(apply_across_override(levels, o), levels));
     o.phaser_only = 0;
     EXPECT_TRUE(is(apply_across_override(levels, o), config::Across{}));
@@ -3344,18 +3404,17 @@ static void test_stage_lay_out() {
     namespace stage = pixfrog::dmx::stage;
     static config::ChannelConfig ch[config::kNumChannels];
     for (config::ChannelConfig& c : ch) {
-        c             = config::ChannelConfig{};
-        c.protocol    = led::Protocol::Off;
-        c.grouping    = 1;
-        c.pixel_count = 100;
+        c          = config::ChannelConfig{};
+        c.protocol = led::Protocol::Off;
+        config::set_one_fixture(c, 100);
     }
-    // Output 1: a dead LED, two bars of 10 with a dead LED between, 5 LEDs left.
+    // Output 1: a dead LED, two bars of 10 with a dead LED between.
     ch[0].protocol    = led::Protocol::WS2815;
-    ch[0].pixel_count = 25;
     ch[0].gaps[0]     = { 0, 1 };
     ch[0].gaps[1]     = { 11, 1 };
     ch[0].fixtures[0] = config::make_fixture(1, 10);
     ch[0].fixtures[1] = config::make_fixture(12, 10);
+    config::count_pixels(ch[0]);
     // Output 3: one fixture of 30 LEDs, one of them dead.
     ch[2].protocol = led::Protocol::WS2815;
     ch[2].gaps[0]  = { 5, 1 };
@@ -3365,25 +3424,24 @@ static void test_stage_lay_out() {
     stage::each_led(ch[0], [&](uint8_t f, uint16_t i, uint32_t p) {
         seen.push_back(static_cast<int>(f) * 10000 + i * 100 + static_cast<int>(p));
     });
-    EXPECT_EQ(seen.size(), 25);  // the dead LEDs hang nowhere
+    EXPECT_EQ(seen.size(), 20);  // the dead LEDs hang nowhere
     EXPECT_EQ(seen[0], 1);
     EXPECT_EQ(seen[10], 10000 + 12);
-    EXPECT_EQ(seen[24], config::kStageRest * 10000 + 4 * 100 + 26);
+    EXPECT_EQ(seen[19], 10000 + 9 * 100 + 21);
 
     static stage::Unit u[stage::kMaxUnits];
     static config::StageConfig plan;
     plan             = config::StageConfig{};
     const auto chans = [&](size_t o) -> const config::ChannelConfig& { return ch[o]; };
     size_t n         = stage::lay_out(chans, plan, u, stage::kMaxUnits);
-    EXPECT_EQ(n, 4);
-    EXPECT_EQ(u[2].at.fixture, config::kStageRest);
-    EXPECT_EQ(u[2].leds, 5);
-    EXPECT_EQ(u[3].at.output, 2);
-    EXPECT_EQ(u[3].leds, 30);  // whole, its dead LED included
+    EXPECT_EQ(n, 3);
+    EXPECT_EQ(u[1].leds, 10);
+    EXPECT_EQ(u[2].at.output, 2);
+    EXPECT_EQ(u[2].leds, 30);  // whole, its dead LED included
     // Nothing placed: a row an output, its fixtures side by side.
     expect_at(stage::point_of(u[0].at, 1), 10, 0);
     expect_at(stage::point_of(u[1].at, 0), 12, 0);
-    expect_at(stage::point_of(u[3].at, 0), 0, 6);
+    expect_at(stage::point_of(u[2].at, 0), 0, 6);
     EXPECT_TRUE(!u[0].placed);
 
     // Placed ones stay where they are, the others go below them.
@@ -3392,25 +3450,12 @@ static void test_stage_lay_out() {
     EXPECT_TRUE(
         config::stage_add(plan, stage_item(4, 0, config::kStagePath, 0, { 0, 900, 9, 900 })));
     n = stage::lay_out(chans, plan, u, stage::kMaxUnits);
-    EXPECT_EQ(n, 4);  // output 5 has nothing: its place is ignored
+    EXPECT_EQ(n, 3);  // output 5 has nothing: its place is ignored
     EXPECT_TRUE(u[1].placed);
     EXPECT_EQ(u[1].at.shape, config::kStageRing);
     expect_at(stage::point_of(u[0].at, 0), 40, 66);
-    expect_at(stage::point_of(u[2].at, 0), 52, 66);
-    expect_at(stage::point_of(u[3].at, 0), 40, 72);
+    expect_at(stage::point_of(u[2].at, 0), 40, 72);
 
-    // An output wholly behind its fixtures' order: the rest comes first on the
-    // strip and stays last in the list.
-    ch[0].gaps[0] = ch[0].gaps[1] = { 0, 0 };
-    ch[0].fixtures[0]             = config::make_fixture(5, 10);
-    ch[0].fixtures[1]             = config::make_fixture(15, 10);
-    n = stage::lay_out(chans, config::StageConfig{}, u, stage::kMaxUnits);
-    EXPECT_EQ(n, 4);
-    EXPECT_EQ(u[0].at.fixture, 0);
-    EXPECT_EQ(u[1].at.fixture, 1);
-    EXPECT_EQ(u[1].leds, 10);
-    EXPECT_EQ(u[2].at.fixture, config::kStageRest);
-    EXPECT_EQ(u[2].leds, 5);
     EXPECT_EQ(stage::lay_out(chans, config::StageConfig{}, u, 2), 2);  // never past the room
 }
 
@@ -3422,6 +3467,7 @@ int main() {
     test_universes_used();
     test_universes_off();
     test_auto_patch_cascade();
+    test_dmx_port();
     test_t_dma_ws2815();
     test_emission_budget();
     test_capacity_check();
@@ -3445,24 +3491,24 @@ int main() {
     test_failsafe_fill_color_rgb();
     test_failsafe_fill_color_rgbw_white_off();
     test_failsafe_fill_overflow_is_noop();
-    test_effective_pixel_count_non_destructive();
+    test_emitted_leds_non_destructive();
     test_gaps_budget_and_physical_count();
     test_preview_with_gaps();
     test_layout_whole_pixels_never_split_one();
     test_layout_counts_the_start_address();
     test_layout_one_fixture_per_universe();
-    test_decode_per_fixture_leaves_the_rest_dark();
+    test_decode_per_fixture();
     test_one_colour_per_fixture();
     test_auto_patch_compact_and_forced_packing();
     test_patch_clashes();
     test_universe_map_shares_a_universe();
     test_fixture_spans_skip_the_dead_leds();
-    test_fixture_spans_follow_invert_and_grouping();
+    test_fixture_spans_follow_grouping();
+    test_white_of_fixtures();
     test_fixture_modes_each_chain_mirror();
     test_fixtures_normalize_drops_overlaps();
     test_group_strip_modes();
-    test_fixture_spans_by_index();
-    test_reversed_fixture_runs_backwards();
+    test_reversed_fixture_has_the_same_pixels();
     test_scene_solid();
     test_scene_solid_rgbw_white_off();
     test_scene_chase_position_and_width();

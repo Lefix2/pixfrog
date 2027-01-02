@@ -15,6 +15,7 @@
 #include "net.h"
 #include "osc.h"
 #include "sacn.h"
+#include "shield.h"
 #include "ui.h"
 #include "ui_internal.h"
 #include "web_config.h"
@@ -217,6 +218,9 @@ enum class NodeId : uint8_t {
     PartOutputs,  // its outputs, one toggle each
     PatchList,    // the outputs, for their DMX patch
     OutputPatch,  // one output's: pixel map, layout, universe, address, profiles
+    Ribbit,       // the open channel's RibBit line: its cards and their settings
+    Bars,         // its bars, which are its fixtures
+    Bar,          // one of them
     Count,
 };
 
@@ -230,7 +234,8 @@ extern char g_ctl_slot_title[12];
 void save_control(const config::ControlConfig& c);
 
 // What the fixture and scene editors have open, and their dynamic titles.
-extern uint8_t g_fix_index;
+extern uint8_t g_fix_index;             // or kAllFixtures
+constexpr uint8_t kAllFixtures = 0xFF;  // the settings of all those of the channel
 extern uint8_t g_scene_index;
 extern uint8_t g_part_index;
 extern char g_fix_title[12];
@@ -264,7 +269,7 @@ void palette_label(int32_t v, char* out, size_t cap);
 
 extern uint8_t g_gap_index;  // gap being edited (== gap_count for a new one)
 void preview_gap_edit(uint16_t pos0, uint16_t len);
-void preview_ruler(const config::ChannelConfig& cc, uint16_t last, const led::PixelGap* gaps);
+void preview_ruler(uint16_t last, const led::PixelGap* gaps);
 void enter_gap_len_edit();
 
 extern std::atomic<bool> g_speaker;  // ui::set_speaker_present()
@@ -295,20 +300,20 @@ enum class Field : uint8_t {
     ChColorOrder,
     ChUniverse,
     ChDmx,
-    ChBrightness,
-    ChWhite,
     ChGamma,
-    ChGrouping,
-    ChInvert,
     ChClock,
-    ChGapPos,  // first dead LED of gap s.gap_index (1-based); chains to ChGapLen
-    ChGapLen,  // its length; 0 removes the gap
+    ChFastLine,  // a RibBit line at 8 Mbit/s, or at 4 for long cables
+    ChGapPos,    // first dead LED of gap s.gap_index (1-based); chains to ChGapLen
+    ChGapLen,    // its length; 0 removes the gap
     ChPacking,
     ChPixelMap,    // pixel mapping on / off
     ChFixtureCtl,  // fixtures on their DMX profiles on / off
     ChFixDmx,
     FixFirst,  // fixture g_fix_index of the open channel: first LED (1-based)
     FixLen,
+    FixBright,  // its settings, or those of all (kAllFixtures)
+    FixWhite,
+    FixGroup,
     FixReversed,
     FixProfile,
     FixSplit,   // replace the list with N fixtures over the same LEDs
@@ -361,7 +366,7 @@ enum class ValueKind : uint8_t {
     Mask,        // outputs bitmask, shown as "1234----"
     Tenths,      // tenths shown as "2.5s"
     Percent,     // a level shown as "64%"
-    WhiteMode,   // an RGBW output's white LED: substitute / off / add
+    WhiteMode,   // an RGBW fixture's white LED: substitute / off / add
     IpFallback,  // address without a DHCP server (link-local / Art-Net)
     Priority,    // config::kPriorityIds
     Packing,     // DMX layout of an output
@@ -374,7 +379,13 @@ enum class ValueKind : uint8_t {
     Profile,     // a fixture DMX profile, by name
 };
 
-// An output's brightness (0..255) as the % the menus show, and back; the
+// The setting `field` (FixBright .. FixProfile) of a fixture.
+int setting_of(const config::Fixture& f, Field field);
+// That of fixture `k` of `cc`, or what they all have (kAllFixtures): -1 where
+// they differ.
+int fixture_setting(const config::ChannelConfig& cc, uint8_t k, Field field);
+
+// A fixture's brightness (0..255) as the % the menus show, and back; the
 // round trip keeps every percent.
 inline uint8_t brightness_pct(uint8_t b) {
     return static_cast<uint8_t>((b * 100u + 127u) / 255u);
@@ -486,8 +497,6 @@ char idx_to_char(int i);
 
 // ── Helpers: enum → name ────────────────────────────────────────────────────
 
-const char* protocol_name(led::Protocol p);
-
 // Channel badge colour mirrors the wiring family: clocked SPI strips stand out
 // from the common NRZ pixels; a disabled channel is greyed out.
 Color badge_color(led::Protocol p);
@@ -573,6 +582,9 @@ uint8_t build_dmx(ListItem* items, OnClick* fns);
 uint8_t build_box(ListItem* items, OnClick* fns);
 uint8_t build_patch_list(ListItem* items, OnClick* fns);
 uint8_t build_output_patch(ListItem* items, OnClick* fns);
+uint8_t build_ribbit(ListItem* items, OnClick* fns);
+uint8_t build_bars(ListItem* items, OnClick* fns);
+uint8_t build_bar(ListItem* items, OnClick* fns);
 uint8_t build_settings(ListItem* items, OnClick* fns);
 uint8_t build_network(ListItem* items, OnClick* fns);
 uint8_t build_channel(ListItem* items, OnClick* fns);

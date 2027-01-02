@@ -547,20 +547,6 @@ void commit_edit() {
         dmx::mark_channel_dirty(s.edit.channel);
         break;
     }
-    case Field::ChWhite: {
-        auto c = config::get_channel(s.edit.channel);
-        config::set_white_mode(c, static_cast<uint8_t>(v));
-        config::set_channel(s.edit.channel, c);
-        dmx::mark_channel_dirty(s.edit.channel);
-        break;
-    }
-    case Field::ChBrightness: {
-        auto c       = config::get_channel(s.edit.channel);
-        c.brightness = brightness_from_pct(v);
-        config::set_channel(s.edit.channel, c);
-        dmx::mark_channel_dirty(s.edit.channel);
-        break;
-    }
     case Field::ChGamma: {
         auto c      = config::get_channel(s.edit.channel);
         c.gamma_x10 = static_cast<uint8_t>(v);
@@ -568,16 +554,9 @@ void commit_edit() {
         dmx::mark_channel_dirty(s.edit.channel);
         break;
     }
-    case Field::ChGrouping: {
+    case Field::ChFastLine: {
         auto c     = config::get_channel(s.edit.channel);
-        c.grouping = static_cast<uint8_t>(v);
-        config::set_channel(s.edit.channel, c);
-        dmx::mark_channel_dirty(s.edit.channel);
-        break;
-    }
-    case Field::ChInvert: {
-        auto c             = config::get_channel(s.edit.channel);
-        c.invert_direction = (v != 0);
+        c.clock_hz = v ? ribbit::kFastBaud : ribbit::kSlowBaud;
         config::set_channel(s.edit.channel, c);
         dmx::mark_channel_dirty(s.edit.channel);
         break;
@@ -642,38 +621,45 @@ void commit_edit() {
     }
     // One fixture of the open channel. The editors' ranges keep it clear of
     // its neighbours, so the list keeps its order and g_fix_index its fixture.
+    // Its settings may be those of all of them.
     case Field::FixFirst:
     case Field::FixLen:
+    case Field::FixBright:
+    case Field::FixWhite:
+    case Field::FixGroup:
     case Field::FixReversed:
     case Field::FixProfile: {
         auto c = config::get_channel(s.edit.channel);
-        if (g_fix_index >= config::fixture_count(c.fixtures, config::kMaxFixtures)) break;
-        const config::Fixture f = c.fixtures[g_fix_index];
-        uint16_t pos = f.pos, len = config::fixture_len(f);
-        bool rev        = config::fixture_reversed(f);
-        uint8_t profile = config::fixture_profile(f);
-        switch (s.edit.field) {
-        case Field::FixFirst: pos = static_cast<uint16_t>(v - 1); break;
-        case Field::FixLen: len = static_cast<uint16_t>(v); break;
-        case Field::FixReversed: rev = v != 0; break;
-        default: profile = static_cast<uint8_t>(v); break;
+        for (size_t k = 0; k < config::kMaxFixtures && c.fixtures[k].len; ++k) {
+            if (g_fix_index != kAllFixtures && g_fix_index != k) continue;
+            config::Fixture& f = c.fixtures[k];
+            switch (s.edit.field) {
+            case Field::FixFirst: f.pos = static_cast<uint16_t>(v - 1); break;
+            case Field::FixLen: f.len = static_cast<uint16_t>(v); break;
+            case Field::FixBright: f.brightness = brightness_from_pct(v); break;
+            case Field::FixWhite: f.white = static_cast<uint8_t>(v); break;
+            case Field::FixGroup: f.grouping = static_cast<uint8_t>(v); break;
+            case Field::FixReversed: f.reversed = v != 0; break;
+            default: f.profile = static_cast<uint8_t>(v); break;
+            }
         }
-        c.fixtures[g_fix_index] = config::make_fixture(pos, len, rev, profile);
         config::set_channel(s.edit.channel, c);
         dmx::mark_channel_dirty(s.edit.channel);
+        shield::write_bars(s.edit.channel, c);  // the white LED of a bar is set in it
         break;
     }
     case Field::FixSplit: {
         // N fixtures over the LEDs of the output, one LED more for the first
-        // of them when it does not divide.
+        // of them when it does not divide, each set as the one of its rank was.
         auto c             = config::get_channel(s.edit.channel);
         const uint16_t end = config::fixtures_end(c);
         if (v < 1 || v > end) break;
-        std::memset(c.fixtures, 0, sizeof(c.fixtures));
-        for (int32_t i = 0, pos = 0; i < v; ++i) {
-            const int32_t len  = end / v + (i < end % v ? 1 : 0);
-            c.fixtures[i]      = config::make_fixture(static_cast<uint16_t>(pos),
-                                                      static_cast<uint16_t>(len));
+        for (int32_t i = 0, pos = 0; i < static_cast<int32_t>(config::kMaxFixtures); ++i) {
+            const int32_t len  = i < v ? end / v + (i < end % v ? 1 : 0) : 0;
+            const auto& as     = c.fixtures[c.fixtures[i].len || !i ? i : i - 1];
+            c.fixtures[i]      = len ? config::moved_fixture(as, static_cast<uint32_t>(pos),
+                                                             static_cast<uint32_t>(len))
+                                     : config::Fixture{};
             pos               += len;
         }
         config::set_channel(s.edit.channel, c);
@@ -783,6 +769,13 @@ void dispatch_edit_value(Event e) {
             s.edit.current = kClockChoices[idx];
             return;
         }
+        if (s.edit.kind == ValueKind::Protocol) {
+            // Only those of this shield.
+            s.edit.current = static_cast<int32_t>(
+                led::step_protocol(static_cast<led::Protocol>(s.edit.current),
+                                   e == Event::RotateRight ? 1 : -1, config::shield_v2()));
+            return;
+        }
         // Acceleration only makes sense for plain integers; enums/bools have
         // tiny ranges where a ×10 jump would just slam into the clamp.
         const int32_t mult  = (s.edit.kind == ValueKind::Int) ? accel_note_rotation(e) : 1;
@@ -795,7 +788,7 @@ void dispatch_edit_value(Event e) {
         if (s.edit.field == Field::FixFirst || s.edit.field == Field::FixLen) {
             const auto& cc      = config::get_channel(s.edit.channel);
             const uint16_t from = s.edit.field == Field::FixLen ? cc.fixtures[g_fix_index].pos : 0;
-            preview_ruler(cc, static_cast<uint16_t>(from + s.edit.current), cc.gaps);
+            preview_ruler(static_cast<uint16_t>(from + s.edit.current), cc.gaps);
         }
         if (s.edit.field == Field::ChGapPos || s.edit.field == Field::ChGapLen) {
             const auto& cc      = config::get_channel(s.edit.channel);

@@ -220,14 +220,14 @@ char g_scene_title[12];
 char g_part_title[12];
 
 const char* packing_label(uint8_t packing) {
-    static const char* const kLabels[] = { "Contin.", "Whole px", "Per fix.", "Colour", "DMX ctl" };
+    static const char* const kLabels[] = { "Contin.", "Whole px", "Per fix.", "Colour" };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == config::kPackCount,
                   "one label per DMX layout");
     return kLabels[packing < config::kPackCount ? packing : 0];
 }
 
 const char* fix_mode_label(uint8_t mode) {
-    static const char* const kLabels[] = { "Each", "Strip", "Chain", "Mirror" };
+    static const char* const kLabels[] = { "Each", "Chain", "Mirror" };
     static_assert(sizeof(kLabels) / sizeof(kLabels[0]) == config::kFixtureModeCount,
                   "one label per fixture mode");
     return kLabels[mode < config::kFixtureModeCount ? mode : 0];
@@ -360,25 +360,11 @@ char idx_to_char(int i) {
 
 // ── Helpers: enum → name ────────────────────────────────────────────────────
 
-const char* protocol_name(led::Protocol p) {
-    switch (p) {
-    case led::Protocol::WS2815: return "WS2815";
-    case led::Protocol::WS2812B: return "WS2812B";
-    case led::Protocol::WS2811: return "WS2811";
-    case led::Protocol::SK6812: return "SK6812";
-    case led::Protocol::WS2814: return "WS2814";
-    case led::Protocol::APA102: return "APA102";
-    case led::Protocol::SK9822: return "SK9822";
-    case led::Protocol::LPD8806: return "LPD8806";
-    case led::Protocol::Off: return "Off";
-    default: return "?";
-    }
-}
-
 // Channel badge colour mirrors the wiring family: clocked SPI strips stand out
 // from the common NRZ pixels; a disabled channel is greyed out.
 Color badge_color(led::Protocol p) {
     if (led::is_off(p)) return color::DarkGray;
+    if (led::is_dmx(p)) return color::Gold;
     if (led::is_clocked(p)) return color::BadgePurple;
     return color::BadgeGreen;
 }
@@ -715,6 +701,24 @@ void render_list(const char* title, const ListItem* items, uint8_t count, uint8_
         draw_row(static_cast<uint8_t>(1 + i), 0, line);
     }
 #endif
+}
+
+int setting_of(const config::Fixture& f, Field field) {
+    switch (field) {
+    case Field::FixBright: return f.brightness;
+    case Field::FixWhite: return f.white;
+    case Field::FixGroup: return f.grouping;
+    case Field::FixReversed: return f.reversed ? 1 : 0;
+    default: return f.profile;
+    }
+}
+
+int fixture_setting(const config::ChannelConfig& cc, uint8_t k, Field field) {
+    if (k != kAllFixtures) return setting_of(cc.fixtures[k], field);
+    const int first = setting_of(cc.fixtures[0], field);
+    for (size_t i = 1; i < config::kMaxFixtures && cc.fixtures[i].len; ++i)
+        if (setting_of(cc.fixtures[i], field) != first) return -1;
+    return first;
 }
 
 }  // namespace pixfrog::ui::detail::menu_impl

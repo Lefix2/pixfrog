@@ -1,0 +1,12 @@
+partdown 3
+part "Écrou M10" {
+  material "1018 steel"
+  color "#a4a8ae"
+  bought
+
+  // Hauteur supposée de 8,4
+  forme = import("ecrou_m10.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame axe = place(origin: [18 mm, 0, 14.3 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

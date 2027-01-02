@@ -418,11 +418,18 @@
       if (m[2]) { identify = { mask: 1 << +m[1], t0: Date.now() }; return ok(); }
       if (body.fixtures ? !body.fixtures.length : 'pixel_count' in body) return bad(400, 'fixtures');
       Object.keys(body).forEach(function (k) { if (k in ch) ch[k] = body[k]; });
-      // The output ends with its last fixture; dead LEDs do not count.
-      var last = ch.fixtures[ch.fixtures.length - 1], end = last[0] + last[1] - 1;
-      ch.pixel_count = (ch.gaps || []).reduce(function (n, g) {
-        return n - Math.max(0, Math.min(end, g[0] + g[1] - 1) - g[0] + 1);
-      }, end);
+      // A fixture has every setting; dead LEDs do not count, those left make its pixels.
+      ch.leds = ch.pixel_count = 0;
+      ch.fixtures = ch.fixtures.map(function (f) {
+        var f2 = Object.assign({ reversed: false, brightness: 255, wb: '#ffffff', grouping: 1, profile: 0 }, f);
+        if (bpp(ch.protocol) === 4) f2.white = f.white || 'substitute'; else delete f2.white;
+        var n = (ch.gaps || []).reduce(function (left, g) {
+          return left - Math.max(0, Math.min(f.first + f.count, g[0] + g[1]) - Math.max(f.first, g[0]));
+        }, f.count);
+        ch.leds += n;
+        ch.pixel_count += Math.ceil(n / f2.grouping);
+        return f2;
+      });
       return ok();
     }
     if (p === '/api/identify' && body.fixtures) { flash = { on: body.fixtures, t0: Date.now() }; return ok(); }
@@ -616,7 +623,7 @@
     for (o = 0; o < 8; ++o) {
       var at0 = partAt(b, o, -1);
       if (at0) play(o, at0, b.rides['o' + o], b.scenes[o] * 8 + 16 + at0.effect);
-      else { e.effect(DESK); e.play(o, 'strip', false, 1000 + o); }
+      else { e.effect(DESK); e.play(o, 'chain', false, 1000 + o); }
     }
     b.plays.forEach(function (pl) { var pg = partAt(b, -1, pl[1]); if (pg) play(8 + pl[1], pg, b.rides['g' + pl[1]], pl[0]); });
     var out = e.frame(clock.at, max).slice(), at = 2, seq = identifyChannel();
@@ -629,14 +636,14 @@
         var lvl = (sh.group_blackout >> g) & 1 ? 0 : sh.group_master[g] / 100;
         if (lvl < 1) grp.members.forEach(function (m) {
           var f = m[0] === o && S.config.channels[o].fixtures[m[1]];
-          for (var k = f ? px + Math.floor((f[0] - 1) * n / leds) * 3 : 0, to = f ? px + Math.floor((f[0] - 1 + f[1]) * n / leds) * 3 : 0; k < to; ++k) out[k] *= lvl;
+          for (var k = f ? px + Math.floor((f.first - 1) * n / leds) * 3 : 0, to = f ? px + Math.floor((f.first - 1 + f.count) * n / leds) * 3 : 0; k < to; ++k) out[k] *= lvl;
         });
       });
       if (seq === o) out.fill(lit(identify.t0), px, px + n * 3);
-      if (now - flash.t0 < 1500) flash.on.forEach(function (f) {  // whole fixtures, or the output
+      if (now - flash.t0 < 1500) flash.on.forEach(function (f) {  // whole fixtures
         if (f[0] !== o) return;
-        var fx = f[1] < 0 ? [1, leds] : S.config.channels[o].fixtures[f[1]];
-        if (fx) out.fill(lit(flash.t0), px + Math.floor((fx[0] - 1) * n / leds) * 3, px + Math.floor((fx[0] - 1 + fx[1]) * n / leds) * 3);
+        var fx = S.config.channels[o].fixtures[f[1]];
+        if (fx) out.fill(lit(flash.t0), px + Math.floor((fx.first - 1) * n / leds) * 3, px + Math.floor((fx.first - 1 + fx.count) * n / leds) * 3);
       });
       at = px + n * 3;
     }

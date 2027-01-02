@@ -14,6 +14,7 @@ idf_component_register(
         led_protocols
         osc
         sacn
+        shield
         web_config
         esp_timer
         esp_app_format

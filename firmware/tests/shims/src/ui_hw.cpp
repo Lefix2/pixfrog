@@ -17,6 +17,7 @@ struct i2c_master_dev_t {
 namespace {
 std::map<uint16_t, shim::I2cDevice*> g_devices;
 int g_probe_nacks = 0;
+int g_bus_resets  = 0;
 shim::LedcLog g_ledc;
 }  // namespace
 
@@ -29,6 +30,9 @@ void i2c_attach(uint16_t addr, I2cDevice* dev) {
 }
 void i2c_nack_probes(int n) {
     g_probe_nacks = n;
+}
+int i2c_bus_resets() {
+    return g_bus_resets;
 }
 LedcLog& ledc_log() {
     return g_ledc;
@@ -78,8 +82,21 @@ esp_err_t i2c_master_transmit_receive(i2c_master_dev_handle_t dev, const uint8_t
         return ESP_FAIL;
     return ESP_OK;
 }
+esp_err_t i2c_master_bus_rm_device(i2c_master_dev_handle_t dev) {
+    delete dev;
+    return ESP_OK;
+}
+esp_err_t i2c_del_master_bus(i2c_master_bus_handle_t bus) {
+    delete bus;
+    return ESP_OK;
+}
+esp_err_t i2c_master_bus_reset(i2c_master_bus_handle_t) {
+    ++g_bus_resets;
+    return ESP_OK;
+}
 esp_err_t i2c_master_probe(i2c_master_bus_handle_t bus, uint16_t addr, int) {
     if (!bus) return ESP_ERR_INVALID_ARG;
+    if (shim::should_fail(shim::Fault::I2cStuck)) return ESP_ERR_TIMEOUT;
     if (g_probe_nacks > 0) {
         --g_probe_nacks;
         return ESP_ERR_NOT_FOUND;

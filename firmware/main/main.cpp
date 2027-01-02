@@ -1,6 +1,7 @@
 // pixfrog — main entry point.
 //
 // Boot sequence:
+//   0. Which shield is there             (shield): V1 and V2 have other pins
 //   1. NVS init + load config            (config_store)
 //   2. Universe pool + pixel buffers     (dmx_manager)
 //   3. LED bus output driver             (led_output)
@@ -51,6 +52,7 @@
 #include "net.h"
 #include "osc.h"
 #include "sacn.h"
+#include "shield.h"
 #include "ui.h"
 #include "web_config.h"
 
@@ -187,9 +189,9 @@ void compose_task(void*) {
 
         // Decode each channel's universes into its pixel back buffer (DMX
         // start offset, multi-universe spanning) — or the scene, the effects,
-        // the fixtures it shows. Per-pixel transformations (color order,
-        // brightness, grouping, invert) are applied later by
-        // led::encode_channel during the frame encode. A calibration pattern
+        // the fixtures it shows. What each fixture is set to (direction,
+        // grouping, brightness, white balance) and the colour order are applied
+        // later by led::FrameEncoder. A calibration pattern
         // replaces the frame on the encoder's side: nothing to draw.
         if (pixfrog::output::get_calibration_mode() < 0) {
             const int64_t decode_from = esp_timer_get_time();
@@ -355,6 +357,14 @@ bool speaker_mod_present() {
     return high;
 }
 
+void drive(int pin, int level) {
+    gpio_config_t c{};
+    c.pin_bit_mask = 1ULL << pin;
+    c.mode         = GPIO_MODE_OUTPUT;
+    gpio_config(&c);
+    gpio_set_level(static_cast<gpio_num_t>(pin), level);
+}
+
 // A new OTA image boots "pending verify": if it resets before confirming
 // itself, the bootloader marks it invalid and boots the previous slot. That is
 // the only trace of a rollback, so turn it into a logged, persisted record the
@@ -427,7 +437,12 @@ extern "C" void app_main() {
 
     power_vdd_io5_pads();
 
+    // Before any pin is driven: what is an output on one shield is not on the other.
+    pixfrog::config::set_shield(pixfrog::shield::look(
+        pixfrog::board::kI2cPort, pixfrog::board::kI2cSdaGpio, pixfrog::board::kI2cSclGpio));
     pixfrog::config::init();
+    const bool v2 = pixfrog::config::shield_v2_wired();
+    if (v2) drive(pixfrog::board::kC6ResetGpioV2, 0);
     record_rollback_if_any();
     if (!pixfrog::dmx::init()) {
         ESP_LOGE(TAG, "dmx_manager init failed — aborting");
@@ -446,12 +461,14 @@ extern "C" void app_main() {
         pixfrog::fseq::init(sd_cfg);
     }
 
-    const bool speaker_ok = speaker_mod_present();
+    if (v2) drive(pixfrog::board::kAmpEnableGpioV2, 1);
+    const bool speaker_ok = v2 || speaker_mod_present();
 
     pixfrog::output::InitConfig out_cfg{
-        .bus_gpio_16           = pixfrog::board::kLedBusGpio,
+        .bus_gpio_16           = v2 ? pixfrog::board::kLedBusGpioV2 : pixfrog::board::kLedBusGpio,
         .pclk_hz               = pixfrog::led::kPclkHz,
         .max_samples_per_frame = pixfrog::led::kMaxSamplesPerFrame,
+        .transmit_gpio         = v2 ? pixfrog::board::kLedTransmitGpioV2 : -1,
     };
     if (!pixfrog::output::init(out_cfg)) {
         ESP_LOGE(TAG, "led_output init failed — aborting");
@@ -459,24 +476,32 @@ extern "C" void app_main() {
     }
 
     pixfrog::ui::InitConfig ui_cfg{
-        .i2c_port           = pixfrog::board::kI2cPort,
-        .i2c_sda_gpio       = pixfrog::board::kI2cSdaGpio,
-        .i2c_scl_gpio       = pixfrog::board::kI2cSclGpio,
-        .i2c_freq_hz        = pixfrog::board::kI2cFreqHz,
-        .encoder_addr       = pixfrog::board::kEncoderI2cAddr,
-        .oled_addr          = pixfrog::board::kOledI2cAddr,
-        .spi_host           = pixfrog::board::kDisplaySpiHost,
-        .spi_clk_gpio       = pixfrog::board::kDisplayClkGpio,
-        .spi_mosi_gpio      = pixfrog::board::kDisplayMosiGpio,
-        .spi_cs_gpio        = pixfrog::board::kDisplayCsGpio,
-        .tft_dc_gpio        = pixfrog::board::kDisplayDcGpio,
-        .tft_rst_gpio       = pixfrog::board::kDisplayRstGpio,
-        .spi_freq_hz        = pixfrog::board::kDisplaySpiFreqHz,
-        .tft_width          = CONFIG_PIXFROG_TFT_WIDTH,   // landscape logical size — the
-        .tft_height         = CONFIG_PIXFROG_TFT_HEIGHT,  // panel driver owns the rotation
+        .i2c_port      = pixfrog::board::kI2cPort,
+        .i2c_sda_gpio  = pixfrog::board::kI2cSdaGpio,
+        .i2c_scl_gpio  = pixfrog::board::kI2cSclGpio,
+        .i2c_freq_hz   = pixfrog::board::kI2cFreqHz,
+        .encoder_addr  = pixfrog::board::kEncoderI2cAddr,
+        .oled_addr     = pixfrog::board::kOledI2cAddr,
+        .spi_host      = pixfrog::board::kDisplaySpiHost,
+        .spi_clk_gpio  = pixfrog::board::kDisplayClkGpio,
+        .spi_mosi_gpio = pixfrog::board::kDisplayMosiGpio,
+        .spi_cs_gpio   = v2 ? pixfrog::board::kDisplayCsGpioV2 : pixfrog::board::kDisplayCsGpio,
+        .tft_dc_gpio   = pixfrog::board::kDisplayDcGpio,
+        .tft_rst_gpio  = v2 ? pixfrog::board::kDisplayRstGpioV2 : pixfrog::board::kDisplayRstGpio,
+        .spi_freq_hz   = pixfrog::board::kDisplaySpiFreqHz,
+        .tft_width     = CONFIG_PIXFROG_TFT_WIDTH,   // landscape logical size — the
+        .tft_height    = CONFIG_PIXFROG_TFT_HEIGHT,  // panel driver owns the rotation
         .tft_backlight_gpio = pixfrog::board::kDisplayBacklightGpio,
     };
     pixfrog::ui::start(ui_cfg);
+
+    // The mode of each output, on the UI's I2C bus, before the first frame.
+    if (pixfrog::config::shield_v2())
+        pixfrog::shield::start({
+            .i2c_bus       = pixfrog::ui::i2c_bus(),
+            .bus_gpio_16   = pixfrog::board::kLedBusGpioV2,
+            .transmit_gpio = pixfrog::board::kLedTransmitGpioV2,
+        });
 
     // Speaker: the ES8311 shares the UI's I2C bus. No codec = no sound, nothing else.
     pixfrog::audio::InitConfig audio_cfg{};
@@ -522,7 +547,7 @@ extern "C" void app_main() {
     // render only encodes now (~3 kB used on the bench): internal RAM is what
     // the output's DMA lists need.
     xTaskCreatePinnedToCore(render_task, "render", 4608, nullptr, 20, nullptr, 1);
-    xTaskCreatePinnedToCore(compose_task, "compose", 4096, nullptr, 9, nullptr, 0);
+    xTaskCreatePinnedToCore(compose_task, "compose", 5120, nullptr, 9, nullptr, 0);
 
     pixfrog::console::start();
 

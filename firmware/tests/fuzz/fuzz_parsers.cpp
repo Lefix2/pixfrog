@@ -1,6 +1,6 @@
-// Every pure wire parser on one input: Art-Net, sACN, OSC, FPP sync and the FSEQ
-// header with its sparse-range helpers. A parser that accepts a packet must
-// report fields inside the buffer it was given. (Lengths above 512 slots are
+// Every pure wire parser on one input: Art-Net, sACN, OSC, FPP sync, the answers of
+// the cards of a RibBit line, and the FSEQ header with its sparse-range helpers. A parser that
+// accepts a packet must report fields inside the buffer it was given. (Lengths above 512 slots are
 // accepted here; dmx_manager clamps them — fuzz_receivers covers that path.)
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +11,9 @@
 #include "fpp_sync_parser.h"
 #include "fseq_format.h"
 #include "osc_parser.h"
+#include "ribbit_logic.h"
 #include "sacn_parser.h"
+#include "shield_logic.h"
 
 using namespace pixfrog;
 
@@ -69,6 +71,24 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
     fpp::parser::SyncFields fs{};
     if (fpp::parser::parse_sync(data, size, &fs))
         CHECK(std::memchr(fs.filename, '\0', sizeof(fs.filename)) != nullptr);
+
+    uint8_t answer[ribbit::kAnswerBytes];
+    if (size) ribbit::find_answer(data, size, data[0], answer);
+    ribbit::Line line{};
+    for (size_t at  = 0; at + ribbit::kAnswerBytes <= size && line.count < ribbit::kCardsMax;
+         at        += ribbit::kAnswerBytes)
+        line.cards[line.count++] = ribbit::card_of(data + at);
+    config::ChannelConfig out{};
+    shield::Search search{};
+    search.step  = shield::Step::Done;
+    search.cards = static_cast<uint8_t>(line.count);
+    search.found = size & 1 ? ribbit::Found::Unread : ribbit::Found::Cards;
+    search.setup = shield::configure(line, out);
+    CHECK(search.setup.fixtures <= config::kMaxFixtures &&
+          out.pixel_count <= led::kMaxPixelsPerChannel);
+    char text[40];
+    shield::describe(search, text, sizeof(text));
+    CHECK(std::memchr(text, 0, sizeof(text)) != nullptr);
 
     fseq::Header h{};
     if (fseq::parse_header(data, size, h) == fseq::ParseResult::Ok) {

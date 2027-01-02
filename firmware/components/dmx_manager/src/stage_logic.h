@@ -79,33 +79,22 @@ class Shape {
     float upto_[config::kStagePointsMax + 1] = {};  // the path's length up to each point
 };
 
-// Calls visit(fixture, index in it, physical LED) for each LED of the strip
-// that has a place on the plan, in strip order. The fixture is kStageRest for
-// those outside every fixture; a dead LED between two fixtures hangs nowhere.
+// Calls visit(fixture, index in it, physical LED) for each LED of the strip, in the
+// order of the wire.
 template <typename Visit> inline void each_led(const config::ChannelConfig& cc, Visit visit) {
-    const size_t nf      = config::fixture_count(cc.fixtures, config::kMaxFixtures);
-    const size_t ng      = logic::channel_gap_count(cc);
-    const uint32_t count = led::is_off(cc.protocol) ? 0 : logic::channel_physical_pixels(cc);
-    size_t f             = 0;
-    uint16_t rest        = 0;
-    for (uint32_t p = 0; p < count; ++p) {
-        while (f < nf &&
-               p >= static_cast<uint32_t>(cc.fixtures[f].pos) + config::fixture_len(cc.fixtures[f]))
-            ++f;
-        if (f < nf && p >= cc.fixtures[f].pos)
-            visit(static_cast<uint8_t>(f), static_cast<uint16_t>(p - cc.fixtures[f].pos), p);
-        else if (led::live_index(p, cc.gaps, ng) >= 0)
-            visit(config::kStageRest, rest++, p);
-    }
+    if (!led::has_leds(cc.protocol)) return;
+    for (size_t f = 0; f < config::fixture_count(cc.fixtures, config::kMaxFixtures); ++f)
+        for (uint16_t i = 0; i < cc.fixtures[f].len; ++i)
+            visit(static_cast<uint8_t>(f), i, uint32_t{ cc.fixtures[f].pos } + i);
 }
 
-// One thing on the stage: a fixture, or what an output has outside them.
+// A fixture on the stage.
 struct Unit {
     config::StageItem at;
     uint16_t leds;  // on its shape
     bool placed;    // by the plan; false = laid out by lay_out()
 };
-constexpr size_t kMaxUnits = config::kNumChannels * (config::kMaxFixtures + 1);
+constexpr size_t kMaxUnits = config::kNumChannels * config::kMaxFixtures;
 
 struct Box {
     float x0, y0, x1, y1;
@@ -137,28 +126,18 @@ struct Box {
 // Everything on the outputs (`chan(o)`, each a config::ChannelConfig), with
 // its place: the plan's, else in rows under what the plan places — a row an
 // output, its fixtures end to end. Returns the count, output by output and
-// fixture by fixture, what is outside them last.
+// fixture by fixture.
 template <typename Chan>
 inline size_t lay_out(Chan chan, const config::StageConfig& plan, Unit* out, size_t cap) {
     size_t n = 0;
     for (uint8_t o = 0; o < config::kNumChannels; ++o) {
-        each_led(chan(o), [&](uint8_t fixture, uint16_t index, uint32_t) {
-            size_t k = n;
-            while (k > 0 && out[k - 1].at.output == o && out[k - 1].at.fixture != fixture)
-                --k;
-            if (k > 0 && out[k - 1].at.output == o) {
-                out[k - 1].leds = static_cast<uint16_t>(index + 1);
-            } else if (n < cap) {
-                // The LEDs of no fixture stay last, whichever came first.
-                size_t to = n++;
-                if (fixture != config::kStageRest && to > 0 && out[to - 1].at.output == o &&
-                    out[to - 1].at.fixture == config::kStageRest) {
-                    out[to] = out[to - 1];
-                    --to;
-                }
-                out[to] = Unit{ { o, fixture, config::kStagePath, 0, 2, {} }, 1, false };
-            }
-        });
+        const config::ChannelConfig& cc = chan(o);
+        if (!led::has_leds(cc.protocol)) continue;
+        for (uint8_t f = 0; f < config::fixture_count(cc.fixtures, config::kMaxFixtures); ++f)
+            if (n < cap)
+                out[n++] = Unit{ { o, f, config::kStagePath, 0, 2, {} },
+                                 cc.fixtures[f].len,
+                                 false };
     }
 
     Box box{};

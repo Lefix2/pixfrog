@@ -275,7 +275,7 @@ static void build_peers_json(char* out, size_t cap) {
 }
 
 esp_err_t handle_get_peers(httpd_req_t* req) {
-    static char cache[4096];  // 16 boxes × ~200 B
+    EXT_RAM_BSS_ATTR static char cache[4096];  // 16 boxes × ~200 B
     static int64_t cache_us = 0;
     const int64_t now       = esp_timer_get_time();
     if (cache[0] == '\0' || now - cache_us > 5'000'000) {

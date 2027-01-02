@@ -37,3 +37,5 @@ esp_err_t esp_netif_attach(esp_netif_t* netif, esp_netif_iodriver_handle glue);
 esp_err_t esp_netif_dhcpc_stop(esp_netif_t* netif);
 esp_err_t esp_netif_dhcpc_start(esp_netif_t* netif);
 esp_err_t esp_netif_set_ip_info(esp_netif_t* netif, const esp_netif_ip_info_t* info);
+typedef esp_err_t (*esp_netif_callback_fn)(void* ctx);
+esp_err_t esp_netif_tcpip_exec(esp_netif_callback_fn fn, void* ctx);

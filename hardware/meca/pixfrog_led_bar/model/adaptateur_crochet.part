@@ -1,0 +1,18 @@
+partdown 3
+part "Adaptateur pour crochet" {
+  // Fiche Bambu Lab V3.0 : flexion et traction dans le plan des couches
+  material "PLA Tough+" (density: 1210 kg/m3, modulus: 2140 MPa, yield: 34.9 MPa)
+  color "#e0a030"
+  made by print(walls: 4, infill: 100, layer: 0.2 mm)
+  or made by print(process: "SLS"), material "PA12"
+
+  // Adaptateur de la v5.2 : alésage de 10, crans ouverts de 0,05
+  forme = import("adaptateur_crochet.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame origine = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 0, 1])
+  frame axe_vis = place(origin: [18 mm, 0, 14.3 mm], z: [0, 0, 1], x: [1, 0, 0])
+  frame fente = place(origin: [18 mm, 0, 15.3 mm], z: [0, 1, 0], x: [1, 0, 0])
+  frame broche = place(origin: [8.735 mm, 0, 10.77 mm], z: [0, 1, 0], x: [1, 0, 0])
+  frame print_bed = place(origin: [2 mm, 0, 15 mm], z: [-1, 0, 0], x: [0, 1, 0])
+}

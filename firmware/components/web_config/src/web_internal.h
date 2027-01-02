@@ -11,6 +11,7 @@
 //   api_stage.cpp   /api/stage: where the strips and the fixtures hang
 //   api_midi.cpp    /api/midi: what a MIDI controller does on the Live screen
 //   api_status.cpp  /api/status, /api/diag, logs, log level, core dump
+//   api_ribbit.cpp  /api/ribbit: the RibBit lines, the search for their cards, their settings
 //   api_fseq.cpp    FSEQ files, play/stop, upload, playlist
 //   api_system.cpp  OTA, rollback acknowledge, reboot, factory reset
 //   web_push.cpp    /api/ws: status + live outputs pushed over a WebSocket
@@ -23,6 +24,7 @@
 #include "config_store.h"
 #include "dmx_manager.h"
 #include "esp_app_desc.h"
+#include "esp_attr.h"
 #include "esp_core_dump.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
@@ -45,6 +47,7 @@
 #include "osc.h"
 #include "sacn.h"
 #include "sdkconfig.h"
+#include "shield.h"
 #include "ui.h"
 #include "web_config.h"
 #include <atomic>
@@ -82,6 +85,11 @@ extern const uint8_t web_ui_gz_end[] asm("_binary_web_ui_html_gz_end");
 extern const uint8_t engine_gz_start[] asm("_binary_engine_wasm_gz_start");
 extern const uint8_t engine_gz_end[] asm("_binary_engine_wasm_gz_end");
 
+// What a handler reads a body or a file through, off the small stack of the server.
+// Handlers run one at a time: they share it. In the internal memory, where the flash
+// and the SD card take whole sectors.
+extern char g_io_buf[4096];
+
 // Log capture ring (web_util.cpp): a vprintf tee on esp_log, read by
 // GET /api/logs.
 constexpr size_t kLogRing = 8192;
@@ -115,7 +123,6 @@ char* big_body_buffer();
 // the list as it is kept.
 esp_err_t post_list(httpd_req_t* req, const char* name, bool (*set)(const cJSON*, const char**),
                     cJSON* (*build)());
-extern const char* const kProtoNames[];
 int lookup(const char* const* names, size_t count, const char* s);
 
 // ── JSON shared between areas ────────────────────────────────────────────────
@@ -206,6 +213,8 @@ esp_err_t handle_ota(httpd_req_t* req);
 esp_err_t handle_rollback_ack(httpd_req_t* req);
 esp_err_t handle_reboot(httpd_req_t* req);
 esp_err_t handle_audio_test(httpd_req_t* req);
+esp_err_t handle_get_ribbit(httpd_req_t* req);  // api_ribbit.cpp
+esp_err_t handle_ribbit_detect(httpd_req_t* req);
 esp_err_t handle_factory_reset(httpd_req_t* req);
 esp_err_t handle_ws(httpd_req_t* req);
 esp_err_t handle_get_peers(httpd_req_t* req);

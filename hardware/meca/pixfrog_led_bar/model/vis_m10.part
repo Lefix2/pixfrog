@@ -1,0 +1,12 @@
+partdown 3
+part "Vis M10 du crochet" {
+  material "1018 steel"
+  color "#a4a8ae"
+  bought
+
+  // Tête de 16 sur plats, 30,6 sous tête ; filetage non dessiné
+  forme = import("vis_m10.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame axe = place(origin: [18 mm, 0, 14.3 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

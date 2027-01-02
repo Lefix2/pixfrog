@@ -157,7 +157,10 @@ void render_home() {
         if (!off) {
             // Red: more pixels than this refresh rate can drive.
             char px[12];
-            std::snprintf(px, sizeof(px), "%upx", cc.pixel_count);
+            if (led::is_dmx(cc.protocol))  // the universe it copies
+                std::snprintf(px, sizeof(px), "u%u", cc.universe_start);
+            else
+                std::snprintf(px, sizeof(px), "%upx", static_cast<unsigned>(config::live_leds(cc)));
             text_body(x0 + pxR - body_w(px), cy, kChH, px, ok ? color::LightGray : color::BadCoral,
                       row_bg);
         }
@@ -303,11 +306,19 @@ void render_home() {
 
         const bool ok    = dmx::is_channel_capacity_ok(i);
         const bool fsafe = dmx::is_channel_failsafe(i);
-        if (!off) {
-            std::snprintf(line, sizeof(line), "%u", cc.pixel_count);
+        if (led::is_dmx(cc.protocol)) {  // the universe it copies
+            std::snprintf(line, sizeof(line), "u%u", cc.universe_start);
+            draw_text_r(kColPixEnd, ty, line, color::LightGray, row_bg);
+        } else if (!off) {
+            std::snprintf(line, sizeof(line), "%u", static_cast<unsigned>(config::live_leds(cc)));
             // Red: the stored count is more than this refresh rate can drive.
             draw_text_r(kColPixEnd, ty, line, ok ? color::LightGray : color::Red, row_bg);
-            std::snprintf(line, sizeof(line), "%u%%", brightness_pct(cc.brightness));
+            const int bri = fixture_setting(cc, kAllFixtures, Field::FixBright);
+            if (bri < 0)
+                std::snprintf(line, sizeof(line), "mix");
+            else
+                std::snprintf(line, sizeof(line), "%u%%",
+                              brightness_pct(static_cast<uint8_t>(bri)));
             draw_text_r(kColBriEnd, ty, line, color::LightGray, row_bg);
         }
 

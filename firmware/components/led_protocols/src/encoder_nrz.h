@@ -47,57 +47,44 @@ inline Reorder apply_order(ColorOrder order, uint8_t r, uint8_t g, uint8_t b, ui
     return { src[s[0]], src[s[1]], src[s[2]], src[s[3]] };
 }
 
-inline uint8_t apply_brightness(uint8_t component, uint8_t brightness) {
-    // Cheap 8-bit gain ≈ component * brightness / 255. (x * (b+1)) >> 8 keeps
-    // brightness 255 an exact identity (the previous (x*b+128)>>8 capped full
-    // white at 0xfe — measured on the wire) and stays within 1 LSB of exact.
-    return static_cast<uint8_t>((static_cast<uint16_t>(component) * (brightness + 1)) >> 8);
+// Component `c` (0 R, 1 G, 2 B, 3 W) of the LED the walk is on: the gamma of the
+// output, then the brightness and the white balance of the fixture.
+inline uint8_t corrected(const ChannelDesc& desc, const Walk& walk, size_t c, uint8_t v) {
+    if (desc.gamma) v = desc.gamma[v];
+    return static_cast<uint8_t>((v * walk.gain(c)) >> 16);
 }
 
-// One source component through its gamma/white-balance LUT (when present) then
-// the brightness gain. `lut_table` is the per-component table or null.
-inline uint8_t corrected(const ChannelDesc& desc, const uint8_t* lut_table, uint8_t v) {
-    if (lut_table) v = lut_table[v];
-    return apply_brightness(v, desc.brightness);
-}
-
-// RGB source bytes for a clocked-protocol pixel (grouping/invert + LUT +
-// brightness), left in source order — clocked encoders assemble their own
-// native wire order (APA102 BGR, LPD8806 GRB), so no colour-order remap here.
-// Shared by encode_spi and the single-pass clocked sweep.
-inline void transformed_rgb(const ChannelDesc& desc, const uint8_t* pixels, uint16_t out_pi,
-                            uint8_t out3[3]) {
-    const uint8_t* p = source_pixel(desc, pixels, out_pi, 3);
-    if (!p) {
+// RGB source bytes of LED `led`, corrected, left in source order — clocked
+// encoders assemble their own native wire order (APA102 BGR, LPD8806 GRB), so no
+// colour-order remap here. Shared by encode_spi, the single-pass clocked sweep
+// and the RibBit lines.
+inline void transformed_rgb(const ChannelDesc& desc, Walk& walk, const uint8_t* pixels,
+                            uint32_t led, uint8_t out3[3]) {
+    const int32_t px = walk.pixel(led);
+    if (px < 0) {
         out3[0] = out3[1] = out3[2] = 0;
         return;
     }
-    out3[0] = corrected(desc, desc.lut ? desc.lut->r : nullptr, p[0]);
-    out3[1] = corrected(desc, desc.lut ? desc.lut->g : nullptr, p[1]);
-    out3[2] = corrected(desc, desc.lut ? desc.lut->b : nullptr, p[2]);
+    const uint8_t* p = pixels + static_cast<size_t>(px) * 3;
+    for (size_t c = 0; c < 3; ++c)
+        out3[c] = corrected(desc, walk, c, p[c]);
 }
 
-// Resolve output pixel `out_pi` to its wire-order, brightness-scaled bytes,
-// honouring grouping and direction inversion. Shared by the per-channel NRZ
+// LED `led` as its corrected bytes in wire order. Shared by the per-channel NRZ
 // encoder and the single-pass frame encoder so both emit identical streams.
-inline void transformed_pixel_bytes(const ChannelDesc& desc, const uint8_t* pixels, uint16_t out_pi,
-                                    uint8_t out_bytes[4]) {
+inline void transformed_pixel_bytes(const ChannelDesc& desc, Walk& walk, const uint8_t* pixels,
+                                    uint32_t led, uint8_t out_bytes[4]) {
     const size_t bytes_per_px = bytes_per_pixel(desc.protocol);
-    const uint8_t* p          = source_pixel(desc, pixels, out_pi, bytes_per_px);
-    if (!p) {
+    const int32_t px          = walk.pixel(led);
+    if (px < 0) {
         out_bytes[0] = out_bytes[1] = out_bytes[2] = out_bytes[3] = 0;
         return;
     }
-
-    // LUT + brightness up front, then the colour-order permutation. Brightness
-    // is a per-component scale, so applying it before the permutation is
-    // identical to after — and lets the LUT+brightness step be the one shared
-    // with the clocked encoders (see transformed_rgb / corrected).
-    const uint8_t r = corrected(desc, desc.lut ? desc.lut->r : nullptr, p[0]);
-    const uint8_t g = corrected(desc, desc.lut ? desc.lut->g : nullptr, p[1]);
-    const uint8_t b = corrected(desc, desc.lut ? desc.lut->b : nullptr, p[2]);
-    const uint8_t w = corrected(desc, desc.lut ? desc.lut->w : nullptr,
-                                bytes_per_px == 4 ? p[3] : 0);
+    const uint8_t* p = pixels + static_cast<size_t>(px) * bytes_per_px;
+    const uint8_t r  = corrected(desc, walk, 0, p[0]);
+    const uint8_t g  = corrected(desc, walk, 1, p[1]);
+    const uint8_t b  = corrected(desc, walk, 2, p[2]);
+    const uint8_t w  = bytes_per_px == 4 ? corrected(desc, walk, 3, p[3]) : uint8_t{ 0 };
 
     const Reorder o = apply_order(desc.color_order, r, g, b, w);
     out_bytes[0]    = o.r;

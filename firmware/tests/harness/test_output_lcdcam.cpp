@@ -67,10 +67,8 @@ void channels(led::Protocol p0, uint16_t px, led::Protocol p1 = led::Protocol::O
         c.universe_start = static_cast<uint16_t>(1 + ch);
         c.dmx_start      = 1;
         c.color_order    = led::ColorOrder::GRB;
-        c.brightness     = 255;
         c.gamma_x10      = 10;
         c.clock_hz       = clock_hz;
-        c.wb_r = c.wb_g = c.wb_b = 255;
         std::memset(c.gaps, 0, sizeof(c.gaps));
         config::set_channel(ch, c);
         dmx::mark_channel_dirty(ch);

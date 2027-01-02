@@ -2,8 +2,10 @@
 
 #include "led_protocols.h"
 
+#include "bus_words.h"
 #include "encoder_nrz.h"
 #include "encoder_spi.h"
+#include "ribbit_logic.h"
 
 namespace pixfrog::led {
 
@@ -11,25 +13,24 @@ Timing timing_for(Protocol p, uint32_t requested_clock_hz) {
     // Values of docs/PROTOCOLS.md, Timings, for f_PCLK = 16 MHz.
     // T_PCLK = 62.5 ns.
     Timing t{};
+    const auto of = [&t](const detail::BitTiming& b) {
+        t.samples_t0h = b.t0h;
+        t.samples_t1h = b.t1h;
+        t.samples_bit = b.bit;
+    };
     switch (p) {
     case Protocol::WS2815:
     case Protocol::WS2814:
-        t.samples_t0h   = 5;
-        t.samples_t1h   = 15;
-        t.samples_bit   = 20;
+        of(detail::kWs2815);
         t.samples_reset = 4480;  // 280 µs
         return t;
     case Protocol::WS2812B:
     case Protocol::WS2811:
-        t.samples_t0h   = 6;
-        t.samples_t1h   = 11;
-        t.samples_bit   = 20;
+        of(detail::kWs2812b);
         t.samples_reset = 800;  // 50 µs
         return t;
     case Protocol::SK6812:
-        t.samples_t0h   = 5;
-        t.samples_t1h   = 10;
-        t.samples_bit   = 19;
+        of(detail::kSk6812);
         t.samples_reset = 1280;  // 80 µs
         return t;
     case Protocol::APA102:
@@ -39,7 +40,7 @@ Timing timing_for(Protocol p, uint32_t requested_clock_hz) {
         uint32_t spc = kPclkHz / requested_clock_hz;
         if (spc < 2) spc = 2;
         if (spc & 1) spc++;
-        if (spc > 256) spc = 256;
+        if (spc > kPclkHz / kMinClockHz) spc = kPclkHz / kMinClockHz;
         t.samples_per_clock = static_cast<uint16_t>(spc);
         return t;
     }
@@ -48,7 +49,12 @@ Timing timing_for(Protocol p, uint32_t requested_clock_hz) {
 }
 
 size_t encoded_size_samples(const ChannelDesc& desc) {
-    if (is_off(desc.protocol)) return 0;
+    if (!has_leds(desc.protocol)) return 0;
+    if (is_line(desc.protocol)) {
+        const size_t bytes = desc.line ? ribbit::image_bytes(*desc.line)
+                                       : ribbit::image_bytes_guess(desc.pixel_count);
+        return ribbit::frame_samples(bytes, ribbit::baud_for(desc.clock_hz), kPclkHz);
+    }
     const Timing t = timing_for(desc.protocol, desc.clock_hz);
     if (is_clocked(desc.protocol)) {
         // APA102/SK9822: 4-byte start + 4 bytes/pixel + ceil(pixels/2)/8 end bytes
@@ -68,31 +74,20 @@ size_t encoded_size_samples(const ChannelDesc& desc) {
 
 size_t encode_channel(const ChannelDesc& desc, const uint8_t* pixels, uint16_t* out_samples,
                       size_t out_samples_capacity) {
-    if (is_off(desc.protocol)) return 0;
+    if (!has_leds(desc.protocol) || is_line(desc.protocol)) return 0;
     if (is_clocked(desc.protocol)) {
         return detail::encode_spi(desc, pixels, out_samples, out_samples_capacity);
     }
     return detail::encode_nrz(desc, pixels, out_samples, out_samples_capacity);
 }
 
-void build_pixel_lut(PixelLut& lut, uint8_t gamma_x10, uint8_t wb_r, uint8_t wb_g, uint8_t wb_b) {
-    // Zero-filled config (pre-feature NVS blobs) must decode as identity.
+void build_gamma(uint8_t table[256], uint8_t gamma_x10) {
     if (gamma_x10 < 10) gamma_x10 = 10;
     if (gamma_x10 > 40) gamma_x10 = 40;
-    if (wb_r == 0) wb_r = 255;
-    if (wb_g == 0) wb_g = 255;
-    if (wb_b == 0) wb_b = 255;
-
     const float gamma = gamma_x10 / 10.0f;
-    for (int i = 0; i < 256; ++i) {
-        const float lin = (gamma_x10 == 10) ? static_cast<float>(i)
-                                            : powf(i / 255.0f, gamma) * 255.0f;
-        const float v   = lin + 0.5f;  // round-to-nearest before the wb scale
-        lut.r[i]        = static_cast<uint8_t>(static_cast<uint32_t>(v) * wb_r / 255);
-        lut.g[i]        = static_cast<uint8_t>(static_cast<uint32_t>(v) * wb_g / 255);
-        lut.b[i]        = static_cast<uint8_t>(static_cast<uint32_t>(v) * wb_b / 255);
-        lut.w[i]        = static_cast<uint8_t>(static_cast<uint32_t>(v));
-    }
+    for (int i = 0; i < 256; ++i)
+        table[i] = gamma_x10 == 10 ? static_cast<uint8_t>(i)
+                                   : static_cast<uint8_t>(powf(i / 255.0f, gamma) * 255.0f + 0.5f);
 }
 
 }  // namespace pixfrog::led

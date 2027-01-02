@@ -25,7 +25,7 @@ Stats get_stats() {
 }
 
 size_t channel_pixel_span(const config::ChannelConfig& cc) {
-    return logic::pixel_universes_used(cc, &config::get_profiles());
+    return logic::pixel_universes_used(cc);
 }
 
 size_t channel_fixture_span(const config::ChannelConfig& cc) {

@@ -21,6 +21,7 @@ pixfrog_fuzz(fuzz_receivers
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/modules_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/net_fake.cpp
     ${FIRMWARE_DIR}/components/artnet/src/artnet.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
     ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
     ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
@@ -33,6 +34,7 @@ pixfrog_fuzz(fuzz_console
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/modules_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../harness/fakes/net_fake.cpp
     ${FIRMWARE_DIR}/components/control_console/src/control_console.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
     ${FIRMWARE_DIR}/components/sacn/src/sacn.cpp
     ${OSC_SRC}
     ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp

@@ -28,19 +28,28 @@
 
 #include "led_output.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cstring>
 
+#include "driver/gpio.h"
 #include "driver/parlio_tx.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_rom_gpio.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "soc/gpio_sig_map.h"
 
 #include "config_store.h"
 #include "dmx_manager.h"
+#include "dmx_ports.h"
+#include "frame_copy.h"
+#include "frame_encoder.h"
 #include "led_protocols.h"
 #include "output_common.h"
+#include "ribbit_logic.h"
 
 namespace pixfrog::output {
 
@@ -66,8 +75,8 @@ constexpr size_t kCalFrameSamples = 262144;
 // Triple buffering. Loop mode keeps exactly two buffers in the DMA chain (the
 // one scanning + the one concatenated as "next"); a third lets render_frame
 // encode the upcoming frame into an already-drained buffer WHILE those two are
-// busy, so the PSRAM encode+cache-flush (≈ one frame's worth of bus time)
-// overlaps the wire emission instead of serializing after it. With only two
+// busy, so making it overlaps the wire emission instead of serializing after it.
+// With only two
 // buffers the buffer we must reuse is exactly the one freed one frame ago — no
 // slack — forcing a full-frame wait before every encode and capping the rate
 // at 1/(frame + encode). Three buffers give a full frame of drain slack.
@@ -80,6 +89,11 @@ uint16_t* g_fb[kNumFb]         = {};
 size_t g_fb_capacity           = 0;  // samples per FB — allocated once, never resized
 size_t g_frame_samples         = 0;  // current frame length == the unit's max_transfer_size
 uint8_t g_back_idx             = 0;  // FB the next encode writes into
+// A frame is made block by block in the internal memory, and only carried to the
+// PSRAM: the processor never writes there itself.
+FrameCopy g_copy;
+led::FrameEncoder g_encoder;
+DmxPorts g_ports;
 // Wall-clock µs after which each FB is safe to encode into again. A transmit
 // retires the *previously* submitted buffer: the hardware keeps scanning it
 // until the current pass ends, at most one frame later.
@@ -93,6 +107,87 @@ volatile uint32_t g_encode_us = 0;
 volatile uint32_t g_submit_us = 0;
 
 volatile int8_t g_cal_mode = -1;
+
+// ── The V2 shield (hardware/pcb/V2/pixfrog_shield, Polarity and Modes) ──────
+//
+// One transceiver drives DATA in both modes, by its inverted output: what goes
+// to a strip is inverted here, in the GPIO matrix, and what goes to a RibBit line
+// is not. Nor is a DMX512 packet, which is made upside down (dmx512.h) for a
+// peripheral at rest to leave its line at 1. A DATA pin that nothing drives is let
+// go of: its pull-up holds the line at rest, where a 0 would be a BREAK without an
+// end.
+
+std::atomic<bool> g_hold{ false };
+std::atomic<bool> g_held{ false };
+uint8_t* g_line_buf         = nullptr;  // the image of each line as bytes, kLineBytes apart
+constexpr size_t kLineBytes = ribbit::kImageMax;
+
+constexpr int kDataSignal[config::kNumChannels] = {
+    PARLIO_TX_DATA0_PAD_OUT_IDX,  PARLIO_TX_DATA2_PAD_OUT_IDX,  PARLIO_TX_DATA4_PAD_OUT_IDX,
+    PARLIO_TX_DATA6_PAD_OUT_IDX,  PARLIO_TX_DATA8_PAD_OUT_IDX,  PARLIO_TX_DATA10_PAD_OUT_IDX,
+    PARLIO_TX_DATA12_PAD_OUT_IDX, PARLIO_TX_DATA14_PAD_OUT_IDX,
+};
+constexpr int kPortSignal[config::kNumChannels] = {
+    LCD_DATA_OUT_PAD_OUT0_IDX, LCD_DATA_OUT_PAD_OUT1_IDX, LCD_DATA_OUT_PAD_OUT2_IDX,
+    LCD_DATA_OUT_PAD_OUT3_IDX, LCD_DATA_OUT_PAD_OUT4_IDX, LCD_DATA_OUT_PAD_OUT5_IDX,
+    LCD_DATA_OUT_PAD_OUT6_IDX, LCD_DATA_OUT_PAD_OUT7_IDX,
+};
+
+gpio_num_t data_pin(size_t ch) {
+    return static_cast<gpio_num_t>(g_cfg.bus_gpio_16[ch * 2]);
+}
+
+// What each output is, a bit each.
+struct Kinds {
+    uint8_t strips = 0, lines = 0, ports = 0;
+};
+Kinds g_driven{};  // by what the DATA pins are driven; in none of them, let go of
+
+Kinds kinds_wanted() {
+    Kinds k{};
+    for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
+        const led::Protocol p = config::get_channel(ch).protocol;
+        uint8_t& kind         = led::is_line(p) ? k.lines : led::is_dmx(p) ? k.ports : k.strips;
+        kind                  = static_cast<uint8_t>(kind | 1u << ch);
+    }
+    return k;
+}
+
+void transmit(bool on) {
+    if (g_cfg.transmit_gpio >= 0)
+        gpio_set_level(static_cast<gpio_num_t>(g_cfg.transmit_gpio), on ? 1 : 0);
+}
+
+// Gives the DATA pins to what drives them from now on. On a V1 shield the PARLIO
+// driver does, once and for all.
+void drive_pins(Kinds to) {
+    if (!config::shield_v2()) return;
+    if (to.strips == g_driven.strips && to.lines == g_driven.lines && to.ports == g_driven.ports)
+        return;
+    const bool upside_down = config::shield_v2_wired();  // the strips
+    const bool rs485       = to.lines || to.ports;
+    if (rs485) transmit(true);  // the way back closes before the pins drive
+    for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
+        const auto in = [ch](uint8_t mask) { return ((mask >> ch) & 1) != 0; };
+        if (in(to.ports))
+            esp_rom_gpio_connect_out_signal(data_pin(ch), kPortSignal[ch], true, false);
+        else if (in(to.strips) || in(to.lines))
+            esp_rom_gpio_connect_out_signal(data_pin(ch), kDataSignal[ch],
+                                            upside_down && in(to.strips), false);
+        else
+            gpio_set_direction(data_pin(ch), GPIO_MODE_INPUT);
+    }
+    if (!rs485) transmit(false);
+    g_driven = to;
+}
+
+// The DMX512 ports: what each sends, in the pixels of its output.
+uint8_t show_ports(uint8_t mask) {
+    const uint8_t* slots[config::kNumChannels];
+    for (size_t ch = 0; ch < config::kNumChannels; ++ch)
+        slots[ch] = dmx::pixel_front_buffer(ch);
+    return g_ports.show(mask, slots);
+}
 
 int64_t frame_duration_us() {
     return static_cast<int64_t>(g_frame_samples) * 1'000'000LL / g_cfg.pclk_hz;
@@ -108,6 +203,7 @@ void destroy_unit() {
         g_unit_enabled = false;
         parlio_del_tx_unit(g_unit);
         g_unit = nullptr;
+        drive_pins({ 0, 0, g_driven.ports });
     }
     for (auto& f : g_free_at)
         f = 0;
@@ -133,6 +229,7 @@ bool alloc_buffers(size_t capacity_samples) {
             }
             return false;
         }
+        leave_cache(fb, bytes);
     }
     g_fb_capacity = capacity_samples;
     ESP_LOGI(TAG, "frame buffers: %zu x %zu bytes in PSRAM (%zu samples cap)", kNumFb, bytes,
@@ -158,7 +255,9 @@ bool create_unit(size_t samples) {
     cfg.output_clk_freq_hz = g_cfg.pclk_hz;
     cfg.data_width         = 16;
     for (int i = 0; i < 16; ++i) {
-        cfg.data_gpio_nums[i] = static_cast<gpio_num_t>(g_cfg.bus_gpio_16[i]);
+        // The DATA pins of a V2 shield are for drive_pins() to connect.
+        const bool ours       = i % 2 == 0 && config::shield_v2();
+        cfg.data_gpio_nums[i] = ours ? GPIO_NUM_NC : static_cast<gpio_num_t>(g_cfg.bus_gpio_16[i]);
     }
     cfg.clk_out_gpio_num  = GPIO_NUM_NC;  // per-channel clocks are data bits, PCLK stays internal
     cfg.valid_gpio_num    = GPIO_NUM_NC;
@@ -228,7 +327,9 @@ bool submit_loop_frame(uint8_t idx) {
     tx.idle_value              = 0;
     tx.flags.loop_transmission = 1;
     const size_t payload_bits  = g_frame_samples * 16;
-    const esp_err_t err        = parlio_tx_unit_transmit(g_unit, g_fb[idx], payload_bits, &tx);
+    const Kinds kinds          = kinds_wanted();
+    drive_pins({ kinds.strips, kinds.lines, g_driven.ports });
+    const esp_err_t err = parlio_tx_unit_transmit(g_unit, g_fb[idx], payload_bits, &tx);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "transmit: %s", esp_err_to_name(err));
         return false;
@@ -243,6 +344,38 @@ bool submit_loop_frame(uint8_t idx) {
     g_prev_submit_idx = static_cast<int8_t>(idx);
     g_submits         = g_submits + 1;
     return true;
+}
+
+// True when someone asked for the bus: it is stopped, and there is no frame.
+bool give_way() {
+    const bool on = g_hold.load(std::memory_order_acquire);
+    if (on && g_unit) destroy_unit();
+    if (on) drive_pins({});
+    g_held.store(on, std::memory_order_release);
+    return on;
+}
+
+// Carries a frame to `to` block by block, as make(block, first sample) makes them.
+template <typename Make> void make_frame(uint16_t* to, Make make) {
+    constexpr size_t kBlock = led::FrameEncoder::kBlockSamples;
+    for (size_t at = 0; at < g_frame_samples; at += kBlock) {
+        make(g_copy.block(), at);
+        g_copy.send(to + at, std::min(kBlock, g_frame_samples - at) * sizeof(uint16_t));
+    }
+    g_copy.finish();
+}
+
+// The bytes of the RibBit lines.
+size_t line_bytes(const led::ChannelDesc* descs, const uint8_t* const* pixels,
+                  led::LineBytes* lines) {
+    size_t n = 0;
+    for (size_t ch = 0; ch < config::kNumChannels && g_line_buf; ++ch) {
+        if (!led::is_line(descs[ch].protocol)) continue;
+        uint8_t* bytes     = g_line_buf + ch * kLineBytes;
+        const size_t count = led::encode_image(descs[ch], pixels[ch], bytes, kLineBytes);
+        lines[n++] = { bytes, count, descs[ch].bus_bit_data, ribbit::baud_for(descs[ch].clock_hz) };
+    }
+    return n;
 }
 
 }  // namespace
@@ -262,6 +395,28 @@ bool init(const InitConfig& cfg) {
     // Buffers up front, at the cap, once and for all — nothing on the render
     // path may allocate PSRAM after this point.
     if (!alloc_buffers(round_up(cfg.max_samples_per_frame, kFrameQuantumSamples))) return false;
+    if (!g_copy.init()) return false;
+    if (config::shield_v2()) {
+        gpio_config_t data{};
+        for (size_t ch = 0; ch < config::kNumChannels; ++ch)
+            data.pin_bit_mask |= 1ULL << data_pin(ch);
+        data.mode = GPIO_MODE_INPUT;
+        gpio_config(&data);
+        g_driven = {};
+        if (cfg.transmit_gpio >= 0) {
+            gpio_config_t io{};
+            io.pin_bit_mask = 1ULL << cfg.transmit_gpio;
+            io.mode         = GPIO_MODE_OUTPUT;
+            gpio_config(&io);
+            transmit(false);
+        }
+        g_line_buf = static_cast<uint8_t*>(
+            heap_caps_calloc(config::kNumChannels, kLineBytes, MALLOC_CAP_SPIRAM));
+        if (!g_line_buf) {
+            ESP_LOGE(TAG, "no memory for the RibBit lines");
+            return false;
+        }
+    }
 
     // All channels Off at boot is legal: the unit is created lazily by the
     // first frame that has something to emit.
@@ -274,13 +429,17 @@ bool init(const InitConfig& cfg) {
 
 bool render_frame(uint32_t timeout_ms) {
     (void)timeout_ms;  // pacing is wait_back_buffer_free(), bounded by one frame
+    if (give_way()) return true;
+    const uint8_t ports = show_ports(kinds_wanted().ports);
     const size_t needed = required_frame_samples();
     if (needed == 0) {
-        // Every channel Off: stop the loop so the bus goes quiet. Only the unit
+        // No strip and no line: stop the loop so the bus goes quiet. Only the unit
         // goes — the buffers stay put for whenever a channel comes back.
         if (g_unit) destroy_unit();
+        drive_pins({ 0, 0, ports });
         return true;
     }
+    drive_pins({ g_driven.strips, g_driven.lines, ports });
     if (!ensure_frame_capacity(needed)) return false;
 
     const uint8_t idx = g_back_idx;
@@ -296,20 +455,10 @@ bool render_frame(uint32_t timeout_ms) {
         pixels[ch] = dmx::pixel_front_buffer(ch);
     }
 
-    const size_t written = led::encode_frame(descs, pixels, config::kNumChannels, samples,
-                                             g_frame_samples);
-    if (written == 0) {
-        ESP_LOGE(TAG, "encode_frame wrote nothing (needed=%zu frame=%zu)", needed, g_frame_samples);
-        return false;
-    }
-
-    // The loop scans exactly g_frame_samples; the pad between the encoded end
-    // and that boundary must read LOW, which is reset-tail either way. It is
-    // under one quantum, since g_frame_samples is `needed` rounded up. Samples
-    // past the frame are stale but never scanned.
-    if (g_frame_samples > written) {
-        std::memset(samples + written, 0, (g_frame_samples - written) * sizeof(uint16_t));
-    }
+    led::LineBytes lines[led::kMaxBusLines];
+    const size_t n_lines = line_bytes(descs, pixels, lines);
+    g_encoder.begin(descs, pixels, config::kNumChannels, lines, n_lines);
+    make_frame(samples, [](uint32_t* block, size_t) { g_encoder.block(block); });
 
     const int64_t t2 = esp_timer_get_time();
     if (!submit_loop_frame(idx)) return false;
@@ -325,6 +474,7 @@ bool render_frame(uint32_t timeout_ms) {
 }
 
 bool emit_calibration_pattern(uint8_t pattern_id) {
+    if (give_way()) return true;
     if (pattern_id == 3) {
         common::gpio_bitbang_probe_tick(g_cfg.bus_gpio_16);
         return true;
@@ -335,7 +485,11 @@ bool emit_calibration_pattern(uint8_t pattern_id) {
     const uint8_t idx = g_back_idx;
     wait_back_buffer_free(idx);
     uint16_t* samples = g_fb[idx];
-    common::fill_calibration_pattern(samples, g_frame_samples, pattern_id, g_cfg.pclk_hz);
+    make_frame(samples, [pattern_id](uint32_t* block, size_t first) {
+        common::fill_calibration_pattern(reinterpret_cast<uint16_t*>(block),
+                                         led::FrameEncoder::kBlockSamples, pattern_id,
+                                         g_cfg.pclk_hz, first);
+    });
 
     if (!submit_loop_frame(idx)) return false;
     g_back_idx = static_cast<uint8_t>((g_back_idx + 1) % kNumFb);
@@ -343,10 +497,10 @@ bool emit_calibration_pattern(uint8_t pattern_id) {
 }
 
 void dump_stats() {
-    ESP_LOGI(TAG, "stats: submits=%lu, frame=%lld µs, wait=%lu enc=%lu sub=%lu µs",
+    ESP_LOGI(TAG, "stats: submits=%lu, frame=%lld µs, wait=%lu enc=%lu sub=%lu µs, late copies=%lu",
              static_cast<unsigned long>(g_submits), frame_duration_us(),
              static_cast<unsigned long>(g_wait_us), static_cast<unsigned long>(g_encode_us),
-             static_cast<unsigned long>(g_submit_us));
+             static_cast<unsigned long>(g_submit_us), static_cast<unsigned long>(g_copy.late()));
 }
 
 DebugCounters get_debug_counters() {
@@ -366,6 +520,13 @@ void wait_idle() {
     // A loop transmission never idles by design; the closest equivalent is
     // "the most recently submitted frame is now the one on the wire".
     if (g_prev_submit_idx >= 0) wait_back_buffer_free(static_cast<uint8_t>(g_prev_submit_idx));
+}
+
+void hold(bool on) {
+    g_hold.store(on, std::memory_order_release);
+}
+bool held() {
+    return g_held.load(std::memory_order_acquire);
 }
 
 size_t fb_bytes() {

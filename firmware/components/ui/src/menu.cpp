@@ -47,6 +47,9 @@ const Node kNodes[static_cast<uint8_t>(NodeId::Count)] = {
     { "OUTPUTS", NodeId::ScenePart, build_part_outputs },
     { "PATCH", NodeId::Dmx, build_patch_list },
     { g_patch_title, NodeId::PatchList, build_output_patch },
+    { g_channel_title, NodeId::Channel, build_ribbit },
+    { "BARS", NodeId::Ribbit, build_bars },
+    { g_fix_title, NodeId::Bars, build_bar },
 };
 
 const Node& cur_node() {
@@ -246,7 +249,8 @@ void menu_debug_state(const char** screen_name, int* cursor, int* channel) {
         "BoxMenu",         "NetworkMenu",     "SettingsMenu",    "ChannelMenu",   "ScenesMenu",
         "FSeqMenu",        "TestPatternMenu", "GapsMenu",        "ControlMenu",   "ControlSlotMenu",
         "FixturesMenu",    "FixtureMenu",     "SceneListMenu",   "SceneEditMenu", "ScenePartMenu",
-        "PartOutputsMenu", "PatchListMenu",   "OutputPatchMenu",
+        "PartOutputsMenu", "PatchListMenu",   "OutputPatchMenu", "RibbitMenu",    "BarsMenu",
+        "BarMenu",
     };
 
     static_assert(sizeof(kNodeNames) / sizeof(kNodeNames[0]) == static_cast<size_t>(NodeId::Count),

@@ -29,9 +29,8 @@ cJSON* build_stage_json() {
         const config::StageConfig& s = config::get_stage();
         config::StageItem it;
         for (size_t at = 0; (at = config::stage_read(s, at, it)) != 0;) {
-            const int fixture = it.fixture == config::kStageRest ? -1 : it.fixture;
-            n += static_cast<size_t>(std::snprintf(text + n, kCap - n, "%s[%u,%d,\"%s\",%u",
-                                                   n > 1 ? "," : "", it.output, fixture,
+            n += static_cast<size_t>(std::snprintf(text + n, kCap - n, "%s[%u,%u,\"%s\",%u",
+                                                   n > 1 ? "," : "", it.output, it.fixture,
                                                    config::stage_shape_id(it.shape), it.arg));
             for (size_t k = 0; k < it.count * 2u; ++k)
                 n += put_quarters(text + n, kCap - n, it.points[k / 2][k % 2]);
@@ -69,12 +68,11 @@ static bool parse_stage(const cJSON* j, config::StageConfig& s, const char** why
             return cJSON_IsNumber(v) && v->valuedouble >= lo && v->valuedouble <= hi;
         };
         bool ok = !p && n % 2 == 0 && in(head[0], 0, config::kNumChannels - 1) &&
-                  in(head[1], -1, config::kMaxFixtures - 1) && cJSON_IsString(head[2]) &&
+                  in(head[1], 0, config::kMaxFixtures - 1) && cJSON_IsString(head[2]) &&
                   in(head[3], 0, 255);
         if (ok) {
             it.output  = static_cast<uint8_t>(head[0]->valueint);
-            it.fixture = head[1]->valueint < 0 ? config::kStageRest
-                                               : static_cast<uint8_t>(head[1]->valueint);
+            it.fixture = static_cast<uint8_t>(head[1]->valueint);
             it.arg     = static_cast<uint8_t>(head[3]->valueint);
             it.count   = static_cast<uint8_t>(n / 2);
             while (it.shape < config::kStageShapeCount &&
@@ -83,7 +81,7 @@ static bool parse_stage(const cJSON* j, config::StageConfig& s, const char** why
             ok = config::stage_item_valid(it);
         }
         if (!ok) {
-            *why = "stage: [output 0..7, fixture -1..31, path|ring|grid, arg, 2..8 points]";
+            *why = "stage: [output 0..7, fixture 0..31, path|ring|grid, arg, 2..8 points]";
             return false;
         }
         if (!config::stage_add(s, it)) {

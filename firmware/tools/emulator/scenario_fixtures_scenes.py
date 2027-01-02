@@ -45,32 +45,48 @@ def pick(emu, path, steps):
     emu.cmd("click")
 
 
+def places(c):
+    """[first LED from 0, LEDs, reversed, profile] of each fixture of a dump."""
+    return [f[:4] for f in c["fixtures"]]
+
+
 def fixtures(emu):
     fx = CH1 + [CH_FIXTURES]
     # An output is one fixture at least: F1, [Add], Split in, Back.
-    expect(dump(emu, "chan 0")["fixtures"] == [[0, 300, 0, 0]], "the output is one fixture")
-    st = goto(emu, fx + [0, 3])  # First LED, LEDs, Reversed, Back: nothing deletes the only one
+    expect(dump(emu, "chan 0")["fixtures"] == [[0, 300, 0, 0, 255, 1, 0]], "the output is one fixture")
+    # First LED, LEDs, Bright, Group, Reversed, Back: nothing deletes the only one.
+    st = goto(emu, fx + [0, 5])
     expect(st["screen"] == "FixturesMenu", f"the only fixture has no [Delete] ({st})")
     st = goto(emu, fx + [2])
     expect(st["screen"] == "EditValue" and st["gauge"] == 0, f"Split in starts at one ({st})")
     emu.cmd("longclick")
-    # Five equal fixtures replace it.
+    # Five equal fixtures replace it. From two on, a first row sets them all.
     edit_to(emu, fx + [2], 1, 32, 5)
     c = dump(emu, "chan 0")
-    expect(c["fixtures"] == [[k * 60, 60, 0, 0] for k in range(5)], f"split in five ({c})")
+    expect(places(c) == [[k * 60, 60, 0, 0] for k in range(5)], f"split in five ({c})")
     # Fixture 2: mounted the other way round, shortened, then moved — only as
     # far as fixture 3 lets it.
-    pick(emu, fx + [1, 2], 1)
-    edit_to(emu, fx + [1, 1], 1, 60, 50)
-    edit_to(emu, fx + [1, 0], 61, 71, 71)
-    expect(dump(emu, "chan 0")["fixtures"][1] == [70, 50, 1, 0], "fixture 2 reversed, 50 LEDs at 71")
-    pick(emu, fx + [1, 2], 0)  # its Reversed row opens on ON
+    pick(emu, fx + [2, 4], 1)
+    edit_to(emu, fx + [2, 1], 1, 60, 50)
+    edit_to(emu, fx + [2, 0], 61, 71, 71)
+    expect(places(dump(emu, "chan 0"))[1] == [70, 50, 1, 0], "fixture 2 reversed, 50 LEDs at 71")
+    pick(emu, fx + [2, 4], 0)  # its Reversed row opens on ON
     expect(dump(emu, "chan 0")["fixtures"][1][2] == 1, "still reversed")
-    # A sixth after the last: the output grows by it.
-    st = goto(emu, fx + [5])
-    expect(st["screen"] == "FixtureMenu", f"[Add] opens the new fixture ({st})")
+    # The settings of one, then of them all: Bright, Group, Reversed.
+    edit_to(emu, fx + [2, 3], 1, 8, 3)
+    got = [f[4:6] for f in dump(emu, "chan 0")["fixtures"]]
+    expect(got == [[255, 1], [255, 3]] + [[255, 1]] * 3, f"fixture 2 alone in groups of three ({got})")
+    edit_to(emu, fx + [0, 1], 1, 8, 2)
+    pick(emu, fx + [0, 2], -1)
     c = dump(emu, "chan 0")
-    expect(c["pixels"] == 360 and c["fixtures"][5] == [300, 60, 0, 0], f"the output grows ({c})")
+    expect([f[5] for f in c["fixtures"]] == [2] * 5 and not any(f[2] for f in c["fixtures"]),
+           f"all in pairs, none reversed ({c})")
+    edit_to(emu, fx + [0, 1], 1, 8, 1)
+    # A sixth after the last: the output grows by it.
+    st = goto(emu, fx + [6])
+    expect(st["screen"] == "FixtureMenu", f"[Add] opens the new fixture ({st})")
+    c = dump(emu, "chan 0")  # the ten LEDs left clear are nobody's pixels
+    expect(c["pixels"] == 350 and places(c)[5] == [300, 60, 0, 0], f"the output grows ({c})")
     # The output's patch: two switches, each opening its own rows. Pixel map
     # (Layout, Uni, DMX) is on; Fixtures adds the fixtures' address and one
     # row a fixture, for its profile.
@@ -98,7 +114,7 @@ def fixtures(emu):
     for _ in range(2):
         emu.cmd("right")
     emu.cmd("click")
-    expect(dump(emu, "chan 0")["fixtures"][0] == [0, 60, 0, 2], "fixture 1 on the third profile")
+    expect(places(dump(emu, "chan 0"))[0] == [0, 60, 0, 2], "fixture 1 on the third profile")
     goto(emu, PATCH1[:-1])  # the list shows both universes
     # Pixel map off: the fixtures alone — Pixel map, Fixtures, Fix uni, Fix DMX, F1…
     pick(emu, PATCH1 + [0], -1)
@@ -127,10 +143,10 @@ def fixtures(emu):
     expect(st["screen"] == "PatchListMenu", f"Back from the patch ({st})")
     pick(emu, PATCH1 + [0], -1)  # the fixtures alone again, for what follows
     pick(emu, PATCH1 + [1], 1)
-    goto(emu, fx + [0, 3])  # [Delete]
+    goto(emu, fx + [1, 5])  # [Delete]
     c = dump(emu, "chan 0")
     expect(len(c["fixtures"]) == 5 and c["fixtures"][0][0] == 70, f"fixture 1 deleted ({c})")
-    for back in (fx + [0, 4], fx + [7]):  # the Back rows: a fixture's, the list's
+    for back in (fx + [1, 6], fx + [8]):  # the Back rows: a fixture's, the list's
         st = goto(emu, back)
         expect(st["screen"] in ("FixturesMenu", "ChannelMenu"), f"Back climbs a level ({st})")
 
@@ -140,14 +156,14 @@ def fixtures(emu):
     emu.cmd("set fixtures 0 0:1000")
     goto(emu, fx + [1])
     c = dump(emu, "chan 0")
-    expect(c["pixels"] == 1024 and c["fixtures"][1] == [1000, 24, 0, 0], f"the last 24 LEDs ({c})")
-    goto(emu, fx + [2])
+    expect(c["pixels"] == 1024 and places(c)[1] == [1000, 24, 0, 0], f"the last 24 LEDs ({c})")
+    goto(emu, fx + [3])
     expect(len(dump(emu, "chan 0")["fixtures"]) == 2, "no LED left: nothing added")
     # Thirty-two fill the list: [Add] is gone, Split in comes first after them.
     # What does not divide goes to the first ones.
     emu.cmd("set fixtures 0 0:50 50:50")
-    edit_to(emu, fx + [3], 1, 32, 32)
-    st = goto(emu, fx + [32])
+    edit_to(emu, fx + [4], 1, 32, 32)
+    st = goto(emu, fx + [33])
     expect(st["screen"] == "EditValue" and len(dump(emu, "chan 0")["fixtures"]) == 32,
            f"a full list has no [Add] ({st})")
     c = dump(emu, "chan 0")
@@ -162,7 +178,7 @@ def fixtures(emu):
            f"400 LEDs, of 1024 at the emulator's frame rate ({st})")
     emu.cmd("longclick")
     pick(emu, PATCH1 + [4], 0)
-    expect(dump(emu, "chan 0")["fixtures"] == [[0, 400, 0, 0]], "the first profile")
+    expect(places(dump(emu, "chan 0")) == [[0, 400, 0, 0]], "the first profile")
     pick(emu, PATCH1 + [0], 1)  # pixel map alone again for the rest
     pick(emu, PATCH1 + [4], -1)
     c = dump(emu, "chan 0")
@@ -170,7 +186,7 @@ def fixtures(emu):
     # The list cut short from elsewhere while its second fixture is open: only
     # Back is left.
     emu.cmd("set fixtures 0 0:50 50:50")
-    goto(emu, fx + [1])
+    goto(emu, fx + [2])
     emu.cmd("set fixtures 0 0:50")
     emu.cmd("click")
     expect(emu.state()["screen"] == "FixturesMenu", "a fixture that is gone leads back")
@@ -197,9 +213,9 @@ def scenes(emu):
     expect(st["screen"] == "ScenePartMenu", f"[Add part] opens the new part ({st})")
     pick(emu, sc + [2, 2], 2)
     pick(emu, sc + [2, 3], 2)
-    pick(emu, sc + [2, 5], 3)
+    pick(emu, sc + [2, 5], 2)
     pick(emu, sc + [2, 6], 1)
-    expect(dump(emu, "scene 0")["parts"] == [[0xF6, 0, 0, 0, -1, -1], [0x09, 2, 3, 1, -1, 1]],
+    expect(dump(emu, "scene 0")["parts"] == [[0xF6, 0, 0, 0, -1, -1], [0x09, 2, 2, 1, -1, 1]],
            "part 2 as edited")
     # Part 2 across the stage: a sweep, upwards — a quarter turn back from the
     # right, past the end of the list — then its phaser alone, the pattern back on
@@ -214,7 +230,7 @@ def scenes(emu):
     expect(across() == [1, 15, 0], f"and round again ({across()})")
     pick(emu, sc + [2, 6], 1)
     pick(emu, sc + [2, 7], -1)
-    expect(across() == [1, 15, 1] and dump(emu, "scene 0")["parts"][1][2] == 2,
+    expect(across() == [1, 15, 1] and dump(emu, "scene 0")["parts"][1][2] == 1,
            f"its phaser alone, the pattern chained ({across()})")
     pick(emu, sc + [2, 7], 1)
     pick(emu, sc + [2, 4], 1)
@@ -246,13 +262,13 @@ def scenes(emu):
     # goes back to outputs from there.
     pick(emu, sc + [1, 0], 1)
     p = dump(emu, "scene 0")["parts"]
-    expect(p == [[0, 0, 0, 0, 0, -1], [0x0B, 2, 3, 1, -1, 1]], f"part 1 on the first group ({p})")
+    expect(p == [[0, 0, 0, 0, 0, -1], [0x0B, 2, 2, 1, -1, 1]], f"part 1 on the first group ({p})")
     pick(emu, sc + [2, 0], 1)
     p = dump(emu, "scene 0")["parts"]
-    expect(p == [[0, 2, 3, 1, 0, 1]], f"part 2 took the group, part 1 is gone ({p})")
+    expect(p == [[0, 2, 2, 1, 0, 1]], f"part 2 took the group, part 1 is gone ({p})")
     pick(emu, sc + [1, 0], -1)
     p = dump(emu, "scene 0")["parts"]
-    expect(p == [[0xFF, 2, 3, 1, -1, 1]], f"back on the outputs ({p})")
+    expect(p == [[0xFF, 2, 2, 1, -1, 1]], f"back on the outputs ({p})")
     # The name, a part removed.
     st = goto(emu, sc + [0])
     expect(st["screen"] == "EditString", f"Name opens the text editor ({st})")
@@ -261,7 +277,7 @@ def scenes(emu):
     expect(dump(emu, "scene 0")["name"] != "Scene 1", "the name changed")
     goto(emu, sc + [2])  # every output is taken: [Add part] opens on the first group
     p = dump(emu, "scene 0")["parts"]
-    expect(p == [[0xFF, 2, 3, 1, -1, 1], [0, 0, 0, 0, 0, -1]], f"a new part on a group ({p})")
+    expect(p == [[0xFF, 2, 2, 1, -1, 1], [0, 0, 0, 0, 0, -1]], f"a new part on a group ({p})")
     goto(emu, sc + [1, 7])  # part 1 → [Delete]: part 2 closes up
     p = dump(emu, "scene 0")["parts"]
     expect(p == [[0, 0, 0, 0, 0, -1]], f"part 1 deleted, part 2 takes its place ({p})")

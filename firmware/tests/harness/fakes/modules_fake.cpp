@@ -8,6 +8,7 @@
 #include "fseq_fake.h"
 #include "fseq_player.h"
 #include "led_output.h"
+#include "shield.h"
 #include "ui.h"
 #include "web_config.h"
 
@@ -48,6 +49,32 @@ bool is_running() {
 }
 }  // namespace web
 #endif
+namespace shield {
+namespace {
+const char* begin(const Job& job) {
+    auto& m = ::fake::modules();
+    if (m.detect_why) return m.detect_why;
+    m.line_job       = job;
+    m.search         = Search{};
+    m.search.step    = Step::Running;
+    m.search.output  = job.output;
+    m.search.setting = job.kind != Job::Detect;
+    return nullptr;
+}
+}  // namespace
+const char* detect(size_t output) {
+    const char* why = begin({ Job::Detect, static_cast<uint8_t>(output), 0 });
+    if (!why) ::fake::modules().detect_output = static_cast<int>(output);
+    return why;
+}
+const char* write_bars(size_t output, const config::ChannelConfig& c) {
+    const Job job = white_job(output, c);
+    return led::is_line(c.protocol) && has_work(job) ? begin(job) : nullptr;
+}
+Search last_search() {
+    return ::fake::modules().search;
+}
+}  // namespace shield
 namespace output {
 size_t fb_bytes() {
     return 65664;

@@ -34,15 +34,12 @@ GlobalConfig make_default_global() {
 
 ChannelConfig make_default_channel(size_t idx) {
     ChannelConfig c{};
-    c.protocol         = led::Protocol::Off;  // mirror device default: channels start disabled
-    c.color_order      = led::ColorOrder::GRB;
-    c.universe_start   = static_cast<uint16_t>(1 + idx * 6);
-    c.dmx_start        = 1;
-    c.brightness       = 255;
-    c.grouping         = 1;
-    c.invert_direction = false;
-    c.clock_hz         = 4'000'000;
-    c.gamma_x10        = 10;  // linear — mirror device default (config_store.cpp)
+    c.protocol       = led::Protocol::Off;  // mirror device default: channels start disabled
+    c.color_order    = led::ColorOrder::GRB;
+    c.universe_start = static_cast<uint16_t>(1 + idx * 6);
+    c.dmx_start      = 1;
+    c.clock_hz       = 4'000'000;
+    c.gamma_x10      = 10;  // linear — mirror device default (config_store.cpp)
     set_one_fixture(c, kDefaultFixtureLeds);
     return c;
 }
@@ -88,8 +85,32 @@ bool set_channel(size_t channel_index, const ChannelConfig& cfg) {
     ensure_init();
     if (channel_index >= kNumChannels) return false;
     g_channels[channel_index] = cfg;
-    sanitize_channel(g_channels[channel_index]);  // as the NVS store: normalizes gaps
+    sanitize_channel(g_channels[channel_index], shield_v2());  // as the NVS store: normalizes gaps
+    if (led::is_line(g_channels[channel_index].protocol))
+        take_bars(g_channels[channel_index], get_line(channel_index));
     return true;
+}
+
+namespace {
+Shield g_shield = Shield::V1;
+ribbit::Line g_lines[kNumChannels]{};
+}  // namespace
+void set_shield(Shield seen) {
+    g_shield = seen;
+}
+ScopedLock::ScopedLock() {}
+ScopedLock::~ScopedLock() {}
+bool shield_v2() {
+    return g_shield == Shield::V2;
+}
+const ribbit::Line& get_line(size_t channel_index) {
+    return g_lines[channel_index < kNumChannels ? channel_index : 0];
+}
+bool set_line(size_t channel_index, const ribbit::Line& line) {
+    if (channel_index >= kNumChannels) return false;
+    g_lines[channel_index] = line;
+    return !led::is_line(g_channels[channel_index].protocol) ||
+           set_channel(channel_index, g_channels[channel_index]);
 }
 
 namespace {

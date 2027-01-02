@@ -16,6 +16,12 @@ def px(board, ch, first, count=1):
     return [tuple(bytes.fromhex(d[i:i + 6])) for i in range(0, len(d) - 5, 6)]
 
 
+def three_bars(board):
+    board.cmd("ch 0 fixtures 1:20,21:20,41:20")
+    for n, profile in enumerate((0, 2, 1)):
+        board.cmd(f"fix 0 {n + 1} profile {profile}")
+
+
 def run(board: Board):
     c = Checks("control_mode")
     board.cmd("scene stop")
@@ -27,7 +33,7 @@ def run(board: Board):
     for n, preset in enumerate(("rgb", "dim_rgb", "rgb_fx", "full")):
         board.cmd(f"profile preset {n} {preset}")
     # Three 20-pixel fixtures: RGB (3 ch), RGB FX (6 ch), Dim RGB (4 ch).
-    board.cmd("ch 0 fixtures 1:20,21:20:p2,41:20:p1")
+    three_bars(board)
     board.cmd("ch 0 pixel_map 0")  # the fixtures alone, where the output was
     board.cmd("ch 0 fixture_ctl 1")
     board.cmd("ch 0 fix_universe 1")
@@ -78,7 +84,7 @@ def run(board: Board):
             px(board, 0, 0) == [(17, 34, 51)] and px(board, 0, 59) == [(17, 34, 51)])
 
     # Both at once: the pixels on universe 1, the fixtures' channels on universe 2.
-    board.cmd("ch 0 fixtures 1:20,21:20:p2,41:20:p1")
+    three_bars(board)
     board.cmd("ch 0 packing continuous")
     board.cmd("ch 0 pixel_map 1")
     board.cmd("ch 0 fix_universe 2")

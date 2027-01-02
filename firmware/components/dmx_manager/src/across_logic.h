@@ -95,7 +95,6 @@ class Frame {
 
 // The stage as the effects see it. ~130 kB, never on a stack.
 struct Stage {
-    static constexpr size_t kRest = config::kMaxFixtures;  // the LEDs of no fixture
     static constexpr Point kNowhere{ 1e9f, 0 };
 
     struct Place {
@@ -103,10 +102,9 @@ struct Stage {
         bool placed = false;  // by the plan
     };
     // Where each pixel of the outputs' buffers hangs; kNowhere when no effect
-    // that crosses the stage lights it: past the strip's end, or outside the
-    // output's fixtures and out of the plan too.
+    // that crosses the stage lights it: past the strip's end.
     Point at[config::kNumChannels][led::kMaxPixelsPerChannel];
-    Place place[config::kNumChannels][config::kMaxFixtures + 1];
+    Place place[config::kNumChannels][config::kMaxFixtures];
     Reach rig;      // all of it
     Reach whole;    // what an effect on the outputs crosses: the same, or stand_within()
     uint32_t salt;  // for the sparks of two rigs of one stage to be each its own
@@ -125,13 +123,15 @@ template <typename Chan> inline void build(Stage& s, Chan chan, const config::St
         for (Stage::Place& p : s.place[o])
             p = Stage::Place{};
         const config::ChannelConfig& cc = chan(o);
-        const size_t ng                 = logic::channel_gap_count(cc);
-        const uint32_t group            = cc.grouping ? cc.grouping : 1;
+        const led::ChannelDesc desc     = logic::desc_of(cc);
         size_t units                    = 0;
         while (first + units < s.num_units && s.units[first + units].at.output == o)
             ++units;
         std::optional<Shape> shape;
         const Unit* on = nullptr;
+        led::Walk walk(desc);
+        int32_t last = -1;  // the pixel of the LED before,
+        uint32_t nth = 0;   // and how many LEDs it had
         each_led(cc, [&](uint8_t fixture, uint16_t index, uint32_t led) {
             if (!on || on->at.fixture != fixture) {
                 on = nullptr;
@@ -140,15 +140,15 @@ template <typename Chan> inline void build(Stage& s, Chan chan, const config::St
                 if (!on) return;
                 shape.emplace(on->at, on->leds);
             }
-            if (fixture == config::kStageRest && !on->placed) return;
-            const int32_t live = led::live_index(led, cc.gaps, ng);
-            if (live < 0 || live >= cc.pixel_count) return;
+            const int32_t px = walk.pixel(led);
+            if (px < 0) return;
             // A pixel that lights several LEDs hangs where the middle one does.
-            const uint32_t px = cc.invert_direction ? cc.pixel_count - 1u - live : live;
-            const Point p     = shape->led(index);
-            Point& at         = s.at[o][px / group];
-            if (at.x == Stage::kNowhere.x || px % group == group / 2) at = p;
-            Stage::Place& place = s.place[o][fixture < Stage::kRest ? fixture : Stage::kRest];
+            if (px != last) nth = 0;
+            last          = px;
+            const Point p = shape->led(index);
+            if (nth == 0 || nth == cc.fixtures[fixture].grouping / 2u) s.at[o][px] = p;
+            ++nth;
+            Stage::Place& place = s.place[o][fixture];
             place.reach.add(p);
             place.placed = on->placed;
         });
@@ -197,12 +197,10 @@ inline float turns_of(float x, float y) {
     return a < 1.0f ? a : 0.0f;
 }
 
-// Pixels of an output's buffer to draw: `count` of them from `first`, `step` (1 or
-// -1) from one to the next.
+// Pixels of an output's buffer to draw.
 struct Pixels {
     size_t output;
     uint32_t first, count;
-    int32_t step;
 };
 
 // The line of an effect over what it plays on.
@@ -295,7 +293,7 @@ class Course {
     void walk(const Stage& stage, const Pixels& on, Put put, Along along) const {
         const int32_t last = cells - 1;
         const Point* at    = stage.at[on.output] + on.first;
-        for (uint32_t i = 0; i < on.count; ++i, at += on.step) {
+        for (uint32_t i = 0; i < on.count; ++i, ++at) {
             if (at->x == Stage::kNowhere.x) {
                 put(i, -1, *at);
                 continue;
@@ -550,7 +548,7 @@ inline void cross(uint8_t* dst, uint8_t bpp, const Stage& stage, const Pixels& o
             } else if (spots) {
                 own = blobs.at(static_cast<float>(v * m.block), side * c.wide);
             } else {
-                const uint32_t px  = on.first + i * static_cast<uint32_t>(on.step),
+                const uint32_t px  = on.first + i,
                                led = static_cast<uint32_t>(on.output) << 16 | px / m.block;
                 own                = logic::fx::twinkle_at(led ^ stage.salt, pal, e.param, ticks);
             }
@@ -578,9 +576,9 @@ inline void fill_output(uint8_t* dst, size_t dst_capacity, const config::Channel
                                    logic::fill_effect_run(d, cap, count, bpp, pattern, t);
                                });
     }
-    cross(dst, bpp, *stage, Pixels{ o, 0, n, 1 },
+    cross(dst, bpp, *stage, Pixels{ o, 0, n },
           Course(a, config::scene_reverse_of(mode), stage->whole), alone, e, t, *lines);
-    logic::white_from_rgb(dst, n, bpp, config::white_mode(cc));
+    logic::white_of_fixtures(dst, cc, bpp);
 }
 
 // The same on group `g`, into `strip`, RGB, member after member: what
@@ -605,8 +603,7 @@ inline uint32_t fill_group(uint8_t* strip, size_t cap, const config::FixtureGrou
     for (size_t m = 0; m < g.count; from += lens[m++]) {
         const logic::Span s = span(m);
         if (!s.count) continue;
-        const Pixels on{ g.members[m].output, s.reversed ? s.first + s.count - 1u : s.first,
-                         s.count, s.reversed ? -1 : 1 };
+        const Pixels on{ g.members[m].output, s.first, s.count };
         cross(strip + from * 3, 3, *stage, on, course, alone, e, t, *lines);
     }
     return total;

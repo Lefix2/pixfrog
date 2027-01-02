@@ -83,11 +83,16 @@ static Frame frame(double t_ms, int max_samples = kOutputPx) {
     return f;
 }
 
+// An output with one fixture on all its LEDs, or none yet.
+static void output(int ch, int leds = 0, int grouping = 1, int reversed = 0) {
+    pf_output(ch, 1);
+    if (leds) pf_fixture(ch, 0, leds, reversed, grouping);
+}
 static void bare_rig() {
     pf_stop();
     pf_plan();
     for (int o = 0; o < kOutputs; ++o)
-        pf_output(o, 0, 1, 0);
+        pf_output(o, 0);
     for (int g = 0; g < kGroups; ++g)
         pf_group(g);
 }
@@ -108,8 +113,8 @@ static Leds bare_run(int pixels, double t_ms = 0) {
 
 static void test_an_output_shows_what_plays_on_it() {
     bare_rig();
-    pf_output(0, 10, 1, 0);
-    pf_output(2, 4, 1, 0);
+    output(0, 10);
+    output(2, 4);
     solid(0xFF8001);
     pf_play(0, config::kFixtureModeEach, 0, 1);
     pf_play(1, config::kFixtureModeEach, 0, 1);  // an output that is off
@@ -131,8 +136,8 @@ static void test_an_output_is_wired_as_the_page_said() {
     bare_rig();
     gradient();
     const Leds six   = bare_run(6);
-    const auto shown = [&](int grouping, int invert, bool dead) {
-        pf_output(0, 6, grouping, invert);
+    const auto shown = [&](int grouping, int reversed, bool dead) {
+        output(0, dead ? 9 : 6, grouping, reversed);
         if (dead) pf_gap(0, 2, 3);
         pf_stop();
         pf_play(0, config::kFixtureModeEach, 0, 1);
@@ -142,8 +147,10 @@ static void test_an_output_is_wired_as_the_page_said() {
     EXPECT_TRUE(shown(1, 0, false) == six);
     EXPECT_TRUE(shown(1, 1, false) == backwards(six));
     EXPECT_TRUE(shown(1, 0, true) == part(six, 0, 2) + dark(3) + part(six, 2, 4));
-    // Drawn over all six, each shown on two: as the box does.
-    EXPECT_TRUE(shown(2, 0, false) == (Leds{ six[0], six[0], six[1], six[1], six[2], six[2] }));
+    // Two LEDs a pixel: drawn over three.
+    const Leds three = bare_run(3);
+    EXPECT_TRUE(shown(2, 0, false) ==
+                (Leds{ three[0], three[0], three[1], three[1], three[2], three[2] }));
     EXPECT_TRUE(shown(0, 0, false) == six);  // no grouping is a grouping of one
 }
 
@@ -151,9 +158,9 @@ static void test_a_look_plays_over_the_fixtures() {
     bare_rig();
     gradient();
     const Leds four = bare_run(4), eight = bare_run(8);
-    pf_output(0, 10, 1, 0);
-    pf_fixture(0, 6, 4, 1);  // in any order; this one mounted the other way round
-    pf_fixture(0, 1, 4, 0);
+    output(0);
+    pf_fixture(0, 6, 4, 1, 1);  // in any order; this one mounted the other way round
+    pf_fixture(0, 1, 4, 0, 1);
     const auto shown = [](int mode, int reverse) {
         pf_stop();
         pf_play(0, mode, reverse, 1);
@@ -164,18 +171,17 @@ static void test_a_look_plays_over_the_fixtures() {
     EXPECT_TRUE(shown(config::kFixtureModeEach, 1) == gap + backwards(four) + gap + four);
     EXPECT_TRUE(shown(config::kFixtureModeChain, 0) ==
                 gap + part(eight, 0, 4) + gap + backwards(part(eight, 4, 4)));
-    EXPECT_TRUE(shown(config::kFixtureModeStrip, 0) == bare_run(10));
 }
 
 static void test_a_look_runs_along_a_group() {
     bare_rig();
     gradient();
     const Leds four = bare_run(4), eight = bare_run(8);
-    pf_output(0, 8, 1, 0);
-    pf_fixture(0, 0, 4, 0);
-    pf_fixture(0, 4, 4, 0);
-    pf_output(1, 6, 1, 0);
-    pf_fixture(1, 2, 4, 1);
+    output(0);
+    pf_fixture(0, 0, 4, 0, 1);
+    pf_fixture(0, 4, 4, 0, 1);
+    output(1);
+    pf_fixture(1, 2, 4, 1, 1);
     pf_member(3, 1, 0);
     pf_member(3, 0, 1);
     pf_member(3, 0, 7);  // a fixture that is not there
@@ -201,9 +207,8 @@ static void test_a_look_runs_along_a_group() {
 
 static void test_a_change_of_speed_carries_on() {
     bare_rig();
-    pf_output(0, 50, 1, 0);
-    pf_output(1, 50, 1, 0);
-    pf_fixture(1, 0, 50, 0);
+    output(0, 50);
+    output(1, 50);
     pf_member(0, 1, 0);
     const auto play = [](int speed, int key) {
         pf_effect(config::kSceneFxRainbow, speed, 100);
@@ -279,24 +284,27 @@ static void test_an_effect_is_described_field_by_field() {
 }
 
 // Output 1 has a fixture on the plan, one that is not, and a dead LED between
-// them; output 0 no fixture at all, on the plan.
+// them; output 0 one fixture, on the plan.
 static void test_the_leds_hang_where_the_plan_says() {
     bare_rig();
-    pf_output(0, 10, 1, 0);
-    pf_output(1, 8, 1, 0);
+    output(0, 10);
+    output(1);
     pf_gap(1, 4, 1);
-    pf_fixture(1, 0, 4, 0);
-    pf_fixture(1, 5, 4, 0);
+    pf_fixture(1, 0, 4, 0, 1);
+    pf_fixture(1, 5, 4, 0, 1);
     const auto put = [](int output, int fixture, std::vector<int16_t> points) {
         std::memcpy(pf_points(), points.data(), points.size() * sizeof(int16_t));
         return pf_plan_item(output, fixture, config::kStagePath, 0,
                             static_cast<int>(points.size() / 2));
     };
-    EXPECT_EQ(put(0, -1, { 0, 0, 40, 0 }), 1);
+    EXPECT_EQ(put(0, 0, { 0, 0, 40, 0 }), 1);
     EXPECT_EQ(put(1, 1, { 0, 8, 0, 24 }), 1);
-    EXPECT_EQ(put(1, 1, { 0, 0, 8, 8 }), 0);  // it has a place
-    EXPECT_EQ(put(8, 0, { 0, 0, 8, 8 }), 0);  // no such output
-    EXPECT_EQ(put(0, 0, { 0, 0 }), 0);        // a path of one point
+    EXPECT_EQ(put(1, 1, { 0, 0, 8, 8 }), 0);   // it has a place
+    EXPECT_EQ(put(8, 0, { 0, 0, 8, 8 }), 0);   // no such output
+    EXPECT_EQ(put(0, -1, { 0, 0, 8, 8 }), 0);  // nor fixture
+    EXPECT_EQ(put(0, 32, { 0, 0, 8, 8 }), 0);
+    EXPECT_EQ(put(0, 256, { 0, 0, 8, 8 }), 0);
+    EXPECT_EQ(put(0, 0, { 0, 0 }), 0);  // a path of one point
 
     EXPECT_EQ(pf_lay_out(), 3);
     const auto unit = [](size_t k, size_t field) {
@@ -306,7 +314,7 @@ static void test_the_leds_hang_where_the_plan_says() {
     };
     const int16_t said[3][7] = {
         // output, fixture, shape, arg, points, placed, LEDs
-        { 0, -1, config::kStagePath, 0, 2, 1, 10 },
+        { 0, 0, config::kStagePath, 0, 2, 1, 10 },
         { 1, 0, config::kStagePath, 0, 2, 0, 4 },
         { 1, 1, config::kStagePath, 0, 2, 1, 4 },
     };
@@ -334,10 +342,8 @@ static void test_the_leds_hang_where_the_plan_says() {
     EXPECT_EQ(pf_where(2), 0);  // off
     EXPECT_EQ(pf_where(-1), 0);
     EXPECT_EQ(pf_where(kOutputs), 0);
-    pf_gap(1, 9, 60'000);  // more LEDs than there is room to tell of
+    pf_gap(1, 2, 60'000);  // dead to the end: as long
     EXPECT_EQ(pf_where(1), 9);
-    pf_gap(1, 2, 60'000);
-    EXPECT_EQ(pf_where(1), 0);
 }
 
 // Whatever the page says: what is no place, no LED or no number is left out,
@@ -345,10 +351,10 @@ static void test_the_leds_hang_where_the_plan_says() {
 // Two upright bars and a lying one, on two outputs.
 static void test_a_look_crosses_the_stage() {
     bare_rig();
-    pf_output(0, 40, 1, 0);
-    pf_fixture(0, 0, 20, 0);
-    pf_fixture(0, 20, 20, 0);
-    pf_output(1, 21, 1, 0);
+    output(0);
+    pf_fixture(0, 0, 20, 0, 1);
+    pf_fixture(0, 20, 20, 0, 1);
+    output(1, 21);
     const auto bar = [](int output, int fixture, double x0, double y0, double x1, double y1) {
         const int16_t p[4] = { static_cast<int16_t>(x0 * 4), static_cast<int16_t>(y0 * 4),
                                static_cast<int16_t>(x1 * 4), static_cast<int16_t>(y1 * 4) };
@@ -357,7 +363,7 @@ static void test_a_look_crosses_the_stage() {
     };
     bar(0, 0, 0.5, 0, 0.5, 20);
     bar(0, 1, 20.5, 0, 20.5, 20);
-    bar(1, -1, 0, 30, 21, 30);
+    bar(1, 0, 0, 30, 21, 30);
     pf_member(2, 0, 1);
 
     gradient();
@@ -422,11 +428,12 @@ static void test_nothing_gets_out_of_bounds() {
     static constexpr int kWild[] = { INT_MIN, -1, 0, 7, 8, 23, 24, 32, 64, 1025, 70'000, INT_MAX };
     for (const int a : kWild)
         for (const int b : kWild) {
-            pf_output(a, b, a, b);
+            pf_output(a, b);
+            pf_output(7, 1);
             pf_gap(a, b, a);
             pf_gap(7, a, b);
-            pf_fixture(a, b, a, b);
-            pf_fixture(7, a, b, a);
+            pf_fixture(a, b, a, b, a);
+            pf_fixture(7, a, b, a, b);
             pf_group(b);
             pf_member(a, b, a);
             pf_member(0, a, b);
@@ -451,9 +458,9 @@ static void test_nothing_gets_out_of_bounds() {
     // look at every place — then one more of each.
     bare_rig();
     for (int o = 0; o < kOutputs; ++o) {
-        pf_output(o, kOutputPx + 1, 1, 0);
+        output(o);
         for (int f = 0; f <= static_cast<int>(config::kMaxFixtures); ++f)
-            pf_fixture(o, f * 32, 32, f & 1);
+            pf_fixture(o, f * 32, 32, f & 1, 1);
     }
     for (int m = 0; m <= static_cast<int>(config::kMaxGroupMembers); ++m)
         pf_member(kGroups - 1, m % kOutputs, m / kOutputs % 32);
@@ -469,7 +476,29 @@ static void test_nothing_gets_out_of_bounds() {
     EXPECT_EQ(pf_where(7), kOutputPx);
 }
 
+// The line calculator: what the page asks is what line_logic.h is asked (its own
+// tests are in led_protocols).
+static void test_a_line_is_worked_out() {
+    pf_line(48, 9.75f, 20, 5, 1, 10);
+    pf_line_fixture(43.2f, 5.8f, 1);
+    pf_line_limits(384, 0.10f, 48);
+    EXPECT_EQ(pf_line_solve(1), line::kSupply);
+    const line::Load at = line::solve(g_line, 1);
+    const float* load   = pf_line_load();
+    EXPECT_TRUE(load[0] == at.amps && load[1] == at.source_w && load[2] == at.v[9]);
+    EXPECT_TRUE(pf_line_ceiling() == line::ceiling(g_line, g_limits));
+    EXPECT_EQ(pf_line_solve(pf_line_ceiling()), 0);
+    EXPECT_EQ(pf_line_most_fixtures(), 8);
+    EXPECT_TRUE(pf_line_feeder() == -1);
+    pf_line(12, 9.75f, 20, 5, 1, 4);  // LEDs straight on the line
+    pf_line_fixture(20, 2.6f, 0);
+    EXPECT_EQ(pf_line_solve(1), 0);
+    EXPECT_TRUE(load[1] > 79.9f && load[1] < 80.1f);
+    EXPECT_TRUE(pf_line_feeder() == line::longest_feeder(g_line, g_limits));
+}
+
 int main() {
+    test_a_line_is_worked_out();
     test_an_output_shows_what_plays_on_it();
     test_an_output_is_wired_as_the_page_said();
     test_a_look_plays_over_the_fixtures();

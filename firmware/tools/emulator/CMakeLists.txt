@@ -37,6 +37,7 @@ add_executable(pixfrog_emu
     ${FIRMWARE_DIR}/components/ui/src/splash_anim.cpp
     ${FIRMWARE_DIR}/components/ui/src/font_data.cpp
     ${FIRMWARE_DIR}/components/ui/src/backlight.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
     # (led_protocols: only header constexprs/enums are used — no .cpp needed)
     # emulator backends + stubs
     src/tft_sdl.cpp
@@ -45,6 +46,7 @@ add_executable(pixfrog_emu
     src/dmx_host.cpp
     src/fseq_host.cpp
     src/led_output_host.cpp
+    src/shield_host.cpp
     src/web_host.cpp
     src/sacn_host.cpp
     src/osc_host.cpp
@@ -75,6 +77,7 @@ target_include_directories(pixfrog_emu PRIVATE
     ${FIRMWARE_DIR}/components/led_protocols/include
     ${FIRMWARE_DIR}/components/web_config/include
     ${FIRMWARE_DIR}/components/sacn/include
+    ${FIRMWARE_DIR}/components/shield/include
     ${FIRMWARE_DIR}/components/osc/include
     ${FIRMWARE_DIR}/components/net/include
     ${FIRMWARE_DIR}/components/fpp_sync/include

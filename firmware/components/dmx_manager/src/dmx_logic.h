@@ -46,8 +46,7 @@ inline size_t channel_total_bytes(const config::ChannelConfig& cc) {
 // and those of its fixtures' channels, from its fixture address — the two
 // ranges of an output driven both ways (config::pixel_mapped /
 // fixture_controlled). channel_universes_used is their sum.
-inline size_t pixel_universes_used(const config::ChannelConfig& cc,
-                                   const config::ProfileBank* profiles = nullptr);
+inline size_t pixel_universes_used(const config::ChannelConfig& cc);
 inline size_t fixture_universes_used(const config::ChannelConfig& cc,
                                      const config::ProfileBank* profiles = nullptr);
 inline size_t channel_universes_used(const config::ChannelConfig& cc,
@@ -66,8 +65,8 @@ inline bool fixtures_clear_of_pixels(config::ChannelConfig& cc, size_t ch, size_
     bool clash        = false;
     for (size_t i = 0; i < num_channels; ++i) {
         const config::ChannelConfig& o = i == ch ? cc : get(i);
-        if (led::is_off(o.protocol)) continue;
-        const uint32_t px = static_cast<uint32_t>(pixel_universes_used(o, profiles));
+        if (!led::has_leds(o.protocol)) continue;
+        const uint32_t px = static_cast<uint32_t>(pixel_universes_used(o));
         if (px) {
             if (at >= o.universe_start && at < o.universe_start + px) clash = true;
             if (o.universe_start + px > free) free = o.universe_start + px;
@@ -122,7 +121,7 @@ inline uint16_t build_universe_map(const config::ChannelConfig* chans, size_t n,
         }
     };
     for (size_t ch = 0; ch < n; ++ch) {  // its pixels' universes, then its fixtures'
-        map(ch, chans[ch].universe_start, pixel_universes_used(chans[ch], profiles));
+        map(ch, chans[ch].universe_start, pixel_universes_used(chans[ch]));
         map(ch, config::fix_universe(chans[ch]), fixture_universes_used(chans[ch], profiles));
     }
     if (out_unmapped) *out_unmapped = unmapped;
@@ -131,24 +130,38 @@ inline uint16_t build_universe_map(const config::ChannelConfig* chans, size_t n,
 
 // ── Capacity check ──────────────────────────────────────────────────────────
 
-// Dead-pixel runs in use (none on an Off channel).
+// Dead-pixel runs in use (none on an output without pixels).
 inline size_t channel_gap_count(const config::ChannelConfig& cc) {
-    if (led::is_off(cc.protocol)) return 0;
+    if (!led::has_leds(cc.protocol)) return 0;
     return led::gap_count(cc.gaps, led::kMaxPixelGaps);
 }
 
-// Pixels on the wire for the channel's live pixel_count: live + dead.
+// LEDs on the wire, dead ones included.
 inline uint32_t channel_physical_pixels(const config::ChannelConfig& cc) {
-    return led::physical_count(cc.pixel_count, cc.gaps, channel_gap_count(cc));
+    return config::fixtures_end(cc);
 }
 
-inline uint64_t channel_t_dma_us(const config::ChannelConfig& cc, uint32_t pclk_hz) {
+// What `cc` has on its wire, for the encoder. It points into `cc`.
+inline led::ChannelDesc desc_of(const config::ChannelConfig& cc) {
     led::ChannelDesc d{};
-    d.protocol    = cc.protocol;
-    d.pixel_count = static_cast<uint16_t>(channel_physical_pixels(cc));
-    d.clock_hz    = cc.clock_hz;
+    d.protocol      = cc.protocol;
+    d.color_order   = cc.color_order;
+    d.pixel_count   = static_cast<uint16_t>(channel_physical_pixels(cc));
+    d.clock_hz      = cc.clock_hz;
+    d.fixtures      = cc.fixtures;
+    d.fixture_count = static_cast<uint8_t>(
+        config::fixture_count(cc.fixtures, config::kMaxFixtures));
+    d.gaps      = cc.gaps;
+    d.gap_count = static_cast<uint8_t>(channel_gap_count(cc));
+    return d;
+}
+
+inline uint64_t wire_time_us(const led::ChannelDesc& d, uint32_t pclk_hz) {
     if (pclk_hz == 0) return 0;
     return static_cast<uint64_t>(led::encoded_size_samples(d)) * 1'000'000ULL / pclk_hz;
+}
+inline uint64_t channel_t_dma_us(const config::ChannelConfig& cc, uint32_t pclk_hz) {
+    return wire_time_us(desc_of(cc), pclk_hz);
 }
 
 inline uint64_t emission_budget_us(uint8_t refresh_rate_hz, uint64_t reserve_us = 1000) {
@@ -175,31 +188,29 @@ inline bool channel_fits_refresh(const config::ChannelConfig& cc, uint32_t pclk_
     return channel_t_dma_us(cc, pclk_hz) <= channel_budget_us(cc, refresh_rate_hz);
 }
 
-// Inverse of channel_fits_refresh: the largest pixel_count whose encoded frame
+// Inverse of channel_fits_refresh: the most LEDs on the wire whose encoded frame
 // fits BOTH the DMA frame buffer (`buffer_samples`) and the per-channel
 // emission budget at `refresh_rate_hz`. This is the cap the UI should enforce so
 // a strip can never be configured longer than the bus can clock out in time —
 // e.g. WS2815 tops out at 512 px @60 Hz (≈15.4 ms) but 1024 px @30 Hz fits.
 //
-// Bounded by led::kMaxPixelsPerChannel. Off channels have no constraint. Monotonic encoded size ⇒
+// Bounded by led::kMaxPixelsPerChannel. Without pixels, no constraint. Monotonic encoded size ⇒
 // binary search.
 inline uint16_t max_pixels_for(const config::ChannelConfig& cc, uint32_t pclk_hz,
                                uint8_t refresh_rate_hz, size_t buffer_samples) {
-    if (led::is_off(cc.protocol) || pclk_hz == 0)
+    if (!led::has_leds(cc.protocol) || pclk_hz == 0)
         return static_cast<uint16_t>(led::kMaxPixelsPerChannel);
 
     const uint16_t hard      = static_cast<uint16_t>(led::kMaxPixelsPerChannel);
     const uint64_t budget_us = channel_budget_us(cc, refresh_rate_hz);  // 0 ⇒ unbounded
 
-    config::ChannelConfig probe = cc;
     uint16_t best = 1, lo = 1, hi = hard;
     while (lo <= hi) {
         const uint16_t mid = static_cast<uint16_t>(lo + (hi - lo) / 2);
-        probe.pixel_count  = mid;
         led::ChannelDesc d{};
-        d.protocol           = probe.protocol;
+        d.protocol           = cc.protocol;
         d.pixel_count        = mid;
-        d.clock_hz           = probe.clock_hz;
+        d.clock_hz           = cc.clock_hz;
         const size_t samples = led::encoded_size_samples(d);
         const bool fits_buf  = samples <= buffer_samples;
         const bool fits_bud  = budget_us == 0 ||
@@ -216,22 +227,23 @@ inline uint16_t max_pixels_for(const config::ChannelConfig& cc, uint32_t pclk_hz
     return best;
 }
 
-// max_pixels_for counts physical pixels; this is the LIVE pixels that fit once
-// the channel's dead pixels take their share of the line.
+// max_pixels_for counts every LED of the wire; this is the LIVE ones that fit
+// once the dead ones take their share of it.
 inline uint16_t max_live_pixels_for(const config::ChannelConfig& cc, uint32_t pclk_hz,
                                     uint8_t refresh_rate_hz, size_t buffer_samples) {
     const uint16_t phys = max_pixels_for(cc, pclk_hz, refresh_rate_hz, buffer_samples);
     return static_cast<uint16_t>(led::live_within(phys, cc.gaps, channel_gap_count(cc)));
 }
 
-// The live pixel count actually emitted: the stored count is what the user
-// asked for and is never rewritten when the refresh rate (or the protocol /
-// clock / gaps) shrinks the budget, so going back restores the full line.
-inline uint16_t effective_pixel_count(const config::ChannelConfig& cc, uint32_t pclk_hz,
-                                      uint8_t refresh_rate_hz, size_t buffer_samples) {
-    if (led::is_off(cc.protocol)) return cc.pixel_count;
-    const uint16_t mx = max_live_pixels_for(cc, pclk_hz, refresh_rate_hz, buffer_samples);
-    return cc.pixel_count < mx ? cc.pixel_count : mx;
+// LEDs actually sent, dead ones included: the stored fixtures are what the user
+// asked for and are never rewritten when the refresh rate (or the protocol, or
+// the clock) shrinks the budget, so going back restores the full line.
+inline uint16_t emitted_leds(const config::ChannelConfig& cc, uint32_t pclk_hz,
+                             uint8_t refresh_rate_hz, size_t buffer_samples) {
+    const uint16_t leds = static_cast<uint16_t>(channel_physical_pixels(cc));
+    if (!led::has_leds(cc.protocol)) return leds;
+    const uint16_t mx = max_pixels_for(cc, pclk_hz, refresh_rate_hz, buffer_samples);
+    return leds < mx ? leds : mx;
 }
 
 // ── Pixel-count preview pattern ─────────────────────────────────────────────
@@ -337,8 +349,8 @@ inline void fill_failsafe_pattern(uint8_t* dst, size_t dst_capacity, uint16_t pi
 // ── Live preview ────────────────────────────────────────────────────────────
 //
 // The strip `d` describes as it hangs, LED by LED, shrunk to at most `max_out`
-// RGB triplets for the web UI: the encoder's own mapping (led::source_pixel) of
-// the canonical RGB(W) buffer `px` — dead LEDs dark, direction and grouping
+// RGB triplets for the web UI: the encoder's own mapping (led::Walk) of the
+// canonical RGB(W) buffer `px` — dead LEDs dark, direction and grouping
 // applied — before brightness and gamma. Each output sample averages its
 // bucket, W is folded into all three colours (clipped). Returns triplets
 // written.
@@ -348,13 +360,15 @@ inline size_t downsample_strip(const led::ChannelDesc& d, const uint8_t* px, uin
     const uint32_t count = d.pixel_count;
     if (!px || bpp < 3 || count == 0 || max_out == 0) return 0;
     const size_t n = count < max_out ? count : max_out;
+    led::Walk walk(d);
     for (size_t i = 0; i < n; ++i) {
         const uint32_t a = static_cast<uint32_t>(i * count / n);
         const uint32_t b = static_cast<uint32_t>((i + 1) * count / n);
         uint32_t sum[3]  = { 0, 0, 0 };
         for (uint32_t p = a; p < b; ++p) {
-            const uint8_t* q = led::source_pixel(d, px, static_cast<uint16_t>(p), bpp);
-            if (!q) continue;
+            const int32_t at = walk.pixel(p);
+            if (at < 0) continue;
+            const uint8_t* q = px + static_cast<size_t>(at) * bpp;
             const uint32_t w = bpp > 3 ? q[3] : 0;
             for (int k = 0; k < 3; ++k)
                 sum[k] += q[k] + w > 255 ? 255 : q[k] + w;
@@ -455,6 +469,10 @@ inline void set_px(uint8_t* dst, uint8_t bpp, uint16_t i, uint8_t r, uint8_t g, 
 struct Rgb {
     uint8_t r, g, b;
 };
+
+// In place of a white mode: a RibBit line gets R, G, B, and its bars work their
+// white out. What a White channel adds is then the same on the three colours.
+constexpr uint8_t kWhiteAtTheBar = config::kWhiteCount;
 
 // The white LED of `n` RGBW pixels for the colours the box made (config::
 // white_mode): the white the three colours share, min(R,G,B), goes on W —
@@ -1276,66 +1294,40 @@ inline void fill_effect_run(uint8_t* dst, size_t dst_capacity, uint16_t pixel_co
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
-// A run of the channel's source buffer (the pixels a scene writes).
+// A fixture's run of the channel's source buffer (the pixels a scene writes). In
+// it a fixture goes from its start to its end as it hangs, whichever way round it
+// is mounted: turning it, grouping its LEDs and skipping the dead ones is for the
+// encoder (led::Walk).
 struct Span {
     uint16_t first, count;
-    bool reversed   = false;  // the fixture is mounted the other way round
-    uint8_t profile = 0;      // its DMX profile (control mode)
+    uint8_t profile = 0;  // its DMX profile (control mode)
+    uint8_t white   = config::kWhiteSubstitute;
 };
 
-// Each fixture of `cc` as a source-buffer span, ascending: dead LEDs inside a
-// fixture are skipped, invert flips the order, grouping divides it (the
-// encoder maps the buffer the same way). Fixtures past the strip's end are
-// cut or dropped. Returns the count.
-inline size_t fixture_spans(const config::ChannelConfig& cc, Span* out, size_t cap) {
-    const size_t nf       = config::fixture_count(cc.fixtures, config::kMaxFixtures);
-    const size_t ng       = led::gap_count(cc.gaps, led::kMaxPixelGaps);
-    const uint32_t live_n = cc.pixel_count;
-    const uint32_t group  = cc.grouping ? cc.grouping : 1;
-    size_t k              = 0;
-    for (size_t i = 0; i < nf && k < cap; ++i) {
-        const uint32_t end = static_cast<uint32_t>(cc.fixtures[i].pos) +
-                             config::fixture_len(cc.fixtures[i]);
-        uint32_t a = led::live_within(cc.fixtures[i].pos, cc.gaps, ng);
-        uint32_t b = led::live_within(end, cc.gaps, ng);
-        if (b > live_n) b = live_n;
-        if (b <= a) continue;
-        if (cc.invert_direction) {
-            const uint32_t t = a;
-            a                = live_n - b;
-            b                = live_n - t;
-        }
-        const uint32_t ga = a / group, gb = (b + group - 1) / group;
-        out[k++] = Span{ static_cast<uint16_t>(ga), static_cast<uint16_t>(gb - ga),
-                         config::fixture_reversed(cc.fixtures[i]),
-                         config::fixture_profile(cc.fixtures[i]) };
+// Each fixture of `cc` by its index, in the order of the wire, one after the
+// other in the buffer; count 0 for a slot not in use. Returns how many there are.
+inline size_t fixture_spans(const config::ChannelConfig& cc, Span (&out)[config::kMaxFixtures]) {
+    const size_t n = config::fixture_count(cc.fixtures, config::kMaxFixtures);
+    uint32_t at    = 0;
+    for (size_t i = 0; i < config::kMaxFixtures; ++i) {
+        out[i] = Span{ 0, 0 };
+        if (i >= n) continue;
+        const config::Fixture& f = cc.fixtures[i];
+        const uint32_t px        = led::fixture_pixels(config::live_leds(cc, f), f.grouping);
+        out[i]  = Span{ static_cast<uint16_t>(at), static_cast<uint16_t>(px), f.profile, f.white };
+        at     += px;
     }
-    if (cc.invert_direction)
-        for (size_t i = 0; i < k / 2; ++i) {
-            const Span t   = out[i];
-            out[i]         = out[k - 1 - i];
-            out[k - 1 - i] = t;
-        }
-    return k;
+    return n;
 }
 
-// Draws on channel `cc` with `fill_run(dst, capacity, pixels)`, spread over
-// its fixtures as `mode` (kFixtureMode*) says; pixels outside every fixture
-// stay dark. The Strip mode gets the plain whole-strip pattern.
-// A fixture mounted the other way round runs the effect backwards: its
-// pixels are flipped in place once the pattern is drawn.
-inline void reverse_fixtures(uint8_t* dst, uint8_t bpp, const Span* sp, size_t n) {
-    uint8_t tmp[8];
-    for (size_t i = 0; i < n; ++i) {
-        if (!sp[i].reversed || sp[i].count < 2) continue;
-        uint8_t* a = dst + static_cast<size_t>(sp[i].first) * bpp;
-        uint8_t* b = a + static_cast<size_t>(sp[i].count - 1) * bpp;
-        for (; a < b; a += bpp, b -= bpp) {
-            std::memcpy(tmp, a, bpp);
-            std::memcpy(a, b, bpp);
-            std::memcpy(b, tmp, bpp);
-        }
-    }
+// The colours of the whole output onto its white LEDs, as each fixture does it.
+// The LEDs of a RibBit line have none here: its bars work theirs out.
+inline void white_of_fixtures(uint8_t* dst, const config::ChannelConfig& cc, uint8_t bpp) {
+    if (bpp < 4) return;
+    Span sp[config::kMaxFixtures];
+    const size_t n = fixture_spans(cc, sp);
+    for (size_t i = 0; i < n; ++i)
+        white_from_rgb(dst + static_cast<size_t>(sp[i].first) * bpp, sp[i].count, bpp, sp[i].white);
 }
 
 // Pixels a..a+n of a buffer, back to front.
@@ -1349,82 +1341,58 @@ inline void reverse_px(uint8_t* d, uint8_t bpp, uint32_t n) {
     }
 }
 
-// `mode` is a part's fixture-mode byte: the mode, and the direction bit — the
-// pattern then runs from the far end (each: of every fixture; chain, mirror:
-// of the chained run).
+// Draws on channel `cc` with `fill_run(dst, capacity, pixels)`, spread over its
+// fixtures as `mode` says: a part's fixture-mode byte, the mode (kFixtureMode*)
+// and the direction bit — the pattern then runs from the far end (each: of every
+// fixture; chain, mirror: of the run).
 template <typename FillRun>
 inline void fill_on_channel(uint8_t* dst, size_t dst_capacity, const config::ChannelConfig& cc,
                             uint8_t bpp, uint8_t mode, FillRun fill_run) {
-    Span sp[config::kMaxFixtures];
-    const bool rev     = config::scene_reverse_of(mode);
-    mode               = config::scene_mode_of(mode);
-    const size_t n     = mode == config::kFixtureModeStrip || mode >= config::kFixtureModeCount
-                           ? 0
-                           : fixture_spans(cc, sp, config::kMaxFixtures);
     const size_t total = static_cast<size_t>(cc.pixel_count) * bpp;
-    if (n == 0 || total > dst_capacity || bpp == 0) {
+    if (bpp == 0 || total > dst_capacity) return;
+    const bool rev = config::scene_reverse_of(mode);
+    mode           = config::scene_mode_of(mode);
+    if (mode == config::kFixtureModeChain) {
         fill_run(dst, dst_capacity, cc.pixel_count);
-        if (rev && bpp && total <= dst_capacity) reverse_px(dst, bpp, cc.pixel_count);
+        if (rev) reverse_px(dst, bpp, cc.pixel_count);
         return;
     }
+    Span sp[config::kMaxFixtures];
+    const size_t n = fixture_spans(cc, sp);
     if (mode == config::kFixtureModeEach) {
-        std::memset(dst, 0, total);
         for (size_t i = 0; i < n; ++i) {
             uint8_t* at = dst + static_cast<size_t>(sp[i].first) * bpp;
             fill_run(at, dst_capacity - static_cast<size_t>(sp[i].first) * bpp, sp[i].count);
             if (rev) reverse_px(at, bpp, sp[i].count);
         }
-        reverse_fixtures(dst, bpp, sp, n);
         return;
     }
-    // Chain / Mirror: one pattern as long as the chained fixtures, drawn at the
-    // head of the buffer, then each piece moved out to its fixture. Last first:
-    // a fixture sits at or past its chained position, so nothing not yet moved
-    // is overwritten.
-    const size_t chained = mode == config::kFixtureModeMirror ? (n + 1) / 2 : n;
-    uint32_t len         = 0;
-    for (size_t i = 0; i < chained; ++i)
-        len += sp[i].count;
+    // Mirror: one pattern over the first half, then fixture n-1-i is fixture i
+    // back to front (resampled when the two differ in length), so the look is
+    // symmetric about the middle.
+    const size_t half  = (n + 1) / 2;
+    const uint32_t len = half < n ? sp[half].first : cc.pixel_count;
     fill_run(dst, dst_capacity, static_cast<uint16_t>(len));
     if (rev) reverse_px(dst, bpp, len);
-    uint32_t at = len;
-    for (size_t i = chained; i-- > 0;) {
-        at -= sp[i].count;
-        std::memmove(dst + static_cast<size_t>(sp[i].first) * bpp,
-                     dst + static_cast<size_t>(at) * bpp, static_cast<size_t>(sp[i].count) * bpp);
-    }
-    // Mirror: fixture n-1-i is fixture i reversed (resampled when the two
-    // differ in length), so the look is symmetric about the middle.
-    for (size_t i = chained; i < n; ++i) {
+    for (size_t i = half; i < n; ++i) {
         const Span& from = sp[n - 1 - i];
         for (uint32_t j = 0; j < sp[i].count; ++j) {
-            const uint32_t src = from.count - 1 - j * from.count / sp[i].count;
+            const uint32_t src = from.count ? from.count - 1 - j * from.count / sp[i].count : 0;
             std::memcpy(dst + (static_cast<size_t>(sp[i].first) + j) * bpp,
                         dst + (static_cast<size_t>(from.first) + src) * bpp, bpp);
         }
     }
-    // Dark outside the fixtures.
-    uint32_t cursor = 0;
-    for (size_t i = 0; i <= n; ++i) {
-        const uint32_t until = i < n ? sp[i].first : cc.pixel_count;
-        if (until > cursor)
-            std::memset(dst + static_cast<size_t>(cursor) * bpp, 0,
-                        static_cast<size_t>(until - cursor) * bpp);
-        if (i<n&& static_cast<uint32_t>(sp[i].first) + sp[i].count> cursor)
-            cursor = static_cast<uint32_t>(sp[i].first) + sp[i].count;
-    }
-    reverse_fixtures(dst, bpp, sp, n);
 }
 
 // Renders `effect` on channel `cc`, spread over its fixtures as `mode` says.
 inline void fill_effect_on_channel(uint8_t* dst, size_t dst_capacity,
                                    const config::ChannelConfig& cc, uint8_t bpp,
                                    const config::Effect& effect, uint8_t mode, const FxTime& t) {
+    if (static_cast<size_t>(cc.pixel_count) * bpp > dst_capacity) return;
     fill_on_channel(dst, dst_capacity, cc, bpp, mode, [&](uint8_t* d, size_t cap, uint16_t n) {
         fill_effect_run(d, cap, n, bpp, effect, t);
     });
-    if (static_cast<size_t>(cc.pixel_count) * bpp <= dst_capacity)
-        white_from_rgb(dst, cc.pixel_count, bpp, config::white_mode(cc));
+    white_of_fixtures(dst, cc, bpp);
 }
 
 inline void fill_effect_on_channel(uint8_t* dst, size_t dst_capacity,
@@ -1440,42 +1408,11 @@ inline void fill_effect_on_channel(uint8_t* dst, size_t dst_capacity,
 // members end to end, in group order — then each member's slice is copied
 // into its fixture on its output.
 
-// Each fixture of `cc` by its index (strip order), as a source-buffer span;
-// count 0 for a fixture cut off by the strip's end. `flip` is set when the
-// buffer runs through the fixture against its strip order (an inverted output)
-// or the fixture is mounted backwards — not both.
-inline void fixture_spans_by_index(const config::ChannelConfig& cc,
-                                   Span out[config::kMaxFixtures]) {
-    const size_t nf       = config::fixture_count(cc.fixtures, config::kMaxFixtures);
-    const size_t ng       = led::gap_count(cc.gaps, led::kMaxPixelGaps);
-    const uint32_t live_n = cc.pixel_count;
-    const uint32_t group  = cc.grouping ? cc.grouping : 1;
-    for (size_t i = 0; i < config::kMaxFixtures; ++i) {
-        out[i] = Span{ 0, 0, false, 0 };
-        if (i >= nf) continue;
-        const uint32_t end = static_cast<uint32_t>(cc.fixtures[i].pos) +
-                             config::fixture_len(cc.fixtures[i]);
-        uint32_t a = led::live_within(cc.fixtures[i].pos, cc.gaps, ng);
-        uint32_t b = led::live_within(end, cc.gaps, ng);
-        if (b > live_n) b = live_n;
-        if (b <= a) continue;
-        if (cc.invert_direction) {
-            const uint32_t t = a;
-            a                = live_n - b;
-            b                = live_n - t;
-        }
-        const uint32_t ga = a / group, gb = (b + group - 1) / group;
-        out[i] = Span{ static_cast<uint16_t>(ga), static_cast<uint16_t>(gb - ga),
-                       config::fixture_reversed(cc.fixtures[i]) != cc.invert_direction,
-                       config::fixture_profile(cc.fixtures[i]) };
-    }
-}
-
 // Draws `effect` along a virtual strip of members `lens[0..n)` (pixels each,
 // end to end) into `strip` (RGB, 3 bytes a pixel), honouring the fixture mode
 // and direction packed in `fixture_mode` (config::scene_mode_of / _reverse_of):
 //   each           every member plays the effect on its own
-//   strip, chain   one effect over the whole strip
+//   chain          one effect over all of them, end to end
 //   mirror         over the first half of the members, mirrored on the rest
 //   reverse        the effect runs from the far end (each: from each member's)
 // Returns the strip length, 0 when it does not fit `cap` bytes.
@@ -1534,12 +1471,12 @@ inline uint32_t render_group_strip(uint8_t* strip, size_t cap, const uint16_t* l
 }
 
 // One member's slice (`count` RGB pixels) into its fixture's span of an
-// output buffer of `bpp` bytes a pixel (W off), back to front when `flip`.
+// output buffer of `bpp` bytes a pixel (W off).
 inline void put_member(uint8_t* dst, uint8_t bpp, const Span& sp, const uint8_t* slice,
                        uint32_t count) {
     const uint32_t n = count < sp.count ? count : sp.count;
     for (uint32_t j = 0; j < n; ++j) {
-        const uint8_t* p = slice + static_cast<size_t>(sp.reversed ? n - 1 - j : j) * 3;
+        const uint8_t* p = slice + static_cast<size_t>(j) * 3;
         set_px(dst, bpp, static_cast<uint16_t>(sp.first + j), p[0], p[1], p[2]);
     }
 }
@@ -1552,8 +1489,7 @@ inline void put_member(uint8_t* dst, uint8_t bpp, const Span& sp, const uint8_t*
 //   whole        whole pixels only: a universe ends early rather than split one
 //                (170 RGB / 128 RGBW from slot 1 — the "510 channels" convention)
 //   per fixture  every fixture from slot 1 of a universe of its own (the first
-//                one from dmx_start), whole pixels inside; pixels in no fixture
-//                get no data.
+//                one from dmx_start), whole pixels inside.
 struct DmxRun {
     uint16_t uni_off;  // from universe_start
     uint16_t slot;     // 0-based in that universe
@@ -1575,7 +1511,7 @@ struct FixturePatch {
     uint16_t count;
     uint16_t footprint;  // channels it takes: its profile's
     uint8_t profile;     // index in the bank (clamped: a profile that is gone reads as the first)
-    bool reversed;
+    uint8_t white;       // config::kWhite*: what it does with its white LED
 };
 
 // The profile a fixture uses: an index past the bank falls back on the first.
@@ -1584,8 +1520,7 @@ inline uint8_t patched_profile(const config::ProfileBank& bank, uint8_t index) {
 }
 
 // Calls visit(patch) for each fixture of a channel as fixture control lays
-// them out, in the order they are listed (the wiring order, whatever the
-// strip's direction), and returns how many there were. The fixtures follow
+// them out, in the order of the wire, and returns how many there were. The fixtures follow
 // each other from the fixture address (config::fix_dmx_start);
 // one that would straddle the end of a universe starts the next instead.
 // Nothing is stored (see for_each_dmx_run).
@@ -1594,13 +1529,12 @@ inline size_t for_each_fixture_patch(const config::ChannelConfig& cc,
                                      const config::ProfileBank& bank, Visit visit) {
     if (led::bytes_per_pixel(cc.protocol) == 0 || cc.pixel_count == 0 || bank.count == 0) return 0;
     Span sp[config::kMaxFixtures];
-    const size_t n = fixture_spans(cc, sp, config::kMaxFixtures);
+    const size_t n = fixture_spans(cc, sp);
     uint32_t uni = 0, slot = config::fix_dmx_start(cc) > 0 ? config::fix_dmx_start(cc) - 1u : 0u;
     uni  += slot / kUniverseSize;
     slot %= kUniverseSize;
     for (size_t k = 0; k < n; ++k) {
-        // fixture_spans lists them in buffer order, which invert flips.
-        const Span& f         = sp[cc.invert_direction ? n - 1 - k : k];
+        const Span& f         = sp[k];
         const uint8_t profile = patched_profile(bank, f.profile);
         const uint32_t foot   = static_cast<uint32_t>(
             config::profile_footprint(bank.profiles[profile]));
@@ -1609,7 +1543,7 @@ inline size_t for_each_fixture_patch(const config::ChannelConfig& cc,
             slot = 0;
         }
         visit(FixturePatch{ static_cast<uint16_t>(uni), static_cast<uint16_t>(slot), f.first,
-                            f.count, static_cast<uint16_t>(foot), profile, f.reversed });
+                            f.count, static_cast<uint16_t>(foot), profile, f.white });
         slot += foot;
         if (slot >= kUniverseSize) {
             ++uni;
@@ -1619,22 +1553,20 @@ inline size_t for_each_fixture_patch(const config::ChannelConfig& cc,
     return n;
 }
 
+// What a DMX512 port sends: the universe it copies, from its first channel on, and
+// zeros past the end. Null when the box has never seen it.
+inline void port_slots(uint8_t* dst, const config::ChannelConfig& cc, const uint8_t* universe) {
+    const size_t skip = cc.dmx_start >= 1 && cc.dmx_start <= kUniverseSize ? cc.dmx_start - 1u : 0;
+    const size_t n    = universe ? kUniverseSize - skip : 0;
+    if (n) std::memcpy(dst, universe + skip, n);
+    std::memset(dst + n, 0, kUniverseSize - n);
+}
+
 // The runs of the pixel layout; none for an output that is not pixel-mapped.
-// A raw legacy "control" layout (config::legacy_control — never stored:
-// sanitize_channel converts it) still reads the old way: one run per fixture,
-// its channels, `dst` its rank, laid out with `profiles`.
 template <typename Visit>
-inline size_t for_each_dmx_run(const config::ChannelConfig& cc, Visit visit,
-                               const config::ProfileBank* profiles = nullptr) {
+inline size_t for_each_dmx_run(const config::ChannelConfig& cc, Visit visit) {
     const uint32_t bpp = static_cast<uint32_t>(led::bytes_per_pixel(cc.protocol));
     if (bpp == 0 || cc.pixel_count == 0) return 0;
-    if (config::legacy_control(cc)) {
-        if (!profiles) return 0;
-        uint16_t rank = 0;
-        return for_each_fixture_patch(cc, *profiles, [&](const FixturePatch& f) {
-            visit(DmxRun{ f.uni_off, f.slot, rank++, f.footprint });
-        });
-    }
     if (!config::pixel_mapped(cc)) return 0;
     const uint8_t layout = config::pixel_layout(cc);
     uint32_t uni = 0, slot = cc.dmx_start > 0 ? cc.dmx_start - 1u : 0u;
@@ -1669,10 +1601,10 @@ inline size_t for_each_dmx_run(const config::ChannelConfig& cc, Visit visit,
         return k;
     }
     if (layout == config::kPackFixtureColour) {
-        // One colour per fixture, in strip order, one pixel's channels each,
+        // One colour per fixture, in the order of the wire, one pixel's channels each,
         // never split across universes.
         Span by[config::kMaxFixtures];
-        fixture_spans_by_index(cc, by);
+        fixture_spans(cc, by);
         for (const Span& f : by) {
             if (!f.count) continue;
             if (kUniverseSize - slot < bpp) {
@@ -1693,7 +1625,7 @@ inline size_t for_each_dmx_run(const config::ChannelConfig& cc, Visit visit,
         return k;
     }
     Span sp[config::kMaxFixtures];
-    const size_t nf = fixture_spans(cc, sp, config::kMaxFixtures);
+    const size_t nf = fixture_spans(cc, sp);
     for (size_t i = 0; i < nf; ++i) {
         if (i > 0 && slot != 0) {  // each fixture opens a universe
             ++uni;
@@ -1708,34 +1640,28 @@ inline size_t for_each_dmx_run(const config::ChannelConfig& cc, Visit visit,
 }
 
 // The runs into `out` (up to `cap`); returns how many the layout needs.
-inline size_t channel_layout(const config::ChannelConfig& cc, DmxRun* out, size_t cap,
-                             const config::ProfileBank* profiles = nullptr) {
+inline size_t channel_layout(const config::ChannelConfig& cc, DmxRun* out, size_t cap) {
     size_t k = 0;
-    return for_each_dmx_run(
-        cc,
-        [&](const DmxRun& r) {
-            if (k < cap) out[k] = r;
-            ++k;
-        },
-        profiles);
+    return for_each_dmx_run(cc, [&](const DmxRun& r) {
+        if (k < cap) out[k] = r;
+        ++k;
+    });
 }
 
 // The last run (the highest universe), or false when there is none.
-inline bool last_dmx_run(const config::ChannelConfig& cc, DmxRun* last,
-                         const config::ProfileBank* profiles = nullptr) {
-    return for_each_dmx_run(cc, [&](const DmxRun& r) { *last = r; }, profiles) > 0;
+inline bool last_dmx_run(const config::ChannelConfig& cc, DmxRun* last) {
+    return for_each_dmx_run(cc, [&](const DmxRun& r) { *last = r; }) > 0;
 }
 
-inline size_t pixel_universes_used(const config::ChannelConfig& cc,
-                                   const config::ProfileBank* profiles) {
+inline size_t pixel_universes_used(const config::ChannelConfig& cc) {
+    if (led::is_dmx(cc.protocol)) return 1;
     DmxRun last{};
-    return last_dmx_run(cc, &last, profiles) ? last.uni_off + 1u : 0u;
+    return last_dmx_run(cc, &last) ? last.uni_off + 1u : 0u;
 }
 
 inline size_t fixture_universes_used(const config::ChannelConfig& cc,
                                      const config::ProfileBank* profiles) {
-    // A raw legacy layout is counted with the pixel runs (for_each_dmx_run).
-    if (!profiles || !config::fixture_controlled(cc) || config::legacy_control(cc)) return 0;
+    if (!profiles || !config::fixture_controlled(cc)) return 0;
     uint16_t last  = 0;
     const size_t n = for_each_fixture_patch(cc, *profiles,
                                             [&](const FixturePatch& f) { last = f.uni_off; });
@@ -1744,7 +1670,7 @@ inline size_t fixture_universes_used(const config::ChannelConfig& cc,
 
 inline size_t channel_universes_used(const config::ChannelConfig& cc,
                                      const config::ProfileBank* profiles) {
-    return pixel_universes_used(cc, profiles) + fixture_universes_used(cc, profiles);
+    return pixel_universes_used(cc) + fixture_universes_used(cc, profiles);
 }
 
 // ── Auto-patch ──────────────────────────────────────────────────────────────
@@ -1768,7 +1694,8 @@ inline size_t channel_universes_used(const config::ChannelConfig& cc,
 //                  next universe when not even one pixel fits, a per-fixture
 //                  one always opens one.
 //      `packing` >= 0 is applied to each of them first (-1 = each keeps its own).
-// A disabled / 0-pixel output takes no room. out_uni/out_dmx receive each
+// A disabled / 0-pixel output takes no room, a DMX512 port keeps the universe it
+// copies. out_uni/out_dmx receive each
 // output's address — its pixels', or its fixtures' when it is not pixel-mapped
 // (its own address then mirrors that one); an output driven neither way is
 // parked at the first free universe. *control_uni (if set) receives the
@@ -1791,13 +1718,6 @@ inline uint16_t compute_auto_patch(const AutoPatchOptions& o, config::ChannelCon
     auto lit = [](const config::ChannelConfig& c) {
         return led::bytes_per_pixel(c.protocol) != 0 && c.pixel_count != 0;
     };
-    for (size_t i = 0; i < n; ++i) {
-        auto& c = chans[i];
-        if (config::legacy_control(c)) {  // a raw old value: the two switches
-            config::set_fix_address(c, c.universe_start, c.dmx_start);
-            c.packing = config::kPackContinuous | config::kChanNoPixelMap | config::kChanFixtureCtl;
-        }
-    }
     // Block 1: the control universe.
     uint32_t cur = o.base;
     if (o.control) {
@@ -1851,7 +1771,10 @@ inline uint16_t compute_auto_patch(const AutoPatchOptions& o, config::ChannelCon
         if (o.packing >= 0 && pixels) config::set_pixel_layout(c, static_cast<uint8_t>(o.packing));
         const uint32_t bpp = static_cast<uint32_t>(led::bytes_per_pixel(c.protocol));
         if (!lit(c) || !pixels) {
-            if (lit(c) && config::fixture_controlled(c)) {  // its address is its fixtures'
+            if (led::is_dmx(c.protocol)) {
+                out_uni[i] = c.universe_start;
+                out_dmx[i] = c.dmx_start;
+            } else if (lit(c) && config::fixture_controlled(c)) {  // its fixtures' address
                 out_uni[i] = c.universe_start = config::fix_universe(c);
                 out_dmx[i] = c.dmx_start = config::fix_dmx_start(c);
             } else {  // takes no room: parked at the next free one
@@ -1874,7 +1797,7 @@ inline uint16_t compute_auto_patch(const AutoPatchOptions& o, config::ChannelCon
         c.universe_start = out_uni[i];
         c.dmx_start      = out_dmx[i];
         DmxRun last{};
-        last_dmx_run(c, &last, profiles);
+        last_dmx_run(c, &last);
         cur      = cur + last.uni_off;
         cur_slot = static_cast<uint32_t>(last.slot) + last.bytes;
         if (cur_slot >= kUniverseSize) {
@@ -1932,7 +1855,8 @@ constexpr size_t kMaxPatchRanges = config::kNumChannels * (kMaxDmxRuns + config:
 // Every pair of owners at most: what find_patch_clashes may report.
 constexpr size_t kMaxPatchClashes = (kPatchControl + 1u) * kPatchControl / 2u;
 
-// Lists the patch's ranges into `out` (up to `cap`): runs of one owner that
+// Lists the patch's ranges into `out` (up to `cap`), but what a DMX512 port copies:
+// it is there to be read twice. Runs of one owner that
 // follow each other are joined. `get_chan(o)` gives output o's settings.
 // Returns how many there are.
 template <typename GetChan>
@@ -1950,7 +1874,7 @@ inline size_t collect_patch_ranges(GetChan get_chan, size_t n, const config::Pro
     };
     for (size_t o = 0; o < n && o < config::kNumChannels; ++o) {
         const config::ChannelConfig& cc = get_chan(o);
-        if (cc.protocol == led::Protocol::Off) continue;
+        if (!led::has_leds(cc.protocol)) continue;
         const auto px = static_cast<uint8_t>(o);
         const auto fx = static_cast<uint8_t>(config::kNumChannels + o);
         for_each_dmx_run(cc, [&](const DmxRun& r) {
@@ -2385,13 +2309,12 @@ struct ControlEval {
     }
 };
 
-// A FixMode channel's value: 0 = the scene's own (-1), then four bands.
+// A FixMode channel's value: 0 = the scene's own (-1), then a band for each mode.
 inline int fix_mode_from_dmx(uint8_t v) {
     if (v == 0) return -1;
     if (v < 64) return config::kFixtureModeEach;
     if (v < 128) return config::kFixtureModeChain;
-    if (v < 192) return config::kFixtureModeMirror;
-    return config::kFixtureModeStrip;
+    return config::kFixtureModeMirror;
 }
 
 // An Across channel's value on `o`: 0 = the scene's own, then along the fixtures,
@@ -2655,8 +2578,8 @@ inline void decode_fixture(const config::Profile& p, const uint8_t* dmx, Fixture
 // (clock_tick: the look it shows and the one it fades from), nullptr for the show clock.
 template <typename GetEffect>
 inline void render_fixture(uint8_t* d, size_t cap, uint16_t n, uint8_t bpp, const FixtureFrame& f,
-                           bool reversed, FrameTime t, GetEffect get_effect,
-                           bool over_pixels = false, FxClock* clocks = nullptr, uint32_t seed = 0,
+                           FrameTime t, GetEffect get_effect, bool over_pixels = false,
+                           FxClock* clocks = nullptr, uint32_t seed = 0,
                            uint8_t white = config::kWhiteOff) {
     const size_t total = static_cast<size_t>(n) * bpp;
     if (total > cap || bpp == 0 || n == 0) return;
@@ -2700,11 +2623,10 @@ inline void render_fixture(uint8_t* d, size_t cap, uint16_t n, uint8_t bpp, cons
     if (plain && bpp == 4 && f.white)
         for (uint16_t i = 0; i < n; ++i)
             d[static_cast<size_t>(i) * 4 + 3] = f.white;
+    if (plain && bpp == 3 && f.white && white == kWhiteAtTheBar)
+        for (size_t i = 0; i < static_cast<size_t>(n) * 3; ++i)
+            d[i] = static_cast<uint8_t>(d[i] + f.white < 255 ? d[i] + f.white : 255);
     white_from_rgb(d, n, bpp, white);
-    if (reversed) {
-        const Span whole{ 0, n, true, 0 };
-        reverse_fixtures(d, bpp, &whole, 1);
-    }
     apply_master(d, total, level);
 }
 
@@ -2761,14 +2683,14 @@ inline void render_fixtures(uint8_t* dst, size_t dst_capacity, const config::Cha
         // Its address on the wire tells it apart: its own random strobe.
         const uint32_t seed = hash32(
             (static_cast<uint32_t>(config::fix_universe(cc) + p.uni_off) << 9) | p.slot);
-        const uint8_t white = config::white_mode(cc);
-        render_fixture(d, total - at, n, bpp, frame, p.reversed, t, get_effect, over_pixels, clocks,
-                       seed, white);
+        const uint8_t white = led::is_line(cc.protocol) ? kWhiteAtTheBar : p.white;
+        render_fixture(d, total - at, n, bpp, frame, t, get_effect, over_pixels, clocks, seed,
+                       white);
         if (!fading) return;
         FixtureFrame old = frame;
         old.bank         = static_cast<int16_t>(st->fade.from);
-        render_fixture(scratch, dst_capacity, n, bpp, old, p.reversed, t, get_effect, over_pixels,
-                       clocks, seed, white);
+        render_fixture(scratch, dst_capacity, n, bpp, old, t, get_effect, over_pixels, clocks, seed,
+                       white);
         blend_into(d, scratch, len, fade_weight(now - st->fade.start, st->fade.len));
     });
 }

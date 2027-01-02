@@ -16,6 +16,7 @@
 #include "across_logic.h"
 #include "config_store.h"
 #include "dmx_logic.h"
+#include "line_logic.h"
 #include "stage_logic.h"
 
 namespace {
@@ -48,6 +49,10 @@ int16_t g_point[config::kStagePointsMax][2];
 dmx::stage::Stage g_stage{};
 bool g_stage_due = true;  // the rig or the plan changed since it was laid out
 dmx::stage::Lines g_lines{};
+
+line::Line g_line{};
+line::Limits g_limits{};
+float g_load[3];
 
 char g_str[32];
 uint8_t g_px[kOutputs][kOutputPx * 3];
@@ -82,7 +87,7 @@ void draw_on_group(const Play& p, uint64_t t) {
     uint16_t lens[config::kMaxGroupMembers];
     for (size_t m = 0; m < g.count; ++m) {
         dmx::logic::Span of[config::kMaxFixtures];
-        dmx::logic::fixture_spans_by_index(g_output[g.members[m].output], of);
+        dmx::logic::fixture_spans(g_output[g.members[m].output], of);
         spans[m] = of[g.members[m].fixture];
         lens[m]  = spans[m].count;
     }
@@ -118,16 +123,13 @@ PF_EXPORT int pf_fixture_mode_from_id() {
 
 // ── The rig ─────────────────────────────────────────────────────────────────
 
-// Output `ch`: `live` LEDs (0 = off), without dead runs nor fixtures until they
-// are added, positions 0-based along the strip and in order.
-PF_EXPORT void pf_output(int ch, int live, int grouping, int invert) {
+// Output `ch`, off or not, without dead runs nor fixtures until they are added,
+// positions 0-based along the strip and in order.
+PF_EXPORT void pf_output(int ch, int on) {
     if (ch < 0 || ch >= kOutputs) return;
     config::ChannelConfig& c = g_output[ch];
     c                        = config::ChannelConfig{};
-    c.protocol               = live > 0 ? led::Protocol::WS2815 : led::Protocol::Off;
-    c.pixel_count            = u16(live > kOutputPx ? kOutputPx : live);
-    c.grouping               = u8(grouping < 1 ? 1 : grouping);
-    c.invert_direction       = invert != 0;
+    c.protocol               = on ? led::Protocol::WS2815 : led::Protocol::Off;
     g_stage_due              = true;
 }
 PF_EXPORT void pf_gap(int ch, int first, int count) {
@@ -138,15 +140,21 @@ PF_EXPORT void pf_gap(int ch, int first, int count) {
     gaps[n].pos = u16(first);
     gaps[n].len = u16(count);
     led::normalize_gaps(gaps, led::kMaxPixelGaps);
+    config::count_pixels(g_output[ch]);
     g_stage_due = true;
 }
-PF_EXPORT void pf_fixture(int ch, int first, int count, int reversed) {
-    if (ch < 0 || ch >= kOutputs || count < 1) return;
+PF_EXPORT void pf_fixture(int ch, int first, int count, int reversed, int grouping) {
+    if (ch < 0 || ch >= kOutputs || count < 1 || first < 0 || first >= kOutputPx) return;
+    if (count > kOutputPx - first) count = kOutputPx - first;
     config::Fixture* fix = g_output[ch].fixtures;
     const size_t n       = config::fixture_count(fix, config::kMaxFixtures);
     if (n >= config::kMaxFixtures) return;
-    fix[n] = config::make_fixture(u16(first), u16(count), reversed != 0);
+    fix[n]          = config::make_fixture(u16(first), u16(count), reversed != 0);
+    fix[n].grouping = u8(grouping < 1                      ? 1
+                         : grouping > config::kMaxGrouping ? config::kMaxGrouping
+                                                           : grouping);
     config::normalize_fixtures(fix, config::kMaxFixtures);
+    config::count_pixels(g_output[ch]);
     g_stage_due = true;
 }
 // Group `g`, empty until its members are added, in order.
@@ -164,8 +172,8 @@ PF_EXPORT void pf_member(int g, int output, int fixture) {
 
 // ── The stage plan ──────────────────────────────────────────────────────────
 
-// Empties the plan. Then, item by item (config::StageItem; fixture -1 = the
-// LEDs of no fixture), its points put at pf_points() first, in quarters of an
+// Empties the plan. Then, item by item (config::StageItem),
+// its points put at pf_points() first, in quarters of an
 // LED pitch. Returns whether the plan took it.
 PF_EXPORT void pf_plan() {
     g_plan      = config::StageConfig{};
@@ -175,16 +183,15 @@ PF_EXPORT int16_t* pf_points() {
     return &g_point[0][0];
 }
 PF_EXPORT int pf_plan_item(int output, int fixture, int shape, int arg, int count) {
-    config::StageItem it{ u8(output), fixture < 0 ? config::kStageRest : u8(fixture),
-                          u8(shape),  u8(arg),
-                          u8(count),  {} };
+    if (fixture < 0 || fixture >= static_cast<int>(config::kMaxFixtures)) return 0;
+    config::StageItem it{ u8(output), u8(fixture), u8(shape), u8(arg), u8(count), {} };
     std::memcpy(it.points, g_point, sizeof(it.points));
     g_stage_due = true;
     return config::stage_add(g_plan, it);
 }
 
 // Everything on the outputs, placed (dmx::stage::lay_out), at pf_out() as
-// 16-bit numbers, kUnitFields each: output, fixture (-1), shape, arg, points in
+// 16-bit numbers, kUnitFields each: output, fixture, shape, arg, points in
 // use, placed by the plan, LEDs, then the points. Returns how many.
 constexpr size_t kUnitFields = 7 + config::kStagePointsMax * 2;
 static_assert(sizeof(g_out) >= dmx::stage::kMaxUnits * kUnitFields * sizeof(int16_t));
@@ -194,12 +201,12 @@ PF_EXPORT int pf_lay_out() {
     for (size_t k = 0; k < s.num_units; ++k, out += kUnitFields) {
         const dmx::stage::Unit& u = s.units[k];
         out[0]                    = u.at.output;
-        out[1] = u.at.fixture == config::kStageRest ? int16_t{ -1 } : int16_t{ u.at.fixture };
-        out[2] = u.at.shape;
-        out[3] = u.at.arg;
-        out[4] = u.at.count;
-        out[5] = u.placed;
-        out[6] = static_cast<int16_t>(u.leds);
+        out[1]                    = u.at.fixture;
+        out[2]                    = u.at.shape;
+        out[3]                    = u.at.arg;
+        out[4]                    = u.at.count;
+        out[5]                    = u.placed;
+        out[6]                    = static_cast<int16_t>(u.leds);
         std::memcpy(out + 7, u.at.points, sizeof(u.at.points));
     }
     return static_cast<int>(s.num_units);
@@ -209,7 +216,7 @@ PF_EXPORT int pf_lay_out() {
 // -1 for one that hangs nowhere (dead, between two fixtures). Returns the LEDs
 // on the strip.
 PF_EXPORT int pf_where(int ch) {
-    if (ch < 0 || ch >= kOutputs || led::is_off(g_output[ch].protocol)) return 0;
+    if (ch < 0 || ch >= kOutputs || !led::has_leds(g_output[ch].protocol)) return 0;
     auto* out        = reinterpret_cast<float*>(g_out);
     const uint32_t n = dmx::logic::channel_physical_pixels(g_output[ch]);
     if (n * 3 * sizeof(float) > sizeof(g_out)) return 0;
@@ -326,7 +333,7 @@ PF_EXPORT int pf_frame(double t_ms, int max_samples) {
         const Play& p = g_play[i];
         if (p.place >= kOutputs) {
             draw_on_group(p, t);
-        } else if (!led::is_off(g_output[p.place].protocol)) {
+        } else if (led::has_leds(g_output[p.place].protocol)) {
             dmx::stage::fill_output(g_px[p.place], sizeof(g_px[0]), g_output[p.place], 3, p.place,
                                     p.effect, p.mode, p.across,
                                     dmx::logic::clock_tick(g_clock[p.place], p.key, p.effect, t),
@@ -337,14 +344,7 @@ PF_EXPORT int pf_frame(double t_ms, int max_samples) {
     g_out[len++] = 'L';
     g_out[len++] = kOutputs;
     for (int ch = 0; ch < kOutputs; ++ch) {
-        const config::ChannelConfig& c = g_output[ch];
-        led::ChannelDesc d{};
-        d.protocol         = c.protocol;
-        d.pixel_count      = u16(static_cast<int>(dmx::logic::channel_physical_pixels(c)));
-        d.grouping         = c.grouping;
-        d.invert_direction = c.invert_direction;
-        d.gaps             = c.gaps;
-        d.gap_count        = static_cast<uint8_t>(dmx::logic::channel_gap_count(c));
+        const led::ChannelDesc d = dmx::logic::desc_of(g_output[ch]);
         len += dmx::logic::put_leds(d, g_px[ch], g_out + len, static_cast<size_t>(max_samples));
     }
     return static_cast<int>(len);
@@ -359,6 +359,50 @@ PF_EXPORT int pf_render(int pixels, double t_ms, int key) {
         g_out, sizeof(g_out), static_cast<uint16_t>(pixels), 3, g_effect,
         dmx::logic::clock_tick(g_run_clock, static_cast<uint32_t>(key), g_effect, ms(t_ms)));
     return pixels;
+}
+
+// ── The line calculator ─────────────────────────────────────────────────────
+
+// The line the calls below are about. `ohm_km` and `cable_a`: of its copper.
+PF_EXPORT void pf_line(float volts, float ohm_km, float cable_a, float feeder_m, float step_m,
+                       int fixtures) {
+    g_line.volts     = volts;
+    g_line.ohm_km    = ohm_km;
+    g_limits.cable_a = cable_a;
+    g_line.feeder_m  = feeder_m;
+    g_line.step_m    = step_m;
+    g_line.fixtures  = fixtures;
+}
+PF_EXPORT void pf_line_fixture(float full_w, float dark_w, int converter) {
+    g_line.full_w    = full_w;
+    g_line.dark_w    = dark_w;
+    g_line.converter = converter != 0;
+}
+PF_EXPORT void pf_line_limits(float supply_w, float drop, float fixture_w) {
+    g_limits.supply_w  = supply_w;
+    g_limits.drop      = drop;
+    g_limits.fixture_w = fixture_w;
+}
+// What stops it at `level` (line::over). pf_line_load(): amps and watts out of
+// the supply, volts at the last fixture.
+PF_EXPORT int pf_line_solve(float level) {
+    const line::Load at = line::solve(g_line, level);
+    g_load[0]           = at.amps;
+    g_load[1]           = at.source_w;
+    g_load[2]           = line::last_volts(g_line, at);
+    return static_cast<int>(line::over(g_line, g_limits, level, at));
+}
+PF_EXPORT float* pf_line_load() {
+    return g_load;
+}
+PF_EXPORT float pf_line_ceiling() {
+    return line::ceiling(g_line, g_limits);
+}
+PF_EXPORT int pf_line_most_fixtures() {
+    return line::most_fixtures(g_line, g_limits);
+}
+PF_EXPORT float pf_line_feeder() {
+    return line::longest_feeder(g_line, g_limits);
 }
 
 }  // extern "C"

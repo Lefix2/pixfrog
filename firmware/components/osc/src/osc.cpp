@@ -86,7 +86,7 @@ void start() {
         if (leaving) return;
         break;
     }
-    if (xTaskCreatePinnedToCore(task_main, "osc_rx", 6144, nullptr, 10, nullptr, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(task_main, "osc_rx", 5120, nullptr, 10, nullptr, 0) != pdPASS) {
         ESP_LOGE(TAG, "task create failed");
         g_state.store(kOff, std::memory_order_release);
     }

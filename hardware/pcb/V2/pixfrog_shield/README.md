@@ -476,16 +476,18 @@ python gen/check_v2.py . chk scratch/pixfrog_shield_v2.kicad_pcb     # then copy
   receiver load and a few picofarads on that wire only. Check the edges at
   8 Mbit/s.
 - The 74LVC1G332 is a Tech Public copy at JLCPCB (code in the fields).
-- Firmware, for the board file of V2:
-  - program the LDO VO4 to 3.3 V, as the V1 firmware does at boot, before the
-    clock and the display are used; hold GPIO54 low for good;
-  - in TTL, invert D_n in the GPIO matrix; in RS-485, do not. The driver of
-    the bus sets that matrix again each time it is created: redo it after;
+- Firmware: written for this board, tried on a simulated one only. To check on the
+  first board:
+  - the version is read at 0x21 before any pin is driven
+    ([`HARDWARE.md`](../../../../docs/HARDWARE.md#which-shield));
+  - LDO VO4 at 3.3 V before the clock and the display are used; GPIO54 low for
+    good; GPIO53 high, the amplifier enable and nothing else;
+  - D_n inverted in the GPIO matrix in TTL, not in RS-485, again after each
+    creation of the bus driver;
   - one bit clock for all the clocked outputs, on one bus bit;
-  - the turn-round of D_n described above. Nothing of the RS-485 mode is in the
-    firmware sources yet;
-  - speaker: GPIO53 is the amplifier enable and nothing else. The probe of
-    [`HARDWARE.md`](../../../../docs/HARDWARE.md#speaker) is for V1.
+  - the turn-round of D_n described above, during the search for the cards.
+  The aux expander is only read: its status LED and its other outputs are not
+  driven yet, and the DMX512 input and output are not in the firmware.
 
 ## Files
 

@@ -160,6 +160,17 @@ def fseq(ranges=(), comp=0, blocks=0):
     return h + bytes(64)
 
 
+def card(model, pixels=0, strip=0, serial=1):
+    """What a card of a RibBit line answers when it is asked who it is (docs/RIBBIT.md)."""
+    body = struct.pack("<BBBBBHBBH5s", 0x01, model, 0, 1, 0, pixels, 2, strip, 480, bytes([serial] * 5))
+    crc = 0xFFFF
+    for byte in body:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
+    return body + struct.pack("<H", crc)
+
+
 PARSERS = [
     art_dmx(1, bytes(range(96))), art_dmx(0x7FFF, bytes(512)), art_nzs(2, 0xDD, b"\1\2\3"),
     bytes(art(0x2000, 14)), bytes(art(0x5200, 14)), art_address(), art_ipprog(),
@@ -174,6 +185,7 @@ PARSERS = [
     osc_text("/x") + osc_text(",hdbt[ii]") + struct.pack(">qdI", 7, 0.5, 3) + bytes(20),
     osc_bundle(osc("/pixfrog/beat"), osc_bundle(osc("/pixfrog/bpm", 128.0))),
     fseq(), fseq([(0, 510), (1024, 96)]), fseq(comp=1, blocks=3),
+    b"\1\0" + card(1, 120, 0x14), card(4) + b"".join(card(1, 120, 0x14, n) for n in range(9)) + card(1),
 ]
 
 RECEIVERS = [
@@ -262,8 +274,15 @@ profile slots 0 dimmer+fine,red:1,none,bank,wings
 profile preset 1 rgb_fx
 profile name 0 Renamed
 profile del 0
-ch 1 fixtures 1:20,21:20:r:p2,41:20:p1
-ch 1 packing control
+ch 1 fixtures 1:20,21:20,41:20
+fix 1 2 profile 2
+fix 1 all
+fix 1 all brightness 128
+fix 1 3 wb ffd0a0
+fix 1 3 grouping 4
+fix 1 1 reversed 1
+fix 1 all white add
+ch 1 packing fixture
 ch 1
 ch 1 pixel_map 1
 ch 1 fix_universe 9
@@ -346,9 +365,11 @@ WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
     (R["/api/global"], 0, '{"web_enabled":true,"sacn_enabled":true,"web_password":"pa55"}'),
     (R["/api/global"], 0, '{"failsafe_mode":2,"failsafe_color":[1,2,3],"scene_mask":255}'),
-    (R["/api/channel"], 2, '{"fixtures":[[1,321]],"protocol":"WS2812B"}'),
-    (R["/api/channel"], 3, '{"protocol":"APA102","fixtures":[[1,81]],"gaps":[[5,1],[40,3]]}'),
-    (R["/api/channel"], 0x80, '{"fixtures":[[1,500],[501,499]],"color_order":"GRB","brightness":200}'),
+    (R["/api/channel"], 2, '{"fixtures":[{"first":1,"count":321}],"protocol":"WS2812B"}'),
+    (R["/api/channel"], 3, '{"protocol":"APA102","fixtures":[{"first":1,"count":81}],"gaps":[[5,1],[40,3]]}'),
+    (R["/api/channel"], 0x80, '{"fixtures":[{"first":1,"count":500,"brightness":200,"wb":"#ffd0a0"},'
+                              '{"first":501,"count":499,"reversed":true,"grouping":3,"white":"add"}],'
+                              '"color_order":"GRBW","protocol":"SK6812"}'),
     (R["/api/scene"], 0, '{"name":"Zones","parts":[{"mask":15,"effect":3,"fixture_mode":"chain"},'
                          '{"mask":240,"effect":1}]}'),
     (R["DEL /api/scene"], 1, ""),
@@ -364,14 +385,15 @@ WEB = [
     (R["/api/profiles"], 0, '{"profiles":[{"preset":"rgb_fx","name":"Bars"},{"name":"Spots","slots":['
                             '{"fn":"dimmer","fine":true},{"fn":"red","index":1},{"fn":"bank"}]}]}'),
     (R["GET /api/profile/2/fixture"], 0, ""),
-    (R["/api/channel"], 1, '{"protocol":"WS2815","packing":"control",'
-                           '"dmx_start":500,"fixtures":[[1,20,0,2],[21,20,1,3]]}'),
+    (R["/api/channel"], 1, '{"protocol":"WS2815","pixel_map":false,"fixture_ctl":true,'
+                           '"dmx_start":500,"fixtures":[{"first":1,"count":20,"profile":2},'
+                           '{"first":21,"count":20,"reversed":true,"profile":3}]}'),
     (R["/api/channel"], 1, '{"pixel_map":true,"fixture_ctl":true,"packing":"colour",'
                            '"fix_universe":9,"fix_dmx_start":500}'),
     (R["/api/channel"], 2, '{"pixel_map":false,"fixture_ctl":false}'),
-    # A backup that counts LEDs: the fixtures are made of the count.
-    (R["/api/restore"], 0, '{"backup_version":3,"channels":[{"protocol":"WS2815","pixel_count":80,'
-                           '"fixtures":[[1,20,1,2],[21,20]]},{"pixel_count":77}]}'),
+    (R["/api/restore"], 0, '{"backup_version":3,"channels":[{"protocol":"WS2815","pixel_count":40,'
+                           '"fixtures":[{"first":1,"count":20,"reversed":1,"profile":2},'
+                           '{"first":21,"count":20}]},{"fixtures":[[1,20]]}]}'),
     # A backup from before the effect bank: scenes that carry their own look.
     (R["/api/restore"], 0, '{"backup_version":1,"scenes":[{"name":"Old","effect":1,"speed":60,'
                            '"colors":["#ff0000","#0000ff"],"mask":15,"fixture_mode":"mirror"}]}'),
@@ -383,7 +405,7 @@ WEB = [
     (R["/api/loglevel"], 0, '{"level":"warn"}'),
     (R["/api/ota"], 0xC0, "\xe9" + "\0" * 300),
     # First fuzzer find: out-of-range numbers were cast before the range check.
-    (R["/api/channel"], 1, '{"brightness":-5,"fixtures":[[1,1e40]],"grouping":-1}'),
+    (R["/api/channel"], 1, '{"gamma_x10":-5,"fixtures":[{"first":1,"count":1e40,"grouping":-1}]}'),
     (R["/api/global"], 0, '{"refresh_hz":-60,"home_timeout_s":1e300}'),
     (R["/api/show"], 0, '{"outputs":15,"master":40,"blackout":"toggle","strobe_hz":5}'),
     (R["/api/control"], 0, '{"preset":"full","enabled":true,"universe":77,"address":9}'),

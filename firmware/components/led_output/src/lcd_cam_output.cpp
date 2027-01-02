@@ -23,6 +23,7 @@
 
 #include "led_output.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "driver/gpio.h"
@@ -38,6 +39,7 @@
 
 #include "config_store.h"
 #include "dmx_manager.h"
+#include "frame_encoder.h"
 #include "led_protocols.h"
 #include "output_common.h"
 
@@ -329,6 +331,10 @@ bool init(const InitConfig& cfg) {
         ESP_LOGE(TAG, "invalid InitConfig");
         return false;
     }
+    if (config::shield_v2()) {
+        ESP_LOGE(TAG, "the V2 shield needs the PARLIO backend");
+        return false;
+    }
 
     if (heap_caps_get_total_size(MALLOC_CAP_SPIRAM) == 0) {
         ESP_LOGE(TAG, "no PSRAM detected; ESP32-P4 octal PSRAM is mandatory");
@@ -363,15 +369,16 @@ bool render_frame(uint32_t timeout_ms) {
         pixels[ch] = dmx::pixel_front_buffer(ch);
     }
 
-    // Single pass, pure stores: [0, written) is fully initialized without a
-    // prior memset of the FB, and without per-channel read-modify-write
-    // traversals. This runs while the previous frame is still emitting from
-    // the other FB — the overlap is what holds 60 FPS.
-    const size_t written = led::encode_frame(descs, pixels, config::kNumChannels, samples,
-                                             g_fb_samples);
-    if (written == 0) {
-        ESP_LOGE(TAG, "encode_frame wrote nothing (needed=%zu capacity=%zu)", needed, g_fb_samples);
-        return false;
+    // This runs while the previous frame is still emitting from the other FB — the
+    // overlap is what holds 60 FPS.
+    constexpr size_t kBlock = led::FrameEncoder::kBlockSamples;
+    static led::FrameEncoder encoder;
+    static uint32_t block[kBlock / 2];
+    const size_t written = needed;
+    encoder.begin(descs, pixels, config::kNumChannels);
+    for (size_t at = 0; at < written; at += kBlock) {
+        encoder.block(block);
+        std::memcpy(samples + at, block, std::min(kBlock, written - at) * sizeof(uint16_t));
     }
 
     // If the frame shrank within the same h_res bucket, this FB still holds
@@ -516,6 +523,12 @@ void wait_idle() {
     if (g_done_sem && xSemaphoreTake(g_done_sem, portMAX_DELAY) == pdTRUE) {
         xSemaphoreGive(g_done_sem);
     }
+}
+
+// Nobody else speaks on a V1 shield.
+void hold(bool) {}
+bool held() {
+    return false;
 }
 
 size_t fb_bytes() {

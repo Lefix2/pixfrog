@@ -88,9 +88,7 @@ void configure(bool dhcp) {
         c.universe_start = 1;
         c.dmx_start      = 1;
         c.color_order    = led::ColorOrder::GRB;
-        c.brightness     = 255;
         c.gamma_x10      = 10;
-        c.wb_r = c.wb_g = c.wb_b = 255;
         std::memset(c.gaps, 0, sizeof(c.gaps));
         config::set_channel(ch, c);
     }
@@ -382,6 +380,42 @@ TEST(the_addressing_is_applied_live) {
     EXPECT_EQ(n.dhcp_restarts, restarts + 2);
 }
 
+// The search for a 169.254 address outlives the DHCP client in lwIP: what the
+// box got or was given meanwhile must not be replaced when it ends.
+TEST(the_link_local_search_replaces_no_address) {
+    configure(true);
+    boot();
+    shim::event_post(ETH_EVENT, ETHERNET_EVENT_CONNECTED);
+    const auto& n = shim::netif_log();
+    auto g        = config::get_global();
+
+    shim::autoip_search();  // a static address set while it runs
+    g.use_dhcp  = false;
+    g.static_ip = 0xC0A801C8;
+    net::apply(g);
+    EXPECT_FALSE(shim::autoip_found());
+    EXPECT_EQ(n.ip, lwip_htonl(0xC0A801C8));
+    EXPECT_EQ(ui::get_ip(), 0xC0A801C8u);
+    ip_event_got_ip_t late{};  // found just before: the event was still queued
+    late.ip_info.ip.addr = lwip_htonl(0xA9FE0707);
+    shim::event_post(IP_EVENT, IP_EVENT_ETH_GOT_IP, &late);
+    EXPECT_EQ(ui::get_ip(), 0xC0A801C8u);
+
+    g.use_dhcp = true;  // a server that answers late
+    net::apply(g);
+    shim::autoip_search();
+    ip_event_got_ip_t lease{};
+    lease.ip_info.ip.addr = lwip_htonl(0x0A000105);
+    shim::event_post(IP_EVENT, IP_EVENT_ETH_GOT_IP, &lease);
+    EXPECT_FALSE(shim::autoip_found());
+    EXPECT_EQ(ui::get_ip(), 0x0A000105u);
+
+    net::apply(g);  // no server at all: the address is the box's
+    shim::autoip_search();
+    EXPECT_TRUE(shim::autoip_found());
+    EXPECT_EQ(ui::get_ip(), 0xA9FE0707u);
+}
+
 TEST(network_bring_up_failures_never_stop_the_boot) {
     configure(false);
     const shim::Fault faults[] = { shim::Fault::NetifNew, shim::Fault::EthMac, shim::Fault::EthPhy,
@@ -427,6 +461,48 @@ TEST(the_speaker_is_only_driven_on_a_board_with_the_r52_mod) {
     shim::gpio_input(board::kAmpProbeGpio, 1);
     boot();
     EXPECT_EQ(shim::i2s_log().channels, 1);  // modded: tried (no codec here: given back)
+}
+
+// The same box on a V2 shield: its version is read before anything is driven,
+// and the pins are the ones of that board.
+TEST(a_v2_shield_has_its_own_pins) {
+    struct Straps : shim::I2cDevice {
+        bool write(const uint8_t*, size_t) override { return true; }
+        bool read(uint8_t* d, size_t n) override {
+            std::memset(d, 0x8F, n);
+            return true;
+        }
+    } straps;
+    configure(true);
+    boot();
+    EXPECT_FALSE(config::shield_v2());
+    EXPECT_FALSE(shim::task_created("shield"));
+    EXPECT_EQ(shim::parlio_log().data_gpios[1], board::kLedBusGpio[1]);
+
+    auto off     = config::get_channel(0);
+    off.protocol = led::Protocol::Off;
+    config::set_channel(0, off);
+    output::render_frame();  // the unit of the V1 goes: a reboot would have done it
+    configure(true);
+
+    shim::i2c_attach(0x20, &straps);
+    shim::i2c_attach(0x21, &straps);
+    shim::i2s_reset();
+    shim::gpio_input(board::kAmpProbeGpio, 0);  // R52 is fitted there, as delivered
+    boot();
+    EXPECT_TRUE(config::shield_v2());
+    EXPECT_TRUE(shim::task_created("shield"));
+    output::render_frame();
+    for (int k = 1; k < 16; k += 2)  // DATA is connected by the output itself
+        EXPECT_EQ(shim::parlio_log().data_gpios[k], board::kLedBusGpioV2[k]);
+    EXPECT_EQ(shim::gpio_level(board::kC6ResetGpioV2), 0u);
+    EXPECT_EQ(shim::gpio_level(board::kAmpEnableGpioV2), 1u);
+    EXPECT_EQ(shim::gpio_level(board::kLedTransmitGpioV2), 0u);
+    EXPECT_EQ(shim::i2s_log().channels, 1);  // the speaker, without the mod
+    shim::i2c_attach(0x20, nullptr);
+    shim::i2c_attach(0x21, nullptr);
+    boot();
+    EXPECT_FALSE(config::shield_v2());
 }
 
 int main(int argc, char** argv) {

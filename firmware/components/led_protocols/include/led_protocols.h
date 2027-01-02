@@ -14,6 +14,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+namespace pixfrog::ribbit {
+struct Line;  // the cards of a RibBit line (ribbit_logic.h)
+}
+
 namespace pixfrog::led {
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -33,14 +37,78 @@ enum class Protocol : uint8_t {
     APA102  = 6,
     SK9822  = 7,
     LPD8806 = 8,
-    // 9 was DMX512 output — moved to the DMX node firmware (a fork). NVS blobs
-    // holding 9 load as Off (config::sanitize_channel).
+    // The last two need the V2 shield, see offered().
+    //
+    // A DMX512 port: the copy of a universe. No pixels: nothing of the show.
+    DMX512 = 9,
+    // RibBit (docs/RIBBIT.md). What the LEDs are is for the cards to know: they get
+    // R, G, B.
+    RibBit = 10,
     COUNT,
 };
+
+// Names in Protocol order — the web, the console and the menus all read them
+// here.
+inline constexpr const char* kProtocolNames[] = {
+    "Off",    "WS2815", "WS2812B", "WS2811", "SK6812", "WS2814",
+    "APA102", "SK9822", "LPD8806", "DMX512", "RibBit",
+};
+static_assert(sizeof(kProtocolNames) / sizeof(kProtocolNames[0]) ==
+                  static_cast<size_t>(Protocol::COUNT),
+              "one name per protocol");
+
+inline const char* protocol_name(Protocol p) {
+    const auto i = static_cast<size_t>(p);
+    return i < static_cast<size_t>(Protocol::COUNT) ? kProtocolNames[i] : "?";
+}
+
+// A RibBit line: cards that speak RibBit, not LEDs.
+constexpr bool is_line(Protocol p) {
+    return p == Protocol::RibBit;
+}
+
+constexpr bool is_dmx(Protocol p) {
+    return p == Protocol::DMX512;
+}
+
+// Whether this box can have `p` on an output. The one gate for what needs the
+// V2 shield: the flash, the API, the console and the menus all go through it.
+constexpr bool offered(Protocol p, bool v2_shield) {
+    return static_cast<uint8_t>(p) <= static_cast<uint8_t>(Protocol::LPD8806) ||
+           (v2_shield && (is_line(p) || is_dmx(p)));
+}
+
+// The protocol called `name` among those offered, in any case; -1 for none.
+inline int protocol_from_name(const char* name, bool v2_shield) {
+    const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c; };
+    for (size_t i = 0; i < static_cast<size_t>(Protocol::COUNT); ++i) {
+        const char* a = kProtocolNames[i];
+        const char* b = name;
+        while (*a && low(*a) == low(*b)) {
+            ++a;
+            ++b;
+        }
+        if (!*a && !*b && offered(static_cast<Protocol>(i), v2_shield)) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// One step of a knob through the protocols offered, and no further than the ends.
+inline Protocol step_protocol(Protocol p, int step, bool v2_shield) {
+    for (int i  = static_cast<int>(p) + step; i >= 0 && i < static_cast<int>(Protocol::COUNT);
+         i     += step)
+        if (offered(static_cast<Protocol>(i), v2_shield)) return static_cast<Protocol>(i);
+    return p;
+}
 
 // A disabled channel: produces no DMA samples and claims no universes.
 constexpr bool is_off(Protocol p) {
     return p == Protocol::Off;
+}
+
+// Whether it has pixels to draw: neither an output that is off nor a DMX512 port.
+constexpr bool has_leds(Protocol p) {
+    return !is_off(p) && !is_dmx(p);
 }
 
 constexpr bool is_clocked(Protocol p) {
@@ -51,10 +119,9 @@ constexpr bool is_rgbw(Protocol p) {
     return p == Protocol::SK6812 || p == Protocol::WS2814;
 }
 
-// Source bytes per pixel. A disabled channel maps to 0 bytes so it consumes
-// neither buffer nor universe.
+// Source bytes per pixel, 0 without pixels.
 constexpr size_t bytes_per_pixel(Protocol p) {
-    if (is_off(p)) return 0;
+    if (!has_leds(p)) return 0;
     return is_rgbw(p) ? 4 : 3;
 }
 
@@ -115,9 +182,9 @@ constexpr bool order_has_white(ColorOrder o) {
 // `o` in the family of `p`: a 3-channel strip drops the W of an RGBW order
 // (WRGB → RGB: sent as is it would put an always-dark W on the red wire), an
 // RGBW one takes W last after an RGB order (GRB → GRBW, the same wire bytes).
-// An Off output keeps its order for when it is turned back on.
+// An output without pixels keeps its order for when it has some again.
 inline ColorOrder order_for_protocol(Protocol p, ColorOrder o) {
-    if (is_off(p) || o >= ColorOrder::COUNT || order_has_white(o) == is_rgbw(p)) return o;
+    if (!has_leds(p) || o >= ColorOrder::COUNT || order_has_white(o) == is_rgbw(p)) return o;
     const char* name = kColorOrderNames[static_cast<size_t>(o)];
     char want[5]     = {};
     size_t n         = 0;
@@ -192,19 +259,10 @@ Timing timing_for(Protocol p, uint32_t requested_clock_hz = 4'000'000);
 // Channel descriptor for the encoder
 // ────────────────────────────────────────────────────────────────────────────
 
-// Per-component 8-bit lookup tables: gamma correction + white balance,
-// applied to the SOURCE components (before colour-order mapping). Built by
-// build_pixel_lut(); a null pointer in ChannelDesc skips the lookup.
-struct PixelLut {
-    uint8_t r[256];
-    uint8_t g[256];
-    uint8_t b[256];
-    uint8_t w[256];  // gamma only — white balance has no meaning on the W die
-};
-
-// gamma_x10: 10 = linear (identity), 22 = gamma 2.2, clamped to [10, 40].
-// wb_*: 255 = unity gain, 0 is treated as 255 (zero-fill migration safety).
-void build_pixel_lut(PixelLut& lut, uint8_t gamma_x10, uint8_t wb_r, uint8_t wb_g, uint8_t wb_b);
+// Gamma correction of an output, applied to the SOURCE components (before the
+// colour order and the gains of the fixture). gamma_x10: 10 = linear, 22 = gamma
+// 2.2, clamped to [10, 40].
+void build_gamma(uint8_t table[256], uint8_t gamma_x10);
 
 // ────────────────────────────────────────────────────────────────────────────
 // Pixel gaps — dead physical pixels inside a line
@@ -212,8 +270,8 @@ void build_pixel_lut(PixelLut& lut, uint8_t gamma_x10, uint8_t wb_r, uint8_t wb_
 
 // A run of physical LEDs that carry no data: a sacrificial level-shift pixel at
 // the head of a line, or a repeater / injector with an LED chip mid-line. Gaps
-// are wiring, so they are indexed in physical (controller-side) order and never
-// move with invert or grouping. Live pixels fill the positions around them.
+// are wiring, so they are indexed in physical (controller-side) order, whatever
+// the fixture around them does. Live LEDs fill the positions around them.
 constexpr size_t kMaxPixelGaps = 8;
 
 struct PixelGap {
@@ -289,47 +347,156 @@ inline int32_t live_index(uint32_t p, const PixelGap* g, size_t n) {
     return static_cast<int32_t>(p - dead_before);
 }
 
+// ────────────────────────────────────────────────────────────────────────────
+// Fixtures
+// ────────────────────────────────────────────────────────────────────────────
+
+// A run of physical LEDs that is one luminaire (a bar, a tube), and its own
+// settings. Physical positions, like the gaps (0 = first on the wire); fixtures
+// never overlap, a gap inside one only shortens it, and an LED in none is dark.
+//
+// An output is its fixtures: it has one at least and ends with the last of
+// them. Nothing else says how long it is.
+struct Fixture {
+    uint16_t pos;        // first physical LED, 0-based
+    uint16_t len;        // LEDs, dead ones included; 0 = unused slot
+    uint8_t brightness;  // 0..255, full at 255
+    uint8_t wb[3];       // white balance: the gain of R, G and B, full at 255
+    uint8_t grouping;    // LEDs that show one pixel, 1..kMaxGrouping
+    uint8_t white;       // what an RGBW one does with its white LED (config::kWhite*)
+    uint8_t profile;     // its DMX profile (index in config::ProfileBank)
+    bool reversed;       // mounted the other way round: its pixel 0 is its last LED
+};
+constexpr size_t kMaxFixtures  = 32;
+constexpr uint8_t kMaxGrouping = 8;
+
+inline size_t fixture_count(const Fixture* f, size_t n) {
+    size_t k = 0;
+    while (k < n && f[k].len)
+        ++k;
+    return k;
+}
+
+// The source buffer of an output holds the pixels of its fixtures one after the
+// other, in the order of the wire, each from its start to its end as it hangs:
+// one pixel for `grouping` live LEDs, the last one for what is left.
+inline uint32_t fixture_pixels(uint32_t live, uint8_t grouping) {
+    const uint32_t group = grouping ? grouping : 1;
+    return (live + group - 1) / group;
+}
+
 struct ChannelDesc {
     Protocol protocol;
     ColorOrder color_order;
-    uint16_t pixel_count;  // physical pixels on the wire (live + dead, see gaps)
-    uint8_t brightness;    // 0..255, applied at encode time
-    uint8_t grouping;      // 1..8; N source pixels share one output pixel
-    bool invert_direction;
-    uint8_t bus_bit_data;           // which bit of the 16-bit bus carries DATA   (0..15)
-    uint8_t bus_bit_clock;          // which bit carries CLOCK (clocked protocols only)
-    uint32_t clock_hz;              // requested CLOCK rate (clocked only)
-    const PixelLut* lut = nullptr;  // optional gamma/white-balance LUT
-    // Normalized dead-pixel runs (null = none). The source buffer then holds
-    // live_within(pixel_count) pixels; dead positions are emitted black.
+    uint16_t pixel_count;            // LEDs on the wire, dead ones included
+    uint8_t bus_bit_data;            // which bit of the 16-bit bus carries DATA   (0..15)
+    uint8_t bus_bit_clock;           // which bit carries CLOCK (clocked protocols only)
+    uint32_t clock_hz;               // requested CLOCK rate (clocked only)
+    const uint8_t* gamma = nullptr;  // build_gamma(), null = linear
+    // What is on the wire (normalized). Null = a plain strip, pixel n on LED n.
+    const Fixture* fixtures = nullptr;
+    uint8_t fixture_count   = 0;
+    // Its dead LEDs (normalized), sent black.
     const PixelGap* gaps = nullptr;
     uint8_t gap_count    = 0;
+    // The cards of a RibBit line. Null on any other output, and when the cards do
+    // not matter: how many LEDs would do.
+    const ribbit::Line* line = nullptr;
 };
 
-// Source byte pointer for output pixel `out_pi`, honouring direction inversion
-// and grouping. `bytes_per_px` is the SOURCE stride (3 for RGB, 4 for RGBW).
-// Returns null for a dead physical position (see ChannelDesc::gaps): invert and
-// grouping act on the live pixels only, gaps stay where they are wired.
-inline const uint8_t* source_pixel(const ChannelDesc& desc, const uint8_t* pixels, uint16_t out_pi,
-                                   size_t bytes_per_px) {
-    uint32_t live_pi = out_pi;
-    uint32_t live_n  = desc.pixel_count;
-    if (desc.gap_count) {
-        const int32_t li = live_index(out_pi, desc.gaps, desc.gap_count);
-        if (li < 0) return nullptr;
-        live_pi = static_cast<uint32_t>(li);
-        live_n  = live_within(desc.pixel_count, desc.gaps, desc.gap_count);
+// Goes along the wire of an output, from its first LED, and says which pixel of
+// the source buffer each one shows: the one place where the direction, the
+// grouping and the dead LEDs of the fixtures count.
+//
+// The description may change under it, at a commit of the configuration: every
+// fixture is read once, and no pixel past the end of a buffer comes out of it.
+class Walk {
+  public:
+    explicit Walk(const ChannelDesc& d) : d_(d) {}
+
+    // The pixel of LED `led`, -1 when it stays dark. Never asked backwards.
+    int32_t pixel(uint32_t led) {
+        if (led >= until_) enter(led);
+        if (dark_) return -1;
+        const uint32_t at   = at_ + (led - from_);
+        const uint32_t rank = reversed_ ? live_ - 1 - at : at;
+        return static_cast<int32_t>(first_ + (group_ == 1 ? rank : rank / group_));
     }
-    const uint32_t src_pi = desc.invert_direction ? live_n - 1 - live_pi : live_pi;
-    const uint16_t group  = desc.grouping ? desc.grouping : 1;
-    return pixels + static_cast<size_t>(src_pi / group) * bytes_per_px;
-}
+    // What component `c` (0 R, 1 G, 2 B, 3 W) of that LED is multiplied by, full at
+    // 65536: its brightness, and its white balance on the three colours.
+    uint32_t gain(size_t c) const { return gain_[c]; }
+
+  private:
+    // LED `led` starts a run: [from_, until_) is all dark or all of one fixture.
+    void enter(uint32_t led) {
+        from_  = led;
+        until_ = UINT32_MAX;
+        dark_  = false;
+        if (!d_.fixtures) {
+            at_ = led;
+            return;
+        }
+        Fixture f{};
+        uint32_t end = 0;
+        for (;; ++k_) {
+            if (k_ >= d_.fixture_count) {
+                dark_ = true;
+                return;
+            }
+            f   = d_.fixtures[k_];
+            end = static_cast<uint32_t>(f.pos) + f.len;
+            if (end > d_.pixel_count) end = d_.pixel_count;
+            if (led < end || f.pos >= d_.pixel_count) break;
+            if (measured_ != k_) measure(f, end);
+            first_ += fixture_pixels(live_, group_);
+        }
+        if (led < f.pos) {
+            dark_  = true;
+            until_ = f.pos;
+            return;
+        }
+        if (measured_ != k_) measure(f, end);
+        until_ = end;
+        for (size_t i = 0; i < d_.gap_count; ++i) {
+            const PixelGap g       = d_.gaps[i];
+            const uint32_t gap_end = static_cast<uint32_t>(g.pos) + g.len;
+            if (gap_end <= led) continue;
+            dark_             = led >= g.pos;
+            const uint32_t to = dark_ ? gap_end : g.pos;
+            if (to < until_) until_ = to;
+            break;
+        }
+        at_ = live_within(led, d_.gaps, d_.gap_count) - live_within(f.pos, d_.gaps, d_.gap_count);
+        if (at_ > live_ || (!dark_ && until_ - led > live_ - at_) ||
+            first_ + fixture_pixels(live_, group_) > kMaxPixelsPerChannel)
+            dark_ = true;
+    }
+    void measure(const Fixture& f, uint32_t end) {
+        measured_ = k_;
+        live_ = live_within(end, d_.gaps, d_.gap_count) - live_within(f.pos, d_.gaps, d_.gap_count);
+        group_    = f.grouping ? f.grouping : 1;
+        reversed_ = f.reversed;
+        for (size_t c = 0; c < 3; ++c)
+            gain_[c] = (f.wb[c] + 1u) * (f.brightness + 1u);
+        gain_[3] = 256u * (f.brightness + 1u);
+    }
+
+    const ChannelDesc& d_;
+    uint32_t from_ = 0, until_ = 0;  // the run
+    uint32_t at_    = 0;             // live LEDs of the fixture before the run
+    uint32_t live_  = 0;             // in the fixture
+    uint32_t first_ = 0;             // pixel of the buffer it starts on
+    uint32_t gain_[4]{ 65536, 65536, 65536, 65536 };
+    size_t k_ = 0, measured_ = SIZE_MAX;
+    uint8_t group_ = 1;
+    bool reversed_ = false, dark_ = false;
+};
 
 // ────────────────────────────────────────────────────────────────────────────
 // Encoder entry point
 // ────────────────────────────────────────────────────────────────────────────
 
-// Encode `pixels` (length = pixel_count × bytes_per_pixel) into `out_samples`
+// Encode `pixels` (the source buffer of the output, see Walk) into `out_samples`
 // using the channel's protocol. `out_samples` must be at least
 // `encoded_size_samples(desc)` words wide. Existing bits in `out_samples`
 // outside this channel's bus_bit_data/bus_bit_clock are preserved (OR-ed),
@@ -342,18 +509,13 @@ size_t encode_channel(const ChannelDesc& desc, const uint8_t* pixels, uint16_t* 
 // Worst-case sample count for `desc`, used for buffer sizing.
 size_t encoded_size_samples(const ChannelDesc& desc);
 
-// Encode every channel of one frame in a single traversal of `out_samples`.
-//
-// Unlike per-channel encode_channel calls (read-modify-write over the whole
-// frame region, once per channel), the NRZ channels are merged and written
-// with pure stores — `out_samples` needs NO pre-zeroing and [0, return value)
-// is fully initialized on return. Clocked SPI channels are OR-ed
-// on top. Off channels and null pixel pointers are skipped.
-//
-// `descs` / `pixels` are parallel arrays of `channel_count` entries.
-// Returns the frame length in samples (max over channels, incl. reset tails),
-// or 0 if there is nothing to emit or the capacity is too small.
-size_t encode_frame(const ChannelDesc* descs, const uint8_t* const* pixels, size_t channel_count,
-                    uint16_t* out_samples, size_t out_samples_capacity);
+// ────────────────────────────────────────────────────────────────────────────
+// RibBit lines
+// ────────────────────────────────────────────────────────────────────────────
+
+// The image of a line as bytes: the header, then the slice of every card, its
+// LEDs in the order of the strip, colours corrected. Returns the bytes written,
+// 0 when they do not fit or when `desc` is no line.
+size_t encode_image(const ChannelDesc& desc, const uint8_t* pixels, uint8_t* out, size_t capacity);
 
 }  // namespace pixfrog::led

@@ -2,13 +2,18 @@
 // Verify that timings derived from PCLK = 16 MHz match docs/PROTOCOLS.md
 // and that encode_channel correctly OR-s into the destination buffer.
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <vector>
 
+#include "dmx512.h"
 #include "led_protocols.h"
+#include "whole_frame.h"
 
 #include "encoder_nrz.h"
 
@@ -102,14 +107,11 @@ static void test_off_produces_nothing() {
 
 static void test_nrz_one_pixel_ws2815() {
     ChannelDesc d{};
-    d.protocol         = Protocol::WS2815;
-    d.color_order      = ColorOrder::RGB;
-    d.pixel_count      = 1;
-    d.brightness       = 255;
-    d.grouping         = 1;
-    d.invert_direction = false;
-    d.bus_bit_data     = 0;
-    d.bus_bit_clock    = 1;
+    d.protocol      = Protocol::WS2815;
+    d.color_order   = ColorOrder::RGB;
+    d.pixel_count   = 1;
+    d.bus_bit_data  = 0;
+    d.bus_bit_clock = 1;
 
     const uint8_t pixels[3] = { 0x80, 0x00, 0x00 };  // R=128, G=B=0
     const size_t cap        = encoded_size_samples(d);
@@ -179,16 +181,32 @@ static void nrz_pixel_bytes(const std::vector<uint16_t>& s, size_t pi, uint8_t o
     }
 }
 
-static void test_nrz_gaps_and_invert() {
+// A fixture: `len` LEDs from `pos` (0-based).
+static Fixture bar(int pos, int len, bool reversed = false, int grouping = 1) {
+    return Fixture{ static_cast<uint16_t>(pos),
+                    static_cast<uint16_t>(len),
+                    255,
+                    { 255, 255, 255 },
+                    static_cast<uint8_t>(grouping),
+                    0,
+                    0,
+                    reversed };
+}
+template <size_t N> static void give(ChannelDesc& d, const Fixture (&f)[N]) {
+    d.fixtures      = f;
+    d.fixture_count = N;
+}
+
+static void test_nrz_gaps_and_reversed() {
     const PixelGap gaps[1] = { { 1, 1 } };  // physical LED 2 is dead
     ChannelDesc d{};
     d.protocol            = Protocol::WS2815;
     d.color_order         = ColorOrder::RGB;
     d.pixel_count         = 3;  // physical: live, dead, live
-    d.brightness          = 255;
-    d.grouping            = 1;
     d.gaps                = gaps;
     d.gap_count           = 1;
+    const Fixture there[] = { bar(0, 3) };
+    give(d, there);
     const uint8_t live[6] = { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66 };
     const size_t cap      = encoded_size_samples(d);
     std::vector<uint16_t> out(cap, 0);
@@ -201,8 +219,9 @@ static void test_nrz_gaps_and_invert() {
     nrz_pixel_bytes(out, 2, px);
     EXPECT_EQ(px[2], 0x66);
 
-    // Invert flips the live pixels; the gap stays where it is wired.
-    d.invert_direction = true;
+    // Mounted the other way round: the live pixels turn, the gap stays where it is wired.
+    const Fixture back[] = { bar(0, 3, true) };
+    give(d, back);
     std::fill(out.begin(), out.end(), 0);
     encode_channel(d, live, out.data(), cap);
     nrz_pixel_bytes(out, 0, px);
@@ -213,6 +232,117 @@ static void test_nrz_gaps_and_invert() {
     EXPECT_EQ(px[0], 0x11);
 }
 
+// ── Fixtures: which pixel each LED shows ────────────────────────────────────
+
+// Walk against the same rules written the long way: the live LEDs of each
+// fixture listed, turned round, cut into groups.
+static std::vector<int32_t> by_hand(const ChannelDesc& d) {
+    std::vector<int32_t> shows(d.pixel_count, -1);
+    int32_t first = 0;
+    for (size_t k = 0; k < d.fixture_count; ++k) {
+        const Fixture& f = d.fixtures[k];
+        std::vector<size_t> live;
+        for (size_t p = f.pos; p < size_t{ f.pos } + f.len && p < shows.size(); ++p) {
+            bool dead = false;
+            for (size_t g = 0; g < d.gap_count; ++g)
+                dead |= p >= d.gaps[g].pos && p < size_t{ d.gaps[g].pos } + d.gaps[g].len;
+            if (!dead) live.push_back(p);
+        }
+        if (f.reversed) std::reverse(live.begin(), live.end());
+        for (size_t i = 0; i < live.size(); ++i)
+            shows[live[i]] = first + static_cast<int32_t>(i / f.grouping);
+        first += static_cast<int32_t>(
+            fixture_pixels(static_cast<uint32_t>(live.size()), f.grouping));
+    }
+    return shows;
+}
+
+static void test_walk_follows_the_fixtures() {
+    ChannelDesc d{};
+    d.protocol    = Protocol::WS2815;
+    d.pixel_count = 12;
+    // Two bars, the second backwards and two LEDs a pixel, a LED of neither between.
+    const Fixture two[] = { bar(0, 5), bar(6, 5, true, 2) };
+    give(d, two);
+    const int32_t want[12] = { 0, 1, 2, 3, 4, -1, 7, 6, 6, 5, 5, -1 };
+    Walk w(d);
+    for (uint32_t p = 0; p < 12; ++p)
+        EXPECT_EQ(w.pixel(p), want[p]);
+
+    // Without fixtures, a plain strip.
+    d.fixtures = nullptr;
+    Walk plain(d);
+    EXPECT_EQ(plain.pixel(0), 0);
+    EXPECT_EQ(plain.pixel(11), 11);
+
+    // Any list, with dead LEDs anywhere and a wire cut anywhere.
+    uint32_t seed    = 7;
+    const auto up_to = [&](uint32_t n) {
+        seed = seed * 1103515245u + 12345u;
+        return (seed >> 8) % n;
+    };
+    bool same = true;
+    for (int round = 0; round < 2000; ++round) {
+        Fixture f[kMaxFixtures]{};
+        size_t n = 0;
+        for (uint32_t at = up_to(4); n < kMaxFixtures && at < 300; ++n) {
+            const uint32_t len  = 1 + up_to(n & 1 ? 40 : 4);
+            f[n]                = bar(static_cast<int>(at), static_cast<int>(len), up_to(2) != 0,
+                                      static_cast<int>(1 + up_to(kMaxGrouping)));
+            at                 += len + (up_to(3) ? 0 : up_to(9));
+        }
+        PixelGap g[kMaxPixelGaps]{};
+        for (size_t i = up_to(kMaxPixelGaps + 1); i-- > 0;)
+            g[i] = { static_cast<uint16_t>(up_to(300)), static_cast<uint16_t>(1 + up_to(30)) };
+        d.gap_count     = static_cast<uint8_t>(normalize_gaps(g, kMaxPixelGaps));
+        d.gaps          = g;
+        d.fixtures      = f;
+        d.fixture_count = static_cast<uint8_t>(n);
+        d.pixel_count   = static_cast<uint16_t>(1 + up_to(340));
+        const auto hand = by_hand(d);
+        Walk walk(d);
+        for (uint32_t p = 0; p < d.pixel_count; ++p)
+            same = same && walk.pixel(p) == hand[p];
+    }
+    EXPECT_TRUE(same);
+
+    // Nothing past the end of a buffer, whatever it is told.
+    const Fixture wild[] = { bar(0, 65535), bar(3, 65535, true), bar(65535, 65535, true, 0) };
+    give(d, wild);
+    d.gap_count   = 0;
+    d.pixel_count = 65535;
+    Walk far(d);
+    bool inside = true;
+    for (uint32_t p = 0; p < 65535; ++p)
+        inside = inside && far.pixel(p) < static_cast<int32_t>(kMaxPixelsPerChannel);
+    EXPECT_TRUE(inside);
+}
+
+// Each has its brightness and its white balance, 0 and 255 being exact.
+static void test_each_fixture_has_its_gains() {
+    Fixture f[]     = { bar(0, 1), bar(1, 1), bar(2, 1), bar(3, 1) };
+    f[1].wb[1]      = 127;  // half the green
+    f[2].brightness = 127;
+    f[2].wb[2]      = 0;
+    f[3].brightness = 0;
+    ChannelDesc d{};
+    d.protocol    = Protocol::SK6812;
+    d.color_order = ColorOrder::RGBW;
+    d.pixel_count = 4;
+    give(d, f);
+    uint8_t px[16], out[4];
+    std::memset(px, 255, sizeof(px));
+    const uint8_t want[4][4] = {
+        { 255, 255, 255, 255 }, { 255, 127, 255, 255 }, { 127, 127, 0, 127 }, { 0, 0, 0, 0 }
+    };
+    Walk w(d);
+    for (uint32_t p = 0; p < 4; ++p) {
+        detail::transformed_pixel_bytes(d, w, px, p, out);
+        for (int k = 0; k < 4; ++k)
+            EXPECT_EQ(out[k], want[p][k]);
+    }
+}
+
 // ── NRZ encoder: OR-into-buffer must preserve other channels' bits ─────────
 
 static void test_nrz_or_into_buffer() {
@@ -220,8 +350,6 @@ static void test_nrz_or_into_buffer() {
     d.protocol      = Protocol::WS2815;
     d.color_order   = ColorOrder::RGB;
     d.pixel_count   = 1;
-    d.brightness    = 255;
-    d.grouping      = 1;
     d.bus_bit_data  = 4;  // some other channel
     d.bus_bit_clock = 5;
 
@@ -255,8 +383,6 @@ static void test_min_clock_fits_frame_cap() {
         d.protocol      = p;
         d.color_order   = ColorOrder::BGR;
         d.pixel_count   = static_cast<uint16_t>(kMaxPixelsPerChannel);
-        d.brightness    = 255;
-        d.grouping      = 1;
         d.bus_bit_data  = 0;
         d.bus_bit_clock = 1;
         d.clock_hz      = kMinClockHz;
@@ -278,8 +404,6 @@ static void test_spi_size() {
     d.protocol      = Protocol::APA102;
     d.color_order   = ColorOrder::BGR;
     d.pixel_count   = 16;
-    d.brightness    = 255;
-    d.grouping      = 1;
     d.bus_bit_data  = 2;
     d.bus_bit_clock = 3;
     d.clock_hz      = 4'000'000;
@@ -298,14 +422,11 @@ static void test_spi_size() {
 
 static void test_perf_encode_ws2815_1024() {
     ChannelDesc d{};
-    d.protocol         = Protocol::WS2815;
-    d.color_order      = ColorOrder::GRB;
-    d.pixel_count      = 1024;
-    d.brightness       = 255;
-    d.grouping         = 1;
-    d.invert_direction = false;
-    d.bus_bit_data     = 0;
-    d.bus_bit_clock    = 1;
+    d.protocol      = Protocol::WS2815;
+    d.color_order   = ColorOrder::GRB;
+    d.pixel_count   = 1024;
+    d.bus_bit_data  = 0;
+    d.bus_bit_clock = 1;
 
     std::vector<uint8_t> pixels(1024 * 3, 0xAA);
     const size_t cap = encoded_size_samples(d);
@@ -330,7 +451,7 @@ static void test_perf_encode_ws2815_1024() {
     }
 }
 
-// ── encode_frame: single-pass output must equal per-channel OR composition ──
+// ── FrameEncoder: the blocks must equal the outputs encoded one by one ──
 
 static uint32_t g_rng = 0x12345678u;
 static uint32_t rnd() {
@@ -339,16 +460,13 @@ static uint32_t rnd() {
 }
 
 // Reference = zeroed buffer + encode_channel per channel (the documented OR
-// semantics). encode_frame gets a 0xFFFF-poisoned buffer to prove it does not
-// rely on pre-zeroing.
+// semantics).
 static void check_frame_equivalence(const std::vector<ChannelDesc>& descs,
                                     const std::vector<std::vector<uint8_t>>& px, int src_line) {
     size_t frame_len = 0;
-    for (const auto& d : descs) {
-        const size_t len = encoded_size_samples(d);
-        if (len > frame_len) frame_len = len;
-    }
-    const size_t cap = frame_len + 97;  // slack to catch out-of-range writes
+    for (const auto& d : descs)
+        frame_len = std::max(frame_len, encoded_size_samples(d));
+    const size_t cap = frame_len + 97;  // at rest past the longest
 
     std::vector<uint16_t> ref(cap, 0);
     std::vector<const uint8_t*> ptrs;
@@ -356,24 +474,14 @@ static void check_frame_equivalence(const std::vector<ChannelDesc>& descs,
         ptrs.push_back(px[i].data());
         if (!is_off(descs[i].protocol)) encode_channel(descs[i], px[i].data(), ref.data(), cap);
     }
-
-    std::vector<uint16_t> got(cap, 0xFFFF);
-    const size_t written = encode_frame(descs.data(), ptrs.data(), descs.size(), got.data(), cap);
-    EXPECT_EQ(written, frame_len);
-
+    const std::vector<uint16_t> got = whole_frame(descs, ptrs, cap);
+    EXPECT_EQ(got.size(), cap);
     size_t mismatches = 0;
-    for (size_t i = 0; i < frame_len; ++i) {
-        if (got[i] != ref[i]) {
-            if (mismatches < 4) {
-                std::fprintf(stderr, "  (case line %d) sample %zu: got 0x%04X want 0x%04X\n",
-                             src_line, i, got[i], ref[i]);
-            }
-            mismatches++;
-        }
-    }
-    EXPECT_EQ(mismatches, 0);
-    for (size_t i = frame_len; i < cap; ++i) {
-        if (got[i] != 0xFFFF) mismatches++;  // must not write past frame_len
+    for (size_t i = 0; i < got.size(); ++i) {
+        if (got[i] == ref[i]) continue;
+        if (mismatches++ < 4)
+            std::fprintf(stderr, "  (case line %d) sample %zu: got 0x%04X want 0x%04X\n", src_line,
+                         i, got[i], ref[i]);
     }
     EXPECT_EQ(mismatches, 0);
 }
@@ -383,8 +491,6 @@ static ChannelDesc make_desc(size_t ch, Protocol p, uint16_t pixels) {
     d.protocol      = p;
     d.color_order   = is_rgbw(p) ? ColorOrder::GRBW : ColorOrder::GRB;
     d.pixel_count   = pixels;
-    d.brightness    = 255;
-    d.grouping      = 1;
     d.bus_bit_data  = static_cast<uint8_t>(ch * 2);
     d.bus_bit_clock = static_cast<uint8_t>(ch * 2 + 1);
     d.clock_hz      = 4'000'000;
@@ -421,9 +527,12 @@ static void test_frame_mixed_t0h_and_lengths() {
         make_desc(2, Protocol::WS2811, 1),   make_desc(3, Protocol::WS2814, 64),
         make_desc(4, Protocol::WS2815, 7),
     };
-    descs[0].invert_direction = true;
-    descs[1].brightness       = 128;
-    descs[3].grouping         = 3;
+    static const Fixture back[] = { bar(0, 512, true) }, trio[] = { bar(0, 64, false, 3) };
+    static Fixture dim[] = { bar(0, 300) };
+    dim[0].brightness    = 128;
+    give(descs[0], back);
+    give(descs[1], dim);
+    give(descs[3], trio);
     std::vector<std::vector<uint8_t>> px;
     for (const auto& d : descs)
         px.push_back(random_pixels(d));
@@ -432,21 +541,23 @@ static void test_frame_mixed_t0h_and_lengths() {
 
 // Gaps go through the same per-pixel transform in both encoders; this pins the
 // single-pass sweeps (NRZ and clocked) to the per-channel reference with gaps,
-// grouping and invert combined.
+// grouping and direction combined.
 static void test_frame_with_gaps() {
     static const PixelGap g0[2] = { { 0, 1 }, { 100, 3 } };
     static const PixelGap g1[1] = { { 50, 2 } };
     std::vector<ChannelDesc> descs{ make_desc(0, Protocol::WS2815, 300),
                                     make_desc(1, Protocol::APA102, 120),
                                     make_desc(2, Protocol::SK6812, 90) };
-    descs[0].gaps             = g0;
-    descs[0].gap_count        = 2;
-    descs[0].invert_direction = true;
-    descs[1].gaps             = g1;
-    descs[1].gap_count        = 1;
-    descs[2].gaps             = g1;
-    descs[2].gap_count        = 1;
-    descs[2].grouping         = 2;
+    descs[0].gaps                 = g0;
+    descs[0].gap_count            = 2;
+    descs[1].gaps                 = g1;
+    descs[1].gap_count            = 1;
+    descs[2].gaps                 = g1;
+    descs[2].gap_count            = 1;
+    static const Fixture halves[] = { bar(0, 150, true), bar(150, 140, false, 4) };
+    static const Fixture pairs[]  = { bar(0, 90, false, 2) };
+    give(descs[0], halves);
+    give(descs[2], pairs);
     std::vector<std::vector<uint8_t>> px;
     for (const auto& d : descs)
         px.push_back(random_pixels(d));
@@ -454,7 +565,7 @@ static void test_frame_with_gaps() {
 }
 
 static void test_frame_two_groups_sk6812() {
-    // SK6812 has samples_bit=19 → second sweep group, OR-ed over the first.
+    // 19 samples a bit: its bytes fall across the blocks, the others' never do.
     std::vector<ChannelDesc> descs{
         make_desc(0, Protocol::SK6812, 200),
         make_desc(1, Protocol::WS2815, 150),
@@ -488,11 +599,19 @@ static void test_frame_fuzz() {
     for (int iter = 0; iter < 25; ++iter) {
         std::vector<ChannelDesc> descs;
         std::vector<std::vector<uint8_t>> px;
+        std::deque<std::array<Fixture, kMaxFixtures>> lists;  // what the descs point into
         for (size_t ch = 0; ch < 8; ++ch) {
             ChannelDesc d = make_desc(ch, protos[rnd() % 9], static_cast<uint16_t>(rnd() % 600));
-            d.brightness  = static_cast<uint8_t>(rnd());
-            d.grouping    = static_cast<uint8_t>(1 + rnd() % 8);
-            d.invert_direction  = (rnd() & 1) != 0;
+            lists.emplace_back();
+            for (uint32_t at = 0; at < d.pixel_count && d.fixture_count < kMaxFixtures;) {
+                Fixture& f = lists.back()[d.fixture_count++];
+                f = bar(static_cast<int>(at), static_cast<int>(1 + rnd() % 200), (rnd() & 1) != 0,
+                        static_cast<int>(1 + rnd() % 8));
+                f.brightness     = static_cast<uint8_t>(rnd());
+                f.wb[rnd() % 3]  = static_cast<uint8_t>(rnd());
+                at              += f.len + rnd() % 3;
+            }
+            if (rnd() % 4) d.fixtures = lists.back().data();  // or a plain strip
             const auto co_count = static_cast<uint8_t>(ColorOrder::COUNT);
             d.color_order       = static_cast<ColorOrder>(rnd() % co_count);
             descs.push_back(d);
@@ -503,26 +622,23 @@ static void test_frame_fuzz() {
 }
 
 static void test_frame_nrz_with_clocked() {
-    // NRZ store group is the largest extent and clocked channels fit
-    // inside it → exercises the fused single-pass NRZ+clocked store path. Mixed
-    // NRZ timings (WS2815 {5,15} + WS2812B {6,11}) + APA102/SK9822/LPD8806, with
-    // ragged lengths so a clocked channel ends before the NRZ store group.
+    // Two timings of NRZ and the clocked strips, with ragged lengths: each ends
+    // before the others.
     std::vector<ChannelDesc> descs{
         make_desc(0, Protocol::WS2815, 512),  make_desc(1, Protocol::WS2812B, 400),
         make_desc(2, Protocol::APA102, 200),  make_desc(3, Protocol::WS2811, 256),
         make_desc(4, Protocol::SK9822, 150),  make_desc(5, Protocol::LPD8806, 90),
         make_desc(6, Protocol::LPD8806, 300), make_desc(7, Protocol::WS2814, 120),
     };
-    for (auto& d : descs) {
-        d.brightness = 200;
-    }
+    static Fixture dimmed[] = { bar(0, 1024) };
+    dimmed[0].brightness    = 200;
+    for (auto& d : descs)
+        give(d, dimmed);
     std::vector<std::vector<uint8_t>> px;
     for (const auto& d : descs)
         px.push_back(random_pixels(d));
     check_frame_equivalence(descs, px, __LINE__);
 
-    // Homogeneous NRZ store group + clocked (segment model must match the
-    // homogeneous fast path the reference uses).
     std::vector<ChannelDesc> descs2{
         make_desc(0, Protocol::WS2815, 300),
         make_desc(1, Protocol::WS2815, 300),
@@ -535,12 +651,92 @@ static void test_frame_nrz_with_clocked() {
     check_frame_equivalence(descs2, px2, __LINE__);
 }
 
-static void test_frame_capacity_too_small() {
-    std::vector<ChannelDesc> descs{ make_desc(0, Protocol::WS2815, 10) };
-    std::vector<std::vector<uint8_t>> px{ random_pixels(descs[0]) };
-    const uint8_t* ptrs[1] = { px[0].data() };
-    uint16_t out[16];
-    EXPECT_EQ(encode_frame(descs.data(), ptrs, 1, out, 16), 0);
+// Every clock a strip may have: bytes of 16 to 256 samples, so across the blocks
+// for some, alone on the bus or not.
+static void test_frame_every_clock() {
+    for (uint32_t spc = 2; spc <= kPclkHz / kMinClockHz; spc += 2) {
+        std::vector<ChannelDesc> descs{ make_desc(0, Protocol::APA102, 150),
+                                        make_desc(1, Protocol::LPD8806, 77) };
+        descs[0].clock_hz = kPclkHz / spc;
+        EXPECT_EQ(timing_for(Protocol::APA102, descs[0].clock_hz).samples_per_clock, spc);
+        std::vector<std::vector<uint8_t>> px{ random_pixels(descs[0]), random_pixels(descs[1]) };
+        check_frame_equivalence(descs, px, __LINE__);
+        // One clock for both, as on a V2 shield.
+        descs[1].clock_hz      = descs[0].clock_hz;
+        descs[1].bus_bit_clock = descs[0].bus_bit_clock;
+        check_frame_equivalence(descs, px, __LINE__);
+        descs.push_back(make_desc(2, Protocol::SK6812, 300));
+        px.push_back(random_pixels(descs.back()));
+        check_frame_equivalence(descs, px, __LINE__);
+    }
+}
+
+static void test_frame_of_nothing() {
+    const std::vector<ChannelDesc> descs{ make_desc(0, Protocol::Off, 10),
+                                          make_desc(1, Protocol::WS2815, 0),
+                                          make_desc(2, Protocol::WS2815, 9) };
+    const uint8_t px[30] = { 255 };
+    const auto got       = whole_frame(descs, { px, px, nullptr }, 4000);
+    EXPECT_EQ(std::count(got.begin(), got.end(), 0), 4000);
+}
+
+// ── DMX512 ──────────────────────────────────────────────────────────────────
+
+// Each port read back as a receiver would, a bit a sample, the cable at the opposite
+// of what the peripheral is given.
+static void test_dmx512_packet() {
+    static uint8_t slots[8][dmx512::kSlots];
+    const uint8_t* ports[8];
+    for (size_t p = 0; p < 8; ++p) {
+        ports[p] = slots[p];
+        for (size_t s = 0; s < dmx512::kSlots; ++s)
+            slots[p][s] = static_cast<uint8_t>(s * (2 * p + 1) + 31 * p);
+    }
+    ports[6]           = nullptr;  // not a port: never read
+    const uint8_t mask = 0xBF;
+    std::vector<uint8_t> out(dmx512::kSamples + 1, 0xA5);
+    dmx512::encode(ports, mask, out.data());
+    EXPECT_EQ(out.back(), 0xA5);
+    for (size_t p = 0; p < 8; ++p) {
+        const auto cable = [&](size_t i) { return !((out[i] >> p) & 1); };
+        if (p == 6) {  // at rest
+            for (size_t i = 0; i < dmx512::kSamples; ++i)
+                EXPECT_TRUE(cable(i));
+            continue;
+        }
+        size_t i = 0;
+        while (i < dmx512::kSamples && !cable(i))
+            ++i;
+        EXPECT_EQ(i, dmx512::kBreak);
+        while (cable(i))
+            ++i;
+        EXPECT_EQ(i, dmx512::kBreak + dmx512::kMark);
+        for (size_t c = 0; c <= dmx512::kSlots; ++c, i += dmx512::kCharBits) {
+            uint8_t b = 0;
+            for (size_t k = 0; k < 8; ++k)
+                b = static_cast<uint8_t>(b | cable(i + 1 + k) << k);
+            EXPECT_TRUE(!cable(i) && cable(i + 9) && cable(i + 10));
+            EXPECT_EQ(b, c ? slots[p][c - 1] : 0);
+        }
+        EXPECT_EQ(i, dmx512::kSamples);
+    }
+}
+
+static void test_dmx512_is_no_strip() {
+    EXPECT_TRUE(!has_leds(Protocol::DMX512) && !is_off(Protocol::DMX512));
+    EXPECT_EQ(bytes_per_pixel(Protocol::DMX512), 0u);
+    EXPECT_EQ(encoded_size_samples(make_desc(0, Protocol::DMX512, 170)), 0u);
+    EXPECT_TRUE(offered(Protocol::DMX512, true) && !offered(Protocol::DMX512, false));
+    EXPECT_EQ(protocol_from_name("dmx512", true), 9);
+    EXPECT_EQ(protocol_from_name("DMX512", false), -1);
+    EXPECT_TRUE(step_protocol(Protocol::LPD8806, 1, true) == Protocol::DMX512);
+    EXPECT_TRUE(step_protocol(Protocol::DMX512, 1, true) == Protocol::RibBit);
+    EXPECT_TRUE(step_protocol(Protocol::LPD8806, 1, false) == Protocol::LPD8806);
+    const std::vector<ChannelDesc> descs{ make_desc(0, Protocol::DMX512, 170),
+                                          make_desc(1, Protocol::WS2815, 3) };
+    const std::vector<std::vector<uint8_t>> px{ std::vector<uint8_t>(512, 255),
+                                                random_pixels(descs[1]) };
+    check_frame_equivalence(descs, px, __LINE__);
 }
 
 // ── Perf: 8 × WS2815 512 px single-pass must beat the 60 FPS CPU budget ─────
@@ -559,88 +755,74 @@ static void test_perf_frame_8x512() {
     for (const auto& p : px)
         ptrs.push_back(p.data());
 
-    size_t cap = 0;
+    size_t blocks = 0;
     for (const auto& d : descs)
-        cap = std::max(cap, encoded_size_samples(d));
-    std::vector<uint16_t> samples(cap);
+        blocks = std::max(blocks, encoded_size_samples(d) / FrameEncoder::kBlockSamples + 1);
+    static FrameEncoder encoder;
+    static uint32_t block[FrameEncoder::kBlockSamples / 2];
 
     constexpr int kReps = 20;
     auto t0             = std::chrono::high_resolution_clock::now();
-    for (int i = 0; i < kReps; ++i)
-        encode_frame(descs.data(), ptrs.data(), descs.size(), samples.data(), cap);
+    for (int i = 0; i < kReps; ++i) {
+        encoder.begin(descs.data(), ptrs.data(), descs.size());
+        for (size_t k = 0; k < blocks; ++k)
+            encoder.block(block);
+    }
     auto t1 = std::chrono::high_resolution_clock::now();
 
     const double per_ms = std::chrono::duration<double, std::milli>(t1 - t0).count() / kReps;
-    std::printf("perf: encode_frame 8×WS2815 512 px = %.3f ms/call\n", per_ms);
+    std::printf("perf: a frame of 8×WS2815 512 px = %.3f ms/call\n", per_ms);
 
     if (per_ms < 8.0)
         g_pass++;
     else {
         g_fail++;
-        std::fprintf(stderr, "FAIL perf: encode_frame %.3f ms >= 8 ms\n", per_ms);
+        std::fprintf(stderr, "FAIL perf: a frame in %.3f ms >= 8 ms\n", per_ms);
     }
 }
 
-// ── Gamma / white-balance LUT ───────────────────────────────────────────────
+// ── Gamma ───────────────────────────────────────────────────────────────────
 
-static void test_lut_identity() {
-    PixelLut lut;
-    build_pixel_lut(lut, 10, 255, 255, 255);
-    for (int i = 0; i < 256; ++i) {
-        EXPECT_EQ(lut.r[i], i);
-        EXPECT_EQ(lut.g[i], i);
-        EXPECT_EQ(lut.b[i], i);
-        EXPECT_EQ(lut.w[i], i);
-    }
-}
-
-static void test_lut_zero_fill_is_identity() {
-    // Pre-feature NVS blobs decode as gamma_x10=0 / wb=0 — must be identity.
-    PixelLut lut;
-    build_pixel_lut(lut, 0, 0, 0, 0);
-    EXPECT_EQ(lut.r[128], 128);
-    EXPECT_EQ(lut.w[255], 255);
-}
-
-static void test_lut_gamma22() {
-    PixelLut lut;
-    build_pixel_lut(lut, 22, 255, 255, 255);
-    EXPECT_EQ(lut.r[0], 0);
-    EXPECT_EQ(lut.r[255], 255);  // endpoints exact
+static void test_gamma_table() {
+    uint8_t t[256];
+    build_gamma(t, 10);
+    bool same = true;
+    for (int i = 0; i < 256; ++i)
+        same = same && t[i] == i;
+    EXPECT_TRUE(same);
+    build_gamma(t, 22);
+    EXPECT_EQ(t[0], 0);
+    EXPECT_EQ(t[255], 255);  // endpoints exact
     // mid-grey 128 → (128/255)^2.2*255 ≈ 56
-    EXPECT_TRUE(lut.r[128] >= 54 && lut.r[128] <= 58);
-    // monotonic
+    EXPECT_TRUE(t[128] >= 54 && t[128] <= 58);
+    bool up = true;
     for (int i = 1; i < 256; ++i)
-        EXPECT_TRUE(lut.g[i] >= lut.g[i - 1]);
+        up = up && t[i] >= t[i - 1];
+    EXPECT_TRUE(up);
 }
 
-static void test_lut_white_balance() {
-    PixelLut lut;
-    build_pixel_lut(lut, 10, 255, 128, 64);
-    EXPECT_EQ(lut.r[200], 200);
-    EXPECT_EQ(lut.g[200], 200 * 128 / 255);
-    EXPECT_EQ(lut.b[200], 200 * 64 / 255);
-    EXPECT_EQ(lut.w[200], 200);  // W untouched by wb
-}
-
-static void test_lut_applied_by_nrz_encoder() {
-    // 1 px WS2815, lut halves green; verify the wire bytes follow the lut.
-    PixelLut lut;
-    build_pixel_lut(lut, 10, 255, 128, 255);
+// The gamma on what is asked, then the brightness and the balance.
+static void test_gamma_comes_before_the_gains() {
+    uint8_t t[256];
+    build_gamma(t, 22);
+    Fixture half[]     = { bar(0, 1) };
+    half[0].brightness = 127;
     ChannelDesc d{};
     d.protocol          = Protocol::WS2815;
-    d.color_order       = ColorOrder::RGB;  // keep order trivial
+    d.color_order       = ColorOrder::RGB;
     d.pixel_count       = 1;
-    d.brightness        = 255;
-    d.grouping          = 1;
-    d.bus_bit_data      = 0;
-    d.lut               = &lut;
-    const uint8_t px[3] = { 100, 200, 50 };
+    d.gamma             = t;
+    const uint8_t px[3] = { 128, 255, 0 };
     uint8_t out[4];
-    detail::transformed_pixel_bytes(d, px, 0, out);
-    EXPECT_EQ(out[0], 100);
-    EXPECT_EQ(out[1], 200 * 128 / 255);
-    EXPECT_EQ(out[2], 50);
+    Walk plain(d);
+    detail::transformed_pixel_bytes(d, plain, px, 0, out);
+    EXPECT_EQ(out[0], t[128]);
+    give(d, half);
+    Walk w(d);
+    detail::transformed_pixel_bytes(d, w, px, 0, out);
+    EXPECT_EQ(out[0], t[128] / 2);
+    EXPECT_EQ(out[1], 127);
+    EXPECT_EQ(out[2], 0);
 }
 
 // Every order puts R, G, B, W on the wire in the order its name spells; a
@@ -656,10 +838,9 @@ static void test_color_orders_follow_their_names() {
         d.protocol    = Protocol::SK6812;
         d.color_order = static_cast<ColorOrder>(i);
         d.pixel_count = 1;
-        d.brightness  = 255;
-        d.grouping    = 1;
         uint8_t out[4];
-        detail::transformed_pixel_bytes(d, px, 0, out);
+        Walk w(d);
+        detail::transformed_pixel_bytes(d, w, px, 0, out);
         const char letters[] = "RGBW";
         for (int k = 0; k < 4; ++k) {
             const char want = k < static_cast<int>(std::strlen(name)) ? name[k] : 'W';
@@ -693,7 +874,8 @@ static void test_order_for_protocol() {
     for (size_t i = 0; i < static_cast<size_t>(O::COUNT); ++i)
         for (uint8_t p = 1; p < static_cast<uint8_t>(Protocol::COUNT); ++p) {
             const auto proto = static_cast<Protocol>(p);
-            const O o        = order_for_protocol(proto, static_cast<O>(i));
+            if (!has_leds(proto)) continue;
+            const O o = order_for_protocol(proto, static_cast<O>(i));
             EXPECT_EQ(order_has_white(o), is_rgbw(proto));
             const char* a = kColorOrderNames[i];
             const char* b = color_order_name(o);
@@ -714,7 +896,9 @@ int main() {
     test_nrz_one_pixel_ws2815();
     test_nrz_or_into_buffer();
     test_gap_helpers();
-    test_nrz_gaps_and_invert();
+    test_nrz_gaps_and_reversed();
+    test_walk_follows_the_fixtures();
+    test_each_fixture_has_its_gains();
     test_frame_with_gaps();
     test_spi_size();
     test_perf_encode_ws2815_1024();
@@ -725,13 +909,13 @@ int main() {
     test_frame_full_mix();
     test_frame_fuzz();
     test_frame_nrz_with_clocked();
-    test_frame_capacity_too_small();
+    test_frame_every_clock();
+    test_frame_of_nothing();
+    test_dmx512_packet();
+    test_dmx512_is_no_strip();
     test_perf_frame_8x512();
-    test_lut_identity();
-    test_lut_zero_fill_is_identity();
-    test_lut_gamma22();
-    test_lut_white_balance();
-    test_lut_applied_by_nrz_encoder();
+    test_gamma_table();
+    test_gamma_comes_before_the_gains();
     test_min_clock_fits_frame_cap();
 
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);

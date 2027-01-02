@@ -195,7 +195,7 @@ a phone the same comes in tabs.
 | **Colors** | a palette over the scene's, or its colours one by one. *Save as a palette* keeps them |
 | **Effects** | an effect in place of the scene's. *Steady* leaves the colours alone |
 | **Shape** | speed, size, phaser, Block / Groups / Wings. ↺ gives a slider back to the scene |
-| **Spread over** | each fixture, the strip, in a row, mirrored, or [across the stage](#effects-across-the-stage) |
+| **Spread over** | each fixture, in a row, mirrored, or [across the stage](#effects-across-the-stage) |
 | **Levels** | a fader and a blackout per output and per group. The mark beside it is what comes out |
 | **Time** | tempo, strobe, fade; White, Strobe and Black while they are held |
 
@@ -313,7 +313,7 @@ The fields of `set`; `null` gives one back to the scene:
 | `wave` | `none` `sin` `cos` `ramp_up` `ramp_down` `triangle` `pwm` `bump` |
 | `rate`, `spread`, `width`, `attack`, `decay` | the [phaser](#dimmer-phaser) |
 | `block`, `groups`, `wings`, `reverse` | |
-| `mode` | `each` `strip` `chain` `mirror`; alone, it brings a look back on its fixtures |
+| `mode` | `each` `chain` `mirror`; alone, it brings a look back on its fixtures |
 | `across` | `off` `sweep` `circles` `radar` |
 | `turn`, `x`, `y`, `phaser_only` | 0–359° clockwise from the right; 0–255, 128 = the middle |
 
@@ -347,7 +347,7 @@ each on one DMX channel, each acting on outputs or on a group.
 | Phaser attack, decay | 0 = the effect's, 1 = a hard edge, 2–255 |
 | Block, Groups, Wings | 0 = the effect's, 1 = off, 2–255 = N |
 | Direction | 0 = the scene's, 1–127 forward, 128–255 reverse |
-| Fixture mode | 0 = the scene's, 1–63 each, 64–127 in a row, 128–191 mirrored, 192–255 whole strip |
+| Fixture mode | 0 = the scene's, 1–63 each, 64–127 in a row, 128–255 mirrored |
 | Across the stage | 0 = the scene's, 1–31 along the fixtures, 32–63 sweep, 64–95 circles, 96–127 radar; 128–159, 160–191, 192–255 the same for the phaser alone |
 | Way across | 0 = the scene's, 1–255 clockwise: 1 right, 65 down, 129 left, 193 up |
 | Centre X, Centre Y | 0 = the scene's, 1–255 from left to right, from top to bottom |

@@ -1,0 +1,12 @@
+partdown 3
+part "Embase du crochet (schéma)" {
+  material "1018 steel"
+  color "#8d939b"
+  bought
+
+  // Seule son épaisseur de 7,7 compte ; le reste du crochet n’est pas dessiné
+  forme = import("crochet_schema.step")
+
+  // Repères des liaisons : x le long de la barre, z au-dessus du dos du rail ; x = 0 est le bout du corps par où entre l'adaptateur
+  frame axe = place(origin: [18 mm, 0, 14.3 mm], z: [0, 0, 1], x: [1, 0, 0])
+}

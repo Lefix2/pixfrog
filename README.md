@@ -53,6 +53,7 @@ Strips expect 5 V signals: see [the shield, or two 74HCT245](docs/HARDWARE.md#fr
 | [LED protocols](docs/PROTOCOLS.md) | timings, encoding, how many LEDs fit |
 | [Architecture](docs/ARCHITECTURE.md) | how the firmware works |
 | [Long runs](docs/LONG_RUNS.md) | study: 48 V and differential links |
+| [RibBit](docs/RIBBIT.md) | the protocol between an output and the cards of its LED bars |
 
 Also [online](https://lefix2.github.io/pixfrog/docs-en.html).
 
@@ -63,11 +64,12 @@ Also [online](https://lefix2.github.io/pixfrog/docs-en.html).
 | ![The rack, open](docs/img/rack-open.jpg) | **Rack.** The controller, in 1U: the dev-kit under [its shield](hardware/pcb/V1/pixfrog_shield/README.md), which brings the bus to 5 V, in [a case](hardware/meca/pixfrog_rack/README.md) with eight XLR, a screen and a knob |
 | ![The satellite](docs/img/satellite-box.jpg) | **Satellite.** The far end of a long cable: [a box](hardware/meca/pixfrog_satellite/README.md) that makes the signal clean again and feeds the strip on the spot, 12 V and 200 W |
 
-**In development: LED bars** on a 48 V line, driven over RS-485. The boards are drawn, none is
-built: [the card of a bar](hardware/pcb/V2/lilypad/led/README.md),
+**In development: the V2 LED bars**, fed with 48 V, driven over [RibBit](docs/RIBBIT.md). The
+boards are drawn, none is built: [the card of a bar](hardware/pcb/V2/lilypad/led/README.md),
 [its LED strips](hardware/pcb/V2/led_strip/README.md),
 [the card of the supply](hardware/pcb/V2/lilypad/pwr/README.md) and
-[the shield](hardware/pcb/V2/pixfrog_shield/README.md) that drives them. The reasons are in
+[the shield](hardware/pcb/V2/pixfrog_shield/README.md) that drives them, and whose outputs can
+also be [DMX512 ports](docs/PATCH.md#a-dmx512-port). The reasons are in
 [Long runs](docs/LONG_RUNS.md).
 
 Outputs leave on XLR, in the order of DMX512: 1 ground, 2 DATA, 3 CLOCK, and 4 the supply on

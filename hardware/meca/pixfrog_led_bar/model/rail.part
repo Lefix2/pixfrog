@@ -1,0 +1,15 @@
+partdown 3
+part "Rail LINEA20" {
+  material "6061-T6"
+  color "#c9ccd1"
+  bought
+
+  param longueur = 400 mm in 100..2000 mm "Longueur du rail"
+
+  // Section du profilé Topmet LINEA20 : 23 de large, 25,2 de haut, dos à z = 0
+  sketch section on yz { contour = import("linea20.dxf") }
+  profil = extrude(section, longueur)
+
+  frame bout = place(origin: [0, 0, 0], z: [1, 0, 0], x: [0, 0, 1])
+  frame ouverture = place(origin: [0, 0, -25.2 mm], z: [0, 0, -1], x: [1, 0, 0])
+}

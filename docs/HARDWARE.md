@@ -9,7 +9,7 @@ pixfrog rack                                    pixfrog satellite
 ```
 
 Cables that get long are a subject of their own: [LONG_RUNS](LONG_RUNS.md) studies 48 V
-distribution and a differential link.
+distribution and a differential link, [RIBBIT](RIBBIT.md) specifies that link.
 
 ## What you need
 
@@ -74,6 +74,25 @@ Used on the board itself:
 | Ethernet (IP101GRI, address 1) | TXD 34, 35 · RXD 29, 30 · TX_EN 49 · CRS 28 · CLK 50 · MDC 31 · MDIO 52 · reset 51 |
 | microSD, 4 bits | CLK 43 · CMD 44 · D0–D3 39, 40, 41, 42 · supply 45 |
 | Audio codec (ES8311) | MCLK 13 · BCLK 12 · WS 10 · data 9, 11 · I2C 0x18 |
+
+### Which shield
+
+The box reads it when it starts, before it drives a pin: the two versions do not use the same
+ones. The V2 has two expanders on the I2C bus, at 0x20 and 0x21, and its version strapped on the
+second. Nobody there is a V1, or no shield at all. If the bus does not work, the box takes
+the shield of its last start.
+
+| | V1 | V2, drawn and not built yet |
+|---|---|---|
+| DATA 1 to 8 | the table above | GPIO 2, 4, 22, 23, 26, 27, 5, 3 |
+| CLOCK | one per output | GPIO46 for all, on the outputs of a clocked strip |
+| Screen CS, RST | GPIO20, 27 | GPIO48, 47 |
+| [RibBit](RIBBIT.md) | not offered | on any output |
+| [DMX512 port](PATCH.md#a-dmx512-port) | not offered | on any output |
+| Speaker | once [modified](#speaker) | as delivered |
+
+The pins are in `firmware/boards/esp32_p4_devkit.h`, the board in
+[`hardware/pcb/V2/pixfrog_shield`](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/pixfrog_shield).
 
 ## Screen
 
@@ -205,6 +224,8 @@ The box for the far end of a cable: it takes a tired signal, makes it clean agai
 feeds the strip on the spot. **12 V, 200 W**, from the mains. The cables set that limit, not
 the supply inside, which can give 300 W.
 
+![A satellite on the floor of a stage, feeding four V1 LED bars](img/stage-satellite.jpg)
+
 | End | Connectors |
 |---|---|
 | In | the signal on XLR3 or XLR4, the mains on powerCON |
@@ -219,3 +240,36 @@ The board repeats the two lines of one output through a Schmitt buffer. V1.0 tak
 V1.1, drawn and not built yet, takes 12 V or 24 V.
 
 ![The board of the satellite, V1.0](img/pixfrog-sat.png)
+
+## LED bars
+
+![A bar held on a truss by its mount](img/stage-hook.jpg)
+
+An aluminium profile, 1 m long and 23 × 25.2 mm, closed by a square diffuser. A printed mount
+slides in its back, locks with a lever, and takes a standard truss hook. Two bars share this
+outside:
+
+| | V1, in service | V2, drawn and not built yet |
+|---|---|---|
+| LEDs | two tapes side by side, 60 LED/m each | four [LED cards](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/led_strip), two rows of 60 or 120 LED/m |
+| Supply | 12 V, from a satellite | 48 V, one supply per line |
+| Signal | that of the strip, from the satellite | [RibBit](RIBBIT.md), to the [lilypad card](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/lilypad/led) of each bar |
+| From bar to bar | a 2 mm² cable along the back carries the current | one cable for the 48 V and the pair |
+
+The mount, the sections and the mounting steps are in
+[`hardware/meca/pixfrog_led_bar`](https://github.com/Lefix2/pixfrog/tree/main/hardware/meca/pixfrog_led_bar).
+
+## The cable of a line
+
+The *Line calculator* of the page, under *Tools*, gives the copper for a supply, a feed cable and
+fixtures one after the other, at 5, 12, 24 or 48 V. Its map shows the smallest copper for each length
+and number of fixtures, with every LED at full.
+
+![The line calculator and its map](img/web-line.png)
+
+- At 5, 12 and 24 V the LEDs are directly on the line. At 48 V each fixture has a converter, 95 %
+  efficient.
+- A line holds when the supply, the current of the copper and the voltage drop, 10 % unless set
+  otherwise, are all within their limits.
+- Resistance of the copper: IEC 60228 class 5 at 20 °C, 2 mm² from the maker of the cable. Current:
+  a flexible cable in free air. Coiled on a drum it takes less.

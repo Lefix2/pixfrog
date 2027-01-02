@@ -53,7 +53,7 @@ TEST(fresh_flash_gets_defaults_persisted) {
     EXPECT_TRUE(is_persistence_ok());
     EXPECT_TRUE(shim::nvs_has(kNs, "global"));
     for (char k : { '0', '7' })
-        EXPECT_TRUE(shim::nvs_has(kNs, std::string("ch") + k));
+        EXPECT_TRUE(shim::nvs_has(kNs, std::string("out") + k));
     EXPECT_FALSE(shim::nvs_has(kNs, "scenes"));  // the pre-bank key is not written any more
     EXPECT_EQ(get_global().refresh_rate_hz, kDefaultRefreshHz);
     EXPECT_EQ(num_scenes(), 8);
@@ -111,81 +111,38 @@ TEST(zero_filled_tails_read_as_defaults) {
     shim::nvs_put_raw(kNs, "global", &g, offsetof(GlobalConfig, tft_brightness));
     ChannelConfig c = get_channel(2);
     c.protocol      = pixfrog::led::Protocol::WS2815;
-    c.brightness    = 200;
-    shim::nvs_put_raw(kNs, "ch2", &c, offsetof(ChannelConfig, gamma_x10));
+    c.clock_hz      = 2'000'000;
+    shim::nvs_put_raw(kNs, "out2", &c, offsetof(ChannelConfig, gamma_x10));
     init();
     EXPECT_EQ(tft_brightness_pct(get_global()), 100);
     EXPECT_EQ(get_channel(2).gamma_x10, 10);                             // linear
-    EXPECT_EQ(get_channel(2).wb_r, 255);                                 // unity white balance
-    EXPECT_EQ(get_channel(2).brightness, 200);                           // old field kept
+    EXPECT_EQ(get_channel(2).clock_hz, 2'000'000u);                      // what was there, kept
     EXPECT_EQ(get_channel(2).gaps[0].len, 0);                            // no gap
-    EXPECT_EQ(fixture_count(get_channel(2).fixtures, kMaxFixtures), 1);  // of before the fixtures
-    EXPECT_EQ(fixtures_end(get_channel(2)), 144);
+    EXPECT_EQ(fixture_count(get_channel(2).fixtures, kMaxFixtures), 1);  // one at least
+    EXPECT_EQ(fixtures_end(get_channel(2)), kDefaultFixtureLeds);
 }
 
-// An output used to have a LED count, with fixtures on some of it or none. A
-// stored one gets the fixtures that make the same strip, once, and what the
-// stage plan had placed as "the LEDs of no fixture" follows them.
-TEST(a_stored_led_count_becomes_fixtures) {
+// An output is stored with the fixtures it has, and their settings come back. The
+// record of a firmware before them is not read, and goes.
+TEST(an_output_is_stored_with_its_fixtures) {
     fresh_boot();
-    StageConfig plan{};
-    for (uint8_t o = 0; o < 3; ++o)
-        EXPECT_TRUE(stage_add(plan, StageItem{ o, kStageRest, kStagePath, 0, 2, {} }));
-    set_stage(plan);
-    const auto store = [](size_t i, uint16_t leds, std::initializer_list<Fixture> fixtures,
-                          std::initializer_list<pixfrog::led::PixelGap> gaps) {
-        ChannelConfig c = get_channel(i);
-        c.protocol      = pixfrog::led::Protocol::WS2815;
-        c.pixel_count   = leds;
-        std::memset(c.fixtures, 0, sizeof(c.fixtures));
-        size_t k = 0;
-        for (const Fixture& f : fixtures)
-            c.fixtures[k++] = f;
-        k = 0;
-        for (const auto& g : gaps)
-            c.gaps[k++] = g;
-        const char key[] = { 'c', 'h', static_cast<char>('0' + i), 0 };
-        shim::nvs_put_raw(kNs, key, &c, sizeof(c));
-    };
-    store(0, 300, {}, { { 9, 1 } });                          // no fixture
-    store(1, 50, { make_fixture(0, 20) }, { { 20, 2 } });     // 30 LEDs after the only one
-    store(2, 30, { { 0, 20 }, { 20, 20 }, { 50, 20 } }, {});  // more fixtures than strip
-    store(3, 60, { { 0, 30 }, { 40, 20 } }, {});              // LEDs between two of them
-    store(4, 1024, {}, { { 0, 8 } });                         // longer than the wire
-    store(5, 40, { make_fixture(0, 40, true, 5) }, {});       // nothing to do
+    auto c                   = get_channel(4);
+    c.protocol               = pixfrog::led::Protocol::SK6812;
+    c.fixtures[0]            = make_fixture(0, 60);
+    c.fixtures[1]            = make_fixture(60, 60, true, 2);
+    c.fixtures[1].brightness = 90;
+    c.fixtures[1].wb[1]      = 0;
+    c.fixtures[1].grouping   = 3;
+    c.fixtures[1].white      = kWhiteAdd;
+    EXPECT_TRUE(set_channel(4, c));
+    EXPECT_EQ(shim::nvs_raw(kNs, "out4").size(), offsetof(ChannelConfig, fixtures) + 2 * 12);
+    shim::nvs_put_raw(kNs, "ch4", &c, 100);
     init();
-    const auto fix  = [](size_t i, size_t k) { return get_channel(i).fixtures[k]; };
-    const auto many = [](size_t i) { return fixture_count(get_channel(i).fixtures, kMaxFixtures); };
-    EXPECT_EQ(many(0), 1);
-    EXPECT_EQ(fixture_len(fix(0, 0)), 301);
-    EXPECT_EQ(get_channel(0).pixel_count, 300);
-    EXPECT_EQ(many(1), 2);
-    EXPECT_EQ(fix(1, 1).pos, 22);  // past the two dead ones
-    EXPECT_EQ(fixture_len(fix(1, 1)), 30);
-    EXPECT_EQ(get_channel(1).pixel_count, 50);
-    EXPECT_EQ(many(2), 2);
-    EXPECT_EQ(fixture_len(fix(2, 1)), 10);
-    EXPECT_EQ(get_channel(2).pixel_count, 30);
-    EXPECT_EQ(many(3), 2);
-    EXPECT_EQ(get_channel(3).pixel_count, 60);  // they keep their pixels
-    EXPECT_EQ(fixtures_end(get_channel(4)), 1024);
-    EXPECT_EQ(get_channel(4).pixel_count, 1016);
-    EXPECT_EQ(many(5), 1);
-    EXPECT_TRUE(fixture_reversed(fix(5, 0)) && fixture_profile(fix(5, 0)) == 5);
-    const auto placed = [](size_t item) {
-        StageItem it{};
-        for (size_t at = 0, k = 0; (at = stage_read(get_stage(), at, it)) != 0 && k < item; ++k) {}
-        return it.fixture;
-    };
-    EXPECT_EQ(placed(0), 0);
-    EXPECT_EQ(placed(1), 1);
-    EXPECT_EQ(placed(2), kStageRest);  // its LEDs all had a fixture
-    // Written back: the next boot finds nothing to convert.
-    const auto kept = shim::nvs_raw(kNs, "ch1");
-    init();
-    EXPECT_TRUE(shim::nvs_raw(kNs, "ch1") == kept);
-    EXPECT_EQ(many(1), 2);
-    EXPECT_EQ(placed(1), 1);
+    EXPECT_TRUE(shim::nvs_raw(kNs, "ch4").empty());
+    const ChannelConfig& now = get_channel(4);
+    EXPECT_EQ(fixture_count(now.fixtures, kMaxFixtures), 2u);
+    EXPECT_TRUE(std::memcmp(&now.fixtures[1], &c.fixtures[1], sizeof(Fixture)) == 0);
+    EXPECT_EQ(now.pixel_count, 80);
 }
 
 // The length follows the fixtures, whatever a caller leaves in pixel_count.
@@ -197,8 +154,8 @@ TEST(an_output_is_as_long_as_its_fixtures) {
     c.gaps[0]     = { 5, 2 };
     c.pixel_count = 999;
     set_channel(0, c);
-    EXPECT_EQ(get_channel(0).pixel_count, 38);
-    c.fixtures[1] = Fixture{};  // shorter, and nothing comes back
+    EXPECT_EQ(get_channel(0).pixel_count, 28);  // those between the two are in none
+    c.fixtures[1] = Fixture{};                  // shorter, and nothing comes back
     set_channel(0, c);
     EXPECT_EQ(get_channel(0).pixel_count, 18);
     EXPECT_EQ(fixture_count(get_channel(0).fixtures, kMaxFixtures), 1);
@@ -208,7 +165,7 @@ TEST(an_output_is_as_long_as_its_fixtures) {
     c.fixtures[0] = make_fixture(1000, 100, true, 2);  // cut at the wire's last LED
     set_channel(0, c);
     EXPECT_EQ(fixtures_end(get_channel(0)), 1024);
-    EXPECT_TRUE(fixture_reversed(get_channel(0).fixtures[0]));
+    EXPECT_TRUE(get_channel(0).fixtures[0].reversed);
     c.fixtures[0] = make_fixture(0, 4);
     c.gaps[0]     = { 0, 8 };  // every LED dead leaves nothing to drive: the list goes
     set_channel(0, c);
@@ -216,17 +173,141 @@ TEST(an_output_is_as_long_as_its_fixtures) {
     EXPECT_EQ(get_channel(0).gaps[0].len, 0);
 }
 
-// Protocol 9 was DMX512 output (moved to the DMX node firmware): a channel
-// stored with it must load disabled, not emit its slot count as LED pixels.
-TEST(retired_dmx512_protocol_loads_as_off) {
+// A DMX512 port of a box whose V2 shield is gone loads off, the rest as it was.
+TEST(a_dmx512_port_loads_as_off_without_the_v2_shield) {
     fresh_boot();
     ChannelConfig c = get_channel(4);
-    c.protocol      = static_cast<pixfrog::led::Protocol>(9);
-    c.pixel_count   = 512;
-    shim::nvs_put_raw(kNs, "ch4", &c, sizeof(c));
+    c.protocol      = pixfrog::led::Protocol::DMX512;
+    set_one_fixture(c, 512);
+    shim::nvs_put_raw(kNs, "out4", &c, sizeof(c));
     init();
     EXPECT_TRUE(get_channel(4).protocol == pixfrog::led::Protocol::Off);
     EXPECT_EQ(get_channel(4).pixel_count, 512);  // the rest is kept
+}
+
+// What belongs to the V2 shield comes and goes with it: RibBit, and the cards of
+// the RibBit lines.
+TEST(ribbit_needs_the_v2_shield) {
+    using pixfrog::led::Protocol;
+    namespace ribbit = pixfrog::ribbit;
+    set_shield(Shield::V1);
+    fresh_boot();
+    EXPECT_FALSE(shield_v2());
+    EXPECT_TRUE(shim::nvs_raw(kNs, "shield").empty());  // a V1 leaves no trace
+    ChannelConfig c = get_channel(2);
+    c.protocol      = Protocol::RibBit;
+    set_channel(2, c);
+    EXPECT_TRUE(get_channel(2).protocol == Protocol::Off);
+    ribbit::Line line{};
+    line.count    = 2;
+    line.cards[0] = { ribbit::kSupply, 0, 0, 6700, 0, {}, {} };
+    line.cards[1] = { ribbit::kBar, 0x13, 120, 480, 0, { 1, 2, 3, 4, 5 }, {} };
+    EXPECT_FALSE(set_line(2, line));
+    EXPECT_EQ(get_line(2).count, 0);
+
+    set_shield(Shield::V2);
+    init();
+    EXPECT_TRUE(shield_v2());
+    set_channel(2, c);
+    EXPECT_TRUE(get_channel(2).protocol == Protocol::RibBit);
+    EXPECT_TRUE(set_line(2, line));
+    EXPECT_FALSE(set_line(kNumChannels, line));
+    EXPECT_EQ(get_line(kNumChannels).count, 0);
+    EXPECT_TRUE(shim::nvs_raw(kNs, "line2").size() < 64);  // the cards there are, no more
+    set_shield(Shield::V2);
+    init();  // a reboot
+    EXPECT_EQ(get_line(2).count, 2);
+    EXPECT_EQ(get_line(2).cards[1].serial[4], 5);
+
+    // The bus did not work at boot: the shield of the last one.
+    set_shield(Shield::Unknown);
+    init();
+    EXPECT_TRUE(shield_v2());
+    EXPECT_TRUE(get_channel(2).protocol == Protocol::RibBit);
+
+    // On a V1, off; back on a V2, as it was.
+    set_shield(Shield::V1);
+    init();
+    EXPECT_TRUE(get_channel(2).protocol == Protocol::Off);
+    EXPECT_EQ(get_line(2).count, 0);
+    set_shield(Shield::Unknown);
+    init();
+    EXPECT_FALSE(shield_v2());
+    set_shield(Shield::V2);
+    init();
+    EXPECT_TRUE(get_channel(2).protocol == Protocol::RibBit);
+    EXPECT_EQ(get_line(2).count, 2);
+
+    reset_to_defaults();
+    EXPECT_TRUE(shield_v2());  // the board is still there
+    EXPECT_EQ(get_line(2).count, 0);
+    EXPECT_TRUE(shim::nvs_raw(kNs, "line2").empty());
+    set_shield(Shield::V1);
+    fresh_boot();
+}
+
+// The fixtures of a line are its bars, whoever writes the output.
+TEST(the_bars_of_a_line_are_its_fixtures) {
+    using pixfrog::led::Protocol;
+    namespace ribbit = pixfrog::ribbit;
+    set_shield(Shield::V2);
+    fresh_boot();
+    const auto strip = [] {
+        ChannelConfig c = get_channel(1);
+        std::memset(c.fixtures, 0, sizeof(c.fixtures));
+        c.fixtures[0] = make_fixture(0, 50);
+        c.fixtures[1] = make_fixture(55, 50);
+        c.gaps[0]     = { 50, 5 };
+        return c;
+    };
+    ChannelConfig c = strip();
+    c.protocol      = Protocol::RibBit;
+    set_channel(1, c);  // nobody knows the bars yet: as it is written
+    EXPECT_EQ(get_channel(1).pixel_count, 100);
+    EXPECT_TRUE(refuse_fixtures(1, strip()) == nullptr);
+
+    ribbit::Line line{};
+    line.count    = 4;
+    line.cards[0] = { ribbit::kSupply, 0, 0, 6700, 0, {}, {} };
+    line.cards[1] = { ribbit::kBar, 0x13, 120, 480, 0, {}, {} };
+    line.cards[2] = { ribbit::kBar, 0x13, 0, 480, 0, {}, {} };  // dark: no fixture
+    line.cards[3] = { ribbit::kBar, 0x13, 60, 480, 0, {}, {} };
+    set_line(1, line);
+    set_channel(1, c);
+    EXPECT_EQ(get_channel(1).pixel_count, 180);
+    EXPECT_EQ(fixture_count(get_channel(1).fixtures, kMaxFixtures), 2u);
+    EXPECT_EQ(get_channel(1).fixtures[1].pos, 120);
+    EXPECT_EQ(pixfrog::led::gap_count(get_channel(1).gaps, pixfrog::led::kMaxPixelGaps), 0u);
+
+    // By hand: the way round and the profile, nothing else.
+    c             = get_channel(1);
+    c.fixtures[1] = make_fixture(120, 60, true, 3);
+    EXPECT_TRUE(refuse_fixtures(1, c) == nullptr);
+    set_channel(1, c);
+    EXPECT_TRUE(get_channel(1).fixtures[1].reversed);
+    EXPECT_EQ(get_channel(1).fixtures[1].profile, 3);
+    for (const Fixture& other : { make_fixture(120, 61), make_fixture(125, 60), Fixture{} }) {
+        c.fixtures[1] = other;
+        EXPECT_TRUE(refuse_fixtures(1, c) != nullptr);
+    }
+    c         = get_channel(1);
+    c.gaps[0] = { 3, 1 };
+    EXPECT_TRUE(refuse_fixtures(1, c) != nullptr);
+    set_channel(1, c);  // a backup: the bars hold
+    EXPECT_EQ(pixfrog::led::gap_count(get_channel(1).gaps, pixfrog::led::kMaxPixelGaps), 0u);
+
+    // A strip again, then the line: its bars come back.
+    c          = strip();
+    c.protocol = Protocol::WS2815;
+    EXPECT_TRUE(refuse_fixtures(1, c) == nullptr);
+    set_channel(1, c);
+    EXPECT_EQ(get_channel(1).pixel_count, 100);
+    c.protocol = Protocol::RibBit;
+    EXPECT_TRUE(refuse_fixtures(1, c) == nullptr);
+    set_channel(1, c);
+    EXPECT_EQ(get_channel(1).pixel_count, 180);
+    set_shield(Shield::V1);
+    fresh_boot();
 }
 
 TEST(larger_global_blob_is_rejected_for_defaults) {
@@ -488,7 +569,7 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
     // A scene of two parts on effects 2 and 8.
     Scene s     = make_scene("two", 0x0F, 2);
     s.num_parts = 2;
-    s.parts[1]  = { 0xF0, 8, kFixtureModeStrip, 0, {} };
+    s.parts[1]  = { 0xF0, 8, kFixtureModeChain, 0, {} };
     EXPECT_TRUE(set_scene(0, s));
 
     EXPECT_FALSE(delete_effect(8));  // in use: the scene would lose its look
@@ -515,7 +596,7 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
     ScenePart part{};
     EXPECT_TRUE(copy_scene_part(0, 6, out, part));
     EXPECT_STREQ(out.name, "ninth");
-    EXPECT_EQ(part.fixture_mode, kFixtureModeStrip);
+    EXPECT_EQ(part.fixture_mode, kFixtureModeChain);
     EXPECT_TRUE(copy_scene_part(0, 1, out, part));
     EXPECT_STREQ(out.name, "Rainbow");
     EXPECT_EQ(part.fixture_mode, kFixtureModeEach);
@@ -794,9 +875,9 @@ TEST(fixture_profiles_default_persist_and_reset) {
     EXPECT_EQ(get_profiles().count, 5);
     EXPECT_STREQ(get_profiles().profiles[4].name, "Mine");
     EXPECT_EQ(profile_footprint(get_profiles().profiles[4]), 3);
-    EXPECT_EQ(fixture_profile(get_channel(3).fixtures[0]), 2);  // sorted by position
-    EXPECT_EQ(fixture_profile(get_channel(3).fixtures[1]), 4);
-    EXPECT_EQ(fixture_len(get_channel(3).fixtures[1]), 10);
+    EXPECT_EQ(get_channel(3).fixtures[0].profile, 2);  // sorted by position
+    EXPECT_EQ(get_channel(3).fixtures[1].profile, 4);
+    EXPECT_EQ(get_channel(3).fixtures[1].len, 10);
 
     reset_to_defaults();
     init();
@@ -942,21 +1023,21 @@ TEST(copy_scene_and_the_config_lock) {
 // written by a newer firmware (a downgrade) is not misread — defaults instead.
 TEST(blobs_record_their_layout_version) {
     for (const char* k :
-         { "v_global", "v_ch0", "v_ch7", "v_effects", "v_scenes4", "v_control", "v_playlist" })
+         { "v_global", "v_out0", "v_out7", "v_effects", "v_scenes4", "v_control", "v_playlist" })
         EXPECT_FALSE(shim::nvs_has("pixfrog", k));
     const uint8_t first = 1, newer = 9;
     auto c = get_channel(2);
     set_one_fixture(c, 77);
     set_channel(2, c);
-    shim::nvs_put_raw("pixfrog", "v_ch2", &first, 1);
+    shim::nvs_put_raw("pixfrog", "v_out2", &first, 1);
     init();
     EXPECT_EQ(get_channel(2).pixel_count, 77);  // as an earlier firmware left it
     set_channel(2, c);
-    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_ch2"));
-    shim::nvs_put_raw("pixfrog", "v_ch2", &newer, 1);
+    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_out2"));
+    shim::nvs_put_raw("pixfrog", "v_out2", &newer, 1);
     init();
-    EXPECT_TRUE(get_channel(2).pixel_count != 77);    // not read: a future layout
-    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_ch2"));  // rewritten by this firmware
+    EXPECT_TRUE(get_channel(2).pixel_count != 77);     // not read: a future layout
+    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_out2"));  // rewritten by this firmware
 }
 
 namespace {

@@ -38,9 +38,10 @@ A frame lasts from 8.3 ms (120 Hz) to 50 ms (20 Hz), 16.7 ms by default.
    then crossfades if the source changed, and applies blackout, strobe and masters;
 4. publishes every output at once when the encoder has released the previous buffers.
 
-**`render_task`, core 1, sends frame N:** encodes the published pixels in one pass (order,
-gamma, white balance, brightness, grouping, direction), flushes the cache, and mounts the
-buffer on the DMA loop.
+**`render_task`, core 1, sends frame N:** encodes the published pixels (order, gamma, and the
+settings of each fixture: direction, grouping, brightness, white balance), then mounts the
+buffer on the DMA loop. The frame is made in blocks of 1920 samples in the internal RAM, all
+the outputs together; a DMA carries each to the PSRAM while the next is being made.
 
 The two overlap, so a frame costs the longer of the two, not their sum. From the wire to
 the light: two frames as a rule, 33 ms at 60 Hz. A packet that arrives during a frame goes
@@ -51,8 +52,10 @@ in the next one, never half in this one.
 
 | | Plain | Fire | 256 fixtures crossfading |
 |---|---:|---:|---:|
-| 8 × 512 LEDs at 60 Hz | 4.1 / 12.4 | 8.4 / 12.7 | 14.0 / 12.8 |
-| 8 × 1024 LEDs at 30 Hz | 6.5 / 24.1 | 14.6 / 24.9 | 23.9 / 25.1 |
+| 8 × 512 LEDs at 60 Hz | 4.1 / 6 | 8.4 / 6 | 14.0 / 6 |
+| 8 × 1024 LEDs at 30 Hz | 6.5 / 12 | 14.6 / 12 | 23.9 / 12 |
+
+Eight RibBit lines, 4000 LEDs in all, take 9 ms to encode at 4 Mbit/s.
 
 When drawing takes longer than the frame, the rate drops, and the interfaces still get
 their share of core 0. `stats` on the console and *Maintenance* on the page show the
@@ -66,9 +69,9 @@ times of a real rig.
 |---|:---:|:---:|---:|---|---|
 | `render` | 1 | 20 | 4.5 kB | a composed frame | encodes, hands over to the DMA |
 | lwIP, Ethernet | 0 | 18–19 | IDF | the network | |
-| `artnet_rx` | 0 | 10 | 6 kB | a packet | Art-Net |
-| `sacn_rx`, `osc_rx` | 0 | 10 | 4, 6 kB | a packet | opt-in |
-| `compose` | 0 | 9 | 4 kB | the frame clock, or a sync | draws the next frame |
+| `artnet_rx` | 0 | 10 | 5 kB | a packet | Art-Net |
+| `sacn_rx`, `osc_rx` | 0 | 10 | 4, 5 kB | a packet | opt-in |
+| `compose` | 0 | 9 | 5 kB | the frame clock, or a sync | draws the next frame |
 | `fpp_sync` | 0 | 9 | 4 kB | a packet | opt-in |
 | `fseq_play` | 0 | 5 | 8 kB | the clock of the file | reads a sequence, fills the pool |
 | `httpd` | any | 5 | 8 kB | a request | opt-in: page, API, updates |
@@ -79,6 +82,11 @@ times of a real rig.
 
 `compose` runs just under the receivers, so that drawing never holds up a burst of
 universes.
+
+`tasks` on the console gives the least each stack has ever had free. Under every input at once
+none goes below 1 kB, but for those of IDF. `compose` is the deepest: a record of an output is
+0.4 kB, and what needs the whole stage is worked out before anything is drawn
+(`lay_stage()`).
 
 ## Handing over
 
@@ -125,6 +133,7 @@ and lights its own part.
 | Pixels, 8 outputs × 2 buffers | 64 kB |
 | Universes, 72 × 2 banks | 72 kB |
 | The stage, and the lines drawn across it | 180 kB |
+| The table of the universes, the log, what the page reads once in a while (`EXT_RAM_BSS_ATTR`) | 80 kB |
 
 The frame buffers are allocated at boot and never resized. What changes with the length
 of a frame is the DMA unit, which is made again: IDF closes its loop on the last
@@ -132,7 +141,8 @@ descriptor *allocated*, so a list longer than the frame would end in silence, wi
 counter still green.
 
 **Internal RAM** is short, and the DMA descriptors and the Ethernet ring must live there.
-`dma_free` and `dma_largest` in `status` tell how much is left. The ring has 30 buffers
+`heap_free`, `dma_free` and `dma_largest` in `status` tell how much is left: 150 kB, of which
+110 for the DMA, when a box runs. The ring has 30 buffers
 of 640 bytes, one packet each, to swallow the burst of a desk.
 
 **Flash (NVS, 24 kB)** holds the settings, one record per subject, about 14.5 kB when
@@ -156,7 +166,8 @@ written by a newer firmware is left alone.
 | Component | Does |
 |---|---|
 | `led_protocols` | encoders, timings, gamma. Pure C++ |
-| `led_output` | the 16-bit bus: PARLIO TX, or LCD_CAM for debugging |
+| `led_output` | the 16-bit bus: PARLIO TX, or LCD_CAM for debugging; the DMX512 ports of a V2, on the LCD peripheral |
+| `shield` | which shield is there; on a V2, the mode of each output and the jobs on a RibBit line: the search for its cards, the setting of a bar |
 | `dmx_manager` | universes, merge, patch, scenes, effects, live controls, levels |
 | `config_store` | the settings: RAM copy, flash, conversion, password |
 | `artnet`, `sacn`, `osc`, `fpp_sync` | the receivers: a parser in pure C++, and a task |

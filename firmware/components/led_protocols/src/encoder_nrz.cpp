@@ -13,9 +13,10 @@ size_t encode_nrz(const ChannelDesc& desc, const uint8_t* pixels, uint16_t* out_
     size_t s              = 0;
     const uint16_t px_max = desc.pixel_count;
 
+    Walk walk(desc);
     for (uint16_t pi = 0; pi < px_max; ++pi) {
         uint8_t bytes[4];
-        transformed_pixel_bytes(desc, pixels, pi, bytes);
+        transformed_pixel_bytes(desc, walk, pixels, pi, bytes);
 
         for (size_t bi = 0; bi < bytes_per_px; ++bi) {
             const uint8_t byte = bytes[bi];

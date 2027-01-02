@@ -246,11 +246,10 @@ void inject_frame_end();
 // ── Ruler on the strip (UI: a fixture's or a dead LED's editor) ────────────
 // While active, decode_pixels_for_channel(ch) fills the channel's pixel
 // buffer with a coloured ruler (1..N-1 green, decades yellow, centades pink,
-// N white) instead of decoding universes, and the output backend overrides
-// the channel's pixel_count/brightness/grouping so the pattern maps 1:1 to
-// physical LEDs. Set from ui_task, read from render_task (single atomic).
-// A shrink emits one extra black-tail frame so dropped LEDs (which latch their
-// last value) are turned off.
+// N white) instead of decoding universes, and wire_desc() leaves the fixtures
+// out so the pattern maps 1:1 to physical LEDs. Set from ui_task, read from render_task (single
+// atomic). A shrink emits one extra black-tail frame so dropped LEDs (which latch their last value)
+// are turned off.
 void set_pixel_preview(size_t channel_index, uint16_t pixel_count);
 // While a gap is being edited, the ruler uses these runs instead of the stored
 // ones so the dead LED follows the encoder before anything is committed.
@@ -273,7 +272,7 @@ constexpr uint8_t kIdentifyBlinks    = 3;
 constexpr uint32_t kIdentifyPeriodMs = 500;
 void identify_start(size_t channel_index, uint8_t blinks = kIdentifyBlinks);
 void identify_outputs(uint8_t outputs, uint8_t blinks = kIdentifyBlinks);  // bit n = output n
-uint8_t identify_configured_outputs();                                     // every output not Off
+uint8_t identify_configured_outputs();                                     // every output with LEDs
 void identify_stop();
 int identify_channel();  // the output blinking now, -1 = none
 bool identify_lit();     // its blink phase now (on/off)
@@ -578,18 +577,18 @@ bool is_channel_capacity_ok(size_t ch);
 // Logs warnings for over-capacity channels.
 void validate_capacity();
 
-// Largest pixel_count channel `ch` may use at the current refresh rate without
-// outrunning the bus or the DMA buffer (see logic::max_pixels_for). The UI uses
-// this as the upper bound of the pixel-count editor.
+// The most LEDs channel `ch` may light at the current refresh rate without
+// outrunning the bus or the DMA buffer (see logic::max_pixels_for): the upper
+// bound of the fixture editors.
 uint16_t channel_max_pixels(size_t ch);
 
-// The channel as emitted: its stored config with pixel_count limited to
-// channel_max_pixels(). Every consumer that sizes or fills the output (decode,
-// effects, encoder, pacing) goes through this; the stored count stays as set.
+// The channel as emitted: its stored config, its wire cut after the last LED the
+// refresh rate leaves time for. Every consumer that fills the output (decode,
+// effects) goes through this; the stored fixtures stay as set.
 config::ChannelConfig effective_channel(size_t ch);
 
 // How channel `ch`'s pixel buffer maps onto its strip this frame, for the
-// output stage (which adds the bus bits and the LUT) and the live preview: the
+// output stage (which adds the bus bits and the gamma) and the live preview: the
 // effective channel, its LEDs counted physically (live + dead) — or the pixel
 // ruler's own mapping while it is on this channel.
 led::ChannelDesc wire_desc(size_t ch);

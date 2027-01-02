@@ -234,46 +234,118 @@ static void test_migrate_zero_size_blob_all_zero() {
 
 // ── ChannelConfig layout guard ───────────────────────────────────────────────
 
-// Pre-gamma snapshot of ChannelConfig (before gamma_x10/wb_* were appended).
-// Used to prove the zero-fill migration + sanitize lands on identity.
-struct ChannelConfigPreGamma {
-    Protocol protocol;
-    ColorOrder color_order;
-    uint16_t universe_start;
-    uint16_t dmx_start;
-    uint16_t pixel_count;
-    uint8_t brightness;
-    uint8_t grouping;
-    bool invert_direction;
-    uint32_t clock_hz;
-};
+// A record stops with the last fixture in use, and what it does not hold loads as
+// zeros: sanitize gives every field a value that works.
+static_assert(sizeof(Fixture) == 12);
+static_assert(offsetof(ChannelConfig, fixtures) + kMaxFixtures * sizeof(Fixture) +
+                  alignof(ChannelConfig) >
+              sizeof(ChannelConfig));
 
-static_assert(sizeof(ChannelConfig) > sizeof(ChannelConfigPreGamma),
-              "ChannelConfig must be larger than the pre-gamma snapshot");
-
-static_assert(offsetof(ChannelConfig, protocol) == offsetof(ChannelConfigPreGamma, protocol));
-static_assert(offsetof(ChannelConfig, color_order) == offsetof(ChannelConfigPreGamma, color_order));
-static_assert(offsetof(ChannelConfig, universe_start) ==
-              offsetof(ChannelConfigPreGamma, universe_start));
-static_assert(offsetof(ChannelConfig, clock_hz) == offsetof(ChannelConfigPreGamma, clock_hz));
-
-static void test_channel_migration_sanitizes_to_identity() {
-    ChannelConfigPreGamma old{};
-    old.protocol    = Protocol::WS2815;
-    old.pixel_count = 144;
-    old.brightness  = 200;
-
+static void test_channel_record_and_sanitize() {
+    ChannelConfig c{};
+    c.protocol               = Protocol::WS2815;
+    c.gamma_x10              = 22;
+    c.fixtures[0]            = make_fixture(0, 60);
+    c.fixtures[1]            = make_fixture(60, 60, true, 3);
+    c.fixtures[1].brightness = 128;
+    c.fixtures[1].wb[2]      = 0;
+    c.fixtures[1].grouping   = 2;
+    c.fixtures[1].white      = kWhiteAdd;
+    sanitize_channel(c);
+    EXPECT_EQ(c.pixel_count, 90);
+    EXPECT_EQ(live_leds(c), 120u);
+    EXPECT_EQ(fixtures_end(c), 120);
+    EXPECT_EQ(channel_bytes(c), offsetof(ChannelConfig, fixtures) + 2 * 12);
     ChannelConfig loaded{};
-    EXPECT_TRUE(migrate_blob(&old, sizeof(old), loaded));
-    // Zero-filled tail before sanitize: wb 0 would black the channel out.
-    EXPECT_EQ(loaded.gamma_x10, 0);
+    std::memcpy(&loaded, &c, channel_bytes(c));
     sanitize_channel(loaded);
-    EXPECT_EQ(loaded.gamma_x10, 10);
-    EXPECT_EQ(loaded.wb_r, 255);
-    EXPECT_EQ(loaded.wb_g, 255);
-    EXPECT_EQ(loaded.wb_b, 255);
-    EXPECT_EQ(loaded.brightness, 200);  // old fields preserved
-    EXPECT_EQ(loaded.pixel_count, 144);
+    EXPECT_TRUE(std::memcmp(&loaded, &c, sizeof(c)) == 0);
+
+    // Settings out of bounds.
+    c.fixtures[0].grouping = 0;
+    c.fixtures[0].white    = 9;
+    c.fixtures[1].grouping = 200;
+    c.fixtures[1].profile  = kMaxProfiles;
+    sanitize_channel(c);
+    EXPECT_EQ(c.fixtures[0].grouping, 1);
+    EXPECT_EQ(c.fixtures[0].white, kWhiteSubstitute);
+    EXPECT_EQ(c.fixtures[1].grouping, kMaxGrouping);
+    EXPECT_EQ(c.fixtures[1].profile, 0);
+    EXPECT_EQ(c.fixtures[1].brightness, 128);
+    EXPECT_EQ(c.fixtures[1].wb[2], 0);  // no blue at all: as asked
+
+    // Nothing at all: one fixture, as a new box has.
+    ChannelConfig zero{};
+    sanitize_channel(zero);
+    EXPECT_EQ(fixture_count(zero.fixtures, kMaxFixtures), 1u);
+    EXPECT_EQ(zero.pixel_count, kDefaultFixtureLeds);
+    EXPECT_EQ(zero.fixtures[0].brightness, 255);
+    EXPECT_EQ(zero.gamma_x10, 10);
+}
+
+// The bars of a line take the place of its fixtures: the settings stay with the
+// rank, as long as the bar is as long; the white LED does what the bar says.
+static void test_bars_keep_the_settings_of_their_place() {
+    const auto card = [](uint8_t model, uint16_t pixels, uint8_t per_led, uint8_t white) {
+        pixfrog::ribbit::Card k{};
+        k.model  = model;
+        k.pixels = pixels;
+        k.strip  = per_led;
+        k.kinds  = static_cast<uint8_t>(white << 6);
+        return k;
+    };
+    using namespace pixfrog::ribbit;
+    pixfrog::ribbit::Line line{};
+    line.cards[0] = card(kSupply, 0, 0, 0);
+    line.cards[1] = card(kBar, 120, 4, kWhiteOff);
+    line.cards[2] = card(kBar, 60, 3, 0);
+    line.cards[3] = card(kBar, 120, 4, kWhiteAdd);
+    line.count    = 4;
+    ChannelConfig c{};
+    c.protocol = Protocol::RibBit;
+    c.gaps[0]  = { 3, 1 };
+    for (uint16_t k = 0; k < 3; ++k) {
+        c.fixtures[k]            = make_fixture(static_cast<uint16_t>(k * 120), 120, k == 2, 1);
+        c.fixtures[k].brightness = static_cast<uint8_t>(100 + k);
+        c.fixtures[k].white      = kWhiteSubstitute;
+    }
+    EXPECT_EQ(take_bars(c, line), 3u);
+    EXPECT_EQ(c.fixtures[0].brightness, 100);
+    EXPECT_EQ(c.fixtures[0].white, kWhiteOff);
+    EXPECT_EQ(c.fixtures[1].pos, 120);
+    EXPECT_EQ(c.fixtures[1].len, 60);
+    EXPECT_EQ(c.fixtures[1].brightness, 255);  // another length: another bar
+    EXPECT_EQ(c.fixtures[1].profile, 0);
+    EXPECT_EQ(c.fixtures[2].pos, 180);
+    EXPECT_EQ(c.fixtures[2].brightness, 102);
+    EXPECT_TRUE(c.fixtures[2].reversed);
+    EXPECT_EQ(c.fixtures[2].white, kWhiteAdd);
+    EXPECT_EQ(c.pixel_count, 300);
+    EXPECT_EQ(c.gaps[0].len, 0);
+    EXPECT_TRUE(has_white_led(c, line, 0));
+    EXPECT_TRUE(!has_white_led(c, line, 1));
+    EXPECT_TRUE(!has_white_led(c, line, 3));
+    c.protocol = Protocol::SK6812;  // a strip: all of them, or none
+    EXPECT_TRUE(has_white_led(c, line, 1));
+    c.protocol = Protocol::WS2815;
+    EXPECT_TRUE(!has_white_led(c, line, 0));
+}
+
+// The LEDs past `leds` go, and the pixels with them.
+static void test_cut_wire() {
+    ChannelConfig c{};
+    c.protocol    = Protocol::WS2815;
+    c.fixtures[0] = make_fixture(0, 60);
+    c.fixtures[1] = make_fixture(60, 60);
+    c.fixtures[2] = make_fixture(130, 60);
+    count_pixels(c);
+    EXPECT_EQ(c.pixel_count, 180);
+    cut_wire(c, 1000);
+    EXPECT_EQ(c.pixel_count, 180);
+    cut_wire(c, 100);
+    EXPECT_EQ(c.pixel_count, 100);
+    EXPECT_EQ(fixture_count(c.fixtures, kMaxFixtures), 2u);
+    EXPECT_EQ(c.fixtures[1].len, 40);
 }
 
 // A clock below kMinClockHz inflates a clocked frame past
@@ -355,40 +427,6 @@ static void test_dmx_modes_and_the_fixture_address() {
     EXPECT_TRUE(!pixel_mapped(c) && !fixture_controlled(c));
     EXPECT_EQ(pixel_layout(c), kPackFixtureColour);
 
-    // The "control" layout of before the switches: fixtures alone, where the
-    // output was — read that way raw, and stored that way once sanitized.
-    ChannelConfig old{};
-    old.universe_start = 40;
-    old.dmx_start      = 501;
-    old.packing        = kPackControl;
-    EXPECT_TRUE(legacy_control(old));
-    EXPECT_TRUE(!pixel_mapped(old) && fixture_controlled(old));
-    EXPECT_EQ(fix_universe(old), 40);
-    EXPECT_EQ(fix_dmx_start(old), 501);
-    EXPECT_EQ(pixel_layout(old), kPackContinuous);
-    sanitize_channel(old);
-    EXPECT_TRUE(!legacy_control(old));
-    EXPECT_EQ(old.packing, kPackContinuous | kChanNoPixelMap | kChanFixtureCtl);
-    EXPECT_EQ(fix_universe(old), 40);
-    EXPECT_EQ(fix_dmx_start(old), 501);
-    old.universe_start = 7;  // its own address now: the pixel address no longer moves it
-    EXPECT_EQ(fix_universe(old), 40);
-
-    // The white LED mode rides in packing bits 3-4: 0 (every blob of before)
-    // is substitute; the other switches leave it alone; an unknown value is
-    // substitute again.
-    ChannelConfig wl{};
-    EXPECT_EQ(white_mode(wl), kWhiteSubstitute);
-    set_white_mode(wl, kWhiteAdd);
-    set_dmx_modes(wl, false, true);
-    set_pixel_layout(wl, kPackWholePixels);
-    EXPECT_EQ(white_mode(wl), kWhiteAdd);
-    sanitize_channel(wl);
-    EXPECT_EQ(white_mode(wl), kWhiteAdd);
-    EXPECT_TRUE(!pixel_mapped(wl) && fixture_controlled(wl));
-    wl.packing |= kChanWhiteMask;  // 3: no such mode
-    sanitize_channel(wl);
-    EXPECT_EQ(white_mode(wl), kWhiteSubstitute);
     EXPECT_EQ(white_mode_from_id("off"), kWhiteOff);
     EXPECT_EQ(white_mode_from_id("lol"), -1);
 
@@ -597,7 +635,7 @@ static void test_scene_parts_sanitize() {
     s.parts[0]  = { 0x0F, 3, kFixtureModeChain, kMaxPalettes + 1, {} };
     s.parts[1]  = { 0x00, 4, 0, 0, {} };  // empty: dropped
     // Overlaps part 0 on outputs 2-3; a group past the last one: on its outputs.
-    s.parts[2]     = { 0x3C, 5, 0xF8 | kSceneReverseBit | kFixtureModeStrip, 31, {} };
+    s.parts[2]     = { 0x3C, 5, 0xF8 | kSceneReverseBit | kFixtureModeChain, 31, {} };
     s.parts[3]     = { 0x03, 6, 0, 0, {} };  // wholly inside part 0: dropped
     s.parts[7]     = { 0x80, 30, kFixtureModeMirror, 0, {} };
     s.reserved[1]  = 5;
@@ -611,7 +649,7 @@ static void test_scene_parts_sanitize() {
     EXPECT_EQ(part_palette(s.parts[0]), -1);
     EXPECT_EQ(s.parts[1].mask, 0x30);
     EXPECT_EQ(s.parts[1].effect, 5);
-    EXPECT_EQ(scene_mode_of(s.parts[1].fixture_mode), kFixtureModeStrip);
+    EXPECT_EQ(scene_mode_of(s.parts[1].fixture_mode), kFixtureModeChain);
     EXPECT_TRUE(scene_reverse_of(s.parts[1].fixture_mode));
     EXPECT_EQ(part_group(s.parts[1]), -1);
     EXPECT_EQ(part_palette(s.parts[1]), 30);
@@ -627,12 +665,12 @@ static void test_scene_parts_sanitize() {
     EXPECT_TRUE(scene_part_for(s, 7) == &s.parts[2]);
     EXPECT_TRUE(scene_part_for(s, 6) == nullptr);
 
-    const Scene one = make_scene("A very long scene name", 0xF0, 2, kFixtureModeStrip);
+    const Scene one = make_scene("A very long scene name", 0xF0, 2, kFixtureModeChain);
     EXPECT_EQ(std::strlen(one.name), kSceneNameMax - 1);
     EXPECT_EQ(one.num_parts, 1);
     EXPECT_EQ(one.parts[0].mask, 0xF0);
     EXPECT_EQ(one.parts[0].effect, 2);
-    EXPECT_EQ(one.parts[0].fixture_mode, kFixtureModeStrip);
+    EXPECT_EQ(one.parts[0].fixture_mode, kFixtureModeChain);
     // No output and no group: the part stays, as the look the scene plays when
     // it is called on a group...
     const Scene look = make_scene("a look", 0, 4, kFixtureModeChain | kSceneReverseBit);
@@ -656,7 +694,7 @@ static void test_scene_parts_on_groups() {
     Scene s     = make_scene("Mixed", 0xFF, 4, kFixtureModeChain | kSceneReverseBit, 2);
     s.num_parts = 4;
     s.parts[1]  = { 0x0F, 5, kFixtureModeEach, 0, {} };
-    s.parts[2]  = { 0x80, 6, pack_scene_mode(kFixtureModeStrip, false, 0), 3, {} };
+    s.parts[2]  = { 0x80, 6, pack_scene_mode(kFixtureModeChain, false, 0), 3, {} };
     s.parts[3] = { 0x00, 7, pack_scene_mode(kFixtureModeEach, false, 2), 0, {} };  // taken: dropped
     sanitize_scene(s);
     EXPECT_EQ(s.num_parts, 3);
@@ -685,6 +723,30 @@ static void test_scene_parts_on_groups() {
     EXPECT_EQ(scene_mode_of(old.parts[0].fixture_mode), kFixtureModeMirror);
     EXPECT_TRUE(scene_reverse_of(old.parts[0].fixture_mode));
     EXPECT_EQ(old.legacy_group, 0);
+}
+
+// The modes keep the numbers they have in the scenes already stored, where two of
+// them say chain.
+static void test_stored_modes() {
+    for (uint8_t mode = 0; mode < kFixtureModeCount; ++mode) {
+        const uint8_t packed = pack_scene_mode(mode, true, 7);
+        EXPECT_EQ(mode_from_record(mode_to_record(packed)), packed);
+    }
+    EXPECT_EQ(mode_to_record(kFixtureModeEach), 0);
+    EXPECT_EQ(mode_to_record(kFixtureModeChain), 2);
+    EXPECT_EQ(mode_to_record(kFixtureModeMirror), 3);
+    EXPECT_EQ(mode_from_record(1), kFixtureModeChain);
+    EXPECT_EQ(pack_scene_mode(3, false, -1), kFixtureModeEach);  // no such mode
+
+    Scene s       = make_scene("Two", 0x0F, 1, kFixtureModeMirror);
+    s.parts[1]    = { 0xF0, 2, kFixtureModeChain, 0, {} };
+    s.num_parts   = 2;
+    SceneRecord r = scene_record(s);
+    EXPECT_EQ(r.parts[0][2], 3);
+    EXPECT_EQ(r.parts[1][2], 2);
+    r.parts[1][2]    = 1;
+    const Scene back = scene_from_record(r);
+    EXPECT_TRUE(std::memcmp(&back, &s, sizeof(s)) == 0);
 }
 
 // How a part crosses the stage: read back as it was asked, and zero when it does
@@ -803,12 +865,12 @@ static void test_scenes_v3_migration() {
     old.scenes[1].effect       = kSceneFxChase;
     old.scenes[1].speed        = 60;
     old.scenes[1].param        = 3;
-    old.scenes[1].fixture_mode = kFixtureModeMirror;
+    old.scenes[1].fixture_mode = 3;  // mirror, as stored
     old.scenes[1].num_colors   = 2;
     old.scenes[1].extra[0][2]  = 44;
     std::strcpy(old.scenes[2].name, "Nowhere");  // no output: a look for its group
     old.scenes[2].effect       = kSceneFxFire;
-    old.scenes[2].fixture_mode = pack_scene_mode(kFixtureModeChain, true, 5);
+    old.scenes[2].fixture_mode = mode_to_record(pack_scene_mode(kFixtureModeChain, true, 5));
 
     std::memset(&effects, 0xEE, sizeof(effects));  // stale content must go
     std::memset(&scenes, 0xEE, sizeof(scenes));
@@ -847,16 +909,17 @@ static void test_scenes_v3_migration() {
     EXPECT_TRUE(kMaxEffects >= kMaxScenes);  // every migrated scene gets its effect
 }
 
-// A fixture's DMX profile rides in the length's top bits: the sort keeps it,
-// the length and the overlap test do not see it.
-static void test_fixture_profile_bits() {
+// The settings of a fixture follow it where the sort puts it.
+static void test_fixtures_are_sorted_with_their_settings() {
     const Fixture f = make_fixture(40, 1024, true, 5);
-    EXPECT_EQ(fixture_len(f), 1024);
-    EXPECT_TRUE(fixture_reversed(f));
-    EXPECT_EQ(fixture_profile(f), 5);
-    EXPECT_EQ(fixture_profile(Fixture{ 0, 100 }), 0);  // a blob from before the profiles
-    EXPECT_EQ(fixture_profile(make_fixture(0, 8, false, 7)), 7);
-    EXPECT_EQ(fixture_len(make_fixture(0, 8, false, 7)), 8);
+    EXPECT_EQ(f.len, 1024);
+    EXPECT_TRUE(f.reversed);
+    EXPECT_EQ(f.profile, 5);
+    const Fixture there = moved_fixture(f, 7, 8);
+    EXPECT_EQ(there.pos, 7);
+    EXPECT_EQ(there.len, 8);
+    EXPECT_EQ(there.profile, 5);
+    EXPECT_TRUE(there.reversed);
 
     Fixture list[kMaxFixtures] = {};
     list[0]                    = make_fixture(50, 10, false, 3);
@@ -865,10 +928,10 @@ static void test_fixture_profile_bits() {
     list[3]                    = make_fixture(20, 0, false, 2);   // no LED: not a fixture
     EXPECT_EQ(normalize_fixtures(list, kMaxFixtures), 2);
     EXPECT_EQ(list[0].pos, 0);
-    EXPECT_EQ(fixture_profile(list[0]), 6);
-    EXPECT_TRUE(fixture_reversed(list[0]));
+    EXPECT_EQ(list[0].profile, 6);
+    EXPECT_TRUE(list[0].reversed);
     EXPECT_EQ(list[1].pos, 50);
-    EXPECT_EQ(fixture_profile(list[1]), 3);
+    EXPECT_EQ(list[1].profile, 3);
     EXPECT_EQ(fixture_count(list, kMaxFixtures), 2);
 }
 
@@ -981,8 +1044,6 @@ static void test_stage_plan() {
     // What an item can be.
     StageItem it = stage_bar(7, 31, 0);
     EXPECT_TRUE(stage_item_valid(it));
-    it.fixture = kStageRest;
-    EXPECT_TRUE(stage_item_valid(it));
     it.fixture = kMaxFixtures;
     EXPECT_TRUE(!stage_item_valid(it));
     it = stage_bar(8, 0, 0);
@@ -1015,7 +1076,7 @@ static void test_stage_plan() {
     EXPECT_EQ(s.bytes, 13);
     StageItem ring{};
     ring.output  = 1;
-    ring.fixture = kStageRest;
+    ring.fixture = 9;
     ring.shape   = kStageRing;
     ring.arg     = 1;
     ring.count   = 2;
@@ -1109,7 +1170,9 @@ int main() {
     test_migrate_exact_size_ok();
     test_migrate_rejects_downgrade();
     test_migrate_zero_size_blob_all_zero();
-    test_channel_migration_sanitizes_to_identity();
+    test_channel_record_and_sanitize();
+    test_bars_keep_the_settings_of_their_place();
+    test_cut_wire();
     test_sanitize_keeps_order_in_protocol_family();
     test_sanitize_clamps_clock_hz();
     test_dmx_modes_and_the_fixture_address();
@@ -1119,11 +1182,12 @@ int main() {
     test_effect_from_scene_v3_and_sanitize();
     test_scene_parts_sanitize();
     test_scene_parts_on_groups();
+    test_stored_modes();
     test_across();
     test_scene_set_part();
     test_palettes();
     test_scenes_v3_migration();
-    test_fixture_profile_bits();
+    test_fixtures_are_sorted_with_their_settings();
     test_profile_presets_and_sanitize();
     test_scene_index_remap();
     test_groups_sanitize();

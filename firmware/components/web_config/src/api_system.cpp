@@ -47,9 +47,7 @@ esp_err_t handle_ota(httpd_req_t* req) {
         return send_err(req, 500, "esp_ota_begin failed");
     }
 
-    // Static buffer: the httpd task stack is small and only one OTA can run
-    // at a time (guarded by g_ota_in_progress).
-    static char buf[4096];
+    auto& buf     = g_io_buf;
     int remaining = total;
     while (remaining > 0) {
         const int n = httpd_req_recv(
