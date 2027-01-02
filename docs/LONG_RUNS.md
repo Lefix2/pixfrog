@@ -5,7 +5,8 @@ behind the V2 boards, after a show where long cables between the controller and
 the strips caused voltage drop and corrupted data. The boards are drawn:
 [the shield](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/pixfrog_shield),
 and [the lilypad cards](https://github.com/Lefix2/pixfrog/tree/main/hardware/pcb/V2/lilypad)
-of a bar and of its supply. Where they differ from this study, their pages are right.
+of a bar and of its supply. Where they or [RIBBIT](RIBBIT.md), the link, differ from this
+study, their pages are right.
 
 ---
 
@@ -72,14 +73,14 @@ stays SELV (< 60 V DC), like PoE.
 
 ### Why a framed protocol rather than NRZ over RS-485
 
-| | NRZ carried as is | pixfrog link (frames + CRC) |
+| | NRZ carried as is | RibBit (frames + CRC) |
 |---|---|---|
 | Corrupted data | wrong pixels on stage | frame dropped, last good image kept |
 | Clocked strips (APA102) | two pairs (does not fit an XLR3) | one pair; the node makes the clock |
 | Line rate | 800 kb/s | 4–8 Mb/s |
 | Several strips per pair | no | yes (chain) |
-| Synchronisation | implicit | one broadcast latch: all nodes show together |
-| Node configuration | strip-specific | none: the frame header names the protocol |
+| Synchronisation | implicit | all nodes show together, at the end of the frame |
+| Node configuration | strip-specific | its place in the line comes with the frame |
 
 ---
 
@@ -218,8 +219,9 @@ Design choices:
   node with its own supply.
 - **Addressed by position in the chain**, no DIP switches: a node consumes
   the frames for hop 0 and forwards the others with the hop count decremented.
-- **Local current limit**: the MCU knows the pixels it emits; it caps
-  brightness to the buck's rating, and dims when an NTC on the buck runs hot.
+- **No dimming in the node**: it measures its current, its voltage and the
+  temperature of the buck, and can ask for less. What the line may take is worked
+  out by the controller [before the show](RIBBIT.md#before-the-show).
 - **Over-the-link update without a return channel**: the controller
   broadcasts the image in a loop; each node checks the whole-image CRC before
   writing it. USB stays as the fallback.
@@ -379,40 +381,18 @@ draws 173 W (3.6 A) at full white, so three 320 W PSUs suffice; with
 
 ---
 
-## 7. The pixfrog link — frame format (draft)
+## 7. RibBit, the link
 
-Line: UART 8N1 at **8 Mb/s** (4 Mb/s fallback for very long hops). On the
-16 MHz PARLIO bus a bit is 2 samples (4 at 4 Mb/s), against 20 for an
-800 kHz NRZ bit: **8× fewer samples per byte** than today, so less PSRAM
-traffic and less encode time. Both encodings share the same bus clock, so
-classic and differential outputs mix freely.
+The link between an output and the cards of a line is called **RibBit**. Its frames, its answers
+and its timings are in [RIBBIT](RIBBIT.md). What it owes to this study:
 
-```
-offset  size  field
-0       2     sync      0x50 0x46 ("PF")
-2       1     hop       0 = this node, 0xFF = broadcast; decremented on repeat
-3       1     type      1 = pixels, 2 = latch, 3 = firmware chunk
-4       1     protocol  led::Protocol of the strip (pixels frames)
-5       1     flags     bit 0: 16-bit components (a future 16-bit LED driver); rest reserved
-6       2     seq       frame sequence (latch names the seq to show)
-8       2     length    payload bytes
-10      n     payload   wire-ready bytes: order, gamma, brightness done by the controller
-10+n    4     crc32     over type .. payload (hop excluded, so a repeater
-                        rewrites it and forwards cut-through)
-```
-
-- **Pixels** frames carry wire-ready bytes: the controller has already applied
-  colour order, gamma, white balance and brightness, as it does today. The
-  node only adds the strip timing named by `protocol`.
-- **16 bits** are foreseen in the header, not used by WS281x strips (8 bits):
-  Martin's bars process 16 bits per colour (§11); the link stays ready for a
-  16-bit LED driver in the node.
-- **Latch** is broadcast once all pixel frames are out: every node shows the
-  same `seq` together (ArtSync end to end).
-- **Cut-through repeat**: a node rewrites `hop` and forwards byte by byte, so
-  a hop costs microseconds, not a frame.
-- Budget: 1024 RGB pixels = 3072 B ≈ 3.9 ms at 8 Mb/s. A chain carries about
-  four 1024-pixel nodes at 60 fps.
+- **Wire-ready pixels**: the controller has applied colour order, gamma, white balance and
+  brightness. The card only adds the timing of its strip.
+- **Cut-through repeat**: a card passes the bytes on as they come, so it costs microseconds, not
+  a frame.
+- **One bus for everything**: at 8 Mbit/s a bit is 2 samples of the 16 MHz bus, against 20 for a
+  bit of a WS281x strip. Both kinds of output run side by side.
+- **16 bits per colour** are foreseen for a later LED driver (§11), not used by WS281x strips.
 
 ---
 
@@ -625,7 +605,7 @@ the receiving node.
 ### Throughput
 
 Ethernet costs 38 bytes per frame (preamble, header, FCS, inter-frame gap);
-the §7 header (10 bytes, CRC32 dropped: the FCS does the job) rides under a
+a 10-byte header without CRC (the FCS does the job) rides under a
 private EtherType. With only pixfrog sending during the show there is never a
 collision.
 

@@ -13,29 +13,49 @@ output ── fixtures, in the order of the wire ── LEDs
 
 **An output is its fixtures.** A fixture is a run of LEDs that behaves as one
 luminaire: a bar, a tube, a ring. An output has 1 to 32 of them and ends with the last
-one. Its LED count is not a setting, it is what the fixtures add up to. A plain strip
+one. Its LED count is not a setting, it is what the fixtures add up to, and the LEDs of
+no fixture stay dark. A plain strip
 is one fixture. A new output starts with one of 144 LEDs.
 
 ![The Outputs screen of the web UI: the fixtures of an output, in the order of the wire](img/web-channels.png)
 
+**Each has its settings.** They act on everything it shows, effects and pixel data alike:
+
+| Setting | |
+|---|---|
+| Direction | *reversed* for one mounted the other way round |
+| White LED | what an RGBW fixture does with [its white](PROTOCOLS.md#supported-strips) |
+| Brightness | the most it gives, 0–255 |
+| White balance | the share of R, G and B, as a colour |
+| Grouping | 1 to 8 LEDs that show the same pixel. The DMX channels and the effects count in pixels: 60 LEDs by 3 are 20 |
+| DMX profile | under [fixture control](#what-drives-an-output) |
+
+The protocol, the colour order, the gamma and the clock are those of the output.
+
 - **On the web**, *Outputs* lists the fixtures and the dead LEDs in the order of the
-  wire. Give sizes, drag to reorder; positions follow. *5 × 60 + 1 dead* fills the list
-  in one go.
-- **On the box**, *Rig → output → Fixtures*: one row per fixture (first LED, length,
-  direction), `[Add]` for one more after the last, as long as it, and *Split in* for
-  equal parts.
-- **On the console**, `ch 0 fixtures 1:60,61:60:r,121:60:p2` — first LED : count, then
-  `r` for a fixture mounted the other way round and `p2` for its DMX profile.
-- **In the API**, `"fixtures": [[1,60],[61,60,1],[121,60,0,2]]` — first LED, count,
-  reversed, profile. `pixel_count` is read-only.
+  wire, a row each. Give sizes, drag to reorder; positions follow. *5 × 60 + 1 dead*
+  fills the list in one go. The *Selection* row sets every ticked fixture at once: all
+  of them to begin with, or none, or every other one. It changes the field you touch and
+  no other, and says *Different* where they differ.
+- **On the box**, *Rig → output → Fixtures*: one row per fixture, `[All]` above to set
+  them together, `[Add]` for one more after the last, like it, and *Split in* for equal
+  parts.
+- **On the console**, `ch 0 fixtures 1:60,61:60` — first LED : count — then
+  `fix 0 2 reversed 1`, or `fix 0 all brightness 200`. The keys are `reversed`,
+  `brightness`, `wb`, `grouping`, `white` and `profile`. Fixtures count from 1, and keep
+  their settings when the list changes.
+- **In the API**, one object each. What is not said is as on a new fixture:
 
-What to know:
+  ```json
+  "fixtures": [{"first": 1, "count": 60},
+               {"first": 61, "count": 60, "reversed": true, "brightness": 200,
+                "wb": "#ffd0a0", "grouping": 1, "white": "add", "profile": 2}]
+  ```
 
-- LEDs are counted from 1, from the controller, dead ones included.
-- Two fixtures never share an LED: the box refuses an overlap.
-- **Reversed** turns the effects round, not the pixel data, which stays as wired.
-- LEDs left between two fixtures belong to none. They take pixel data; effects skip
-  them unless they run over the whole strip.
+  `leds` and `pixel_count`, what they come to, are read-only.
+
+LEDs are counted from 1, from the controller, dead ones included. Two fixtures never
+share one: the box refuses an overlap.
 
 ## Dead LEDs
 
@@ -70,7 +90,6 @@ uses the fixtures it plays on:
 | `each` (default) | on every fixture, by itself |
 | `chain` | over the fixtures end to end, as one strip |
 | `mirror` | over the first half, mirrored on the second |
-| `strip` | over the whole strip, fixtures ignored |
 | [across the stage](SHOW_CONTROL.md#effects-across-the-stage) | over the plan of the rig, wherever each LED hangs |
 
 `reverse` starts from the far end (in `mirror`, from the centre out).
@@ -112,6 +131,24 @@ already sits, they move to the first free universe.
 | `whole` | whole LEDs only: 170 RGB or 128 RGBW per universe, as xLights and Falcon do | 7 universes |
 | `fixture` | each fixture opens a universe | one or more per fixture |
 | `colour` | one colour per fixture: 3 channels, 4 in RGBW | a few channels |
+
+## A DMX512 port
+
+On a [V2 shield](HARDWARE.md#which-shield), an output set to the protocol `DMX512` sends a
+universe of the network to ordinary fixtures, on the same XLR. The box is then a DMX node
+whose ports get a new address on stage, without the desk.
+
+| Setting | |
+|---|---|
+| Universe | the Art-Net or sACN universe it copies. Several ports may copy the same one |
+| First channel | the channel sent as channel 1 of the port. At 101, channels 101 to 512 leave as 1 to 412, and the rest is at 0 |
+
+- **On the web**, *Outputs*. **On the box**, *Rig → output → Uni, First ch*, or the list of
+  *DMX*.
+- It has no part in the show: no scene, effect, master, blackout, identify nor signal loss. When
+  the network goes silent it holds its last values.
+- Auto-patch leaves it its address, and what it shares with another output is no overlap.
+- It sends nothing during the Autodetect of a RibBit line.
 
 ## Auto-patch
 

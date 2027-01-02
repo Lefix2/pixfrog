@@ -18,6 +18,7 @@ before it:
 | **Looks** | effects, palettes, scenes |
 | **DMX** | control universe, DMX profiles, fixture patch, pixel patch, auto-patch |
 | **Playback** | sequences, automations |
+| **Tools** | [Line calculator](HARDWARE.md#the-cable-of-a-line) |
 | **Settings** | network, system, maintenance |
 
 It is one file, embedded in the firmware. It needs neither Internet nor an app.
@@ -72,7 +73,8 @@ password when there is one. A refused request says why, in clear, with a 400.
 
 | | |
 |---|---|
-| `POST /api/channel/<0..7>` | an output: `protocol`, `fixtures`, `gaps`, `color_order`, `white`, `brightness`, `gamma_x10`, `wb`, `grouping`, `invert`, `clock_hz`, and [its patch](PATCH.md#what-drives-an-output) |
+| `POST /api/channel/<0..7>` | an output: `protocol`, [`fixtures`](PATCH.md#fixtures) with the settings of each, `gaps`, `color_order`, `gamma_x10`, `clock_hz`, and [its patch](PATCH.md#what-drives-an-output). A [DMX512 port](PATCH.md#a-dmx512-port) only reads `universe_start` and `dmx_start`. `fixtures` is the whole list: 400 if one is wrong. On a RibBit line whose bars are known, it only changes their settings: 400 if it moves or resizes one, or with `gaps`. The bars then write what their white LED does: `search.step` is `running` meanwhile, and a save in the meantime is a 409 that says what is left out |
+| `GET /api/ribbit`, `POST /api/ribbit/detect` | [V2 shield](HARDWARE.md#which-shield) only, 404 without it. The cards of the RibBit lines and the last search; `{"output": 0}` starts [one](RIBBIT.md#on-a-pixfrog), on an output already set to RibBit. Read the first until `search.step` is no longer `running` |
 | `POST /api/autopatch` | [an address for everything](PATCH.md#auto-patch) |
 | `POST /api/groups` | the groups, whole list |
 | `POST /api/stage` | the stage plan: `[[output, fixture, "path"\|"ring"\|"grid", arg, x1, y1, …], …]`, in LED pitches, y down |
@@ -93,7 +95,7 @@ password when there is one. A refused request says why, in clear, with a 400.
 |---|---|
 | `POST /api/global` | network, inputs, screen, names, signal loss |
 | `POST /api/ota` | a new firmware, the raw `.bin` |
-| `POST /api/restore` | a backup, or a show file |
+| `POST /api/restore` | a backup, or a show file. Without a V2 shield, its RibBit and DMX512 outputs come back off. The white LED of the bars of a RibBit line stays as they have it |
 | `POST /api/loglevel`, `/api/audio/test`, `/api/rollback/ack` | the level of the logs, a chime on the speaker, a rolled-back update seen |
 | `POST /api/reboot`, `/api/factory-reset` | |
 
@@ -121,7 +123,7 @@ one too long for its field is cut between two characters.
 curl http://pixfrog.local/api/status
 curl -X POST http://pixfrog.local/api/channel/0 \
      -H 'Content-Type: application/json' \
-     -d '{"protocol": "WS2815", "fixtures": [[1, 60], [61, 60]]}'
+     -d '{"protocol": "WS2815", "fixtures": [{"first": 1, "count": 60}, {"first": 61, "count": 60}]}'
 ```
 
 ### WebSocket
@@ -145,8 +147,10 @@ then `OK`, or `ERR` and a reason.
 | `status`, `stats`, `tasks`, `version` | how the box is doing |
 | `global [<key> <value>]` | the settings of the box |
 | `ch <n> [<key> <value>]` | an output, from 0 |
+| `fix <ch> <n\|all> [<key> <value>]` | the settings of [its fixtures](PATCH.md#fixtures), from 1 |
 | `overlaps`, `autopatch <base> …` | the patch |
 | `scene`, `fx`, `palette`, `profile`, `ctrl` | the show, and its DMX side |
+| `ribbit`, `ribbit detect <n>` | the cards of the RibBit lines, [V2 shield](HARDWARE.md#which-shield) only |
 | `show …` | the live controls |
 | `fseq …` | sequences |
 | `dmxw <universe> <slot> <hex>`, `dmxr`, `pixr <ch>` | writes and reads a universe, reads the pixels of an output |

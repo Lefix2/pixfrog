@@ -4,9 +4,6 @@ The open backlog, by theme. Features land only from this list
 ([AGENT.md](AGENT.md)). ★ marks a good first pick, *(owner)* what needs the
 hardware or the CAD. A finished item is removed.
 
-DMX512 output is not for this firmware: it belongs to the DMX node, a project of
-its own.
-
 ## Bugs & small fixes
 
 - [ ] **Network silent after a USB-flash reset** (seen once) — link up and static
@@ -78,6 +75,28 @@ Drive the box like a conventional fixture, not only as a pixel-mapped node.
       frame buffers (3 × 2.6 MB), the universe pool (`kNumUniverses` = 72),
       sACN joins, the UI editors. Pick a target (e.g. 2048 px) first; shrinks a
       lot with adaptive density.
+
+## LED bars, V2
+
+The link and the rules are in [RIBBIT](docs/RIBBIT.md). On a V2 shield, pixfrog
+sends the images and finds the cards; no board has been built.
+
+- [ ] **The firmware of the cards** — RP2040: bar, strip and supply.
+- [ ] **The answers during the show** — on PARLIO RX, eight lines at a time:
+      faults, temperatures, volts and amps on the page, a card that is missing or
+      replaced.
+- [ ] **Service of the cards** — set a bar up and update its firmware down the line.
+- [ ] *(owner)* **First V2 shield on the bench** — the pins, the polarity of
+      DATA in both modes, the release of DATA before an answer, then a line of
+      real cards, and a DMX512 fixture on an output.
+- [ ] **Measure the line before the show** — a button: in the dark, then with
+      light step by step; the resistance of each cable, the bad contacts, and the
+      ceiling the output keeps during the show. A bar that asks for less lowers
+      the whole line.
+- [ ] *(owner)* **RGBNW LEDs on the LED cards** — `WS2815B-RGBW-V1-4000-4500K`
+      (C56593654) has the footprint of the RGB LED but other pins: the symbol, the
+      nets and the routing of `pcb_led_120` and `pcb_led_60` have to follow. JLCPCB has
+      200 of them, one bar takes 240.
 
 ## Hardware & bench
 

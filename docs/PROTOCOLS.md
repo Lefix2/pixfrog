@@ -17,6 +17,8 @@ network is in [NETWORK](NETWORK.md).
 | WS2814 | NRZ | 800 kbit/s | RGBW | 32 |
 | APA102, SK9822 | clocked | 0.5–8 MHz | BGR | 32, of which 5 bits of brightness |
 | LPD8806 | clocked | 0.5–8 MHz | GRB | 24, the top bit of each byte at 1 |
+| [RibBit](RIBBIT.md) | framed, [V2 shield](HARDWARE.md#which-shield) only | 4 or 8 Mbit/s | RGB, the bars know theirs | 24 |
+| [DMX512](PATCH.md#a-dmx512-port) | serial, [V2 shield](HARDWARE.md#which-shield) only | 250 kbit/s | no LED: 512 channels | |
 
 NRZ strips have one wire: the length of the pulse says 0 or 1. Clocked strips have
 two, DATA and CLOCK.
@@ -25,7 +27,7 @@ two, DATA and CLOCK.
 last or first (`led::kColorOrderNames`, the same list in every interface).
 
 **The white LED.** What the box draws itself (effects, scenes, fixtures, signal loss,
-identify) is RGB. Each output says what its W does with it:
+identify) is RGB. Each [fixture](PATCH.md#fixtures) says what its W does with it:
 
 | `white` | W shows | R, G, B |
 |---|---|---|
@@ -34,7 +36,8 @@ identify) is RGB. Each output says what its W does with it:
 | `off` | nothing | unchanged |
 
 The White channel of a fixture adds to it. Pixel data from the network is never
-converted: a desk that maps the pixels of an RGBW strip sends W itself.
+converted: a desk that maps the pixels of an RGBW strip sends W itself. On a RibBit line the
+same setting is [kept by each bar](RIBBIT.md#on-a-pixfrog).
 
 ## Timings
 
@@ -92,6 +95,17 @@ LED     E0|brightness  B  G  R
 end     FF … one clock cycle for every two LEDs
 ```
 
+**RibBit.** One pair, no clock: bytes of 8N1, two samples per bit at 8 Mbit/s, four at
+4. The image holds a slice for each card of the line, in order. [RIBBIT](RIBBIT.md) has the
+frame; what fits below counts twelve cards.
+
+**DMX512.** A packet is 23 ms long, more than a frame: these outputs leave the bus of the
+LEDs for one of their own, the LCD peripheral at 250 kHz, one sample per bit. BREAK of 176 µs,
+mark of 44 µs, start code 0, 512 channels in 8N2: 41 packets a second, whatever the frame rate.
+
+On a V2 shield the eight outputs share one CLOCK: all the clocked strips run at the rate of the
+slowest.
+
 **From the buffer to the wire.** The whole frame is written to PSRAM, then the DMA
 streams it without the CPU. The default backend, PARLIO TX, loops on the mounted
 buffer and takes the next one at a frame boundary: the strips are refreshed without a
@@ -119,6 +133,8 @@ an output drives, as the firmware computes it (`dmx::logic::max_pixels_for`):
 | SK6812 (RGBW) | 1024 | 848 | 629 | 497 | **410** | 190 |
 | APA102, SK9822 at 4 MHz | 1024 | 1024 | 1024 | 1024 | 1024 | 901 |
 | LPD8806 at 4 MHz | 1024 | 1024 | 1024 | 1024 | 1024 | 1024 |
+| RibBit at 8 Mbit/s | 1024 | 1024 | 1024 | 1024 | 1024 | 1024 |
+| RibBit at 4 Mbit/s | 1024 | 1024 | 1024 | 1024 | 1024 | 951 |
 
 1024 is the ceiling of the buffers. The frame rate is any whole number from 20 to
 120 Hz, one for the whole box. The count is of physical LEDs, dead ones included.
