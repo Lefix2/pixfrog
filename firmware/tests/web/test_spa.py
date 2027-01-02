@@ -271,28 +271,41 @@ def test_drag_a_scene_to_reorder_the_list(page, device):
     assert device.get("/api/config")["scenes"][3]["name"] == first
 
 
-def test_scene_parts_send_an_effect_to_each_output_group(page, device):
+def test_scene_parts_play_on_everything_on_groups_and_in_layers(page, device):
     nav(page, "scenes")
     expect(page.locator("[data-pt-row]")).to_have_count(1)  # the default: one effect everywhere
-    expect(page.locator("[data-pt-add]")).to_have_count(0)  # no output left for another part
-    for o in (4, 5, 6, 7):
-        page.locator(f'[data-pt-out="0"][data-o="{o}"]').click()
-    page.locator("[data-pt-add]").click()  # takes the outputs left free
+    expect(page.locator("[data-pt-add], [data-pt-place]")).to_have_count(0)  # no group: nowhere else to play
+    device.post("/api/groups", {"groups": [{"name": "Top", "members": [[0, 0]]}, {"name": "Floor", "members": [[1, 0]]}]})
+    page.reload()
+    nav(page, "scenes")
+    page.locator('[data-pt-add="0"]').click()  # the next place that is free
     expect(page.locator("[data-pt-row]")).to_have_count(2)
+    expect(page.locator('[data-pt-place="1"]')).to_have_value("0")
     page.locator('[data-pt-fx="1"]').select_option("2")
-    page.locator('[data-pt-mode="1"]').select_option("chain")
-    page.locator('[data-pt-out="1"][data-o="0"]').click()  # output 1 moves to the second part
+    page.locator('[data-pt-mode="1"]').select_option("step")
+    # A layer over it, that adds its light to what is under.
+    page.locator("[data-ly-add]").click()
+    page.locator('[data-pt-add="1"]').click()
+    page.locator('[data-pt-place="2"]').select_option("1")
+    page.locator('[data-pt-fx="2"]').select_option("-1")
+    page.locator('[data-ly-blend="1"]').select_option("add")
+    page.locator('[data-ly-level="1"]').fill("60")
     save(page)
-    parts = device.get("/api/config")["scenes"][0]["parts"]
-    own = {"group": -1, "palette": -1, "reverse": False}  # outputs, the effect's own colours
-    assert parts == [{"mask": 0x0E, "effect": 0, "fixture_mode": "each", **own},
-                     {"mask": 0xF1, "effect": 2, "fixture_mode": "chain", **own}]
-    expect(page.locator('[data-scene-row="0"]')).to_contain_text("Warm white + 1")
+    sc = device.get("/api/config")["scenes"][0]
+    own = {"palette": -1, "reverse": False, "phaser_only": False}
+    assert [{k: v for k, v in p.items() if k not in own} for p in sc["parts"]] == [
+        {"group": -1, "layer": 0, "effect": 0, "fixture_mode": "each"},
+        {"group": 0, "layer": 0, "effect": 2, "fixture_mode": "step"},
+        {"group": 1, "layer": 1, "effect": -1, "fixture_mode": "each"}]
+    assert sc["layers"] == [{"blend": "cover", "level": 100}, {"blend": "add", "level": 60}]
+    # Two parts on one place: the one that had it takes the other's.
+    page.locator('[data-pt-place="1"]').select_option("-1")
+    save(page)
+    assert [p["group"] for p in device.get("/api/config")["scenes"][0]["parts"]] == [0, -1, 1]
 
     page.locator('[data-pt-del="0"]').click()
     save(page)
-    assert device.get("/api/config")["scenes"][0]["parts"] == [
-        {"mask": 0xF1, "effect": 2, "fixture_mode": "chain", **own}]
+    assert [(p["group"], p["layer"]) for p in device.get("/api/config")["scenes"][0]["parts"]] == [(-1, 0), (1, 1)]
 
 
 def test_scene_fixture_mode(page, device):
@@ -330,7 +343,7 @@ def test_a_scene_part_plays_in_the_colours_of_a_palette(page, device):
     expect(name).to_have_value("Warm white")  # the scene's name
     name.fill("Mine")
     page.locator('[data-pop] [data-col="0"]').click()
-    page.locator("[data-cp-hex]").fill("112233")
+    type_in(page.locator("[data-cp-panel] [data-whl-hex]"), "112233")
     page.locator("[data-cp-close]").click()
     page.locator("[data-pp-back]").click()
     expect(page.locator('[data-pp-pick="16"]')).to_have_class(re.compile(r"\bon\b"))
@@ -345,47 +358,54 @@ def test_a_scene_part_plays_in_the_colours_of_a_palette(page, device):
     expect(page.locator('[data-pt-colors="0"]')).to_be_disabled()
 
 
-def test_the_palette_pool(page, device):
+def test_the_palettes_and_the_solid_colours(page, device):
     nav(page, "palettes")
-    rows = page.locator("[data-pal-row]")
-    expect(rows).to_have_count(16)
-    page.locator('[data-action="pal-add"]').click()
-    expect(rows).to_have_count(17)
+    solid, many = page.locator("#col-list-mount [data-pal-row]"), page.locator("#pal-list-mount [data-pal-row]")
+    expect(solid).to_have_count(10)
+    expect(many).to_have_count(6)
+    page.locator('[data-action="col-add"]').click()
+    expect(solid).to_have_count(11)
     page.locator("[data-pal-name]").first.fill("From test")
-    chips = page.locator('[data-cols="pal16"]')
-    chips.locator('[data-col="0"]').click()
-    page.locator("[data-cp-hex]").fill("ff8800")
-    page.locator("[data-cp-close]").click()
-    chips.locator("[data-col-add]").click()
-    chips.locator('[data-col="1"]').click()
-    page.locator('[data-cp-preset="#001eff"]').click()  # the pool's own colours are the presets
-    page.locator("[data-cp-close]").click()
+    # Its wheel is there: by number in RGB, in HSV, by its hex code.
+    num = lambda k: page.locator(f'[data-screen="palettes"] [data-whl-n="{k}"]')
+    hexa = page.locator('[data-screen="palettes"] [data-whl-hex]')
+    type_in(hexa, "ff8800")
+    assert [num(k).input_value() for k in "rghsv"] == ["255", "136", "32", "100", "100"]
+    type_in(num("v"), "50")
+    expect(hexa).to_have_value(re.compile("^(80|7f)4[34]00$", re.I))
+    type_in(num("b"), "255")
+    expect(hexa).to_have_value(re.compile("^(80|7f)4[34]ff$", re.I))
+    type_in(hexa, "ff8800")
     save(page)
-    assert device.get("/api/config")["palettes"][16] == {"name": "From test", "colors": ["#ff8800", "#001eff"]}
-    # Looking at a colour is not a change: the picker opened and closed.
-    chips.locator('[data-col="0"]').click()
-    page.locator("[data-cp-close]").click()
-    expect(page.locator('[data-live="save-state"]')).to_contain_text("saved")
+    assert device.get("/api/config")["palettes"][16] == {"name": "From test", "colors": ["#ff8800"]}
+    # A second colour: it is a palette.
+    page.locator('[data-cols="pal16"] [data-col-add]').click()
+    expect(solid).to_have_count(10)
+    expect(many).to_have_count(7)
+    page.locator('[data-whl-preset="#001eff"]').first.click()  # the list's own colours are the presets
+    save(page)
+    assert device.get("/api/config")["palettes"][16]["colors"] == ["#ff8800", "#001eff"]
 
-    # A scene plays in it: dragged, the scene follows; deleted, refused.
-    device.post("/api/scene/0", {"parts": [{"mask": 255, "effect": 0, "palette": 16}]})
+    # A scene and a trigger play in it: dragged, they follow; deleted, refused.
+    device.post("/api/scene/0", {"parts": [{"effect": 0, "palette": 16}]})
+    device.post("/api/trigger/0", {"palette": 16})
     page.reload()
     nav(page, "palettes")
-    drag(page, page.locator('[data-pal-row="16"] [data-prow-grip]'), page.locator('[data-pal-row="2"]'))
-    expect(page.locator('[data-pal-row="2"]')).to_contain_text("From test")
-    time.sleep(0.3)
-    assert device.get("/api/config")["scenes"][0]["parts"][0]["palette"] == 2
-    page.locator('[data-pal-row="2"]').click()
-    expect(page.locator("[data-pal-users]")).to_contain_text("Used by scene 1")
+    drag(page, page.locator('[data-pal-row="16"] [data-prow-grip]'), page.locator('[data-pal-row="12"]'))
+    expect(page.locator('[data-pal-row="12"]')).to_contain_text("From test")
+    until(lambda: device.get("/api/config")["scenes"][0]["parts"][0]["palette"] == 12, "the scene follows")
+    assert device.get("/api/config")["triggers"][0]["palette"] == 12
+    page.locator('[data-pal-row="12"]').click()
+    expect(page.locator("[data-pal-users]")).to_contain_text("Scenes: 1")
+    expect(page.locator("[data-pal-users]")).to_contain_text("Triggers: 1")
     page.locator('[data-action="pal-del"]').click()
     expect(page.locator("[data-modal-confirm]")).not_to_be_visible()
     page.locator('[data-action="pal-dup"]').click()
-    expect(rows).to_have_count(18)
-    expect(page.locator("[data-pal-users]")).to_contain_text("No scene uses this palette")
+    expect(many).to_have_count(8)
+    expect(page.locator("[data-pal-users]")).to_contain_text("Not used yet")
     page.locator('[data-action="pal-del"]').click()
     page.locator("[data-modal-confirm]").click()
-    expect(rows).to_have_count(17)
-    assert [p["name"] for p in device.get("/api/config")["palettes"]][2:4] == ["From test", "Yellow"]
+    expect(many).to_have_count(7)
 
 
 # ── effects ──────────────────────────────────────────────────────────────────
@@ -492,7 +512,7 @@ def test_the_page_crosses_the_stage_as_the_firmware_does(page, device):
         return {"generator": generator, "colors": ["#ff2200", "#00ff66", "#2244ff"], "speed": 0, "param": param,
                 "phaser": {"wave": wave, "rate": 0, "spread": 40, "width": 0, "low": 10, "attack": 0, "decay": 0,
                            "reverse": False}, "matricks": {"block": block, "groups": 0, "wings": wings}}
-    everywhere, right = {"mask": 7, "group": -1}, {"mask": 0, "group": 0}
+    everywhere, right = {"group": -1}, {"group": 0}
     looks = [
         (still(2), dict(everywhere, across="sweep", turn=37)),
         (still(2, param=3), dict(everywhere, across="circles", x=30, y=200, reverse=True)),
@@ -508,10 +528,9 @@ def test_the_page_crosses_the_stage_as_the_firmware_does(page, device):
         device.post("/api/effect/0", dict(fx, name="Look"))
         device.post("/api/scene/0", {"name": "Across", "parts": [part]})
         device.post("/api/show", {"scene": None, "clear": True})
-        device.post("/api/show", dict({"scene": 0}, **({"groups": 1} if part["group"] == 0 else {})))
-        ours = page.evaluate("""([fx, p]) => { e.effect(fx); e.stop();
-            if (p.group >= 0) e.play(8 + p.group, p.fixture_mode, p.reverse, 1, p);
-            else for (let o = 0; o < 8; o++) if ((p.mask >> o) & 1) e.play(o, p.fixture_mode, p.reverse, 1, p);
+        device.post("/api/show", {"scene": 0})
+        ours = page.evaluate("""([fx, p]) => { e.effect(fx); e.stop(); e.layer(0);
+            e.play(0, p.group + 1, p.group + 1, p.fixture_mode, p.reverse, 1, p);
             return [...e.frame(0, 512)]; }""", [fx, part])
         # On a group: its bars alone, for a console plays on the others.
         there = slice(6 + 180, 6 + 360) if part["group"] == 0 else slice(None)
@@ -536,7 +555,7 @@ def light(page, canvas):
 def until(pred, what="condition", timeout=5):
     end = time.time() + timeout
     while not pred():
-        assert time.time() < end, f"never: {what}"
+        assert time.time() < end, f"never: {what() if callable(what) else what}"
         time.sleep(0.05)
 
 
@@ -715,7 +734,7 @@ def test_a_scene_is_tried_on_the_stage_without_the_leds(page, device):
 
 def test_a_scene_part_is_turned_on_the_stage(page, device):
     small_stage(device)
-    device.post("/api/scene/1", {"name": "Chase", "parts": [{"mask": 7, "effect": 1}]})
+    device.post("/api/scene/1", {"name": "Chase", "parts": [{"effect": 1}]})
     page.reload()
     nav(page, "scenes")
     page.locator('[data-scene-row="1"]').click()
@@ -738,7 +757,7 @@ def test_a_scene_part_is_turned_on_the_stage(page, device):
     assert 198 < turned < 216
     expect(said("turn")).to_have_value(re.compile(f"^{turned}°"))
     save(page)
-    assert part() == {"mask": 7, "group": -1, "effect": 1, "palette": -1, "fixture_mode": "each", "reverse": False,
+    assert part() == {"group": -1, "layer": 0, "effect": 1, "palette": -1, "fixture_mode": "each", "reverse": False,
                       "across": "sweep", "turn": turned, "x": 128, "y": 128, "phaser_only": False}
     type_in(said("turn"), "400")
     expect(way("turn")).to_have_value("40")
@@ -763,7 +782,7 @@ def test_a_scene_part_is_turned_on_the_stage(page, device):
     # Back on its fixtures, nothing of it is left.
     spread.select_option("chain")
     save(page)
-    assert part() == {"mask": 7, "group": -1, "effect": 1, "palette": -1, "fixture_mode": "chain", "reverse": True}
+    assert part() == {"group": -1, "layer": 0, "effect": 1, "palette": -1, "fixture_mode": "chain", "reverse": True}
     expect(row.locator(".pt-across")).to_have_count(0)
 
 
@@ -771,7 +790,7 @@ def test_the_phaser_alone_crosses_the_stage(page, device):
     small_stage(device)
     fx = device.get("/api/config")["effects"][1]
     device.post("/api/effect/1", dict(fx, phaser=dict(fx["phaser"], wave="sin", rate=20, spread=16)))
-    device.post("/api/scene/1", {"name": "Chase", "parts": [{"mask": 7, "effect": 1, "fixture_mode": "mirror"}]})
+    device.post("/api/scene/1", {"name": "Chase", "parts": [{"effect": 1, "fixture_mode": "mirror"}]})
     page.reload()
     nav(page, "scenes")
     page.locator('[data-scene-row="1"]').click()
@@ -965,9 +984,6 @@ def test_an_output_is_a_dmx512_port(page, device):
     expect(page.locator('[data-screen="pixpatch"] [data-dp-fields]')).to_be_hidden()
     expect(page.locator('[data-screen="pixpatch"] [data-dp-off]')).to_have_text(
         "DMX512 output: address in Outputs")
-    nav(page, "live")
-    expect(page.locator('[data-lv-act="pick:o0"]').first).to_be_visible()
-    expect(page.locator('[data-lv-act="pick:o1"]')).to_have_count(0)
 
     # Back to LEDs: the fixtures it had, at the address it took.
     nav(page, "channels")
@@ -1386,7 +1402,7 @@ def test_fixture_groups_pick_order_and_save(page, device):
     page.locator('[data-gm-all="0"]').click()  # the rest of output 1, after it
     expect(page.locator("[data-gm-row]")).to_have_count(5)
     page.locator('[data-gm-add="0,4"]').click()  # picked again: removed
-    page.locator("[data-gm-rev]").click()
+    page.locator('[data-grp-order="rev"]').click()
     save(page)
     g = device.get("/api/config")["groups"]
     assert g == [{"name": "Top", "members": [[0, 3], [0, 1], [0, 0], [0, 2]]}]
@@ -1395,51 +1411,73 @@ def test_fixture_groups_pick_order_and_save(page, device):
     assert device.get("/api/config")["groups"][0]["members"][0] == [0, 2]
 
 
-def test_scenes_play_on_groups_and_take_over_only_their_bars(page, device):
-    bars = {"protocol": "WS2815", "fixtures": fixtures([1, 4], [5, 4], [9, 4], [13, 4], [17, 4]), "gaps": []}
-    device.post("/api/channel/0", bars)
-    device.post("/api/channel/1", bars)
-    device.post("/api/groups", {"groups": [
-        {"name": "Top", "members": [[0, 4], [0, 3], [0, 2], [0, 1], [0, 0], [1, 0], [1, 1], [1, 2], [1, 3], [1, 4]]},
-        {"name": "Centre", "members": [[0, 0], [1, 0]]}]})
+def test_the_order_of_a_group(page, device):
+    small_stage(device)
+    device.post("/api/groups", {"groups": [{"name": "Bars", "members": [[0, 2], [0, 0], [0, 3], [0, 1]]}]})
+    page.reload()
+    nav(page, "groups")
+    bars = lambda: [m[1] for m in device.get("/api/config")["groups"][0]["members"]]
+
+    def order(how, want):
+        page.locator(f'[data-grp-order="{how}"]').click()
+        save(page)
+        assert bars() == want, how
+    order("lr", [0, 1, 2, 3])  # by where they hang on the stage plan
+    order("rl", [3, 2, 1, 0])
+    order("rev", [0, 1, 2, 3])
+    page.locator('[data-grp-order="alt"]').click()
+    save(page)
+    assert bars() == [0, 2, 1, 3]
+    page.locator('[data-grp-order="mid"]').click()
+    save(page)
+    assert sorted(bars()[:2]) == [1, 2] and sorted(bars()[2:]) == [0, 3]
+    # By hand: the hand slides over them on the plan, from the right.
+    page.locator("[data-grp-num]").click()
+    expect(page.locator("[data-grp-num]")).to_contain_text("Next: 1")
+    box = page.locator("#grp-stage").bounding_box()
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] - 3, y)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 3, y, steps=60)
+    page.mouse.up()
+    page.locator("[data-grp-num]").click()
+    save(page)
+    members = device.get("/api/config")["groups"][0]["members"]
+    assert [f for o, f in members if o == 0] == [3, 2, 1, 0]
+
+
+def test_one_group_per_output(page, device):
+    small_stage(device)
+    device.post("/api/groups", {"groups": []})
+    page.reload()
+    nav(page, "groups")
+    page.locator("[data-grp-outs]").click()
+    save(page)
+    groups = device.get("/api/config")["groups"]
+    assert [g["members"] for g in groups] == [[[0, k] for k in range(4)], [[1, 0]], [[2, 0]]]
+
+
+def test_a_scene_takes_over_only_its_own_groups(page, device):
+    device.post("/api/groups", {"groups": [{"name": "Top", "members": [[0, 0]]}, {"name": "Centre", "members": [[1, 0]]}]})
+    device.post("/api/scene/1", {"parts": [{"group": 1, "effect": 1}]})
     page.reload()
     nav(page, "scenes")
     page.locator('[data-scene-row="0"]').click()
-    page.locator('[data-pt-grp="0"][data-g="0"]').click()  # scene 1 plays on Top
-    page.locator('[data-pt-rev="0"]').check()  # from its far end
-    page.locator('[data-sc-playon="1"]').click()  # saved first, then played
+    page.locator('[data-sc-playon="1"]').click()
+    playing(device, {-1: 0})
     page.locator('[data-scene-row="1"]').click()
-    page.locator('[data-pt-grp="0"][data-g="1"]').click()  # scene 2 on Centre
+    page.locator('[data-pt-rev="0"]').check()  # saved first, then played
     page.locator('[data-sc-playon="2"]').click()
-    for _ in range(40):
-        plays = device.get("/api/status")["show"]["plays"]
-        if sorted(plays) == [[0, 0], [1, 1]]:
-            break
-        time.sleep(0.05)
-    assert sorted(device.get("/api/status")["show"]["plays"]) == [[0, 0], [1, 1]]
-    sc = device.get("/api/config")["scenes"]
-    assert sc[0]["parts"][0]["group"] == 0 and sc[1]["parts"][0]["group"] == 1
-    assert sc[0]["parts"][0]["reverse"] is True and sc[0]["mask"] == 0
+    playing(device, {-1: 0, 1: 1})
+    assert device.get("/api/config")["scenes"][1]["parts"][0]["reverse"] is True
     expect(page.locator('[data-sc-playing="2"]')).to_contain_text("Centre")
-    page.locator('[data-sc-stop="2"]').click()  # Centre back to Top's scene? no: to its outputs
-    for _ in range(40):
-        if device.get("/api/status")["show"]["plays"] == [[0, 0]]:
-            break
-        time.sleep(0.05)
-    assert device.get("/api/status")["show"]["plays"] == [[0, 0]]
-
-    # One scene, both kinds of places: its second part takes the outputs left,
-    # and a group leaves the part that had it.
-    page.locator('[data-scene-row="1"]').click()
-    page.locator("[data-pt-add]").click()
-    expect(page.locator("[data-pt-row]")).to_have_count(2)
-    page.locator('[data-pt-grp="1"][data-g="1"]').click()
-    page.locator('[data-pt-out="0"][data-o="1"]').click()
-    page.locator('[data-sc-playon="2"]').click()
-    assert _scenes_on(device, [-1, 1])
-    assert sorted(device.get("/api/status")["show"]["plays"]) == [[0, 0], [1, 1]]
-    parts = device.get("/api/config")["scenes"][1]["parts"]
-    assert [(p["mask"], p["group"]) for p in parts] == [(2, -1), (0, 1)]
+    expect(page.locator('[data-sc-outs="1"]')).to_contain_text("Centre")
+    expect(page.locator('[data-sc-outs="0"]')).to_contain_text("Everything")
+    page.locator('[data-sc-stop="2"]').click()  # stops that one only
+    playing(device, {-1: 0})
+    page.locator('[data-scene-row="0"] [data-sc-play]').click()  # playing: stops it
+    playing(device, {})
+    expect(page.locator('[data-sc-outs="0"]')).to_have_count(0)
 
 
 # ── DMX profiles ─────────────────────────────────────────────────────────────
@@ -1532,19 +1570,18 @@ def test_osc_and_who_wins_first_are_set_on_the_network_screen(page, device):
 def test_live_shows_colours_changed_one_by_one_and_what_waits(page, device):
     nav(page, "live")
     act(page, "scene:1").click()
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
     device.post("/api/show", {"set": {"slots": ["#123456"]}})
-    chip = page.locator('#lv-now [data-col="0"]')
-    until(lambda: "18, 52, 86" in chip.evaluate("e => e.outerHTML + getComputedStyle(e).backgroundColor")
-          or "#123456" in chip.evaluate("e => e.outerHTML").lower(), "the first colour is the one set")
+    chip = page.locator('[data-lv-hand="all"]')
+    until(lambda: "18, 52, 86" in chip.evaluate("e => e.style.background"), "the first colour is the one set")
     expect(act(page, "palette:own")).not_to_have_class(LIT)
     act(page, "clear").click()
-    showing(device, live=[])
+    asked(device, {})
     # Pixels before looks: the page says where one waits — all but outputs 5
     # and 6 of the demo receive some.
     expect(page.locator("#lv-under")).to_be_hidden()
     device.post("/api/global", {"priority": "pixels,dmx,osc"})
-    showing(device, covered=0b1001111, scenes=[1] * 8)
+    showing(device, covered=0b1001111)
     expect(page.locator("#lv-under")).to_have_text(re.compile(r"^Outputs 1, 2, 3, 4, 7: pixels have priority"))
     device.post("/api/global", {"priority": "dmx,osc,pixels"})
     expect(page.locator("#lv-under")).to_be_hidden()
@@ -1749,19 +1786,34 @@ def test_rollback_banner_until_acknowledged(page, device):
     assert "rollback" not in device.get("/api/status")
 
 
-# ── show control / DMX control / zones ───────────────────────────────────────
+# ── show control / DMX control ───────────────────────────────────────────────
 
 def showing(device, **want):
     """Waits for the status to say so — a value, or a test of one — and returns it."""
     def there():
         sh = device.get("/api/status")["show"]
         return sh if all(v(sh[k]) if callable(v) else sh[k] == v for k, v in want.items()) else None
-    until(there, f"the box shows {want}: {device.get('/api/status')['show']}")
+    until(there, lambda: f"the box shows {want}: {device.get('/api/status')['show']}")
     return there()
 
 
+def playing(device, want, layer=0):
+    """Waits for what plays on a layer: {group: scene}, -1 = everything; the
+    scene -2 is a look of the hand's alone."""
+    got = lambda rows: {r["group"]: r["scene"] for r in rows if r["layer"] == layer and r["scene"] != -1}
+    return showing(device, rows=lambda rows: got(rows) == want)
+
+
+def asked(device, want, group=-1, layer=0):
+    """Waits for what the hand asks of a place: the "set" of its row, {} = nothing."""
+    def there(rows):
+        s = next((r["set"] for r in rows if (r["layer"], r["group"]) == (layer, group)), {})
+        return want(s) if callable(want) else s == want
+    return showing(device, rows=there)
+
+
 def act(page, name):
-    """What does this on the Live screen: "scene:1", "dark:o0", "beat"…"""
+    """What does this on the Live screen: "scene:1", "dark@g0", "beat"…"""
     return page.locator(f'#lv [data-lv-act="{name}"]')
 
 
@@ -1771,58 +1823,145 @@ def lv(page, key):
     return row, row.locator(".val-in")
 
 
+def full(page):
+    """The Live screen with all of its blocks."""
+    nav(page, "live")
+    page.locator('[data-lv-page="full"]').click()
+    expect(page.locator("#lv-grid .lv-b")).to_have_count(10)
+
+
 def type_in(field, text):
     field.fill(text)
     field.press("Enter")
 
 
-LIT = re.compile(r"\bon\b")
+LIT, NEAR = re.compile(r"\bon\b"), re.compile(r"\bnear\b")
 
 
 @pytest.mark.device_args("--demo")
-def test_live_pads_play_and_colour_what_is_picked(page, device):
+def test_live_plays_scenes_colours_and_effects_by_row(page, device):
     nav(page, "live")
+    device.post("/api/show", {"scene": None})
     scenes = device.get("/api/config")["scenes"]
-    expect(page.locator('[data-lv-act^="scene:"]')).to_have_count(len(scenes))
+    expect(page.locator('#lv .pad[data-lv-act^="scene:"]')).to_have_count(len(scenes))
 
-    # A tap plays a scene, another lets go of it — where the hand acts.
+    # A pad plays a scene on everything, and lets go of it.
     act(page, "scene:1").click()
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
     expect(act(page, "scene:1")).to_have_class(LIT)
-    expect(act(page, "scene:1")).to_contain_text("all outputs")
-    act(page, "pick:o2").click()
-    act(page, "scene:1").click()
-    showing(device, scenes=[1, 1, -1, 1, 1, 1, 1, 1])
-    expect(act(page, "scene:1")).not_to_have_class(LIT)  # not there any more
-    act(page, "pick:all").click()
-    expect(act(page, "scene:1")).to_have_class(LIT)
+    expect(act(page, "scene:1")).to_contain_text("Everything")
 
-    # A colour, on one output.
-    act(page, "pick:o0").click()
-    act(page, "palette:5").click()
-    showing(device, live=[{"outputs": 1, "groups": 0, "set": {"palette": 5}}])
-    expect(act(page, "palette:5")).to_have_class(LIT)
-    act(page, "palette:5").click()  # again: the scene's own
-    showing(device, live=[])
-    expect(act(page, "palette:own")).to_have_class(LIT)
+    # Colours in columns, the groups in rows: a cell is for its row, and one
+    # again lets go.
+    act(page, "palette:5@g0").click()
+    asked(device, {"palette": 5}, group=0)
+    expect(act(page, "palette:5@g0")).to_have_class(LIT)
+    expect(act(page, "palette:5@all")).not_to_have_class(LIT)
+    act(page, "palette:2@all").click()
+    asked(device, {"palette": 2})
+    expect(act(page, "palette:2@g1")).to_have_class(NEAR)  # it follows everything
+    expect(act(page, "palette:own@g1")).to_have_class(LIT)
+    expect(act(page, "palette:2@g0")).not_to_have_class(NEAR)
+    act(page, "palette:5@g0").click()
+    asked(device, {}, group=0)
+    expect(act(page, "palette:2@g0")).to_have_class(NEAR)
 
-    # Another effect, on a group; its pad says which is the scene's own.
-    act(page, "pick:o0").click()
-    act(page, "pick:g0").click()
+    # The pads on top are for the row that is picked.
+    act(page, "pick@g0").first.click()
+    expect(act(page, "pick@g0").first).to_have_class(LIT)
     act(page, "effect:4").click()
-    showing(device, live=[{"outputs": 0, "groups": 1, "set": {"effect": 4}}], plays=[[-2, 0]])
+    asked(device, {"effect": 4}, group=0)
+    expect(act(page, "effect:4")).to_have_class(LIT)
+    expect(act(page, "effect:4@g0")).to_have_class(LIT)
+    act(page, "pick@g0").first.click()  # again: everything
+    expect(act(page, "pick@all").first).to_have_class(LIT)
+
+    # A scene has its places: what the hand did over the last one goes with it.
+    act(page, "scene:2").click()
+    playing(device, {-1: 2})
+    asked(device, {}, group=0)
+    device.post("/api/show", {"groups": [0], "scene": 1})
+    expect(act(page, "scene:1")).to_contain_text("Bars")
+    act(page, "effect:4@g0").click()
+    asked(device, {"effect": 4}, group=0)
+    act(page, "clear").click()
+    asked(device, {}, group=0)
+    playing(device, {-1: 2, 0: 1})
+    act(page, "stop").click()
+    showing(device, rows=[])
+    expect(act(page, "stop")).to_have_class(re.compile(r"\boff\b"))
+
+
+@pytest.mark.device_args("--demo")
+def test_live_shapes_and_spreads_a_look(page, device):
+    full(page)
+    device.post("/api/show", {"scene": None})
+    act(page, "effect:4@g0").click()
+    page.locator('[data-b="spread"] [data-lv-row]').select_option("g0")
+    expect(act(page, "mode:chain")).to_have_class(NEAR)  # along the group, to begin with
     act(page, "wave:sin").click()  # it had no phaser: one that runs, one wave along
     act(page, "mode:mirror").click()
     act(page, "reverse").click()
-    showing(device, live=[{"outputs": 0, "groups": 1,
-                           "set": {"effect": 4, "wave": "sin", "rate": 20, "spread": 16, "mode": "mirror", "reverse": True}}])
+    asked(device, {"effect": 4, "wave": "sin", "rate": 20, "spread": 16, "mode": "mirror", "reverse": True}, group=0)
+    act(page, "mode:step").click()
+    asked(device, lambda s: s["mode"] == "step", group=0)
     act(page, "effect:-1").click()  # steady: what tuned the last one goes with it
-    showing(device, live=[{"outputs": 0, "groups": 1, "set": {"effect": -1, "mode": "mirror", "reverse": True}}])
-    act(page, "clear").click()
-    showing(device, live=[], plays=[])
-    act(page, "pick:g0").click()
-    act(page, "stop").click()
-    showing(device, scenes=[-1] * 8)
+    asked(device, {"effect": -1, "mode": "step", "reverse": True}, group=0)
+    # A row without anything to shape.
+    page.locator('[data-b="shape"] [data-lv-row]').select_option("all")
+    expect(page.locator("#lv-shape-of")).to_have_text("Nothing plays there")
+
+
+def test_live_without_a_group_has_no_rows(page, device):
+    nav(page, "live")
+    expect(page.locator('#lv [data-lv-act^="pick@"]')).to_have_count(1)  # the master's name
+    expect(page.locator("#lv .lv-mx, #lv [data-lv-row]")).to_have_count(0)
+    expect(page.locator('#lv [data-lv^="level@"]')).to_have_count(1)
+    act(page, "palette:3").click()
+    asked(device, {"palette": 3})
+    device.post("/api/groups", {"groups": [{"name": "Top", "members": [[0, 0]]}]})
+    page.reload()
+    nav(page, "live")
+    expect(act(page, "palette:3@g0")).to_have_class(NEAR)
+    expect(page.locator('#lv [data-lv^="level@"]')).to_have_count(2)
+
+
+@pytest.mark.device_args("--demo")
+def test_live_layers(page, device):
+    full(page)
+    device.post("/api/show", {"scene": None})
+    act(page, "scene:1").click()
+    playing(device, {-1: 1})
+    expect(page.locator('[data-ly-what="0"]')).to_have_text("Chase")
+    # What is played goes to the layer that is picked, over the ones below.
+    act(page, "layer:1").click()
+    act(page, "effect:5@g1").click()
+    asked(device, {"effect": 5}, group=1, layer=1)
+    playing(device, {-1: 1})
+    expect(page.locator('[data-ly-what="1"]')).not_to_have_text("Empty")
+    page.locator('[data-lv-blend="1"]').select_option("add")
+    type_in(lv(page, "layer_level:1")[1], "40")
+    showing(device, layers=lambda v: v[1] == {"blend": "add", "level": 40})
+    act(page, "layer:0").click()
+    expect(act(page, "layer:1")).to_have_class(NEAR)
+    expect(act(page, "effect:5@g1")).not_to_have_class(LIT)  # the cells are those of this layer
+
+    # All of it is a scene more.
+    act(page, "store").click()
+    page.locator("#lv-name").fill("Two layers")
+    page.locator('[data-lv-act="store-ok"]').click()
+    until(lambda: device.get("/api/config")["scenes"][-1]["name"] == "Two layers", "it is stored")
+    sc = device.get("/api/config")["scenes"][-1]
+    assert [(p["layer"], p["group"]) for p in sc["parts"]] == [(0, -1), (1, 1)]
+    assert sc["layers"][1] == {"blend": "add", "level": 40}
+    page.locator('[data-ly-clear="1"]').click()
+    playing(device, {}, layer=1)
+    playing(device, {-1: 1})
+    # No block for the layers, no layer picked out of sight.
+    act(page, "layer:2").click()
+    page.locator('[data-lv-page="simple"]').click()
+    act(page, "palette:0@all").click()
+    asked(device, {"palette": 0})
 
 
 def test_live_picks_on_the_stage(page, device):
@@ -1830,169 +1969,212 @@ def test_live_picks_on_the_stage(page, device):
         device.post(f"/api/channel/{o}", {"protocol": "Off", "color_order": "GRB", "universe_start": 1, "dmx_start": 1,
                                           "gaps": [], "fixtures": fixtures([1, 10])})
     bars(device, 0, 1, 60)
-    device.post("/api/groups", {"groups": [{"name": "Centre", "members": [[0, 0]]}]})
+    device.post("/api/groups", {"groups": [{"name": "Centre", "members": [[0, 0]]}, {"name": "Floor", "members": []},
+                                           {"name": "All", "members": [[0, 0]]}]})
     page.reload()
     nav(page, "live")
-    expect(page.locator('[data-lv-act^="pick:"]')).to_have_count(3)  # everything, the one output that is on, the group
-    page.locator("#lv-stage").click()  # its middle: the one bar
-    expect(act(page, "pick:o0")).to_have_class(LIT)
+    picked = lambda at: expect(act(page, f"pick@{at}").first).to_have_class(LIT)
+    picked("all")
+    page.locator("#lv-stage").click()  # its middle: the one bar, and its group
+    picked("g0")
     act(page, "palette:0").click()
-    showing(device, live=[{"outputs": 1, "groups": 0, "set": {"palette": 0}}])
+    asked(device, {"palette": 0}, group=0)
+    page.locator("#lv-stage").click()  # again: the next one it is in, then everything
+    picked("g2")
     page.locator("#lv-stage").click()
-    expect(act(page, "pick:all")).to_have_class(LIT)
-    # Where a group plays, the bar is the group's.
-    act(page, "pick:g0").click()
-    act(page, "effect:-1").click()
-    showing(device, plays=[[-2, 0]])
-    act(page, "pick:all").click()
+    picked("all")
     page.locator("#lv-stage").click()
-    expect(act(page, "pick:g0")).to_have_class(LIT)
-    page.locator("#lv-stage").click(position={"x": 5, "y": 5})  # beside everything: everywhere
-    expect(act(page, "pick:all")).to_have_class(LIT)
+    page.locator("#lv-stage").click(position={"x": 5, "y": 5})  # beside it: everything
+    picked("all")
 
 
 def test_live_turns_a_look_on_the_stage(page, device):
     small_stage(device)
-    device.post("/api/scene/1", {"name": "Chase", "parts": [{"mask": 7, "effect": 1}]})
+    device.post("/api/scene/1", {"name": "Chase", "parts": [{"effect": 1}]})
     page.reload()
-    nav(page, "live")
-    ridden = lambda **want: showing(device, live=lambda v: v and v[0]["set"] == want)
+    full(page)
     dimmed = lambda k: float(lv(page, k)[0].evaluate("r => getComputedStyle(r).opacity")) < .5
     act(page, "scene:1").click()
-    showing(device, scenes=[1, 1, 1, -1, -1, -1, -1, -1])
-    expect(act(page, "mode:each")).to_have_class(re.compile("near"))
+    playing(device, {-1: 1})
+    expect(act(page, "mode:each")).to_have_class(NEAR)
     act(page, "across:sweep").click()
-    ridden(across="sweep")
+    asked(device, {"across": "sweep"})
     expect(act(page, "across:sweep")).to_have_class(LIT)
-    expect(act(page, "mode:each")).not_to_have_class(re.compile("near"))
+    expect(act(page, "mode:each")).not_to_have_class(NEAR)
     assert [dimmed(k) for k in ("turn", "x", "y")] == [False, True, True]
 
     # On the stage itself. What was picked stays: that was no click.
-    act(page, "pick:o1").click()
-    act(page, "pick:all").click()
+    act(page, "pick@g0").first.click()
+    act(page, "pick@all").first.click()
     pull(page, "#lv-stage", 0, 50)
-    ridden(across="sweep", turn=90)
+    asked(device, {"across": "sweep", "turn": 90})
     expect(lv(page, "turn")[1]).to_have_value(re.compile("^90°"))
-    expect(act(page, "pick:all")).to_have_class(LIT)
-    # A click on the arrow is one on what it hangs over: the ring.
-    page.mouse.click(*arrow(page, "#lv-stage"))
-    expect(act(page, "pick:o2")).to_have_class(LIT)
-    act(page, "pick:all").click()
+    expect(act(page, "pick@all").first).to_have_class(LIT)
 
     act(page, "across:circles").click()
     pull(page, "#lv-stage", 400, 0)
-    showing(device, live=lambda v: v and (v[0]["set"]["across"], v[0]["set"]["x"]) == ("circles", 255))
+    asked(device, lambda s: (s["across"], s["x"]) == ("circles", 255))
     assert [dimmed(k) for k in ("turn", "x", "y")] == [True, False, False]
     type_in(lv(page, "x")[1], "0")
-    showing(device, live=lambda v: v and v[0]["set"]["x"] == 1)
+    asked(device, lambda s: s["x"] == 1)
     # One of the ways along the fixtures: the pattern is back on them.
     act(page, "mode:chain").click()
-    showing(device, live=lambda v: v and v[0]["set"].get("mode") == "chain" and "across" not in v[0]["set"])
+    asked(device, lambda s: s.get("mode") == "chain" and "across" not in s)
     until(lambda: arrow(page, "#lv-stage") is None, "nothing crosses the stage")
     act(page, "clear").click()
-    showing(device, live=[])
+    asked(device, {})
 
     # The phaser alone: only with one. The pattern keeps its own way.
     act(page, "phaser_only").click()
     act(page, "across:radar").click()
-    ridden(across="radar", phaser_only=True)
+    asked(device, {"across": "radar", "phaser_only": True})
     time.sleep(.2)
     assert arrow(page, "#lv-stage") is None
     act(page, "wave:ramp_up").click()
     until(lambda: arrow(page, "#lv-stage"), "the wave turns around its point")
     act(page, "mode:mirror").click()
-    ridden(across="radar", phaser_only=True, wave="ramp_up", rate=20, spread=16, mode="mirror")
+    asked(device, {"across": "radar", "phaser_only": True, "wave": "ramp_up", "rate": 20, "spread": 16, "mode": "mirror"})
     act(page, "clear").click()
     # A fire starts upwards; and what plays, with its way, is a scene more.
     act(page, "effect:4").click()
     act(page, "across:sweep").click()
-    ridden(effect=4, across="sweep", turn=270)
+    asked(device, {"effect": 4, "across": "sweep", "turn": 270})
     act(page, "store").click()
     page.locator("#lv-name").fill("Up")
     page.locator('[data-lv-act="store-ok"]').click()
-    n = len(device.get("/api/config")["scenes"])
     until(lambda: device.get("/api/config")["scenes"][-1]["name"] == "Up", "it is stored")
     assert {k: device.get("/api/config")["scenes"][-1]["parts"][0].get(k) for k in ("effect", "across", "turn")} == \
-        {"effect": 4, "across": "sweep", "turn": 270}, n
+        {"effect": 4, "across": "sweep", "turn": 270}
 
 
 @pytest.mark.device_args("--demo")
-def test_live_flash_lasts_as_long_as_it_is_held(page, device):
+def test_live_triggers(page, device):
     nav(page, "live")
-    before = device.get("/api/status")["show"]["scenes"]
+    names = [g["name"] for g in device.get("/api/config")["triggers"]]
+    expect(page.locator("#lv .trg")).to_have_count(len(names))
+    before = device.get("/api/status")["show"]["rows"]
+    until(lambda: sum(light(page, "#lv-stage")) > 0, "the stage draws")
+    black, sparkle = names.index("Black"), names.index("Sparkle")
 
-    def press(where):
-        where.scroll_into_view_if_needed()
-        where.hover()
+    def press(i):
+        b = act(page, f"trigger:{i}").bounding_box()
+        page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
         page.mouse.down()
 
-    # What a held pad shows is on the outputs, not in what plays.
-    until(lambda: sum(light(page, "#lv-stage")) > 0, "the stage draws")
-    act(page, "flash").click()
-    dark = sum(light(page, "#lv-stage"))
-    press(act(page, "scene:0"))
-    until(lambda: sum(light(page, "#lv-stage")) > 1.5 * dark, "the scene is on the stage")
-    expect(act(page, "scene:0")).to_have_class(re.compile(r"\bheld\b"))
+    # One that is held: as long as the hand is on it, and no more. What plays
+    # under it stays as it is.
+    page.locator('[data-b="triggers"]').scroll_into_view_if_needed()
+    press(black)
+    showing(device, triggers=1 << black)
+    expect(act(page, f"trigger:{black}")).to_have_class(re.compile(r"\bheld\b"))
+    until(lambda: sum(light(page, "#lv-stage")) == 0, "dark")
+    page.wait_for_timeout(3000)  # it is said again, or the box would let go of it
+    showing(device, triggers=1 << black)
     page.mouse.up()
-    until(lambda: sum(light(page, "#lv-stage")) < 1.5 * dark, "and gone with the hand")
-    showing(device, scenes=before, live=[])
-
-    # The white of everything, and all of it dark; the page left with a hand on
-    # one lets go.
-    press(act(page, "bump:white"))
-    until(lambda: sum(light(page, "#lv-stage")) > 2 * dark, "white")
-    page.mouse.up()
-    press(act(page, "bump:dark"))
-    showing(device, blackout=255)
+    showing(device, triggers=0, rows=before)
+    until(lambda: sum(light(page, "#lv-stage")) > 0, "back")
+    # The page left with a hand on one lets go.
+    press(black)
+    showing(device, triggers=1 << black)
     page.evaluate("window.dispatchEvent(new Event('blur'))")
-    showing(device, blackout=0)
+    showing(device, triggers=0)
     page.mouse.up()
-    # Shift does the other one of the two.
-    page.keyboard.down("Shift")
-    act(page, "scene:1").click()
-    page.keyboard.up("Shift")
-    showing(device, scenes=[1] * 8)
+    # One that goes on until the next press.
+    act(page, f"trigger:{sparkle}").click()
+    showing(device, triggers=1 << sparkle)
+    expect(act(page, f"trigger:{sparkle}")).to_have_class(LIT)
+    act(page, f"trigger:{sparkle}").click()
+    showing(device, triggers=0)
+    act(page, f"trigger:{sparkle}").click()
+    act(page, "stop").click()
+    showing(device, triggers=0, rows=[])
+
+
+@pytest.mark.device_args("--demo")
+def test_triggers_are_edited_in_live(page, device):
+    nav(page, "live")
+    triggers = lambda: device.get("/api/config")["triggers"]
+    n = len(triggers())
+    page.locator('[data-lv-tune="triggers"]').click()
+    page.locator("[data-tg-add]").click()
+    expect(page.locator("#lv .trg.sel")).to_have_text(re.compile("New trigger"))
+    ed = page.locator(".trg-ed")
+    ed.locator('[data-tg="name"]').fill("Strobe L")
+    ed.locator('[data-tg="what"]').select_option("1")
+    ed.locator('[data-tg="pal"]').select_option("0")
+    ed.locator('[data-tg-set="hold:once"]').click()
+    ed.locator('[data-tg-grp="0"]').click()
+    ed.locator('[data-tg-grp="2"]').click()
+    type_in(ed.locator('.sl:has([data-tg="strobe"]) .val-in'), "12")
+    type_in(ed.locator('.sl:has([data-tg="len"]) .val-in'), "1 s")
+    type_in(ed.locator('.sl:has([data-tg="fout"]) .val-in'), "250 ms")
+    ed.locator('[data-tg="mode"]').select_option("step")
+    ed.locator('[data-tg="blend"]').select_option("add")
+    want = {"name": "Strobe L", "mode": "once", "groups": 5, "effect": 1, "palette": 0, "strobe_hz": 12, "length": 1000,
+            "fade_out": 250, "fixture_mode": "step", "blend": "add"}
+    until(lambda: {k: triggers()[n].get(k) for k in want} == want, "the box has it all")
+    expect(page.locator("#lv .trg.sel")).to_contain_text("Bars, Lines")
+    # A scene, in place of an effect.
+    ed.locator('[data-tg="what"]').select_option("s2")
+    until(lambda: triggers()[n]["scene"] == 2, "a scene")
+    expect(ed.locator('[data-tg="strobe"]')).to_have_count(0)
+    # Its place in the list, a copy, and gone.
+    ed.locator('[data-tg-move="-1"]').click()
+    until(lambda: triggers()[n - 1]["name"] == "Strobe L", "moved")
+    expect(page.locator("#lv .trg.sel")).to_contain_text("Strobe L")
+    ed.locator("[data-tg-dup]").click()
+    until(lambda: len(triggers()) == n + 2, "a copy")
+    page.locator(".trg-ed [data-tg-del]").click()
+    page.locator("[data-modal-confirm]").click()
+    until(lambda: len(triggers()) == n + 1, "deleted")
+    # Out of the editor, its pad plays again.
+    page.locator('[data-lv-tune="triggers"]').click()
+    expect(page.locator(".trg-ed")).to_have_count(0)
+    act(page, f"trigger:{n - 1}").click()
+    showing(device, triggers=1 << (n - 1))
+    showing(device, triggers=0)  # once: it ends by itself
 
 
 @pytest.mark.device_args("--demo")
 def test_live_sliders_say_what_the_box_does(page, device):
-    nav(page, "live")
+    full(page)
+    device.post("/api/show", {"scene": None})
     act(page, "scene:1").click()
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
 
     # The look: its own value is dim; a value of the hand's has a way back.
     row, field = lv(page, "speed")
     expect(row).to_have_class(re.compile(r"\bown\b"))
     expect(field).to_have_value("× 1")
     type_in(field, "2")
-    showing(device, live=lambda v: v and v[0]["set"] == {"speed": 166})
+    asked(device, {"speed": 166})
     expect(field).to_have_value("× 1.99")
     expect(row).not_to_have_class(re.compile(r"\bown\b"))
     row.locator(".sl-reset").click()
-    showing(device, live=[])
+    asked(device, {})
     expect(field).to_have_value("× 1")
     act(page, "wave:sin").click()
     type_in(lv(page, "rate")[1], "90 bpm")
-    showing(device, live=lambda v: v and v[0]["set"] == {"wave": "sin", "rate": 30, "spread": 16})
+    asked(device, {"wave": "sin", "rate": 30, "spread": 16})
     expect(lv(page, "rate")[1]).to_have_value("1.50 Hz · 90 BPM")
 
-    # The levels: an output's, a group's, the box's; the one set elsewhere is shown.
-    fader = page.locator('[data-lv="level:o1"]')
-    fader.evaluate("f => f.scrollIntoView({block: 'center'})")  # clear of the stage, which stays on top
+    # The levels: a group's, the box's; the one set elsewhere is shown.
+    fader = page.locator('[data-lv="level@g1"]')
+    fader.evaluate("f => f.scrollIntoView({block: 'center'})")
     b = fader.bounding_box()
     page.mouse.move(b["x"] + b["width"] / 2, b["y"] + 8)
     page.mouse.down()
     page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2, steps=6)
     page.mouse.up()
-    showing(device, master_local=lambda m: 45 <= m[1] <= 55 and m[0] == 100)
-    type_in(lv(page, "level:g0")[1], "30")
-    showing(device, group_master=[30])
-    type_in(lv(page, "level:all")[1], "40")
-    showing(device, grand=40, master=lambda m: 18 <= m[1] <= 22)
-    device.post("/api/show", {"outputs": 1, "master": 70})
-    expect(lv(page, "level:o0")[1]).to_have_value("70 %")
-    act(page, "dark:o0").click()
-    showing(device, blackout=1)
+    showing(device, group_master=lambda m: 45 <= m[1] <= 55 and m[0] == 100)
+    type_in(lv(page, "level@g0")[1], "30")
+    showing(device, group_master=lambda m: m[0] == 30)
+    type_in(lv(page, "level@all")[1], "40")
+    showing(device, grand=40)
+    device.post("/api/show", {"groups": [0], "master": 70})
+    expect(lv(page, "level@g0")[1]).to_have_value("70 %")
+    act(page, "dark@g0").click()
+    showing(device, group_blackout=1, blackout=False)
 
     # The time: a tempo typed or tapped, frozen, the strobe, the fade.
     type_in(lv(page, "bpm")[1], "90.5")
@@ -2009,7 +2191,7 @@ def test_live_sliders_say_what_the_box_does(page, device):
     act(page, "freeze").click()
     showing(device, freeze=True)
     type_in(lv(page, "strobe")[1], "2.5")
-    showing(device, strobe_hz=[2.5] * 8)
+    showing(device, strobe_hz=2.5)
     type_in(lv(page, "fade")[1], "40 s")
     showing(device, fade_ms=25500)  # the longest there is
     type_in(lv(page, "fade")[1], "250 ms")
@@ -2019,38 +2201,113 @@ def test_live_sliders_say_what_the_box_does(page, device):
     page.keyboard.press("Escape")
     page.locator("#lv-shape-of").click()
     page.keyboard.press("b")
-    showing(device, blackout=255)
+    showing(device, blackout=True)
 
 
 @pytest.mark.device_args("--demo")
-def test_live_colours_by_hand_become_a_palette(page, device):
+def test_live_colours_by_hand_join_the_list(page, device):
     nav(page, "live")
+    device.post("/api/show", {"scene": None})
     act(page, "scene:1").click()
-    page.locator('[data-cols="live"] [data-col="0"] [data-role="sw"]').click()
-    page.locator("[data-cp-hex]").fill("00ff80")
-    page.locator("[data-cp-hex]").press("Enter")
-    showing(device, live=lambda v: v and v[0]["set"]["colors"][0] == "#00ff80")
-    page.keyboard.press("Escape")
+    playing(device, {-1: 1})
+    pop = page.locator("[data-pop]")
+    page.locator('[data-lv-hand="g0"]').click()
+    expect(pop).to_contain_text("Bars")
+    hexa = pop.locator("[data-whl-hex]")
+    type_in(hexa, "00ff80")
+    asked(device, lambda s: s["colors"][0] == "#00ff80", group=0)
+    asked(device, {})
     before = len(device.get("/api/config")["palettes"])
-    act(page, "keep").click()
-    showing(device, live=lambda v: v and v[0]["set"] == {"palette": before})
+    pop.locator('[data-lv-act="keep"]').click()
+    asked(device, {"palette": before}, group=0)
     assert device.get("/api/config")["palettes"][before]["colors"][0] == "#00ff80"
-    expect(act(page, f"palette:{before}")).to_have_class(LIT)
 
-    # What plays, with it, is a scene more.
-    act(page, "store").click()
-    page.locator("#lv-name").fill("Mint chase")
-    page.locator('[data-lv-act="store-ok"]').click()
-    n = page.locator('[data-lv-act^="scene:"]').count
-    until(lambda: n() == 10, "the scene has its pad")
-    sc = device.get("/api/config")["scenes"][9]
-    assert sc["name"] == "Mint chase" and [p["palette"] for p in sc["parts"]] == [before]
-    # A steady part: the colours alone.
-    nav(page, "scenes")
-    page.locator('[data-scene-row="9"]').click()
-    page.locator('[data-pt-fx="0"]').select_option("-1")
-    save(page)
-    assert device.get("/api/config")["scenes"][9]["parts"][0]["effect"] == -1
+    # On the wheel: pulled to its right edge, red at full.
+    page.locator('[data-lv-hand="all"]').click()
+    wheel = pop.locator("[data-whl-disc]")
+    b = wheel.bounding_box()
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + 2, steps=5)
+    page.mouse.up()
+    first = asked(device, lambda s: "colors" in s)["rows"]
+    color = next(r["set"]["colors"][0] for r in first if r["group"] == -1)
+    r, g, bl = (int(color[k:k + 2], 16) for k in (1, 3, 5))
+    assert r > 200 and min(g, bl) < 60, color
+    pop.locator('[data-lv-act="palette:own@all"]').click()
+    asked(device, {})
+
+
+@pytest.mark.device_args("--demo")
+def test_live_colours_of_the_list_are_edited_in_place(page, device):
+    nav(page, "live")
+    palettes = lambda: device.get("/api/config")["palettes"]
+    act(page, "palette:0@all").click()
+    asked(device, {"palette": 0})
+    page.locator('[data-lv-tune="colors"]').click()
+    page.locator('#lv .pad[data-lv-act="palette:0"]').click()
+    pop = page.locator("[data-pop]")
+    pop.locator("[data-pal-name]").fill("Rust")
+    for field, v in (("r", 180), ("g", 60), ("b", 20)):
+        type_in(pop.locator(f'[data-whl-n="{field}"]'), str(v))
+    until(lambda: palettes()[0] == dict(palettes()[0], name="Rust", colors=["#b43c14"]), f"it is kept: {palettes()[0]}")
+    asked(device, {"palette": 0})  # that was no press on its pad
+    pop.locator("[data-pop-close]").click()
+    expect(act(page, "palette:0")).to_contain_text("Rust")
+    # A new one, then palettes of several colours on their own side.
+    n = len(palettes())
+    page.locator("[data-lv-newcol]").click()
+    until(lambda: len(palettes()) == n + 1 and palettes()[n]["colors"] == ["#ffffff"], "a color more")
+    expect(act(page, f"palette:{n}@all")).to_have_count(1)
+    page.locator('[data-lv-many="1"]').click()
+    expect(act(page, f"palette:{n}@all")).to_have_count(0)
+    many = [i for i, p in enumerate(palettes()) if len(p["colors"]) > 1]
+    expect(page.locator('#lv .mx-c[data-lv-act^="palette:"][data-lv-act$="@g0"]')).to_have_count(len(many) + 1)
+    page.reload()
+    nav(page, "live")
+    expect(act(page, f"palette:{many[0]}")).to_be_visible()  # this browser shows the same side
+
+
+@pytest.mark.device_args("--demo")
+def test_live_blocks_are_moved_and_kept_in_the_box(page, device):
+    nav(page, "live")
+    names = lambda: page.locator("#lv-grid .lv-b").evaluate_all("l => l.map(b => b.getAttribute('data-b'))")
+    kept = lambda: (device.get("/api/config")["live_layout"] or {}).get("simple")
+    assert names() == ["stage", "triggers", "scenes", "colors", "effects", "levels"]
+    # Folded: here only.
+    page.locator('[data-b="stage"] [data-lv-fold]').click()
+    expect(page.locator("#lv-stage")).to_be_hidden()
+    assert kept() is None
+    page.locator('[data-b="stage"] [data-lv-fold]').click()
+
+    page.locator(".lv-head [data-lv-edit]").first.click()
+    act(page, "scene:1").click(force=True)  # nothing plays while the blocks are moved
+    page.locator('[data-b="scenes"] [data-lv-bmove="-1"]').click()
+    until(lambda: kept() and [s.split(":")[0] for s in kept()][:3] == ["stage", "scenes", "triggers"], "moved")
+    page.locator('[data-b="scenes"] [data-lv-bsize="-1"]').click()
+    page.locator('[data-b="effects"] [data-lv-bdrop]').click()
+    page.locator('[data-lv-badd="tempo"]').click()
+    until(lambda: kept() == ["stage:12", "scenes:4", "triggers:6", "colors:12", "levels:12", "tempo:6"], f"{kept()}")
+    # By its title, onto the top half of the stage: before it.
+    page.locator("#pf-scroll").evaluate("s => s.scrollTop = 0")
+    h, st = page.locator('[data-b="triggers"] .lv-bn').bounding_box(), page.locator('[data-b="stage"]').bounding_box()
+    page.mouse.move(h["x"] + 60, h["y"] + 8)
+    page.mouse.down()
+    page.mouse.move(st["x"] + 300, st["y"] + 20, steps=6)
+    page.mouse.up()
+    until(lambda: kept()[:2] == ["triggers:6", "stage:12"], f"pulled: {kept()}")
+    page.locator("#lv-add [data-lv-edit]").click()
+
+    page.reload()
+    nav(page, "live")
+    assert names() == ["triggers", "stage", "scenes", "colors", "levels", "tempo"]
+    playing(device, {2: 2})
+    act(page, "scene:1").click()
+    playing(device, {-1: 1})
+    page.locator(".lv-head [data-lv-edit]").first.click()
+    page.locator("[data-lv-breset]").click()
+    until(lambda: device.get("/api/config")["live_layout"] is None, "as it was")
+    assert names() == ["stage", "triggers", "scenes", "colors", "effects", "levels"]
 
 
 # ── Live on a controller, and on the keyboard ────────────────────────────────
@@ -2087,7 +2344,7 @@ def desk(browser, device):
     pg = ctx.new_page()
     pg.goto(device.url + "/")
     nav(pg, "live")
-    expect(act(pg, "pick:all")).to_have_class(LIT)
+    expect(act(pg, "scene:0")).to_be_visible()
     yield pg
     ctx.close()
     assert not errors, f"JavaScript errors: {errors}"
@@ -2095,7 +2352,7 @@ def desk(browser, device):
 
 def plug(pg, *names):
     pg.evaluate("n => plug(...n)", list(names))
-    pg.locator('.lv-corner [data-midi="map"]').click()
+    pg.locator('.lv-head [data-midi="map"]').click()
     if pg.locator('[data-midi="connect"]').count():
         pg.locator('[data-midi="connect"]').click()
     expect(pg.locator("#lv-midi")).to_contain_text(names[0])
@@ -2118,96 +2375,98 @@ def lamps(pg, **want):
 
 @pytest.mark.device_args("--demo")
 def test_an_apc_mini_plays_live_as_it_comes(desk, device):
+    device.post("/api/show", {"scene": None})
     plug(desk, "APC mini mk2 Control", "APC mini mk2 Notes")
-    # From the top: scenes, palettes, effects, each pad in its colour, dim.
-    lamps(desk, n57=[0x90, 96], n32=[0x90, 5], n17=[0x90, 3], n40=[0x90, 0])
+    # From the top: scenes, palettes, effects, each pad in its colour, dim; the
+    # layers and the tempo, then the triggers.
+    lamps(desk, n57=[0x90, 96], n40=[0x90, 5], n25=[0x90, 3], n0=[0x90, 3], n49=[0x90, 0])
     midi(desk, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
-    showing(device, scenes=[1] * 8)
-    lamps(desk, n57=[0x96, 96], n17=[0x96, 3])  # it plays, and so does its effect
-    midi(desk, (1, 0x90, 58, 127), (0, 0x90, 47, 127))  # its keyboard port, and a pad with no scene: nothing
+    playing(device, {-1: 1})
+    lamps(desk, n57=[0x96, 96], n25=[0x96, 3])  # it plays, and so does its effect
+    midi(desk, (1, 0x90, 58, 127), (0, 0x90, 55, 127))  # its keyboard port, and a pad with no scene: nothing
     midi(desk, (0, 0x90, 57, 127), (0, 0x90, 57, 0))
-    showing(device, scenes=[-1] * 8)
+    playing(device, {})
     lamps(desk, n57=[0x90, 96])
     midi(desk, (0, 0x90, 57, 127), (0, 0x90, 57, 0))
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
 
-    # Under the faders the places, as on the screen: a round button picks one.
-    midi(desk, (0, 0x90, 100, 127), (0, 0x90, 100, 0), (0, 0x90, 33, 127), (0, 0x90, 33, 0))
-    showing(device, live=[{"outputs": 1, "groups": 0, "set": {"palette": 1}}])
-    expect(act(desk, "pick:o0")).to_have_class(LIT)
-    lamps(desk, n100=[0x90, 1], n101=[0x90, 0], n33=[0x96, 9])
+    # Under the faders the groups, as on the screen: a round button picks one.
+    midi(desk, (0, 0x90, 100, 127), (0, 0x90, 100, 0), (0, 0x90, 41, 127), (0, 0x90, 41, 0))
+    asked(device, {"palette": 1}, group=0)
+    expect(act(desk, "pick@g0").first).to_have_class(LIT)
+    lamps(desk, n100=[0x90, 1], n101=[0x90, 0], n41=[0x96, 9])
     midi(desk, (0, 0x90, 113, 127), (0, 0x90, 113, 0))
-    expect(act(desk, "pick:all")).to_have_class(LIT)
+    expect(act(desk, "pick@all").first).to_have_class(LIT)
 
     # A fader has its value once it has met it; it says where it is until then.
-    level = desk.locator('[data-lv="level:o1"]')
+    level = desk.locator('[data-lv="level@g1"]')
     midi(desk, (0, 0xB0, 49, 30), (0, 0xB0, 49, 40))
     expect(desk.locator("#lv-say")).to_contain_text("raise it to 100 %")
     expect(level).to_have_class(re.compile(r"\bwait\b"))
     midi(desk, (0, 0xB0, 49, 100), (0, 0xB0, 49, 125), (0, 0xB0, 49, 64))
-    showing(device, master_local=lambda m: m[1] == 50 and m[0] == 100)
+    showing(device, group_master=lambda m: m[1] == 50 and m[0] == 100)
     expect(level).not_to_have_class(re.compile(r"\bwait\b"))
     time.sleep(0.7)
-    device.post("/api/show", {"outputs": 2, "master": 90})  # moved by something else: lost again
+    device.post("/api/show", {"groups": [1], "master": 90})  # moved by something else: lost again
     expect(level).to_have_class(re.compile(r"\bwait\b"))
     midi(desk, (0, 0xB0, 49, 60))
     time.sleep(0.2)
-    showing(device, master_local=lambda m: m[1] == 90)
+    showing(device, group_master=lambda m: m[1] == 90)
 
-    # With Shift: the look on the faders, and pads that last as long as they are held.
-    midi(desk, (0, 0x90, 122, 127), (0, 0xB0, 55, 64), (0, 0xB0, 55, 90))
-    showing(device, live=lambda v: v and v[-1]["set"].get("speed") == 181)
-    midi(desk, (0, 0x90, 60, 127))
-    expect(act(desk, "scene:4")).to_have_class(re.compile(r"\bheld\b"))
-    lamps(desk, n60=[0x96, 3])
-    midi(desk, (0, 0x80, 60, 0), (0, 0x80, 122, 0))
-    expect(act(desk, "scene:4")).not_to_have_class(re.compile(r"\bheld\b"))
-    showing(device, scenes=[1] * 8)
+    # The faders past the groups, and with Shift all of them: the look.
+    midi(desk, (0, 0xB0, 55, 64), (0, 0xB0, 55, 90))
+    asked(device, lambda s: s.get("speed") == 181)
+    midi(desk, (0, 0x90, 122, 127), (0, 0xB0, 48, 0), (0, 0x80, 122, 0))
+    showing(device, group_master=lambda m: m[0] == 100)
 
-    # Any screen will do; unplugged with a finger on a pad, it lets go of it.
+    # Any screen will do: a trigger as long as the pad is held; unplugged with a
+    # finger on it, it lets go.
     nav(desk, "effects")
-    midi(desk, (0, 0x90, 7, 127), (0, 0x80, 7, 0))
-    showing(device, blackout=255)
-    lamps(desk, n7=[0x96, 5])
-    midi(desk, (0, 0x90, 7, 127), (0, 0x80, 7, 0), (0, 0x90, 2, 127))
-    showing(device, blackout=255, blackout_local=0)
+    midi(desk, (0, 0x90, 0, 127))
+    showing(device, triggers=1)
+    lamps(desk, n0=[0x96, 3])
+    midi(desk, (0, 0x80, 0, 0))
+    showing(device, triggers=0)
+    midi(desk, (0, 0x90, 112, 127), (0, 0x80, 112, 0))
+    showing(device, blackout=True)
+    midi(desk, (0, 0x90, 112, 127), (0, 0x80, 112, 0), (0, 0x90, 1, 127))
+    showing(device, blackout=False, triggers=2)
     desk.evaluate("plug()")
-    showing(device, blackout=0)
+    showing(device, triggers=0)
 
     # The first model: other numbers, three colours.
     desk.evaluate("heard.length = 0; plug('APC MINI')")
-    lamps(desk, n57=[0x90, 1], n56=[0x90, 5], n32=[0x90, 3], n83=[0x90, 1])
+    lamps(desk, n57=[0x90, 1], n56=[0x90, 5], n40=[0x90, 3], n83=[0x90, 1])
     midi(desk, (0, 0x90, 89, 127), (0, 0x80, 89, 0))  # Stop all clips
-    showing(device, scenes=[-1] * 8)
+    showing(device, rows=[])
 
 
 @pytest.mark.device_args("--demo")
 def test_what_a_control_does_is_learned(desk, device):
+    device.post("/api/show", {"scene": None})
     plug(desk, "nanoKONTROL2")
     learned = lambda: device.get("/api/config")["midi"]
-    panel = desk.locator("#lv-midi")
-    desk.locator('.lv-corner [data-midi="map"]').click()
+    panel, piano = desk.locator("#lv-midi"), desk.locator('.lv-head [data-midi="map"]')
+    piano.click()
     expect(panel.locator(".apc")).to_have_count(0)  # drawn when there is one
 
     # The screen, then the controller; or the other way round. What moves with
     # the map open plays nothing.
-    desk.locator('.sl:has([data-lv="level:all"])').click()
+    desk.locator('.sl:has([data-lv="level@all"])').click()
     expect(panel).to_contain_text("Master")
     midi(desk, *[(0, 0xB0, 7, v) for v in range(0, 90, 6)])
-    until(lambda: learned() == ["cc:0:7 level:all"], "the fader has the master")
+    until(lambda: learned() == ["cc:0:7 level@all"], "the fader has the master")
     midi(desk, (0, 0x99, 36, 100), (0, 0x89, 36, 0))
-    act(desk, "scene:0").click()
-    until(lambda: learned()[1:] == ["note:9:36 scene:0"], "the pad has its scene")
-    expect(act(desk, "scene:0")).to_have_attribute("data-tag", "N36 (10) · 1")
-    panel.locator('[data-midi="held"]').click()
-    until(lambda: learned()[1:] == ["note:9:36 scene:0 held"], "only while held")
-    act(desk, "reverse").click()
+    act(desk, "trigger:0").click()
+    until(lambda: learned()[1:] == ["note:9:36 trigger:0"], "the pad has its strobe")
+    expect(act(desk, "trigger:0")).to_have_attribute("data-tag", "N36 (10) · Num 1")
+    act(desk, "palette:3@g1").click()  # a cell: that color on that group
     desk.keyboard.press("q")
-    until(lambda: learned()[2:] == ["key:20 reverse"], "a key of the keyboard")
+    until(lambda: learned()[2:] == ["key:20 palette:3@g1"], "a key of the keyboard")
     desk.keyboard.press("b")
     panel.locator('[data-midi="none"]').click()
     until(lambda: learned()[3:] == ["key:5 none"], "B does nothing any more")
-    showing(device, grand=100, blackout=0, live=[])
+    showing(device, grand=100, blackout=False, rows=[])
     panel.locator('[data-midi="map"]').click()
 
     # They do it, after a reload too.
@@ -2215,27 +2474,39 @@ def test_what_a_control_does_is_learned(desk, device):
     nav(desk, "live")
     plug(desk, "nanoKONTROL2")
     act(desk, "scene:1").click()
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
     midi(desk, (0, 0x99, 36, 100))
-    expect(act(desk, "scene:0")).to_have_class(re.compile(r"\bheld\b"))
+    showing(device, triggers=1)
+    expect(act(desk, "trigger:0")).to_have_class(re.compile(r"\bheld\b"))
     midi(desk, (0, 0x89, 36, 0))
-    showing(device, scenes=[1] * 8)
+    showing(device, triggers=0)
     midi(desk, (0, 0xB0, 7, 110), (0, 0xB0, 7, 127), (0, 0xB0, 7, 32))
     showing(device, grand=25)
     desk.keyboard.press("b")
     desk.keyboard.press("q")
-    showing(device, blackout=0, live=lambda v: v and v[0]["set"] == {"reverse": True})
+    asked(device, {"palette": 3}, group=1)
+    showing(device, blackout=False)
     # A fader with a motor, a ring of lights: told what something else has set.
     time.sleep(0.7)
     device.post("/api/show", {"master": 80})
     until(lambda: desk.evaluate("heard.filter(h => h[1] === 0xB0 && h[2] === 7).pop()") == [0, 0xB0, 7, 102], "the fader is told")
 
+    # A group that goes takes its links with it, and the next ones move up.
+    device.post("/api/midi", {"midi": ["key:20 palette:3@g1", "key:5 none", "cc:0:8 level@g2", "cc:0:7 level@all"]})
+    desk.reload()
+    nav(desk, "groups")
+    desk.locator('[data-grp-row="1"]').click()
+    desk.locator("[data-grp-del]").click()
+    save(desk)
+    until(lambda: sorted(learned()) == ["cc:0:7 level@all", "cc:0:8 level@g1", "key:5 none"], f"{learned()}")
+
     # Back to what it does by itself, or to nothing.
-    desk.locator('.lv-corner [data-midi="map"]').click()
+    nav(desk, "live")
+    piano.click()
     panel.locator('.lv-map[data-midi="key:5"]').click()
     expect(panel.locator('[data-midi="drop"]')).to_have_text("Default")
     panel.locator('[data-midi="drop"]').click()
-    until(lambda: len(learned()) == 3, "B is itself again")
+    until(lambda: len(learned()) == 2, "B is itself again")
     desk.on("dialog", lambda d: d.accept())
     panel.locator('[data-midi="drop-all"]').click()
     until(lambda: learned() == [], "all forgotten")
@@ -2252,40 +2523,39 @@ def test_a_port_that_answers_with_what_it_is_told(desk, device):
     midi(desk, (0, 0x90, 40, 90), (0, 0x80, 40, 0))
     until(lambda: desk.evaluate("heard.some(h => h[1] === 0x90 && h[2] === 40 && h[3] === 127)"), "its light is on")
     time.sleep(0.4)
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
 
 
 @pytest.mark.device_args("--demo")
 def test_the_keyboard_plays_live(page, device):
     nav(page, "live")
-    act(page, "pick:all").click()
     page.keyboard.press("2")
-    showing(device, scenes=[1] * 8)
-    page.keyboard.down("Shift")
-    page.keyboard.down("Digit3")
-    expect(act(page, "scene:2")).to_have_class(re.compile(r"\bheld\b"))
-    page.keyboard.up("Shift")
-    page.keyboard.up("Digit3")
-    expect(act(page, "scene:2")).not_to_have_class(re.compile(r"\bheld\b"))
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
+    page.keyboard.down("Numpad1")
+    showing(device, triggers=1)
+    expect(act(page, "trigger:0")).to_have_class(re.compile(r"\bheld\b"))
+    page.keyboard.up("Numpad1")
+    showing(device, triggers=0)
     page.keyboard.press("b")
-    showing(device, blackout=255)
+    showing(device, blackout=True)
     page.keyboard.press("b")
-    showing(device, blackout=0)
+    showing(device, blackout=False)
     act(page, "palette:3").click()  # the space bar taps, whatever was clicked last
     for _ in range(5):
         page.keyboard.press(" ")
         page.wait_for_timeout(400)
-    showing(device, bpm=lambda v: 130 < v < 160, live=lambda v: v and v[0]["set"] == {"palette": 3})
+    showing(device, bpm=lambda v: 130 < v < 160)
+    asked(device, {"palette": 3})
     # Not what is typed in a field, nor on another screen.
-    type_in(lv(page, "level:all")[1], "42")
-    showing(device, grand=42, scenes=[1] * 8)
-    page.locator("#lv-shape-of").click()
+    type_in(lv(page, "level@all")[1], "42")
+    showing(device, grand=42)
+    page.locator('[data-b="stage"] .lv-bt').click()
     nav(page, "effects")
     page.keyboard.press("b")
     page.keyboard.press("3")
     time.sleep(0.3)
-    showing(device, blackout=0, scenes=[1] * 8)
+    showing(device, blackout=False)
+    playing(device, {-1: 1})
 
 
 SITE = "https://lefix2.github.io/pixfrog/midi.html"
@@ -2307,7 +2577,7 @@ def test_the_link_window_brings_midi_to_a_box(desk, device):
     pg.goto(box + "/")
     assert pg.evaluate("isSecureContext") is False
     nav(pg, "live")
-    pg.locator('.lv-corner [data-midi="map"]').click()
+    pg.locator('.lv-head [data-midi="map"]').click()
     with ctx.expect_page() as opened:
         pg.locator('[data-midi="connect"]').click()
     link = opened.value
@@ -2320,16 +2590,16 @@ def test_the_link_window_brings_midi_to_a_box(desk, device):
     expect(link.locator("#link-txt")).to_have_text("APC mini mk2 → pixfrog-stage")
     pg.locator('#lv-midi [data-midi="map"]').click()
     midi(link, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
     lamps(link, n57=[0x96, 96])
     # The box's page opened again finds it by itself; the window gone, it knows.
     pg.reload()
     nav(pg, "live")
-    expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
+    expect(pg.locator('.lv-head [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
     midi(link, (0, 0x90, 58, 127), (0, 0x80, 58, 0))
-    showing(device, scenes=[2] * 8)
+    playing(device, {-1: 2})
     link.close()
-    expect(pg.locator('.lv-corner [data-midi="map"]')).not_to_have_class(re.compile(r"\bnear\b"))
+    expect(pg.locator('.lv-head [data-midi="map"]')).not_to_have_class(re.compile(r"\bnear\b"))
     # Nobody else's page gets the controllers, nor plays the box.
     ctx.route("https://elsewhere.example/**", lambda r: r.fulfill(body="<p>hello</p>", content_type="text/html"))
     other = ctx.new_page()
@@ -2351,8 +2621,8 @@ def test_the_link_window_brings_midi_to_a_box(desk, device):
     other.evaluate("""() => { b.postMessage({pf: 'midi', here: 1}, '*'); b.postMessage({pf: 'midi', ports: [['a', 'APC mini mk2']]}, '*');
         b.postMessage({pf: 'midi', in: ['a', 0x90, 59, 127]}, '*'); }""")
     time.sleep(0.5)
-    showing(device, scenes=[2] * 8)
-    expect(mine.locator('.lv-corner [data-midi="map"]')).not_to_have_class(re.compile(r"\bnear\b"))
+    playing(device, {-1: 2})
+    expect(mine.locator('.lv-head [data-midi="map"]')).not_to_have_class(re.compile(r"\bnear\b"))
 
 
 @pytest.mark.device_args("--demo")
@@ -2362,7 +2632,7 @@ def test_a_saved_page_links_midi_without_internet(desk, device, tmp_path):
     pg = ctx.new_page()
     pg.goto(box + "/")
     nav(pg, "live")
-    pg.locator('.lv-corner [data-midi="map"]').click()
+    pg.locator('.lv-head [data-midi="map"]').click()
     with pg.expect_download() as d:
         pg.locator('[data-midi="file"]').click()
     d.value.save_as(tmp_path / d.value.suggested_filename)
@@ -2377,14 +2647,14 @@ def test_a_saved_page_links_midi_without_internet(desk, device, tmp_path):
         link.locator("#link-go").click()
     pg = opened.value
     nav(pg, "live")
-    expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
+    expect(pg.locator('.lv-head [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
     assert asked == ["Use the MIDI controllers offered by a page saved on this computer?"]
     midi(link, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
-    showing(device, scenes=[1] * 8)
+    playing(device, {-1: 1})
     lamps(link, n57=[0x96, 96])
     pg.reload()  # asked once
     nav(pg, "live")
-    expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
+    expect(pg.locator('.lv-head [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
     assert len(asked) == 1
 
 
@@ -2417,7 +2687,7 @@ def test_what_is_set_by_hand_shows_on_every_screen(page, device):
     chip = page.locator("#hdr-show")
     expect(chip).to_be_hidden()
     nav(page, "live")
-    type_in(lv(page, "level:all")[1], "60")
+    type_in(lv(page, "level@all")[1], "60")
     showing(device, grand=60)
     nav(page, "effects")
     expect(chip).to_have_text("Master 60 %")
@@ -2427,7 +2697,7 @@ def test_what_is_set_by_hand_shows_on_every_screen(page, device):
     expect(page.locator('[data-screen="live"]')).to_be_visible()
     expect(chip).to_be_hidden()  # it says so itself
     page.locator("#sh-bo").click()
-    showing(device, blackout=0)
+    showing(device, blackout=False)
 
 
 @pytest.mark.device_args("--demo", "--v2")
@@ -2454,28 +2724,26 @@ def test_the_page_on_a_phone(browser, device):
                     return [document.documentElement.scrollWidth - innerWidth, s.scrollWidth - s.clientWidth]; }""")
                 assert max(wide) <= 1, f"{screen} is wider than a phone of {width}: {wide}"
 
-        # Live: one section at a time, the master and the blackout always there.
+        # Live: its blocks one under the other, the blackout always there.
         open_screen("live")
-        for tab in ("colors", "effects", "shape", "levels", "time", "scenes"):
-            pg.locator(f'[data-lv-tab="{tab}"]').tap()
-            expect(pg.locator(".lv-sec:visible")).to_have_count(2 if tab == "shape" else 1)  # with how it spreads
-            expect(pg.locator(f'[data-sec="{tab}"]')).to_be_visible()
+        pg.locator('[data-lv-page="full"]').tap()
+        for block in ("colors", "shape", "levels", "tempo", "scenes"):
+            part = pg.locator(f'[data-b="{block}"]')
+            part.evaluate("e => e.scrollIntoView()")
+            assert part.bounding_box()["width"] > 340
             box = pg.locator("#sh-bo").bounding_box()
-            assert box["y"] + box["height"] < 844
+            assert 0 < box["y"] and box["y"] + box["height"] < 300
         # What a controller does here, above: the page goes up to it.
-        pg.locator('[data-lv-tab="time"]').tap()
-        pg.locator('#lv-time [data-midi="map"]').tap()
+        pg.locator('.lv-head [data-midi="map"]').tap()
         expect(pg.locator("#lv-midi .eyebrow").first).to_be_in_viewport()
         pg.locator('#lv-midi [data-midi="map"]').tap()
-        pg.locator('[data-lv-tab="scenes"]').tap()
         # A finger that scrolls over the pads plays nothing; a tap does.
         act(pg, "scene:4").tap()
-        showing(device, scenes=[4] * 8)
-        pg.locator('[data-lv-tab="levels"]').tap()
-        type_in(lv(pg, "level:o2")[1], "25")
-        showing(device, master_local=lambda m: m[2] == 25)
+        playing(device, {-1: 4})
+        type_in(lv(pg, "level@g2")[1], "25")
+        showing(device, group_master=lambda m: m[2] == 25)
         pg.locator("#sh-bo").tap()
-        showing(device, blackout=255)
+        showing(device, blackout=True)
     finally:
         ctx.close()
     assert not errors, errors
@@ -2506,26 +2774,29 @@ def test_labels_stay_inside_their_buttons(page, device):
             assert page.evaluate(out) == [], f"{screen} at {width}"
 
 
-def test_control_editor_preset_zone_and_save(page, device):
+def test_control_editor_preset_and_save(page, device):
     nav(page, "control")
     page.locator('[data-ct-preset="full"]').click()
     rows = page.locator("[data-ct-row]")
     expect(rows).to_have_count(15)
     expect(page.locator("#ct-foot")).to_contain_text("16 ch")
-    for o in range(4, 8):  # the scene channel (row 3) plays on outputs 1-4 only
-        page.locator(f'[data-ct-out="3"][data-o="{o}"]').click()
-    page.locator('[data-ct-fn="4"]').select_option("fseq")
+    page.locator('[data-ct-fn="4"]').select_option("trigger")
+    page.locator('[data-ct-idx="4"]').select_option("2")
     page.locator('[data-ct-fn="5"]').select_option("bank")  # the effect, picked in the bank
-    page.locator('[data-ct-fn="6"]').select_option("ph_wave")
+    page.locator('[data-ct-layer="5"]').select_option("1")
+    page.locator('[data-ct-fn="6"]').select_option("layer")
+    page.locator('[data-ct-layer="6"]').select_option("3")
+    expect(page.locator("[data-ct-tgt]")).to_have_count(0)  # no group: everything
     expect(page.locator('[data-ct-fn="5"] option:checked')).to_have_text("Effect of the bank")
     page.locator("#ct-en").check(force=True)
     page.locator("#ct-uni").fill("77")
     save(page)
     c = device.get("/api/config")["control"]
     assert c["enabled"] and c["universe"] == 77 and len(c["slots"]) == 15
-    assert c["slots"][3] == {"fn": "scene", "mask": 15, "index": 0, "fine": False, "group": -1}
-    assert c["slots"][4]["fn"] == "fseq"
-    assert c["slots"][5]["fn"] == "bank" and c["slots"][6]["fn"] == "ph_wave"
+    assert c["slots"][3:7] == [{"fn": "scene", "group": -1, "index": 0, "fine": False, "layer": 0},
+                               {"fn": "trigger", "group": -1, "index": 2, "fine": False, "layer": 0},
+                               {"fn": "bank", "group": -1, "index": 0, "fine": False, "layer": 1},
+                               {"fn": "layer", "group": -1, "index": 0, "fine": False, "layer": 3}]
     expect(page.locator("#ct-state")).to_contain_text("waiting")
 
 
@@ -2535,7 +2806,6 @@ def test_control_channel_aimed_at_a_group(page, device):
     nav(page, "control")
     page.locator('[data-ct-preset="simple"]').click()
     page.locator('[data-ct-tgt="3"]').select_option("0")  # the Scene channel on Top
-    expect(page.locator('[data-ct-out="3"]')).to_have_count(0)  # no output chips then
     page.locator("#ct-en").check(force=True)
     save(page)
     sl = device.get("/api/config")["control"]["slots"][3]
@@ -2649,54 +2919,11 @@ def test_fixture_profile_download(page, device):
     assert profile["modes"][0]["channels"][:2] == ["Master", "Master fine"]
 
 
-def test_zones_show_on_the_scene_list(page, device):
-    device.post("/api/scene/0/play", {"outputs": 15})
-    device.post("/api/scene/1/play", {"outputs": 240})
-    nav(page, "scenes")
-    expect(page.locator('[data-sc-outs="0"]')).to_contain_text("out 1,2,3,4")
-    expect(page.locator('[data-sc-outs="1"]')).to_contain_text("out 5,6,7,8")
-    page.locator('[data-scene-row="0"] [data-sc-play]').click()  # playing: stops it
-    expect(page.locator('[data-sc-outs="0"]')).to_have_count(0)
-    assert device.get("/api/status")["show"]["scenes"][:4] == [-1, -1, -1, -1]
-
-
 def test_scene_fade_setting(page, device):
     nav(page, "auto")
     page.locator("#s-fade").fill("1.5")
     save(page)
     assert device.get("/api/config")["global"]["scene_fade_ms"] == 1500
-
-
-def _play_on(page, row, outputs):
-    """Select scene `row`, set its part's outputs to `outputs` (0-based), press Play."""
-    page.locator(f'[data-scene-row="{row}"]').click()
-    n = row + 1
-    for o in range(8):
-        chip = page.locator(f'[data-pt-out="0"][data-o="{o}"]')
-        on = "rgba(63,212,99" in (chip.get_attribute("style") or "")  # the lit chip style
-        if (o in outputs) != on:
-            chip.click()
-    page.locator(f'[data-sc-playon="{n}"]').click()
-
-
-def _scenes_on(device, want):
-    for _ in range(40):
-        if device.get("/api/status")["show"]["scenes"][: len(want)] == want:
-            return True
-        time.sleep(0.05)
-    return False
-
-
-def test_a_later_scene_takes_over_only_its_own_outputs(page, device):
-    nav(page, "scenes")
-    _play_on(page, 0, {0, 1, 2})  # scene 1 on outputs 1-3
-    assert _scenes_on(device, [0, 0, 0, -1])
-    _play_on(page, 1, {1})  # scene 2 on output 2 only (saved before it plays)
-    assert _scenes_on(device, [0, 1, 0, -1])
-    assert device.get("/api/config")["scenes"][1]["mask"] == 2
-    expect(page.locator('[data-sc-playing="2"]')).to_contain_text("out 2")
-    page.locator('[data-sc-stop="2"]').click()  # stops scene 2 only: output 2 back to live
-    assert _scenes_on(device, [0, -1, 0])
 
 
 # ── FSEQ playlist ────────────────────────────────────────────────────────────
@@ -2910,7 +3137,7 @@ def boxes(browser):
 
 def plan(pg, name):
     """The stage of a box on the Live screen."""
-    return pg.locator("#lv-stages .lv-plan").filter(has=pg.locator(f'[data-lv-rig^="box:"]:text-is("{name}")'))
+    return pg.locator("#lv-stages .lv-plan").filter(has=pg.locator(f'.lv-nm:text-is("{name}")'))
 
 
 def along(pg, b):
@@ -2923,16 +3150,16 @@ def along(pg, b):
 def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     pg, a, b = boxes
     act(pg, "scene:2").click()
-    showing(a, scenes=[2] * 8)
+    playing(a, {-1: 2})
     # Its stage comes beside this one's, and says that it does not follow.
     expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
     pg.locator(".lv-plan-h button", has_text="Rack B").click()
     there = plan(pg, "Rack B")
     expect(there.locator(".lv-plan-s")).to_contain_text("Not following yet")
     act(pg, "palette:2").click()
-    showing(a, live=lambda v: v)
+    asked(a, {"palette": 2})
     time.sleep(0.3)
-    showing(b, scenes=[-1] * 8, live=[])
+    showing(b, rows=[])
 
     # Allowed on its own Network screen, a tab away; then it joins what plays.
     there.locator("[data-lv-rig^=net]").click()
@@ -2943,31 +3170,34 @@ def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     until(lambda: b.get("/api/config")["global"]["follow_live"], "it follows")
     pg.locator("#pf-fleet [data-tab]").nth(1).click()
     colors = a.get("/api/config")["palettes"][2]["colors"]
-    joined = showing(b, scenes=[2] * 8, live=lambda v: v)
-    assert joined["live"][0]["set"] == {"colors": colors}
+    playing(b, {-1: 2})
+    asked(b, {"colors": colors})
     expect(there.locator(".lv-plan-s")).to_be_empty()
 
     # What is done here is done there: a scene by its name, a palette by its
-    # colours, the levels, the time, a pad let go of, a pad held down.
+    # colours, the levels, the time, a pad let go of, a trigger held down.
     act(pg, "scene:4").click()
-    showing(b, scenes=[4] * 8)
+    playing(b, {-1: 4})
     act(pg, "effect:3").click()
-    assert showing(b, live=lambda v: v and "effect" in v[0]["set"])["live"][0]["set"]["effect"] == 3
-    type_in(lv(pg, "level:all")[1], "40")
-    type_in(lv(pg, "bpm")[1], "90")
-    showing(b, grand=40, bpm=90)
-    act(pg, "dark:all").click()
-    showing(b, blackout=255)
-    act(pg, "dark:all").click()
+    asked(b, lambda s: s.get("effect") == 3)
+    type_in(lv(pg, "level@all")[1], "40")
+    b.post("/api/show", {"bpm": 90})
+    act(pg, "dark@all").first.click()
+    showing(b, blackout=True, grand=40)
+    act(pg, "dark@all").first.click()
     act(pg, "clear").click()
-    showing(b, blackout=0, live=[], scenes=[4] * 8)
-    act(pg, "bump:dark").hover()
+    showing(b, blackout=False)
+    asked(b, {})
+    playing(b, {-1: 4})
+    black = [g["name"] for g in a.get("/api/config")["triggers"]].index("Black")
+    act(pg, f"trigger:{black}").scroll_into_view_if_needed()
+    act(pg, f"trigger:{black}").hover()
     pg.mouse.down()
-    showing(b, blackout=255)
+    showing(b, triggers=1 << black)
     pg.mouse.up()
-    showing(b, blackout=0)
+    showing(b, triggers=0)
     act(pg, "scene:4").click()
-    showing(b, scenes=[-1] * 8)
+    playing(b, {})
 
     # A page that opens touches nothing; it goes on where it was.
     b.post("/api/show", {"scene": 3})
@@ -2976,37 +3206,46 @@ def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     nav(pg, "live")
     expect(plan(pg, "Rack B")).to_have_count(1)
     time.sleep(1)
-    showing(b, scenes=[3] * 8)
+    playing(b, {-1: 3})
     act(pg, "scene:1").click()
-    showing(b, scenes=[1] * 8)
+    playing(b, {-1: 1})
     # No longer along, it stays as it is.
     plan(pg, "Rack B").locator("[data-lv-rig^=drop]").click()
     expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
     act(pg, "scene:2").click()
-    showing(a, scenes=[2] * 8)
+    playing(a, {-1: 2})
     time.sleep(0.3)
-    showing(b, scenes=[1] * 8)
+    playing(b, {-1: 1})
 
 
 def test_a_look_is_turned_on_the_stage_of_another_box(boxes):
     pg, a, b = boxes
+    b.post("/api/groups", {"groups": [{"name": "Truss", "members": [[0, 0], [0, 1], [0, 2]]}]})
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    full(pg)
     act(pg, "scene:1").click()
     along(pg, b)
-    showing(b, scenes=[1] * 8)
+    playing(b, {-1: 1})
     act(pg, "across:sweep").click()
-    showing(b, live=lambda v: v and v[0]["set"] == {"across": "sweep"})
+    asked(b, {"across": "sweep"})
     # The arrow is on one stage, the one of what is picked: here, everything.
     there = "#lv-stages .lv-plan:nth-child(2) canvas"
     assert pg.locator(there).count() == 1 and arrow(pg, there) is None
     pull(pg, "#lv-stage", 0, 50)
     for box in (a, b):
-        showing(box, live=lambda v: v and v[0]["set"] == {"across": "sweep", "turn": 90})
-    # A place of that box alone: its stage has it.
-    plan(pg, "Rack B").locator("[data-lv-rig^=box]").click()
+        asked(box, {"across": "sweep", "turn": 90})
+    # A group of that box alone has its row here: its stage has the arrow.
+    expect(act(pg, "pick@r0").first).to_have_text("Truss")
+    act(pg, "pick@r0").first.click()
+    act(pg, "effect:1").click()
+    act(pg, "across:sweep").click()
+    asked(b, {"effect": 1, "across": "sweep"}, group=0)
     until(lambda: arrow(pg, there), "the arrow is there")
-    pull(pg, there, -50, 0)
-    showing(b, live=lambda v: v and v[0]["set"] == {"across": "sweep", "turn": 180})
-    showing(a, live=lambda v: v and v[0]["set"] == {"across": "sweep", "turn": 90})
+    pull(pg, there, 0, 50)
+    asked(b, {"effect": 1, "across": "sweep", "turn": 90}, group=0)
+    playing(a, {-1: 1})
+    asked(a, {"across": "sweep", "turn": 90})
 
 
 def test_a_box_that_joins_takes_what_the_groups_show(boxes):
@@ -3017,36 +3256,29 @@ def test_a_box_that_joins_takes_what_the_groups_show(boxes):
     pg.reload()
     expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
     nav(pg, "live")
-    # A look of the hand's on the bars, a scene on the floor, the truss dark and
-    # with the rest: each on its group there, where it has one of that name.
+    # A look of the hand's on the bars, a scene on the floor, the truss dark, a
+    # layer over it all: each on its group there, where it has one of that name.
     a.post("/api/show", {"scene": 3, "set": {"palette": 1}})
     a.post("/api/show", {"groups": [0], "set": {"palette": 2, "effect": 4}, "master": 50})
     a.post("/api/show", {"groups": [2], "blackout": True})
     a.post("/api/show", {"groups": [1], "scene": 2})
+    a.post("/api/show", {"all": True, "layer": 2, "set": {"effect": 6}, "blend": "add", "level": 30})
     expect(act(pg, "scene:2").locator(".pad-s")).to_have_text("Floor")  # the page knows of it all
     colors = [p["colors"] for p in a.get("/api/config")["palettes"]]
     along(pg, b)
-    joined = showing(b, scenes=[3] * 8, plays=[[-2, 1]], group_blackout=1, group_master=[100, 50], blackout=0)
-    sets = {r["outputs"]: r["set"] for r in joined["live"]}
-    assert sets[255]["colors"] == colors[1]
-    assert sets[0] == {"colors": colors[2], "effect": 4}
-
-    # Nothing but a group here: it goes on with its own elsewhere.
-    plan(pg, "Rack B").locator("[data-lv-rig^=drop]").click()
-    a.post("/api/show", {"scene": None, "clear": True})
-    a.post("/api/show", {"groups": [0], "set": {"palette": 6}})
-    a.post("/api/show", {"groups": [2], "scene": 5, "blackout": False})
-    expect(act(pg, "scene:5").locator(".pad-s")).to_have_text("Truss")
-    b.post("/api/show", {"scene": 1, "clear": True})
-    along(pg, b)
-    showing(b, scenes=[1] * 8, plays=lambda v: sorted(v) == [[-2, 1], [5, 0]])
+    playing(b, {-1: 3, 1: -2})
+    showing(b, group_blackout=1, group_master=[100, 50], blackout=False, layers=lambda v: v[2] == {"blend": "add", "level": 30})
+    asked(b, {"colors": colors[1]})
+    asked(b, {"colors": colors[2], "effect": 4}, group=1)
+    asked(b, {"effect": 6}, layer=2)
 
 
 def test_boxes_that_go_along_are_in_step(boxes):
     pg, a, b = boxes
+    full(pg)
     act(pg, "scene:2").click()
     along(pg, b)
-    showing(b, scenes=[2] * 8)
+    playing(b, {-1: 2})
     # Both stop at the same place of the same rainbow, but for the time the word
     # takes to get there: next to nothing at a slow tempo.
     type_in(lv(pg, "bpm")[1], "12")
@@ -3060,12 +3292,14 @@ def test_boxes_that_go_along_are_in_step(boxes):
         let lit = 0, off = 0; px[0].data.forEach((v, i) => { if (v > 60) lit++; if (Math.abs(v - px[1].data[i]) > 24) off++; });
         return lit < 1000 ? 'dark' : off; }"""
     until(lambda: pg.evaluate(same) == 0, "the two stages are alike")
-    # The white of everything that is lit, there too, and only while it is held.
+    # A trigger there too, and only while it is held.
     lit = lambda: sum(light(pg, "#lv-stages .lv-plan:nth-child(2) canvas"))
     before = lit()
-    act(pg, "bump:white").hover()
+    blinder = [g["name"] for g in a.get("/api/config")["triggers"]].index("Blinder")
+    act(pg, f"trigger:{blinder}").scroll_into_view_if_needed()
+    act(pg, f"trigger:{blinder}").hover()
     pg.mouse.down()
-    until(lambda: lit() > 1.5 * before, "white")
+    until(lambda: lit() > 1.3 * before, "all of it lit")
     pg.mouse.up()
     until(lambda: abs(lit() - before) < before / 50, "as it was")
 
@@ -3084,7 +3318,7 @@ def test_a_box_goes_on_when_the_search_misses_it(boxes):
         with pg.expect_request("**/api/peers"):
             pg.clock.fast_forward(10000)
         act(pg, f"scene:{scene}").click()
-        showing(b, scenes=[scene] * 8)
+        showing(b, rows=lambda v: [r["scene"] for r in v] == [scene])
         pg.unroute("**/api/peers")
     # Off, it goes.
     pg.route("**/api/peers", lambda r: r.fulfill(json=me))
@@ -3098,10 +3332,15 @@ def test_a_box_goes_on_when_the_search_misses_it(boxes):
 
 def test_the_hand_on_another_stage(boxes):
     pg, a, b = boxes
+    b.post("/api/groups", {"groups": [{"name": "Bars", "members": [[0, 0]]}, {"name": "Truss", "members": [[4, 0]]}]})
+    pg.reload()
+    expect(pg.locator("#pf-fleet [data-tab]")).to_have_count(3)
+    nav(pg, "live")
     act(pg, "scene:2").click()
     along(pg, b)
-    showing(b, scenes=[2] * 8)
-    # A strip of the other stage: the pads act there alone, and show that place.
+    playing(b, {-1: 2})
+    # A strip of the other stage picks its group, that this box has not: the pads
+    # act there alone, and show that place.
     there = plan(pg, "Rack B").locator("canvas")
     box = there.bounding_box()
     lit = lambda: pg.evaluate("""c => { const w = document.querySelector('#lv-stages .lv-plan:nth-child(2) canvas'), d = w.getContext('2d').getImageData(0, 0, w.width, w.height).data;
@@ -3109,35 +3348,24 @@ def test_the_hand_on_another_stage(boxes):
     until(lit, "it is lit")
     x, y = lit()  # its topmost strip: output 5
     there.click(position={"x": x * box["width"] + 2, "y": y * box["height"] + 1})
-    expect(act(pg, "pick:all")).not_to_have_class(LIT)
-    act(pg, "scene:1").click()
-    showing(b, scenes=[2, 2, 2, 2, 1, 2, 2, 2])
-    showing(a, scenes=[2] * 8)
-    expect(act(pg, "scene:1")).to_have_class(LIT)
+    far = pg.locator('#lv .mx-n.on').first
+    expect(far).to_have_text("Truss")
+    act(pg, "effect:1").click()
+    asked(b, {"effect": 1}, group=1)
+    playing(b, {-1: 2, 1: -2})
+    playing(a, {-1: 2})
+    expect(act(pg, "palette:own@r0")).to_have_class(LIT)
     act(pg, "palette:3").click()
-    expect(act(pg, "palette:3")).to_have_class(LIT)
-    act(pg, "palette:3").click()
-    expect(act(pg, "palette:own")).to_have_class(LIT)
-    act(pg, "scene:1").click()
-    showing(b, scenes=[2, 2, 2, 2, -1, 2, 2, 2])
-    showing(a, live=[])
-
-    # Its name: the whole of it. This one's: this box alone.
-    pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack B").click()
-    act(pg, "scene:3").click()
-    showing(b, scenes=[3] * 8)
-    showing(a, scenes=[2] * 8)
-    pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack B").click()
-    pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack A").click()
-    act(pg, "scene:5").click()
-    showing(a, scenes=[5] * 8)
-    showing(b, scenes=[3] * 8)
-    # A group picked here is the one of that name there.
-    act(pg, "pick:all").click()
-    act(pg, "pick:g0").click()
-    act(pg, "scene:1").click()
-    showing(a, plays=[[1, 0]])
-    showing(b, plays=[[1, 0]])
+    expect(act(pg, "palette:3@r0")).to_have_class(LIT)
+    asked(b, lambda s: "colors" in s, group=1)
+    act(pg, "palette:3@r0").click()
+    asked(b, {"effect": 1}, group=1)
+    showing(a, rows=lambda rows: [r["set"] for r in rows] == [{}])
+    # A group of a name on both boxes is one row.
+    expect(act(pg, "pick@g0").first).to_have_text("Bars")
+    act(pg, "effect:4@g0").click()
+    asked(a, {"effect": 4}, group=0)
+    asked(b, {"effect": 4}, group=0)
 
 
 def within(*devices):
@@ -3179,7 +3407,7 @@ def test_a_look_goes_from_the_rig_of_a_box_to_the_next(boxes):
         small_stage(d)
         d.post("/api/fseq/stop", {})
         d.post("/api/effect/0", {"name": "Still", "generator": 2, "colors": ["#ff2200"], "speed": 0, "param": 0})
-        d.post("/api/scene/0", {"name": "Across", "parts": [{"mask": 7, "effect": 0, "palette": -1, "across": "sweep", "turn": 20}]})
+        d.post("/api/scene/0", {"name": "Across", "parts": [{"effect": 0, "palette": -1, "across": "sweep", "turn": 20}]})
     pg.reload()
     nav(pg, "live")
     along(pg, b)
@@ -3206,7 +3434,7 @@ def test_a_look_goes_from_the_rig_of_a_box_to_the_next(boxes):
         x = hangs(pg)
         plan = here["stage"] + [[it[0] + 3] + it[1:4] + [v + x[k % 2] for k, v in enumerate(it[4:])] for it in there["stage"]]
         frame = pg.evaluate("""([channels, plan, fx, part]) => { e.rig(channels, []); e.stage(plan); e.effect(fx); e.stop();
-            for (let o = 0; o < 6; o++) e.play(o, 'each', false, 1, part);
+            e.layer(0); e.play(0, 0, 0, 'each', false, 1, part);
             return [...e.frame(0, 512)]; }""", [here["channels"][:3] + there["channels"][:3] + here["channels"][6:], plan, here["effects"][0], part])
         return [outs(frame)[:3], outs(frame)[3:6]]
 
@@ -3232,6 +3460,7 @@ def test_a_look_goes_from_the_rig_of_a_box_to_the_next(boxes):
     until(lambda: hangs(pg)[0] < 60 and hangs(pg)[1] > 0 and same(drawn(across="sweep", turn=20)), "it follows the rig")
     pg.mouse.up()
     # What is asked for next, too. Its point is a share of the two.
+    pg.locator('[data-lv-page="full"]').click()
     act(pg, "across:circles").click()
     until(lambda: same(drawn(across="circles", x=128, y=128)), "circles from the middle of both")
     type_in(lv(pg, "x")[1], "100")
@@ -3297,7 +3526,7 @@ def test_one_stage_for_two_boxes_is_kept(boxes):
     expect(plan(pg, "Rack B").locator(".lv-note")).to_have_text("Not following yet")
     assert within(a) == [None]
     b.post("/api/global", {"follow_live": True})
-    showing(b, scenes=[2] * 8)
+    playing(b, {-1: 2})
     until(lambda: within(a, b) == [ours, theirs], "this one is told, too")
 
 
@@ -3320,7 +3549,7 @@ def test_a_box_without_power_keeps_its_place(boxes):
     along(pg, b)
     one_stage(pg)
     act(pg, "scene:2").click()
-    showing(b, scenes=[2] * 8)
+    playing(b, {-1: 2})
     until(lambda: None not in within(a, b), "on one stage")
     ours, theirs = within(a, b)
 
@@ -3337,14 +3566,14 @@ def test_a_box_without_power_keeps_its_place(boxes):
     off()
     assert within(a) == [ours]
     act(pg, "scene:1").click()
-    showing(a, scenes=[1] * 8)
+    playing(a, {-1: 1})
     assert within(a) == [ours]
 
     switched_on(b, a)
     small_stage(b)
     pg.unroute("**/api/peers")
     pg.clock.fast_forward(10000)
-    showing(b, scenes=[1] * 8)
+    playing(b, {-1: 1})
     until(lambda: within(a, b) == [ours, theirs], "it is told of the stage again")
     expect(plan(pg, "Rack B").locator(".lv-note")).to_have_count(0)
 
@@ -3363,11 +3592,11 @@ def test_a_box_switched_on_during_the_show_goes_along(boxes):
     pg.reload()
     nav(pg, "live")
     act(pg, "scene:2").click()
-    showing(a, scenes=[2] * 8)
+    playing(a, {-1: 2})
     switched_on(b, a)
-    showing(b, scenes=[-1] * 8)
+    playing(b, {})
     pg.clock.fast_forward(60000)  # the page was open long before
-    showing(b, scenes=[2] * 8)
+    playing(b, {-1: 2})
 
 
 def test_the_hand_on_a_rig_of_one_stage(boxes):
@@ -3375,33 +3604,28 @@ def test_the_hand_on_a_rig_of_one_stage(boxes):
     for d in (a, b):
         small_stage(d)
         d.post("/api/fseq/stop", {})
+    b.post("/api/groups", {"groups": [{"name": "Its bars", "members": [[0, k] for k in range(4)]}]})
     pg.reload()
     nav(pg, "live")
     along(pg, b)
     one_stage(pg)
-    # Its name, under the rig or in the corner: the whole of that box.
-    corner = pg.locator('#lv-stages [data-lv-rig^="box:"]', has_text="Rack B")
-    pull_rig(pg, 0, 0)
-    expect(corner).to_have_class(LIT)
-    act(pg, "effect:-1").click()
-    act(pg, "palette:0").click()  # red, the only light there is
-    showing(b, scenes=[-2] * 8)
-    showing(a, scenes=[-1] * 8)
-    corner.click()
-    expect(corner).not_to_have_class(LIT)
-    expect(act(pg, "pick:all")).to_have_class(LIT)
-    # A bar of that rig: its output there.
+    expect(act(pg, "pick@r0").first).to_have_text("Its bars")
+    act(pg, "effect:-1@r0").click()
+    act(pg, "palette:0@r0").click()  # red, the only light there is
+    playing(b, {0: -2})
+    playing(a, {})
+    expect(act(pg, "pick@all").first).to_have_class(LIT)
+    # A bar of that rig: its group there.
     cv = pg.locator("#lv-stage")
     top = """c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
         for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60) return [i / 4 % c.width * c.clientWidth / c.width, Math.floor(i / 4 / c.width) * c.clientHeight / c.height]; }"""
     until(lambda: cv.evaluate(top), "it is lit")
     x, y = cv.evaluate(top)
     cv.click(position={"x": x + 1, "y": y + 1})
-    expect(act(pg, "pick:all")).not_to_have_class(LIT)
-    act(pg, "scene:1").click()
-    playing = showing(b, scenes=lambda v: 1 in v)["scenes"]
-    assert sorted(playing) == [-2] * 7 + [1]
-    showing(a, scenes=[-1] * 8)
+    expect(act(pg, "pick@r0").first).to_have_class(LIT)
+    act(pg, "effect:1").click()
+    asked(b, lambda s: s.get("effect") == 1, group=0)
+    playing(a, {})
 
 
 def test_a_box_that_lacks_a_scene_takes_the_show(boxes):
@@ -3418,7 +3642,7 @@ def test_a_box_that_lacks_a_scene_takes_the_show(boxes):
     along_b.click()
     # The scene of a name, wherever it is in the list there.
     act(pg, "scene:0").click()
-    showing(b, scenes=lambda v: v[0] == 3)
+    playing(b, {-1: 3})
     last = len(a.get("/api/config")["scenes"]) - 1
     expect(act(pg, f"scene:{last}")).to_have_class(re.compile(r"\bmiss\b"))
     expect(act(pg, f"scene:{last}")).to_have_attribute("title", re.compile("Rack B"))
@@ -3523,6 +3747,22 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         expect(act(pg, "scene:1")).not_to_have_class(LIT)
         act(pg, "scene:2").click()
         expect(act(pg, "scene:2")).to_have_class(LIT)
+        # A group of its own, a trigger that adds its light as long as it is held, a layer.
+        act(pg, "effect:4@g0").click()
+        expect(act(pg, "effect:4@g0")).to_have_class(LIT)
+        expect(act(pg, "effect:4@g1")).not_to_have_class(LIT)
+        pg.locator('[data-lv-page="full"]').click()
+        act(pg, "layer:1").click()
+        act(pg, "effect:-1@g3").click()
+        expect(act(pg, "effect:-1@g3")).to_have_class(LIT)
+        pg.locator('[data-lv-page="simple"]').click()
+        before = sum(light(pg, "#lv-stage"))
+        act(pg, "trigger:2").hover()  # Blinder
+        pg.mouse.down()
+        until(lambda: sum(light(pg, "#lv-stage")) > 1.2 * before, "the trigger lights it all")
+        expect(act(pg, "trigger:2")).to_have_class(re.compile(r"\bheld\b"))
+        pg.mouse.up()
+        until(lambda: sum(light(pg, "#lv-stage")) < 1.1 * before, "and lets go")
         scenes = pg.locator('[data-lv-act^="scene:"]').count()
         act(pg, "store").click()
         pg.locator('[data-lv-act="store-ok"]').click()
@@ -3565,10 +3805,11 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
         expect(pg.locator('[data-live="node-name"]').first).not_to_have_text("demo-rack")
         # The patch sheet and a profile's DMX chart come out of the simulated box.
         nav(pg, "patch")
-        with pg.expect_download() as dl:
-            pg.locator('[data-action="sheet-html"]').click()
-        sheet = open(dl.value.path()).read()
-        assert "Patch sheet" in sheet and "Fixtures" in sheet and "DMX charts" in sheet
+        with pg.expect_popup() as w:
+            pg.locator('[data-screen="patch"] [data-action="doc"]').click()
+        w.value.locator("#print").wait_for()
+        assert w.value.locator("section").count() >= 5
+        w.value.close()
         nav(pg, "profiles")
         with pg.expect_download() as dl:
             pg.locator("[data-pf-chart]").click()
@@ -3581,31 +3822,46 @@ def test_the_demo_runs_the_ui_on_a_simulated_box(browser, tmp_path):
     assert not errors, errors
 
 
-def test_the_patch_sheet_and_the_dmx_charts(page, device):
-    """The document for the desk: every range with its address, the pixels
-    optional, the DMX chart of each profile used in annex — and a chart alone
-    next to each OFL download."""
+def test_the_document_of_the_configuration_and_the_dmx_charts(page, device):
+    """What is printed for the show: every range with its address, the groups, the
+    numbers of the scenes, the triggers, OSC when it is on, the API, and the DMX
+    charts in annex — and a chart alone next to each OFL download."""
     device.post("/api/channel/0", {"protocol": "WS2815", "universe_start": 1,
                                    "dmx_start": 1, "fixtures": fixtures([1, 20], [21, 20, 0, 2], [41, 20, 0, 3]),
                                    "fixture_ctl": True, "fix_universe": 10, "fix_dmx_start": 101})
+    device.post("/api/groups", {"groups": [{"name": "Top row", "members": [[0, 1], [0, 0]]}]})
     device.post("/api/control", {"enabled": True, "universe": 0, "address": 1})
+    device.post("/api/midi", {"midi": ["note:0:36 trigger:0"]})
     page.reload()
     nav(page, "patch")
-    with page.expect_download() as dl:
-        page.locator('[data-action="sheet-html"]').click()
-    html = open(dl.value.path()).read()
-    assert dl.value.suggested_filename.endswith(".patch.html")
-    for needle in ("Patch sheet", "Control universe", "pixfrog control", "Fixtures", "F2", "21–40", "RGB FX",
-                   "U10", "104", "Pixels", "WS2815 · 60 LED", "DMX charts", "Profile 3", "Speed",
-                   "8–15", "Shutter", "strobe 1Hz → 25Hz", "Master fine"):
-        assert needle in html, needle
-    assert html.index("Control universe") < html.index("Fixtures") < html.index("Pixels")
-    # Without the pixels: the desk's sheet.
+
+    def document():
+        with page.expect_popup() as w:
+            page.locator('[data-screen="patch"] [data-action="doc"]').click()
+        w.value.locator("#print").wait_for()
+        return w.value
+    doc = document()
+    text = doc.locator("body").inner_text()
+    for needle in ("Control universe", "F2", "21–40", "RGB FX", "U10", "104", "WS2815 · 60 LED", "Profile 3", "Speed",
+                   "8–15", "Shutter", "strobe 1Hz → 25Hz", "Master fine", "Top row", "1·F2 → 1·F1", "White strobe", "While held",
+                   "N36", "/api/show", '{"groups":["Top row"]'):
+        assert needle in text, needle
+    parts = lambda d: d.locator("section").evaluate_all("l => l.map(s => s.id)")
+    assert parts(doc) == ["patch", "groups", "lists", "triggers", "midi", "api", "charts"]  # OSC is off
+    doc.locator('[data-part="charts"]').uncheck()
+    expect(doc.locator("#charts")).to_be_hidden()
+    doc.close()
+    # With OSC, and without the pixels: the desk's sheet.
+    device.post("/api/global", {"osc_enabled": True, "osc_port": 9001})
     page.locator("#sheet-pixels").uncheck()
-    with page.expect_download() as dl:
-        page.locator('[data-action="sheet-html"]').click()
-    html = open(dl.value.path()).read()
-    assert "Fixtures" in html and "<h2>Pixels</h2>" not in html
+    doc = document()
+    assert "osc" in parts(doc)
+    osc = doc.locator("#osc").inner_text()
+    for needle in (":9001", "/pixfrog/trigger/White_strobe", "/pixfrog/group/Top_row/…"):
+        assert needle in osc, needle
+    assert "WS2815 · 60 LED" not in doc.locator("#patch").inner_text()
+    doc.close()
+
     with page.expect_download() as dl:
         page.locator('[data-action="sheet-csv"]').click()
     csv = open(dl.value.path()).read().splitlines()
