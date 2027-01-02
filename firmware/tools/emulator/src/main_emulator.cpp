@@ -194,6 +194,11 @@ bool exec_cmd(const std::string& line) {
     } else if (line.rfind("set failsafe ", 0) == 0) {
         // set failsafe <ch> — mark a channel as held in signal-loss failsafe.
         emu_dmx_set_failsafe(std::atoi(line.c_str() + 13), true);
+    } else if (line.rfind("set shield ", 0) == 0) {
+        // set shield <1|2> — the shield under the controller
+        pixfrog::config::set_shield(std::atoi(line.c_str() + 11) == 2
+                                        ? pixfrog::config::Shield::V2
+                                        : pixfrog::config::Shield::V1);
     } else if (line.rfind("set chan ", 0) == 0) {
         // set chan <idx> <proto_enum> <universe_start> <leds> — seed a channel
         // directly, one fixture of that many LEDs, so HOME/MENU renders can be exercised on rich
@@ -340,24 +345,25 @@ bool exec_cmd(const std::string& line) {
         }
         std::fflush(stdout);
     } else if (line.rfind("dump chan ", 0) == 0) {
-        // dump chan <idx> — what the menu stored: pixels, universe, layout,
+        // dump chan <idx> — what the menu stored: protocol, pixels, universe, layout,
         // the two switches, the fixtures' address and the fixtures as
-        // [pos0, len, reversed, profile].
+        // [pos0, len, reversed, profile, brightness, grouping, white].
         const auto& cc = pixfrog::config::get_channel(
             static_cast<size_t>(std::atoi(line.c_str() + 10)));
-        std::printf("{\"pixels\":%u,\"uni\":%u,\"packing\":%u,\"pixel_map\":%d,\"fixture_ctl\":%d,"
+        std::printf("{\"proto\":%u,\"pixels\":%u,\"uni\":%u,\"packing\":%u,\"pixel_map\":%d,"
+                    "\"fixture_ctl\":%d,"
                     "\"fix\":[%u,%u],\"fixtures\":[",
-                    cc.pixel_count, cc.universe_start, pixfrog::config::pixel_layout(cc),
-                    pixfrog::config::pixel_mapped(cc) ? 1 : 0,
+                    static_cast<unsigned>(cc.protocol), cc.pixel_count, cc.universe_start,
+                    pixfrog::config::pixel_layout(cc), pixfrog::config::pixel_mapped(cc) ? 1 : 0,
                     pixfrog::config::fixture_controlled(cc) ? 1 : 0,
                     pixfrog::config::fix_universe(cc), pixfrog::config::fix_dmx_start(cc));
         const size_t nf = pixfrog::config::fixture_count(cc.fixtures,
                                                          pixfrog::config::kMaxFixtures);
         for (size_t k = 0; k < nf; ++k)
-            std::printf("%s[%u,%u,%d,%u]", k ? "," : "", cc.fixtures[k].pos,
-                        static_cast<unsigned>(pixfrog::config::fixture_len(cc.fixtures[k])),
-                        pixfrog::config::fixture_reversed(cc.fixtures[k]) ? 1 : 0,
-                        static_cast<unsigned>(pixfrog::config::fixture_profile(cc.fixtures[k])));
+            std::printf("%s[%u,%u,%d,%u,%u,%u,%u]", k ? "," : "", cc.fixtures[k].pos,
+                        static_cast<unsigned>(cc.fixtures[k].len), cc.fixtures[k].reversed ? 1 : 0,
+                        static_cast<unsigned>(cc.fixtures[k].profile), cc.fixtures[k].brightness,
+                        cc.fixtures[k].grouping, cc.fixtures[k].white);
         std::printf("]}\n");
         std::fflush(stdout);
     } else if (line.rfind("dump scene ", 0) == 0) {

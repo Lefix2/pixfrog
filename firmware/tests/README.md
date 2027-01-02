@@ -14,10 +14,10 @@ python3 tools/coverage.py                               # whole-firmware coverag
 
 | Path | What |
 |---|---|
-| `components/*/test/` | Pure-logic suites (encoders, parsers, `dmx_logic.h`, layouts, the web UI's drawing engine). Each still builds standalone. |
-| `tests/shims/` | Host implementations of the IDF APIs the portable components call: fake clock (`esp_timer`, FreeRTOS ticks), in-memory NVS with fault injection, single-threaded FreeRTOS, real SHA-256, an in-process UDP fabric behind `lwip/sockets.h`, `esp_console` command table, an SD card backed by a host directory (`vfs_redirect.h` maps `/sdcard`), recording LED/LCD drivers (PARLIO TX, esp_lcd RGB + SPI panels with a GRAM model, GPIO, LEDC), and I2C device models the test attaches (`shim::i2c_attach`). Tests steer them through `shim_control.h`, including one-shot fault injection (`shim::fail_next`). |
-| `tests/harness/` | The **real** firmware sources compiled against the shims — `config_store.cpp`, `dmx_manager.cpp`, `artnet.cpp`, `sacn.cpp`, `osc.cpp`, `control_console.cpp`, `web_config.cpp`, `fseq_player.cpp` + `fpp_sync.cpp`, both LED output backends, the UI drivers and task loop once per display Kconfig (`harness_ui_*`), and `main.cpp` itself — `harness_boot` runs `app_main()` over every real module and drives the render task from an Art-Net packet to the PARLIO wire — one executable per area so their static state stays apart. `fakes/` stands in for modules a harness does not build. |
-| `tests/web/` | `pixfrog_api_host`: the real `web_config` handlers and gzipped SPA served over TCP on the host (`--port N [--rollback] [--password P]`), and Playwright tests driving the SPA in Chromium against it. |
+| `components/*/test/` | Pure-logic suites (encoders, parsers, `dmx_logic.h`, layouts, the line calculator, the web UI's drawing engine). Each still builds standalone. |
+| `tests/shims/` | Host implementations of the IDF APIs the portable components call: fake clock (`esp_timer`, FreeRTOS ticks), in-memory NVS with fault injection, single-threaded FreeRTOS, real SHA-256, an in-process UDP fabric behind `lwip/sockets.h`, `esp_console` command table, an SD card backed by a host directory (`vfs_redirect.h` maps `/sdcard`), recording LED/LCD drivers (PARLIO TX, esp_lcd RGB + SPI panels with a GRAM model, GPIO and its matrix, LEDC), a UART that a simulated line of cards answers, and I2C device models the test attaches (`shim::i2c_attach`). Tests steer them through `shim_control.h`, including one-shot fault injection (`shim::fail_next`). |
+| `tests/harness/` | The **real** firmware sources compiled against the shims — `config_store.cpp`, `dmx_manager.cpp`, `artnet.cpp`, `sacn.cpp`, `osc.cpp`, `control_console.cpp`, `web_config.cpp`, `fseq_player.cpp` + `fpp_sync.cpp`, the `shield` component, both LED output backends, the UI drivers and task loop once per display Kconfig (`harness_ui_*`), and `main.cpp` itself — `harness_boot` runs `app_main()` over every real module and drives the render task from an Art-Net packet to the PARLIO wire — one executable per area so their static state stays apart. `fakes/` stands in for modules a harness does not build. |
+| `tests/web/` | `pixfrog_api_host`: the real `web_config` handlers and gzipped SPA served over TCP on the host (`--port N [--rollback] [--password P] [--v2]`), and Playwright tests driving the SPA in Chromium against it. |
 | `tests/third_party/cJSON/` | cJSON as vendored by ESP-IDF (MIT), for the web handlers. |
 | `tests/fuzz/` | libFuzzer targets (`-DPIXFROG_FUZZ=ON`, clang): the wire parsers, the real Art-Net/sACN/OSC receive loops, the console table, the REST handlers. `corpus/<target>/` holds the seeds (`make_seeds.py` regenerates them). |
 | `tools/emulator/crawl.py` | Walks every menu node of the UI emulator and compares golden screenshots (both panels). |
@@ -35,7 +35,8 @@ python3 -m pytest tests/web -q
 ```
 
 `@pytest.mark.device_args("--rollback")` starts a test's device with extra
-flags.
+flags. `--v2` is a box on a V2 shield, with a simulated RibBit line on every output
+but the last: a test that walks every screen wants it.
 
 ## Writing a harness test
 

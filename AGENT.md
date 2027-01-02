@@ -30,7 +30,11 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 - **The frame pipeline never takes the config lock and never writes to flash.** It reads what
   plays with `config::copy_scene_part()`. Only `ui_task` writes to NVS.
 - **An output is its fixtures.** `ChannelConfig::pixel_count` is derived from them on every
-  write and at load. Nothing sets it.
+  write and at load. Nothing sets it. The pixel buffer holds their pixels one after the other,
+  each from its start: direction, grouping and dead LEDs exist only in the encoder (`led::Walk`).
+- **What needs the V2 shield is not there without it.** `config::shield_v2()` decides, and
+  `led::offered()` for a protocol: page, menu, console, API, a restored backup. What touches
+  its pins asks `config::shield_v2_wired()`: a bench build simulates the shield on a V1.
 - **Buffers cross threads by atomic pointer swap**, as in `dmx_manager`, not under a mutex.
 - **Read-modify-write atomics are 32-bit** (`exchange`, `fetch_*`, `compare_exchange_*`). On
   the ESP32-P4 a narrower one can clobber its neighbour. `firmware/tools/lint_atomics.py` checks.
@@ -66,7 +70,8 @@ The firmware, the hardware and the documentation each have their folder.
 | `boards/esp32_p4_devkit.h` | the pins and I2C addresses, their only source |
 | `main/main.cpp` | the boot, `compose_task` on core 0, `render_task` on core 1 |
 | `components/led_protocols` | encoders and timings, pure C++ |
-| `components/led_output` | the 16-bit bus: PARLIO TX (default), or LCD_CAM, which CI does not build |
+| `components/led_output` | the 16-bit bus: PARLIO TX (default), or LCD_CAM, which CI does not build; the DMX512 ports of a V2 |
+| `components/shield` | which shield is there; on a V2, the mode of each output and the jobs on a RibBit line: the search for its cards, the setting of a bar |
 | `components/dmx_manager` | universes, patch, sync, scenes, effects, live controls, levels |
 | `components/config_store` | the settings, in RAM and NVS, and their conversion |
 | `components/artnet`, `sacn`, `osc`, `fpp_sync` | the receivers |
@@ -99,6 +104,7 @@ The firmware, the hardware and the documentation each have their folder.
 | [PROTOCOLS](docs/PROTOCOLS.md) | LED timings and encoding |
 | [HARDWARE](docs/HARDWARE.md) | pins, wiring, rack, satellite |
 | [LONG_RUNS](docs/LONG_RUNS.md) | study: 48 V and differential links |
+| [RIBBIT](docs/RIBBIT.md) | the protocol between an output and the cards of its LED bars |
 
 ## How to
 
@@ -125,9 +131,14 @@ in `fontgen.cpp` and in `font.h`: the menu counts on it.
 can restart the board: wait for the `pixfrog>` prompt, as `uartctl.sh` does. Do not turn the
 knob while a script sets the box up.
 
+**Texts of the page.** A field has a short technical name; what it does goes in the bubble of its
+`i` (`data-tip`, or `tip()` in a script), not in a paragraph. States and warnings stay in sight.
+Every text has its French in `FR`.
+
 **Page and engine.** The previews and the demo draw with `engine.wasm`, compiled from
-`dmx_logic.h`, `stage_logic.h` and `across_logic.h`. After a change in one of them, rebuild it
-and commit it; `firmware/tests/web` compares it with the firmware:
+`dmx_logic.h`, `stage_logic.h` and `across_logic.h`, and the *Line calculator* computes with
+`line_logic.h` through it. After a change in one of them, rebuild it and commit it;
+`firmware/tests/web` compares it with the firmware:
 
 ```bash
 docker run --rm -v "$PWD":/src -w /src -u "$(id -u):$(id -g)" emscripten/emsdk \

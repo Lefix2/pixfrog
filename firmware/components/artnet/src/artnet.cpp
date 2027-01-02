@@ -440,7 +440,7 @@ void task_main(void*) {
 void start() {
     if (g_task) return;
     g_run = true;
-    xTaskCreatePinnedToCore(task_main, "artnet_rx", 6144, nullptr, 10, &g_task, 0);
+    xTaskCreatePinnedToCore(task_main, "artnet_rx", 5120, nullptr, 10, &g_task, 0);
 }
 
 void stop() {

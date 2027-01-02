@@ -14,8 +14,10 @@ target_compile_options(idf_shims PRIVATE -Wall -Wextra
 
 set(LED_PROTOCOLS_SRC
     ${FIRMWARE_DIR}/components/led_protocols/src/led_protocols.cpp
-    ${FIRMWARE_DIR}/components/led_protocols/src/encoder_frame.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/frame_encoder.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/encoder_dmx512.cpp
     ${FIRMWARE_DIR}/components/led_protocols/src/encoder_nrz.cpp
+    ${FIRMWARE_DIR}/components/led_protocols/src/encoder_ribbit.cpp
     ${FIRMWARE_DIR}/components/led_protocols/src/encoder_spi.cpp
 )
 set(FIRMWARE_INCLUDES
@@ -36,6 +38,8 @@ set(FIRMWARE_INCLUDES
     ${FIRMWARE_DIR}/components/led_protocols/src
     ${FIRMWARE_DIR}/components/dmx_manager/include
     ${FIRMWARE_DIR}/components/dmx_manager/src
+    ${FIRMWARE_DIR}/components/shield/include
+    ${FIRMWARE_DIR}/components/shield/src
 )
 
 function(pixfrog_harness name)
@@ -97,6 +101,8 @@ set_source_files_properties(${FIRMWARE_DIR}/components/fseq_player/third_party/z
 # would put on the bus is decoded back to pixel bytes.
 # Both backends are compiled, as on the device; the Kconfig choice keeps one.
 set(LED_OUTPUT_SRC ${FIRMWARE_DIR}/components/led_output/src/parlio_output.cpp
+    ${FIRMWARE_DIR}/components/led_output/src/frame_copy.cpp
+    ${FIRMWARE_DIR}/components/led_output/src/dmx_ports.cpp
     ${FIRMWARE_DIR}/components/led_output/src/lcd_cam_output.cpp)
 pixfrog_harness(harness_output
     test_output.cpp
@@ -122,6 +128,22 @@ foreach(t harness_output harness_output_lcdcam)
         "ASAN_OPTIONS=detect_leaks=0:abort_on_error=1;UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
 endforeach()
 
+# The shield: a V2 read on the I2C bus, the mode of its outputs, and the search
+# for the cards of a line that a model answers.
+pixfrog_harness(harness_shield
+    test_shield.cpp
+    ${FIRMWARE_DIR}/components/shield/src/shield.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
+    ${FIRMWARE_DIR}/components/shield/src/ribbit_link.cpp
+    ${LED_OUTPUT_SRC}
+    ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
+    ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp
+    ${LED_PROTOCOLS_SRC}
+)
+target_include_directories(harness_shield PRIVATE ${FIRMWARE_DIR}/components/led_output/src)
+set_tests_properties(harness_shield PROPERTIES ENVIRONMENT
+    "ASAN_OPTIONS=detect_leaks=0:abort_on_error=1;UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
+
 pixfrog_harness(harness_receivers
     test_receivers.cpp
     fakes/fseq_fake.cpp
@@ -135,6 +157,7 @@ pixfrog_harness(harness_receivers
 set(OSC_SRC ${FIRMWARE_DIR}/components/osc/src/osc.cpp ${FIRMWARE_DIR}/components/osc/src/osc_commands.cpp)
 pixfrog_harness(harness_osc
     test_osc.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
     fakes/fseq_fake.cpp
     fakes/modules_fake.cpp
     ${OSC_SRC}
@@ -144,6 +167,7 @@ pixfrog_harness(harness_osc
 )
 pixfrog_harness(harness_console
     test_console.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
     fakes/fseq_fake.cpp
     fakes/net_fake.cpp
     fakes/modules_fake.cpp
@@ -184,6 +208,7 @@ add_library(webui_blob STATIC ${WEB_BLOBS})
 set_target_properties(webui_blob PROPERTIES LINKER_LANGUAGE C)
 
 set(WEB_SOURCES
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
     ${FIRMWARE_DIR}/components/artnet/src/artnet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/fseq_fake.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/fakes/net_fake.cpp
@@ -195,6 +220,7 @@ set(WEB_SOURCES
     ${FIRMWARE_DIR}/components/web_config/src/api_config.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_stage.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_midi.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_ribbit.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_status.cpp
     ${FIRMWARE_DIR}/components/web_config/src/web_push.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_system.cpp
@@ -273,11 +299,15 @@ pixfrog_harness(harness_boot
     ${FIRMWARE_DIR}/components/web_config/src/api_config.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_stage.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_midi.cpp
+    ${FIRMWARE_DIR}/components/web_config/src/api_ribbit.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_status.cpp
     ${FIRMWARE_DIR}/components/web_config/src/web_push.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_system.cpp
     ${FIRMWARE_DIR}/components/web_config/src/api_fseq.cpp
     ${FIRMWARE_DIR}/components/web_config/src/web_mdns.cpp
+    ${FIRMWARE_DIR}/components/shield/src/shield.cpp
+    ${FIRMWARE_DIR}/components/shield/src/line_job.cpp
+    ${FIRMWARE_DIR}/components/shield/src/ribbit_link.cpp
     ${FIRMWARE_DIR}/components/audio/src/audio.cpp
     ${FIRMWARE_DIR}/components/dmx_manager/src/dmx_manager.cpp
     ${FIRMWARE_DIR}/components/config_store/src/config_store.cpp

@@ -28,10 +28,10 @@ def run(board: Board):
     c.check("decode resumes after identify", board.get("pixr 0 0 3", "data") == "445566")
 
     board.cmd("ch 0 gamma_x10 22")
-    board.cmd("ch 0 wb ffd0a0")
+    board.cmd("fix 0 all wb ffd0a0")
     out = board.cmd("ch 0")
     c.check("gamma readback", board.kv(out, "gamma_x10") == "22")
-    c.check("wb readback", board.kv(out, "wb") == "ffd0a0")
+    c.check("wb readback", "wb=ffd0a0" in board.cmd("fix 0 1"))
 
     home_before = board.get("global", "home_timeout_s")
     code, bk = http("/api/backup")
@@ -58,7 +58,7 @@ def run(board: Board):
             board.get("global", "home_timeout_s") == home_before)
 
     board.cmd("ch 0 gamma_x10 10")
-    board.cmd("ch 0 wb ffffff")
+    board.cmd("fix 0 all wb ffffff")
     if not web_was_on:
         board.cmd("global web_enabled 0")
     return c.finish()

@@ -130,10 +130,50 @@ def drag(page, handle, target):
     page.mouse.move(tb["x"] + tb["width"] / 2, tb["y"] + tb["height"] / 2, steps=8)
     page.mouse.up()
 
+def test_the_details_are_in_bubbles(page, device):
+    """A field has a short name; what there is to know of it is behind its i."""
+    nav(page, "channels")
+    bubble, i = page.locator("#pf-tip"), page.locator('label[for="s-refresh"] .tip')
+    expect(bubble).to_be_hidden()
+    i.hover()
+    expect(bubble).to_contain_text("Common to the 8 outputs")
+    page.locator("[data-screen-title]").hover()
+    expect(bubble).to_be_hidden()
+    i.click()  # a tap keeps it, until a click elsewhere, a second one or Escape
+    page.locator("[data-screen-title]").hover()
+    expect(bubble).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(bubble).to_be_hidden()
+
+    # Inside the label of a switch, the i is not the switch; at the edge, it stays in the page.
+    nav(page, "network")
+    on = page.locator("#a-follow").is_checked()
+    page.locator('label:has(#a-follow) .tip').click()
+    expect(bubble).to_be_visible()
+    expect(bubble).to_contain_text("drive this one over Art-Net")
+    assert page.locator("#a-follow").is_checked() == on
+    box, width = bubble.bounding_box(), page.evaluate("innerWidth")
+    assert box["x"] >= 0 and box["x"] + box["width"] <= width
+
+    # Each screen says what it is in a line, no paragraph of help in the page; in French too.
+    screens = page.locator("aside [data-nav]").evaluate_all("(all) => all.map((e) => e.dataset.nav)")
+    for lang, text in ((0, "Front view"), (1, "Vue de face")):
+        device.post("/api/global", {"lang": lang})
+        page.reload()
+        for screen in screens:
+            nav(page, screen)
+            assert len(page.locator("[data-screen-sub]").inner_text()) <= 90, screen
+            for hint in page.locator(f'[data-screen="{screen}"] .hint:visible').all_inner_texts():
+                assert len(hint) <= 110, (screen, hint)
+        nav(page, "stage")
+        page.locator("#pf-head-tip").hover()
+        expect(bubble).to_contain_text(text)
+
 
 # ── dashboard ────────────────────────────────────────────────────────────────
 
 # The sidebar: five groups, every screen in its group, each one opening.
+@pytest.mark.device_args("--v2")
 def test_the_menu_is_grouped_by_job(page):
     groups = page.evaluate("""() => { const out = []; let cur = [''];
         for (const el of document.querySelector('aside').children) {
@@ -149,9 +189,10 @@ def test_the_menu_is_grouped_by_job(page):
         ["LOOKS", "effects", "palettes", "scenes"],
         ["DMX", "control", "profiles", "fixpatch", "pixpatch", "patch"],  # the blocks' order, auto-patch last
         ["PLAYBACK", "fseq", "auto"],
+        ["TOOLS", "line"],
         ["SETTINGS", "network", "system", "maint"]]
     titles = {"auto": "Automations", "fixpatch": "Fixture patch", "pixpatch": "Pixel patch", "maint": "Maintenance",
-              "channels": "Outputs", "control": "Control universe"}
+              "channels": "Outputs", "control": "Control universe", "line": "Line calculator"}
     for g in groups:
         for screen in g[1:]:
             nav(page, screen)
@@ -499,11 +540,25 @@ def until(pred, what="condition", timeout=5):
         time.sleep(0.05)
 
 
+def fixtures(*rows):
+    """As the API has them: [first LED, count, reversed, profile] each, the rest as new."""
+    return [{"first": r[0], "count": r[1], "reversed": bool((r + [0, 0])[2]), "brightness": 255, "wb": "#ffffff",
+             "grouping": 1, "profile": (r + [0, 0])[3]} for r in rows]
+
+
+def cell(page, fixture, key):
+    """A cell of the table of an output's fixtures: row F1, F2, ... or "all", the selection's."""
+    if fixture == "all":
+        return page.locator(f'[data-ft="all"][data-k="{key}"]')
+    row = page.locator(".ft-r").filter(has=page.get_by_role("checkbox", name=fixture, exact=True))
+    return row.locator(f'[data-k="{key}"]')
+
+
 def bars(device, output, count, leds):
     ch = device.get("/api/config")["channels"][output]
-    body = {k: ch[k] for k in ("color_order", "universe_start", "dmx_start", "brightness")}
-    device.post(f"/api/channel/{output}", dict(body, protocol="WS2815", color_order="GRB", grouping=1, gaps=[],
-                fixtures=[[1 + leds * k, leds] for k in range(count)]))
+    body = {k: ch[k] for k in ("color_order", "universe_start", "dmx_start")}
+    device.post(f"/api/channel/{output}", dict(body, protocol="WS2815", color_order="GRB", gaps=[],
+                fixtures=fixtures(*([1 + leds * k, leds] for k in range(count)))))
 
 
 def small_stage(device):
@@ -512,10 +567,10 @@ def small_stage(device):
     bars on the right."""
     for o in range(3, 8):
         device.post(f"/api/channel/{o}", {"protocol": "Off", "color_order": "GRB", "universe_start": 1, "dmx_start": 1,
-                                          "brightness": 255, "grouping": 1, "gaps": [], "fixtures": [[1, 10]]})
+                                          "gaps": [], "fixtures": fixtures([1, 10])})
     for o, (count, leds) in enumerate(((4, 30), (1, 60), (1, 48))):
         bars(device, o, count, leds)
-        device.post(f"/api/channel/{o}", {"brightness": 255, "gamma_x10": 10})
+        device.post(f"/api/channel/{o}", {"gamma_x10": 10})
     device.post("/api/groups", {"groups": [{"name": "Right", "members": [[0, 2], [0, 3]]}]})
     device.post("/api/stage", {"stage": [[0, k, "path", 0, 20 * k, 30, 20 * k, 0] for k in range(4)]
                                + [[1, 0, "path", 0, 0, 40, 60, 40], [2, 0, "ring", 0, 30, 10, 30, 20]]})
@@ -735,7 +790,7 @@ def test_the_phaser_alone_crosses_the_stage(page, device):
     assert (part()["across"], part()["phaser_only"]) == ("sweep", False)
     # An effect without a phaser has none to send across; a fire burns upwards.
     page.locator('[data-pt-fx="0"]').select_option("4")
-    mode.select_option("strip")
+    mode.select_option("chain")
     expect(wave).to_have_count(0)
     page.locator('[data-pt-row="0"] [data-pt-del]').click()
     page.locator("[data-pt-add]").click()
@@ -773,6 +828,244 @@ def test_the_overview_shows_every_box_on_its_plan(browser):
         ctx.close()
         a.close()
         b.close()
+
+
+def test_a_line_is_worked_out_and_kept(page, device):
+    """Fixtures on a supply and a cable. The sums are the ones of
+    test_line_logic.cpp; nothing of it is saved in the box."""
+    before = device.get("/api/config")
+    nav(page, "line")
+    say, load = page.locator("#ln-say"), page.locator("#ln-load")
+    expect(page.locator("#ln-volts .on")).to_have_text("12 V")
+    expect(page.locator("#ln-kind")).to_be_hidden()  # the V2 bars, with their shield
+    page.locator("#ln-full").fill("24")
+    page.locator("#ln-feeder").fill("3")
+    expect(say).to_have_text("OK at 100 %")
+    # 8 A in 3 m, then 6, 4 and 2 A in the three metres after it, at 19.5 mΩ/m.
+    for text in ("96 W", "8.0 A", "≤ 20 A", "5.8 %", "11.3 V"):
+        expect(load).to_contain_text(text)
+
+    # The same watts: too much for the cable at 5 V, a quarter of the amps at 48 V.
+    page.locator("#ln-volts button", has_text="5 V").first.click()
+    expect(say).to_have_text(re.compile(r"OK up to \d+ %"))
+    expect(page.locator("#ln-why")).to_have_text("At 100 %: voltage drop too high")
+    page.locator("#ln-volts button", has_text="24 V").click()
+    expect(load).to_contain_text("4.0 A")
+    page.locator("#ln-volts button", has_text="48 V").click()
+    expect(load).to_contain_text("2.2 A")  # with what its converters take
+
+    page.locator("#ln-volts button", has_text="12 V").click()
+    page.locator("#ln-count").fill("10")
+    expect(page.locator("#ln-why")).to_contain_text("supply exceeded")
+    page.locator("#ln-supply").fill("2000")
+    page.locator("#ln-drop").fill("40")
+    page.locator("#ln-full").fill("30")
+    expect(page.locator("#ln-why")).to_have_text("At 100 %: cable current exceeded")
+    # Nonsense is brought back within bounds.
+    page.locator("#ln-count").fill("900")
+    page.locator("#ln-count").blur()
+    expect(page.locator("#ln-count")).to_have_value("64")
+    page.locator("#ln-feeder").fill("500")
+    expect(say).to_have_text("Too much even at 0 %")
+
+    expect(page.locator('[data-live="save-state"]')).to_contain_text("saved")  # nothing to save
+    page.reload()
+    nav(page, "line")
+    expect(page.locator("#ln-count")).to_have_value("64")
+    expect(page.locator("#ln-drop")).to_have_value("40")
+    assert device.get("/api/config") == before
+
+
+def test_the_map_gives_the_copper_of_a_line(page):
+    """Each cell: the smallest copper for its length and count, as the sums of
+    the line say once there."""
+    nav(page, "line")
+    page.locator("#ln-supply").fill("400")
+    cells = page.locator("#ln-map rect[data-ln-c]")
+    expect(cells).to_have_count(320)
+    at = lambda m, n: page.evaluate(
+        "(a) => { const c = [...document.querySelectorAll('#ln-map rect[data-ln-c]')]"
+        ".map((e) => e.dataset.lnC.split(',').map(Number)).find((c) => c[0] === a[0] && c[1] === a[1]); return c[2]; }",
+        [m, n])
+    copper = page.locator("#ln-wire option").all_text_contents()
+    for m, n in ((1, 1), (6, 4), (14, 8), (20, 10)):
+        need = at(m, n)
+        page.locator(f'#ln-map rect[data-ln-c^="{m},{n},"]').click(force=True)
+        expect(page.locator("#ln-feeder")).to_have_value(str(m))
+        expect(page.locator("#ln-count")).to_have_value(str(n))
+        expect(page.locator("#ln-max span").nth(2)).to_contain_text(
+            "≥ " + copper[need] if need >= 0 else "—")
+        page.locator("#ln-supply").fill("400")
+    assert at(1, 1) < at(6, 4) < at(14, 8)
+    # What the map spans follows the line.
+    page.locator("#ln-feeder").fill("70")
+    assert page.evaluate("document.querySelectorAll('#ln-map rect[data-ln-c^=\"160,\"]').length") == 16
+
+
+@pytest.mark.device_args("--v2")
+def test_the_line_of_the_v2_bars(page):
+    """Their watts, their converter and the most one may draw."""
+    nav(page, "line")
+    page.locator("#ln-volts button", has_text="48 V").click()
+    page.locator("#ln-kind").select_option("rgb120")
+    page.locator("#ln-supply").fill("384")
+    page.locator("#ln-count").fill("8")
+    expect(page.locator("#ln-full")).to_have_value("43.2")
+    expect(page.locator("#ln-say")).to_have_text("OK at 100 %")
+    for text in ("376 W", "7.8 A", "2.7 %", "46.7 V", "45 W", "≤ 48 W"):
+        expect(page.locator("#ln-load")).to_contain_text(text)
+    expect(page.locator("#ln-max")).to_contain_text("≤ 8")
+    page.locator("#ln-count").fill("10")
+    expect(page.locator("#ln-say")).to_have_text(re.compile(r"OK up to (7|8)\d %"))
+    expect(page.locator("#ln-why")).to_have_text("At 100 %: supply exceeded")
+    page.locator("#ln-count").fill("1")  # everything on: one is too much for its connector
+    page.locator("#ln-kind").select_option("rgbw120")
+    expect(page.locator("#ln-why")).to_have_text("At 100 %: power per fixture exceeded")
+    page.locator("#ln-full").fill("60")  # no longer the bar of the list, nor its limit
+    expect(page.locator("#ln-kind")).to_have_value("own")
+    expect(page.locator("#ln-say")).to_have_text("OK at 100 %")
+
+
+def test_nothing_of_v2_without_its_shield(page, device):
+    """RibBit, its search and its bars are not even named."""
+    assert device.get("/api/config")["shield"] == 1
+    nav(page, "line")
+    page.locator("#ln-volts button", has_text="48 V").click()
+    expect(page.locator("#ln-kind")).to_be_hidden()
+    nav(page, "channels")
+    options = page.locator("#cd-proto option").all_text_contents()
+    assert len(options) == 8 and not any("RibBit" in o or "DMX" in o for o in options)
+    expect(page.locator("#cd-row-line")).to_be_hidden()
+    for method, path in (("GET", "/api/ribbit"), ("POST", "/api/ribbit/detect")):
+        status = page.evaluate("(a) => fetch(a[1], {method: a[0], body: a[0] === 'POST' ? '{\"output\":0}' : undefined})"
+                               ".then(r => r.status)", [method, path])
+        assert status == 404
+
+
+@pytest.mark.device_args("--v2")
+def test_an_output_is_a_dmx512_port(page, device):
+    """The copy of a universe: an address, and no part in the show."""
+    nav(page, "channels")
+    page.locator('[data-chan="1"]').first.click()
+    page.locator("label:has(#cd-on)").click()
+    expect(page.locator("#cd-dx-uni")).to_be_hidden()
+    page.locator("#cd-proto").select_option("DMX512")
+    for gone in ("#cd-fields", '[data-action="identify-chan"]'):
+        expect(page.locator(gone)).to_be_hidden()
+    page.locator("#cd-dx-uni").fill("7")
+    page.locator("#cd-dx-first").fill("101")
+    save(page)
+    c = device.get("/api/config")["channels"][1]
+    assert (c["protocol"], c["universe_start"], c["dmx_start"], c["universes"]) == (
+        "DMX512", 7, 101, 1)
+    expect(page.locator('#chan-list-mount [data-chan="1"]')).to_contain_text("ch 101–512 · U7")
+
+    nav(page, "pixpatch")  # nothing to lay out
+    page.locator('#pixpatch-list-mount [data-chan="1"]').click()
+    expect(page.locator('[data-screen="pixpatch"] [data-dp-fields]')).to_be_hidden()
+    expect(page.locator('[data-screen="pixpatch"] [data-dp-off]')).to_have_text(
+        "DMX512 output: address in Outputs")
+    nav(page, "live")
+    expect(page.locator('[data-lv-act="pick:o0"]').first).to_be_visible()
+    expect(page.locator('[data-lv-act="pick:o1"]')).to_have_count(0)
+
+    # Back to LEDs: the fixtures it had, at the address it took.
+    nav(page, "channels")
+    page.locator('[data-chan="1"]').first.click()
+    page.locator("#cd-proto").select_option("WS2815")
+    expect(page.locator("#cd-fields")).to_be_visible()
+    expect(page.locator("#cd-row-dmx")).to_be_hidden()
+    expect(page.locator("[data-lay-row]")).not_to_have_count(0)
+    save(page)
+    assert device.get("/api/config")["channels"][1]["universe_start"] == 7
+
+
+@pytest.mark.device_args("--v2")
+def test_autodetect_sets_an_output_up(page, device):
+    """One click: what the cards say becomes the fixtures, and the 48 V line."""
+    page.on("dialog", lambda d: d.accept())
+    nav(page, "channels")
+    page.locator('[data-chan="1"]').first.click()
+    expect(page.locator("#cd-row-line")).to_be_hidden()
+    page.locator("label:has(#cd-on)").click()
+    page.locator("#cd-proto").select_option("RibBit")
+    expect(page.locator("#cd-row-line")).to_be_visible()
+    expect(page.locator("#cd-row-clk")).to_be_hidden()
+    expect(page.locator("#cd-row-gaps")).to_be_hidden()  # no bar yet
+    expect(page.locator("[data-rb-say]")).to_contain_text("No card detected")
+    page.locator("#cd-rate").select_option("8000000")
+    page.locator("#rb-detect").click()  # saves the protocol, then asks
+
+    expect(page.locator(".ft small")).to_have_count(18)  # nine cards
+    expect(page.locator("[data-rb-say]")).to_have_text("Supplies 1 · Bars 8 · 840 LED")
+    expect(page.locator("[data-rb-warn]")).to_have_text("Bars without LED count, not driven: 1")
+    expect(page.locator("#cd-proto")).to_have_value("RibBit")  # white or not
+    expect(page.locator("#cd-proto option").last).to_have_text("RibBit")
+    expect(page.locator("#cd-row-order")).to_be_hidden()  # the bars know theirs
+    c = device.get("/api/config")["channels"][1]
+    assert c["protocol"] == "RibBit" and c["clock_hz"] == 8000000
+    bare = fixtures(*([1 + 120 * k, 120] for k in range(7)))
+    assert c["fixtures"] == [dict(f, white="substitute") for f in bare]
+    line = device.get("/api/ribbit")["lines"][0]
+    assert line["output"] == 1 and line["cards"][0] == {
+        "model": "supply", "serial": "0000000201", "version": "1.0", "amps": 6.7}
+
+    # A bar that lights is a fixture, with its settings; its size is its own.
+    names = page.locator(".ft-r:has([data-ft-on]) > span[title]")
+    expect(names).to_have_text([re.compile(f"^F{k}card {k + 1}$") for k in range(1, 8)])
+    expect(page.locator("#ft-n")).to_have_text("7 of 7 selected")
+    expect(page.locator("[data-lay-row], [data-lay-del], [data-lay-add]")).to_have_count(0)
+    cell(page, "F3", "rev").select_option("1")
+    expect(cell(page, "all", "rev")).to_have_value("")  # they differ
+    save(page)
+    assert device.get("/api/config")["channels"][1]["fixtures"] == [
+        dict(f, white="substitute", reversed=k == 2) for k, f in enumerate(bare)]
+    expect(cell(page, "F3", "rev")).to_have_value("1")
+
+    # A strip has its list, and the bars are back with the line.
+    page.locator("#cd-proto").select_option("WS2815")
+    expect(page.locator("[data-lay-row]")).to_have_count(7)
+    expect(cell(page, "all", "white")).to_have_count(0)
+    save(page)
+    page.locator("#cd-proto").select_option("RibBit")
+    save(page)
+    expect(page.locator("[data-lay-row]")).to_have_count(0)
+    expect(cell(page, "F3", "rev")).to_have_value("1")
+
+    # What a bar does with its white LED is kept by the bar: written in it on save.
+    white = lambda: [k.get("white") for k in device.get("/api/ribbit")["lines"][0]["cards"]]
+    assert white() == [None] + ["substitute"] * 8
+    cell(page, "F2", "white").select_option("add")
+    expect(cell(page, "all", "white")).to_have_value("")
+    assert white() == [None] + ["substitute"] * 8  # not before
+    save(page)
+    assert white() == [None, "substitute", "add"] + ["substitute"] * 6
+    expect(cell(page, "F2", "white")).to_have_value("add")
+    nav(page, "line")  # filled in by the search, then: one bar may light its four LEDs
+    expect(page.locator("#ln-kind")).to_have_value("rgbw120")
+    nav(page, "channels")
+    cell(page, "all", "white").select_option("off")
+    cell(page, "all", "bri").fill("90")
+    save(page)
+    assert white() == [None] + ["off"] * 7 + ["substitute"]  # the last has no length: no fixture
+    assert {f["brightness"] for f in device.get("/api/config")["channels"][1]["fixtures"]} == {90}
+
+    nav(page, "line")
+    expect(page.locator("#ln-count")).to_have_value("7")
+    expect(page.locator("#ln-supply")).to_have_value("322")  # 6.7 A
+    page.locator("#ln-count").fill("2")
+    page.locator("[data-ln-from]").click()
+    expect(page.locator("#ln-count")).to_have_value("7")
+    expect(page.locator("#ln-kind")).to_have_value("rgb120")  # never the four, white off
+
+    # Nobody there: said so, and the output stays as it was.
+    nav(page, "channels")
+    page.locator('[data-chan="7"]').first.click()
+    page.locator("label:has(#cd-on)").click()
+    page.locator("#cd-proto").select_option("RibBit")
+    page.locator("#rb-detect").click()
+    expect(page.locator("[data-rb-warn]")).to_contain_text("No card answers")
+    assert device.get("/api/config")["channels"][7]["protocol"] == "RibBit"
 
 
 def test_drag_an_effect_and_the_scenes_follow(page, device):
@@ -940,7 +1233,7 @@ def test_leds_above_the_budget_warn_and_are_kept(page, device):
     expect(page.locator("#cd-pixwarn")).to_be_visible()
     save(page)
     ch = device.get("/api/config")["channels"][0]
-    assert ch["pixel_count"] == 1024 and ch["max_pixels"] == 512
+    assert ch["leds"] == 1024 and ch["max_pixels"] == 512
 
 
 def test_dead_pixel_gaps_editor(page, device):
@@ -953,41 +1246,95 @@ def test_dead_pixel_gaps_editor(page, device):
 
 
 def test_an_output_is_its_fixtures_one_at_least(page, device):
-    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": [[1, 60]], "gaps": []})
+    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": fixtures([1, 60]), "gaps": []})
     page.reload()
     nav(page, "channels")
     expect(page.locator("[data-lay-row]")).to_have_count(1)
     expect(page.locator("#cd-pix")).to_contain_text("1 fixture · 60 LED")
-    expect(page.locator("#cd-lay-t-0 option")).to_have_count(2)  # a fixture or dead LEDs, nothing else
-    page.locator('[data-lay-add="f"]').click()  # the next one: as long as the last
+    page.locator("#cd-gaps [data-k=bri]").last.fill("80")
+    page.locator("#cd-gaps [data-k=rev]").last.select_option("1")
+    page.locator('[data-lay-add="f"]').click()  # the next one: as long as the last, set as it is
     expect(page.locator("#cd-lay-n-1")).to_have_value("60")
     expect(page.locator("#cd-pix")).to_contain_text("2 fixtures · 120 LED")
     save(page)
     ch = device.get("/api/config")["channels"][0]
-    assert ch["fixtures"] == [[1, 60], [61, 60]] and ch["gaps"] == [] and ch["pixel_count"] == 120
-    # The last fixture neither goes away nor turns into dead LEDs.
+    assert ch["fixtures"] == [dict(f, brightness=80) for f in fixtures([1, 60, 1], [61, 60, 1])]
+    assert ch["gaps"] == [] and ch["pixel_count"] == 120
+    # The last fixture does not go away.
     page.locator('[data-lay-del="0"]').click()
     expect(page.locator("[data-lay-row]")).to_have_count(1)
     page.locator('[data-lay-del="0"]').click()
     expect(page.locator('[data-live="save-state"]')).to_contain_text("one fixture at least")
     expect(page.locator("[data-lay-row]")).to_have_count(1)
-    page.locator("#cd-lay-t-0").select_option("d")
-    expect(page.locator("#cd-lay-t-0")).to_have_value("f")
     save(page)
-    assert device.get("/api/config")["channels"][0]["fixtures"] == [[1, 60]]
+    assert len(device.get("/api/config")["channels"][0]["fixtures"]) == 1
+
+
+def test_the_fixtures_are_set_one_by_one_or_together(page, device):
+    device.post("/api/channel/0", {"protocol": "SK6812", "color_order": "GRBW", "gaps": [],
+                                   "fixtures": fixtures(*([1 + 30 * k, 30] for k in range(6)))})
+    page.reload()
+    nav(page, "channels")
+    got = lambda key: [f[key] for f in device.get("/api/config")["channels"][0]["fixtures"]]
+    count = page.locator("#ft-n")
+    expect(count).to_have_text("6 of 6 selected")  # all of them, to begin with
+    cell(page, "all", "bri").fill("200")
+    expect(cell(page, "F4", "bri")).to_have_value("200")
+    page.locator('[data-ft-sel="odd"]').click()
+    expect(count).to_have_text("3 of 6 selected")
+    cell(page, "all", "rev").select_option("1")
+    cell(page, "all", "wb").fill("#ff8000")
+    page.locator('[data-ft-sel="odd"]').click()  # the other half
+    cell(page, "all", "white").select_option("add")
+    cell(page, "all", "grp").fill("99")
+    cell(page, "all", "grp").blur()
+    expect(cell(page, "F2", "grp")).to_have_value("8")  # the most there is
+    expect(cell(page, "F1", "grp")).to_have_value("1")
+    cell(page, "all", "grp").fill("3")
+    cell(page, "F2", "grp").fill("")  # no number: as it was
+    cell(page, "F2", "grp").blur()
+    expect(cell(page, "F2", "grp")).to_have_value("3")
+    expect(page.locator("#cd-pix")).to_contain_text("6 fixtures · 180 LED")
+    expect(page.locator("#cd-pix")).to_contain_text("· 120 px")
+    save(page)
+    assert got("brightness") == [200] * 6
+    assert got("reversed") == [True, False] * 3
+    assert got("wb") == ["#ff8000", "#ffffff"] * 3
+    assert got("white") == ["substitute", "add"] * 3
+    assert got("grouping") == [1, 3] * 3
+    assert device.get("/api/config")["channels"][0]["pixel_count"] == 120
+    expect(count).to_have_text("3 of 6 selected")  # as it was before the save
+
+    # Values that differ are said so, and stay while another field is changed.
+    page.locator('[data-ft-sel="all"]').click()
+    expect(cell(page, "all", "rev")).to_have_value("")
+    expect(cell(page, "all", "grp")).to_have_attribute("placeholder", "≠")
+    expect(cell(page, "all", "bri")).to_have_value("200")
+    cell(page, "all", "bri").fill("60")
+    # One alone, by its own row, or ticked by itself.
+    cell(page, "F5", "bri").fill("10")
+    page.locator('[data-ft-sel="none"]').click()
+    expect(cell(page, "all", "bri")).to_be_disabled()
+    page.locator('[data-ft-on="1"]').check()
+    expect(count).to_have_text("1 of 6 selected")
+    cell(page, "all", "rev").select_option("1")
+    save(page)
+    assert got("brightness") == [60, 60, 60, 60, 10, 60]
+    assert got("reversed") == [True, True, True, False, True, False]
+    assert got("grouping") == [1, 3] * 3
 
 
 def test_leds_of_no_fixture_left_between_two_are_shown_and_go(page, device):
-    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": [[1, 20], [31, 20]], "gaps": []})
+    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": fixtures([1, 20], [31, 20]), "gaps": []})
     page.reload()
     nav(page, "channels")
-    expect(page.locator("#cd-lay-t-1")).to_have_value("s")
-    expect(page.locator("#cd-pix")).to_contain_text("2 fixtures · 50 LED")
+    expect(page.locator("[data-lay-row='1']")).to_contain_text("LEDs without fixture")
+    expect(page.locator("#cd-pix")).to_contain_text("2 fixtures · 40 LED")
     page.locator('[data-lay-del="2"]').click()  # what followed belongs to nothing any more
     expect(page.locator("[data-lay-row]")).to_have_count(1)
     save(page)
     ch = device.get("/api/config")["channels"][0]
-    assert ch["fixtures"] == [[1, 20]] and ch["pixel_count"] == 20
+    assert ch["fixtures"] == fixtures([1, 20]) and ch["pixel_count"] == 20
 
 
 def test_fixtures_by_size_in_order_and_reordered_by_drag(page, device):
@@ -1001,7 +1348,7 @@ def test_fixtures_by_size_in_order_and_reordered_by_drag(page, device):
     expect(page.locator("#cd-lay-viz")).to_contain_text("F5")
     save(page)
     ch = device.get("/api/config")["channels"][0]
-    assert ch["fixtures"] == [[1, 59], [61, 59], [121, 59], [181, 59], [241, 59]]
+    assert ch["fixtures"] == fixtures([1, 59], [61, 59], [121, 59], [181, 59], [241, 59])
     assert ch["gaps"] == [[60, 1], [120, 1], [180, 1], [240, 1]]
     assert ch["pixel_count"] == 295
     # Sizes only: the first bar grows, every later one moves along.
@@ -1014,20 +1361,22 @@ def test_fixtures_by_size_in_order_and_reordered_by_drag(page, device):
     drag(page, page.locator("[data-lay-row='8'] [data-lay-grip]"), page.locator("[data-lay-row='0']"))
     save(page)
     ch = device.get("/api/config")["channels"][0]
-    assert ch["fixtures"][0] == [1, 20] and ch["fixtures"][1] == [21, 70]
-    # A fixture mounted the other way round.
-    page.locator('[data-lay-rev="0"]').click()
+    assert ch["fixtures"][:2] == fixtures([1, 20], [21, 70])
+    # Its settings go along, and the pattern keeps those of each rank.
+    cell(page, "F2", "rev").select_option("1")
     expect(page.locator("#cd-lay-viz")).to_contain_text("⇄")
+    drag(page, page.locator("[data-lay-row='1'] [data-lay-grip]"), page.locator("[data-lay-row='0']"))
+    expect(cell(page, "F1", "rev")).to_have_value("1")
+    page.locator("#lay-rep-n").fill("3")
+    page.locator("#lay-rep-l").fill("10")
+    page.locator("#lay-rep-k").fill("0")
+    page.locator("[data-lay-fill]").click()
     save(page)
-    assert device.get("/api/config")["channels"][0]["fixtures"][0] == [1, 20, 1]
-    # A row turned into dead LEDs leaves the fixtures.
-    page.locator("#cd-lay-t-0").select_option("d")
-    save(page)
-    assert len(device.get("/api/config")["channels"][0]["fixtures"]) == 4
+    assert device.get("/api/config")["channels"][0]["fixtures"] == fixtures([1, 10, 1], [11, 10], [21, 10])
 
 
 def test_fixture_groups_pick_order_and_save(page, device):
-    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": [[1, 59], [61, 59], [121, 59], [181, 59], [241, 59]], "gaps": [[60, 1], [120, 1], [180, 1], [240, 1]]})
+    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": fixtures([1, 59], [61, 59], [121, 59], [181, 59], [241, 59]), "gaps": [[60, 1], [120, 1], [180, 1], [240, 1]]})
     page.reload()
     nav(page, "groups")
     page.locator("[data-grp-new]").click()
@@ -1047,7 +1396,7 @@ def test_fixture_groups_pick_order_and_save(page, device):
 
 
 def test_scenes_play_on_groups_and_take_over_only_their_bars(page, device):
-    bars = {"protocol": "WS2815", "fixtures": [[1, 4], [5, 4], [9, 4], [13, 4], [17, 4]], "gaps": []}
+    bars = {"protocol": "WS2815", "fixtures": fixtures([1, 4], [5, 4], [9, 4], [13, 4], [17, 4]), "gaps": []}
     device.post("/api/channel/0", bars)
     device.post("/api/channel/1", bars)
     device.post("/api/groups", {"groups": [
@@ -1196,13 +1545,13 @@ def test_live_shows_colours_changed_one_by_one_and_what_waits(page, device):
     expect(page.locator("#lv-under")).to_be_hidden()
     device.post("/api/global", {"priority": "pixels,dmx,osc"})
     showing(device, covered=0b1001111, scenes=[1] * 8)
-    expect(page.locator("#lv-under")).to_have_text(re.compile(r"^Outputs 1, 2, 3, 4, 7: their pixels come first"))
+    expect(page.locator("#lv-under")).to_have_text(re.compile(r"^Outputs 1, 2, 3, 4, 7: pixels have priority"))
     device.post("/api/global", {"priority": "dmx,osc,pixels"})
     expect(page.locator("#lv-under")).to_be_hidden()
 
 
 def test_an_output_is_switched_on_and_off_not_given_an_off_protocol(page, device):
-    device.post("/api/channel/1", {"protocol": "SK6812", "fixtures": [[1, 30]]})
+    device.post("/api/channel/1", {"protocol": "SK6812", "fixtures": fixtures([1, 30])})
     page.reload()
     nav(page, "channels")
     expect(page.locator("#cd-proto option[value='Off']")).to_have_count(0)  # on / off is the switch
@@ -1230,7 +1579,7 @@ def test_an_output_is_switched_on_and_off_not_given_an_off_protocol(page, device
 
 def test_the_two_switches_of_an_output_pixels_and_fixtures(page, device):
     device.post("/api/channel/0", {"protocol": "WS2815", "universe_start": 1,
-                                   "dmx_start": 1, "fixtures": [[1, 20], [21, 20], [41, 20]]})
+                                   "dmx_start": 1, "fixtures": fixtures([1, 20], [21, 20], [41, 20])})
     device.post("/api/channel/0", {"fix_universe": 1})  # an address inside the output's pixels
     page.reload()
     nav(page, "pixpatch")
@@ -1246,7 +1595,7 @@ def test_the_two_switches_of_an_output_pixels_and_fixtures(page, device):
     page.locator("#cd-fixctl").check()
     expect(page.locator("#cd-fdmx")).to_be_visible()
     expect(page.locator("#cd-funi-flat")).to_have_text("2")
-    expect(page.locator('[data-screen="fixpatch"] [data-dp-note]')).to_contain_text("Effect channel is at 0")
+    expect(page.locator('[data-screen="fixpatch"] [data-dp-note]')).to_contain_text("Effect channel at 0")
     profs = page.locator("[data-lay-prof]")
     expect(profs).to_have_count(3)
     addr = page.locator("[data-lay-addr]")
@@ -1265,7 +1614,7 @@ def test_the_two_switches_of_an_output_pixels_and_fixtures(page, device):
     assert (c["universe_start"], c["dmx_start"]) == (1, 1)
     assert (c["fix_universe"], c["fix_dmx_start"]) == (2, 500)
     assert c["universes"] == 3  # one of pixels, two of fixtures
-    assert c["fixtures"] == [[1, 20, 0, 2], [21, 20], [41, 20, 0, 3]]
+    assert c["fixtures"] == fixtures([1, 20, 0, 2], [21, 20], [41, 20, 0, 3])
     # The box computes the same addresses as the page.
     assert c["patch"] == [[2, 500, 6, 2], [2, 506, 3, 0], [3, 1, 16, 3]]
     expect(page.locator("#fixpatch-list-mount")).to_contain_text("U1 + FX U2")
@@ -1289,10 +1638,10 @@ def test_the_two_switches_of_an_output_pixels_and_fixtures(page, device):
     nav(page, "fixpatch")
     expect(page.locator("[data-lay-prof]")).to_have_count(3)
     page.locator("#cd-fixctl").uncheck()
-    expect(page.locator('[data-screen="fixpatch"] [data-dp-note]')).to_contain_text("only plays scenes")
+    expect(page.locator('[data-screen="fixpatch"] [data-dp-note]')).to_contain_text("scenes only")
     nav(page, "pixpatch")
     page.locator("[data-modal-confirm]").click()  # leaving with the change pending: save it
-    expect(page.locator('[data-screen="pixpatch"] [data-dp-note]')).to_contain_text("only plays scenes")
+    expect(page.locator('[data-screen="pixpatch"] [data-dp-note]')).to_contain_text("scenes only")
     expect(page.locator("[data-lay-prof]")).to_have_count(0)
     expect(page.locator("[data-dp-summary]").first).to_contain_text("scenes only")
     save(page)
@@ -1313,8 +1662,8 @@ def test_the_two_switches_of_an_output_pixels_and_fixtures(page, device):
 
 
 def test_auto_patch_lays_the_fixtures_block_before_the_pixels_or_at_its_own_base(page, device):
-    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": [[1, 60]], "fixture_ctl": True})
-    device.post("/api/channel/1", {"protocol": "WS2815", "fixtures": [[1, 50]], "pixel_map": False,
+    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": fixtures([1, 60]), "fixture_ctl": True})
+    device.post("/api/channel/1", {"protocol": "WS2815", "fixtures": fixtures([1, 50]), "pixel_map": False,
                                    "fixture_ctl": True})
     page.reload()
     nav(page, "patch")
@@ -1337,14 +1686,14 @@ def test_auto_patch_lays_the_fixtures_block_before_the_pixels_or_at_its_own_base
 
 def test_a_fixture_keeps_its_profile_through_the_layout_editor(page, device):
     device.post("/api/channel/0", {"protocol": "WS2815",
-                                   "fixtures": [[1, 10, 0, 2], [11, 10, 1, 3], [21, 10]]})
+                                   "fixtures": fixtures([1, 10, 0, 2], [11, 10, 1, 3], [21, 10])})
     page.reload()
     nav(page, "channels")
-    page.locator("#cd-bri").fill("77")  # an edit of the channel that is not its layout
+    page.locator("#cd-gam").fill("18")  # an edit of the channel that is not its layout
     save(page)
     c = device.get("/api/config")["channels"][0]
-    assert c["brightness"] == 77
-    assert c["fixtures"] == [[1, 10, 0, 2], [11, 10, 1, 3], [21, 10]]
+    assert c["gamma_x10"] == 18
+    assert c["fixtures"] == fixtures([1, 10, 0, 2], [11, 10, 1, 3], [21, 10])
 
 
 # ── system / global ──────────────────────────────────────────────────────────
@@ -1479,7 +1828,7 @@ def test_live_pads_play_and_colour_what_is_picked(page, device):
 def test_live_picks_on_the_stage(page, device):
     for o in range(1, 8):
         device.post(f"/api/channel/{o}", {"protocol": "Off", "color_order": "GRB", "universe_start": 1, "dmx_start": 1,
-                                          "brightness": 255, "grouping": 1, "gaps": [], "fixtures": [[1, 10]]})
+                                          "gaps": [], "fixtures": fixtures([1, 10])})
     bars(device, 0, 1, 60)
     device.post("/api/groups", {"groups": [{"name": "Centre", "members": [[0, 0]]}]})
     page.reload()
@@ -1537,8 +1886,8 @@ def test_live_turns_a_look_on_the_stage(page, device):
     type_in(lv(page, "x")[1], "0")
     showing(device, live=lambda v: v and v[0]["set"]["x"] == 1)
     # One of the ways along the fixtures: the pattern is back on them.
-    act(page, "mode:strip").click()
-    showing(device, live=lambda v: v and v[0]["set"].get("mode") == "strip" and "across" not in v[0]["set"])
+    act(page, "mode:chain").click()
+    showing(device, live=lambda v: v and v[0]["set"].get("mode") == "chain" and "across" not in v[0]["set"])
     until(lambda: arrow(page, "#lv-stage") is None, "nothing crosses the stage")
     act(page, "clear").click()
     showing(device, live=[])
@@ -1884,7 +2233,7 @@ def test_what_a_control_does_is_learned(desk, device):
     # Back to what it does by itself, or to nothing.
     desk.locator('.lv-corner [data-midi="map"]').click()
     panel.locator('.lv-map[data-midi="key:5"]').click()
-    expect(panel.locator('[data-midi="drop"]')).to_have_text("As it usually is")
+    expect(panel.locator('[data-midi="drop"]')).to_have_text("Default")
     panel.locator('[data-midi="drop"]').click()
     until(lambda: len(learned()) == 3, "B is itself again")
     desk.on("dialog", lambda d: d.accept())
@@ -2029,7 +2378,7 @@ def test_a_saved_page_links_midi_without_internet(desk, device, tmp_path):
     pg = opened.value
     nav(pg, "live")
     expect(pg.locator('.lv-corner [data-midi="map"]')).to_have_class(re.compile(r"\bnear\b"))
-    assert asked == ["A page saved on this computer offers its MIDI controllers to this pixfrog. Use them?"]
+    assert asked == ["Use the MIDI controllers offered by a page saved on this computer?"]
     midi(link, (0, 0x90, 57, 127), (0, 0x80, 57, 0))
     showing(device, scenes=[1] * 8)
     lamps(link, n57=[0x96, 96])
@@ -2081,7 +2430,7 @@ def test_what_is_set_by_hand_shows_on_every_screen(page, device):
     showing(device, blackout=0)
 
 
-@pytest.mark.device_args("--demo")
+@pytest.mark.device_args("--demo", "--v2")
 def test_the_page_on_a_phone(browser, device):
     device.post("/api/global", {"lang": 1})  # French: its words are longer
     ctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
@@ -2132,7 +2481,7 @@ def test_the_page_on_a_phone(browser, device):
     assert not errors, errors
 
 
-@pytest.mark.device_args("--demo")
+@pytest.mark.device_args("--demo", "--v2")
 def test_labels_stay_inside_their_buttons(page, device):
     """In French, the longer of the two languages: a laptop, a tablet, a phone."""
     device.post("/api/global", {"lang": 1})
@@ -2204,8 +2553,8 @@ def test_control_overlap_and_overflow_warnings(page, device):
 
 def test_patch_overlaps_come_from_the_box(page, device):
     # Outputs 1 and 2 on the same channels 21-30 of U5, the desk on output 1's.
-    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": [[1, 10]], "universe_start": 5, "dmx_start": 1})
-    device.post("/api/channel/1", {"protocol": "WS2815", "fixtures": [[1, 10]], "universe_start": 5, "dmx_start": 21})
+    device.post("/api/channel/0", {"protocol": "WS2815", "fixtures": fixtures([1, 10]), "universe_start": 5, "dmx_start": 1})
+    device.post("/api/channel/1", {"protocol": "WS2815", "fixtures": fixtures([1, 10]), "universe_start": 5, "dmx_start": 21})
     device.post("/api/control", {"enabled": True, "universe": 5, "address": 1})
     clashes = device.get("/api/config")["patch_clashes"]
     assert {"a": {"output": 0, "range": "pixels"}, "b": {"output": 1, "range": "pixels"},
@@ -2262,7 +2611,7 @@ def test_auto_patch_compact_whole_pixels_and_per_output_layout(page, device):
     page.locator("#cd-pack").select_option("colour")  # one colour a bar
     save(page)
     assert device.get("/api/config")["channels"][0]["packing"] == "colour"
-    device.post("/api/channel/1", {"protocol": "WS2815", "fixtures": [[1, 50]]})  # a second output
+    device.post("/api/channel/1", {"protocol": "WS2815", "fixtures": fixtures([1, 50])})  # a second output
     page.reload()
     nav(page, "patch")
     page.locator("#ap-place").select_option("compact")
@@ -2556,7 +2905,7 @@ def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     expect(pg.locator("#lv-stages .lv-plan")).to_have_count(1)
     pg.locator(".lv-plan-h button", has_text="Rack B").click()
     there = plan(pg, "Rack B")
-    expect(there.locator(".lv-plan-s")).to_contain_text("does not follow yet")
+    expect(there.locator(".lv-plan-s")).to_contain_text("Not following yet")
     act(pg, "palette:2").click()
     showing(a, live=lambda v: v)
     time.sleep(0.3)
@@ -2566,7 +2915,7 @@ def test_a_box_goes_along_once_it_is_allowed_to(boxes):
     there.locator("[data-lv-rig^=net]").click()
     child = pg.frame_locator("#pf-iframe")
     expect(child.locator("[data-screen-title]")).to_have_text("Network")
-    child.locator("label", has=pg.locator("#a-follow")).click()
+    child.locator("label", has=pg.locator("#a-follow")).locator(".sw").click()
     child.locator('[data-action="save"]').click()
     until(lambda: b.get("/api/config")["global"]["follow_live"], "it follows")
     pg.locator("#pf-fleet [data-tab]").nth(1).click()
@@ -2922,7 +3271,7 @@ def test_one_stage_for_two_boxes_is_kept(boxes):
     a.post("/api/show", {"scene": 2})
     pg.reload()
     nav(pg, "live")
-    expect(plan(pg, "Rack B").locator(".lv-note")).to_have_text("It does not follow yet")
+    expect(plan(pg, "Rack B").locator(".lv-note")).to_have_text("Not following yet")
     assert within(a) == [None]
     b.post("/api/global", {"follow_live": True})
     showing(b, scenes=[2] * 8)
@@ -3052,7 +3401,7 @@ def test_a_box_that_lacks_a_scene_takes_the_show(boxes):
     expect(act(pg, f"scene:{last}")).to_have_attribute("title", re.compile("Rack B"))
     expect(act(pg, "scene:0")).not_to_have_class(re.compile(r"\bmiss\b"))
     there = plan(pg, "Rack B")
-    expect(there.locator(".lv-plan-s")).to_contain_text("1 scene is missing there")
+    expect(there.locator(".lv-plan-s")).to_contain_text("1 scene missing")
 
     there.locator("[data-lv-rig^=show]").click()
     child = pg.frame_locator("#pf-iframe")
@@ -3214,7 +3563,7 @@ def test_the_patch_sheet_and_the_dmx_charts(page, device):
     optional, the DMX chart of each profile used in annex — and a chart alone
     next to each OFL download."""
     device.post("/api/channel/0", {"protocol": "WS2815", "universe_start": 1,
-                                   "dmx_start": 1, "fixtures": [[1, 20], [21, 20, 0, 2], [41, 20, 0, 3]],
+                                   "dmx_start": 1, "fixtures": fixtures([1, 20], [21, 20, 0, 2], [41, 20, 0, 3]),
                                    "fixture_ctl": True, "fix_universe": 10, "fix_dmx_start": 101})
     device.post("/api/control", {"enabled": True, "universe": 0, "address": 1})
     page.reload()
@@ -3305,7 +3654,7 @@ def test_effects_and_shows_travel_as_files(page, device, tmp_path):
 def test_leaving_a_screen_with_unsaved_changes_asks_to_save_or_cancel(page, device):
     modal = page.locator("[data-modal-backdrop]")
     nav(page, "channels")
-    page.locator("#cd-bri").fill("66")
+    page.locator("#cd-gam").fill("19")
     nav(page, "network")
     # A dialog over the dimmed page; the backdrop and Escape do not close it.
     expect(modal).to_be_visible()
@@ -3318,16 +3667,16 @@ def test_leaving_a_screen_with_unsaved_changes_asks_to_save_or_cancel(page, devi
     page.locator("[data-modal-cancel]").click()
     expect(modal).to_be_hidden()
     expect(page.locator('[data-screen="network"]')).to_be_visible()
-    assert device.get("/api/config")["channels"][0]["brightness"] != 66
+    assert device.get("/api/config")["channels"][0]["gamma_x10"] != 19
     expect(page.locator('[data-live="save-state"]')).to_have_text("Changes dropped")
     # Save: the change reaches the box, then the move.
     nav(page, "channels")
-    page.locator("#cd-bri").fill("67")
+    page.locator("#cd-gam").fill("20")
     page.locator('div[data-nav="system"]').click()
     expect(modal).to_be_visible()
     page.locator("[data-modal-confirm]").click()
     expect(page.locator('[data-screen="system"]')).to_be_visible()
-    assert device.get("/api/config")["channels"][0]["brightness"] == 67
+    assert device.get("/api/config")["channels"][0]["gamma_x10"] == 20
     # Nothing pending: no dialog.
     nav(page, "network")
     expect(modal).to_be_hidden()
@@ -3338,7 +3687,7 @@ def test_leaving_the_page_with_unsaved_changes_asks_the_browser(page, device):
     seen = []
     page.on("dialog", lambda d: (seen.append(d.type), d.dismiss()))
     nav(page, "channels")
-    page.locator("#cd-bri").click()  # a real gesture: the browser asks only after one
+    page.locator("#cd-gam").click()  # a real gesture: the browser asks only after one
     page.keyboard.press("End")
     page.keyboard.type("1")
     expect(page.locator('[data-live="save-state"]')).to_contain_text("pending")
@@ -3371,12 +3720,11 @@ def test_an_rgbw_strip_takes_every_order_with_w_first_or_last(page, device):
 
 def test_the_white_led_of_an_rgbw_output(page, device):
     nav(page, "channels")
-    expect(page.locator("#cd-row-white")).to_be_hidden()  # an RGB strip has none
+    expect(cell(page, "all", "white")).to_have_count(0)  # an RGB strip has none
     device.post("/api/channel/0", {"protocol": "SK6812"})
     page.reload()
     nav(page, "channels")
-    expect(page.locator("#cd-row-white")).to_be_visible()
-    expect(page.locator("#cd-white")).to_have_value("substitute")  # the default
-    page.locator("#cd-white").select_option("add")
+    expect(cell(page, "all", "white")).to_have_value("substitute")  # the default
+    cell(page, "F1", "white").select_option("add")
     save(page)
-    assert device.get("/api/config")["channels"][0]["white"] == "add"
+    assert device.get("/api/config")["channels"][0]["fixtures"][0]["white"] == "add"

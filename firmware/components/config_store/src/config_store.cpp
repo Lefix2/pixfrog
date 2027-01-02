@@ -37,6 +37,10 @@ StageConfig* g_stage = nullptr;
 MidiMap g_midi{};
 bool g_nvs_ok = false;
 
+Shield g_shield = Shield::V1;
+// The cards of each RibBit line, in PSRAM: null without the V2 shield.
+ribbit::Line* g_lines = nullptr;
+
 // The config lock (see ScopedLock). Created by init(); before that (and if
 // creation failed) locking is a no-op — boot is single-threaded until then.
 SemaphoreHandle_t g_mux = nullptr;
@@ -64,6 +68,7 @@ constexpr const char* kKeyGroups   = "groups";
 constexpr const char* kKeyProfiles = "profiles";
 constexpr const char* kKeyStage    = "stage";
 constexpr const char* kKeyMidi     = "midi";
+constexpr const char* kKeyShield   = "shield";
 
 GlobalConfig make_default_global() {
     GlobalConfig g{};
@@ -84,19 +89,13 @@ GlobalConfig make_default_global() {
 
 ChannelConfig make_default_channel(size_t idx) {
     ChannelConfig c{};
-    c.protocol         = led::Protocol::Off;  // channels start disabled; opt-in per channel
-    c.color_order      = led::ColorOrder::GRB;
-    c.universe_start   = static_cast<uint16_t>(1 +
-                                               idx * 6);  // give each channel 6 universes by default
-    c.dmx_start        = 1;
-    c.brightness       = 255;
-    c.grouping         = 1;
-    c.invert_direction = false;
-    c.clock_hz         = kDefaultClockHz;
-    c.gamma_x10        = 10;   // linear
-    c.wb_r             = 255;  // unity
-    c.wb_g             = 255;
-    c.wb_b             = 255;
+    c.protocol       = led::Protocol::Off;  // channels start disabled; opt-in per channel
+    c.color_order    = led::ColorOrder::GRB;
+    c.universe_start = static_cast<uint16_t>(1 +
+                                             idx * 6);  // give each channel 6 universes by default
+    c.dmx_start      = 1;
+    c.clock_hz       = kDefaultClockHz;
+    c.gamma_x10      = 10;  // linear
     set_one_fixture(c, kDefaultFixtureLeds);
     return c;
 }
@@ -432,10 +431,9 @@ bool remap_global_scene_refs(SceneEdit op, size_t a, size_t b) {
 }
 
 void channel_key(size_t idx, char buf[8]) {
-    buf[0] = 'c';
-    buf[1] = 'h';
-    buf[2] = static_cast<char>('0' + idx);
-    buf[3] = '\0';
+    std::memcpy(buf, "out", 3);
+    buf[3] = static_cast<char>('0' + idx);
+    buf[4] = '\0';
 }
 
 }  // namespace
@@ -472,9 +470,80 @@ void fill_ram_defaults() {
     fill_default_palettes();
     if (g_stage) *g_stage = StageConfig{};
     g_midi = MidiMap{};
+    if (g_lines) std::memset(g_lines, 0, kNumChannels * sizeof(ribbit::Line));
+}
+
+void line_key(size_t i, char out[8]) {
+    std::snprintf(out, 8, "line%u", static_cast<unsigned>(i));
+}
+
+// Only a V2 is written down: a box that never had one has nothing of it.
+void settle_shield(nvs_handle_t h) {
+    uint8_t was       = 0;
+    size_t n          = 1;
+    const bool stored = nvs_get_blob(h, kKeyShield, &was, &n) == ESP_OK && n == 1;
+    if (g_shield == Shield::Simulated) return;  // not to be believed on a next boot
+    if (g_shield == Shield::Unknown) {
+        g_shield = stored && was == 2 ? Shield::V2 : Shield::V1;
+        ESP_LOGW(TAG, "shield not read: taken for a V%d, as on the last boot",
+                 g_shield == Shield::V2 ? 2 : 1);
+        return;
+    }
+    const uint8_t is = g_shield == Shield::V2 ? 2 : 1;
+    if (stored ? was != is : is == 2) nvs_set_blob(h, kKeyShield, &is, 1);
+}
+
+void make_room_for_lines() {
+    if (shield_v2() && !g_lines)
+        g_lines = static_cast<ribbit::Line*>(
+            heap_caps_calloc(kNumChannels, sizeof(ribbit::Line), MALLOC_CAP_SPIRAM));
+}
+
+void load_lines(nvs_handle_t h) {
+    if (!shield_v2()) return;
+    make_room_for_lines();
+    char key[8];
+    for (size_t i = 0; g_lines && i < kNumChannels; ++i) {
+        line_key(i, key);
+        if (!nvs_load_blob(h, key, &g_lines[i], sizeof(g_lines[i]))) g_lines[i] = ribbit::Line{};
+        ribbit::sanitize_line(g_lines[i]);
+    }
 }
 
 }  // namespace
+
+void set_shield(Shield seen) {
+    g_shield = seen;
+}
+
+bool shield_v2() {
+    return g_shield == Shield::V2 || g_shield == Shield::Simulated;
+}
+bool shield_v2_wired() {
+    return g_shield == Shield::V2;
+}
+bool shield_simulated() {
+    return g_shield == Shield::Simulated;
+}
+
+const ribbit::Line& get_line(size_t i) {
+    static const ribbit::Line kEmpty{};
+    return shield_v2() && g_lines && i < kNumChannels ? g_lines[i] : kEmpty;
+}
+
+bool set_line(size_t i, const ribbit::Line& line) {
+    ScopedLock lock;
+    if (!shield_v2() || !g_lines || i >= kNumChannels) return false;
+    g_lines[i] = line;
+    ribbit::sanitize_line(g_lines[i]);
+    char key[8];
+    line_key(i, key);
+    // Only the cards there are: the rest loads as zeros.
+    const bool saved = save_one(
+        key, &g_lines[i], offsetof(ribbit::Line, cards) + g_lines[i].count * sizeof(ribbit::Card));
+    // Its bars are the fixtures of the output, and say what their white LED does.
+    return (!led::is_line(g_channels[i].protocol) || set_channel(i, g_channels[i])) && saved;
+}
 
 void init() {
     if (!g_mux) g_mux = xSemaphoreCreateRecursiveMutex();
@@ -482,6 +551,7 @@ void init() {
     if (!g_stage)
         g_stage = static_cast<StageConfig*>(
             heap_caps_calloc(1, sizeof(StageConfig), MALLOC_CAP_SPIRAM));
+    make_room_for_lines();
     esp_err_t err = nvs_flash_init();
     if (err != ESP_OK) {
         // Any first-init error → erase + retry (covers NO_FREE_PAGES,
@@ -517,6 +587,7 @@ void init() {
         }
     }
 
+    settle_shield(h);
     {
         size_t stored_size = 0;
         const bool exists  = nvs_get_blob(h, kKeyGlobal, nullptr, &stored_size) == ESP_OK;
@@ -539,16 +610,18 @@ void init() {
     close_name(g_global.long_name);
 
     char key[8];
-    int adopted[kNumChannels];  // the fixture an output of an older record got
     for (size_t i = 0; i < kNumChannels; ++i) {
         channel_key(i, key);
         const bool stored = nvs_load_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
         if (!stored) g_channels[i] = make_default_channel(i);
-        adopted[i] = adopt_led_count(g_channels[i]);
-        sanitize_channel(g_channels[i]);
-        if (!stored || adopted[i] >= 0)
-            nvs_save_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
+        sanitize_channel(g_channels[i], shield_v2());
+        if (!stored) nvs_save_blob(h, key, &g_channels[i], channel_bytes(g_channels[i]));
+        // The record of a firmware before the settings of each fixture: not read.
+        const char before[4] = { 'c', 'h', static_cast<char>('0' + i), '\0' };
+        nvs_erase_key(h, before);
     }
+
+    load_lines(h);
 
     // Effect bank and scenes. Scenes of an older firmware (the "scenes" key,
     // layouts v1..v3) are converted once and left in place: a rolled-back
@@ -623,11 +696,6 @@ void init() {
     if (g_stage) {
         if (!nvs_load_blob(h, kKeyStage, g_stage, sizeof(*g_stage))) *g_stage = StageConfig{};
         sanitize_stage(*g_stage);
-        bool moved = false;
-        for (size_t i = 0; i < kNumChannels; ++i)
-            moved |= adopted[i] >= 0 && stage_adopt(*g_stage, static_cast<uint8_t>(i),
-                                                    static_cast<uint8_t>(adopted[i]));
-        if (moved) nvs_save_blob(h, kKeyStage, g_stage, stage_bytes(*g_stage));
     }
 
     // MIDI map: absent before it existed — nothing mapped.
@@ -687,14 +755,23 @@ bool set_global(const GlobalConfig& cfg) {
     return save_one(kKeyGlobal, &g_global, sizeof(g_global));
 }
 
+const char* refuse_fixtures(size_t i, const ChannelConfig& c) {
+    const ChannelConfig& is = get_channel(i);
+    if (!led::is_line(c.protocol) || !led::is_line(is.protocol) ||
+        ribbit::card_of_bar(get_line(i), 0) < 0 || same_leds(c, is))
+        return nullptr;
+    return "fixtures: on a RibBit line they are its bars, run Autodetect";
+}
+
 bool set_channel(size_t i, const ChannelConfig& cfg) {
     ScopedLock lock;
     if (i >= kNumChannels) return false;
     g_channels[i] = cfg;
-    sanitize_channel(g_channels[i]);
+    sanitize_channel(g_channels[i], shield_v2());
+    if (led::is_line(g_channels[i].protocol)) take_bars(g_channels[i], get_line(i));
     char key[8];
     channel_key(i, key);
-    return save_one(key, &g_channels[i], sizeof(ChannelConfig));
+    return save_one(key, &g_channels[i], channel_bytes(g_channels[i]));
 }
 
 namespace {
@@ -1182,7 +1259,7 @@ void reset_to_defaults() {
     char key[8];
     for (size_t i = 0; i < kNumChannels; ++i) {
         channel_key(i, key);
-        nvs_save_blob(h, key, &g_channels[i], sizeof(ChannelConfig));
+        nvs_save_blob(h, key, &g_channels[i], channel_bytes(g_channels[i]));
     }
     save_effects(h);
     save_palettes(h);
@@ -1191,6 +1268,10 @@ void reset_to_defaults() {
     // behind for a rolled-back firmware to find.
     nvs_erase_key(h, kKeyScenesV3);
     nvs_erase_key(h, "v_scenes");
+    for (size_t i = 0; i < kNumChannels; ++i) {
+        line_key(i, key);
+        nvs_erase_key(h, key);
+    }
     nvs_save_blob(h, kKeyControl, &g_control, sizeof(g_control));
     nvs_save_blob(h, kKeyPlaylist, &g_playlist, sizeof(g_playlist));
     nvs_save_blob(h, kKeyProfiles, &g_profiles, sizeof(g_profiles));
@@ -1245,13 +1326,6 @@ bool set_stage(const StageConfig& s) {
     *g_stage = s;
     sanitize_stage(*g_stage);
     return save_stage();
-}
-
-void adopt_on_stage(size_t output, int fixture) {
-    ScopedLock lock;
-    if (g_stage && output < kNumChannels && fixture >= 0 &&
-        stage_adopt(*g_stage, static_cast<uint8_t>(output), static_cast<uint8_t>(fixture)))
-        save_stage();
 }
 
 const MidiMap& get_midi() {

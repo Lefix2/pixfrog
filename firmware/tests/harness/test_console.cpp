@@ -161,12 +161,13 @@ TEST(channel_get_set_and_validation) {
     EXPECT_TRUE(run("ch 2 fixtures 1:303"));
     EXPECT_TRUE(run("ch 2 universe 20"));
     EXPECT_TRUE(run("ch 2 order GRB"));
-    EXPECT_TRUE(run("ch 2 white add"));
-    EXPECT_TRUE(run("ch 2"));
-    EXPECT_TRUE(has("white=add"));
-    EXPECT_FALSE(run("ch 2 white bright"));
-    EXPECT_TRUE(run("ch 2 white substitute"));
-    EXPECT_TRUE(run("ch 2 wb ff8000"));
+    EXPECT_TRUE(run("fix 2 all white add"));  // kept, for the day it has a white LED
+    EXPECT_EQ(config::get_channel(2).fixtures[0].white, config::kWhiteAdd);
+    EXPECT_FALSE(run("fix 2 1 white bright"));
+    EXPECT_TRUE(run("fix 2 1 wb ff8000"));
+    EXPECT_TRUE(run("fix 2 1"));
+    EXPECT_TRUE(has("f1 first=1 count=303 reversed=0 brightness=255 wb=ff8000 grouping=1 "
+                    "white=- profile=0"));
     EXPECT_TRUE(run("ch 2 gaps 1:1,50:2"));
     EXPECT_TRUE(run("ch 2"));
     EXPECT_TRUE(has("protocol=WS2812B"));
@@ -174,7 +175,7 @@ TEST(channel_get_set_and_validation) {
     EXPECT_TRUE(has("gaps=1:1,50:2"));
     EXPECT_FALSE(run("ch 8"));
     EXPECT_FALSE(run("ch 2 protocol LOL"));
-    EXPECT_FALSE(run("ch 2 protocol DMX512"));  // moved to the DMX node firmware
+    EXPECT_FALSE(run("ch 2 protocol DMX512"));  // without the V2 shield
     EXPECT_FALSE(run("ch 2 protocol 9"));
     EXPECT_FALSE(run("ch 2 pixels 300"));  // it follows from the fixtures
     EXPECT_TRUE(has("fixtures"));
@@ -330,18 +331,33 @@ TEST(channel_fixtures_and_control_mode) {
     EXPECT_TRUE(run("ch 5 protocol WS2815"));
     EXPECT_TRUE(run("ch 5 universe 30"));
     EXPECT_TRUE(run("ch 5 dmx_start 1"));
-    EXPECT_TRUE(run("ch 5 fixtures 41:20:r:p1,1:20,21:20:p2"));  // any order: sorted by position
+    EXPECT_TRUE(run("ch 5 fixtures 41:20,1:20,21:20"));  // any order: sorted by position
+    EXPECT_TRUE(run("fix 5 2 profile 2"));
+    EXPECT_TRUE(run("fix 5 3 profile 1"));
+    EXPECT_TRUE(run("fix 5 3 reversed 1"));
     const auto& c = config::get_channel(5);
     EXPECT_EQ(config::fixture_count(c.fixtures, config::kMaxFixtures), 3);
-    EXPECT_EQ(config::fixture_profile(c.fixtures[1]), 2);
-    EXPECT_TRUE(config::fixture_reversed(c.fixtures[2]));
-    EXPECT_EQ(config::fixture_profile(c.fixtures[2]), 1);
+    EXPECT_EQ(c.fixtures[1].profile, 2);
+    EXPECT_TRUE(c.fixtures[2].reversed);
+    EXPECT_EQ(c.fixtures[2].profile, 1);
     EXPECT_TRUE(run("ch 5"));
-    EXPECT_TRUE(has("fixtures=1:20,21:20:p2,41:20:r:p1"));
+    EXPECT_TRUE(has("fixtures=1:20,21:20,41:20\n"));
+    EXPECT_TRUE(run("fix 5 all"));
+    EXPECT_TRUE(has("f2 first=21 count=20 reversed=0 brightness=255 wb=ffffff grouping=1 white=- "
+                    "profile=2\nf3 first=41 count=20 reversed=1"));
+    EXPECT_TRUE(run("ch 5 fixtures 1:20,21:30,51:10"));  // each keeps the settings of its rank
+    EXPECT_EQ(c.fixtures[1].profile, 2);
+    EXPECT_TRUE(c.fixtures[2].reversed);
+    EXPECT_EQ(c.fixtures[2].pos, 50);
+    EXPECT_TRUE(run("ch 5 fixtures 1:20,21:20,41:20"));
+    EXPECT_TRUE(run("ch 5"));
     EXPECT_FALSE(has("patch="));  // a pixel layout has no patch sheet
     EXPECT_TRUE(has("universes=1"));
 
-    EXPECT_TRUE(run("ch 5 packing control"));
+    EXPECT_FALSE(run("ch 5 packing control"));
+    EXPECT_TRUE(run("ch 5 pixel_map 0"));
+    EXPECT_TRUE(run("ch 5 fixture_ctl 1"));
+    EXPECT_TRUE(run("ch 5 fix_universe 30"));
     EXPECT_TRUE(run("ch 5"));
     EXPECT_TRUE(
         has("pixel_map=0"));  // the old layout value: fixtures alone, at the output's address
@@ -374,7 +390,7 @@ TEST(channel_fixtures_and_control_mode) {
     EXPECT_TRUE(has("patch=30.1+3"));
     for (const char* bad :
          { "ch 5 fixtures -", "ch 5 fixtures 1", "ch 5 fixtures 0:10", "ch 5 fixtures 1:0",
-           "ch 5 fixtures 1:10:x", "ch 5 fixtures 1:10:p8", "ch 5 fixtures 1:10,5:10",
+           "ch 5 fixtures 1:10:r", "ch 5 fixtures 1:10:", "ch 5 fixtures 1:10,5:10",
            "ch 5 fixtures 1020:10", "ch 5 packing sideways", "ch 5 pixel_map 2",
            "ch 5 fixture_ctl x", "ch 5 fix_universe 40000", "ch 5 fix_dmx 0", "ch 5 fix_dmx 513",
            "autopatch 0 control", "autopatch 0 fix", "autopatch 0 fix 40000" })
@@ -508,11 +524,11 @@ TEST(scene_commands_manage_the_list) {
     EXPECT_TRUE(run("scene part 0 ff 3"));
     for (int o = 0; o < 8; ++o) {  // one part per output: the eight are taken
         char line[40];
-        std::snprintf(line, sizeof(line), "scene part 0 %02x %d strip", 1 << o, o);
+        std::snprintf(line, sizeof(line), "scene part 0 %02x %d chain", 1 << o, o);
         EXPECT_TRUE(run(line));
     }
     EXPECT_EQ(config::get_scene(0).num_parts, 8);
-    EXPECT_EQ(config::get_scene(0).parts[7].fixture_mode, config::kFixtureModeStrip);
+    EXPECT_EQ(config::get_scene(0).parts[7].fixture_mode, config::kFixtureModeChain);
     EXPECT_TRUE(run("scene clear 0"));
     EXPECT_EQ(config::get_scene(0).num_parts, 0);
     EXPECT_TRUE(run("scene part 0 ff 0"));
@@ -757,6 +773,72 @@ int main(int argc, char** argv) {
     return harness::run_all(argc, argv, setup);
 }
 
+// ── the V2 shield ───────────────────────────────────────────────────────────
+
+TEST(ribbit_commands_come_with_the_v2_shield) {
+    run("ribbit");
+    EXPECT_FALSE(has("OK"));  // no such command
+    EXPECT_FALSE(run("ch 6 protocol RibBit"));
+    EXPECT_FALSE(has("RibBit"));
+    EXPECT_FALSE(run("ch 6 protocol 10"));
+
+    config::set_shield(config::Shield::V2);
+    config::init();
+    console::start();
+    EXPECT_FALSE(run("ch 6 protocol 11"));
+    EXPECT_TRUE(has("DMX512|RibBit"));
+    EXPECT_TRUE(run("ch 6 protocol dmx512"));
+    EXPECT_TRUE(run("ch 6 universe 7"));
+    EXPECT_TRUE(run("ch 6 dmx_start 101"));
+    EXPECT_TRUE(run("ch 6"));
+    EXPECT_TRUE(has("protocol=DMX512\n"));
+    EXPECT_TRUE(has("universes=1\n"));
+    EXPECT_TRUE(run("autopatch 20"));  // it copies the same universe
+    EXPECT_TRUE(has("ch6=universe 7 dmx 101 -\n"));
+    EXPECT_TRUE(run("ch 6 protocol RibBit"));
+    EXPECT_TRUE(run("ch 6"));
+    EXPECT_TRUE(has("protocol=RibBit\n"));
+    ribbit::Line l{};
+    l.count    = 2;
+    l.cards[0] = { ribbit::kSupply, 0, 0, 6700, 0, { 0xA0, 0, 0, 0, 1 }, { 1, 2 } };
+    l.cards[1] = { ribbit::kBar, 0x14, 120, 480, config::kWhiteAdd << 6, {}, {} };
+    config::set_line(6, l);
+    EXPECT_TRUE(run("ribbit"));
+    EXPECT_TRUE(has("search=no search yet"));
+    EXPECT_TRUE(has("ch6 card=1 model=4 pixels=0 white=- most=6700 fw=1.2 serial=a000000001"));
+    EXPECT_TRUE(has("ch6 card=2 model=1 pixels=120 white=add most=480"));
+    EXPECT_TRUE(run("fix 6 all brightness 200"));
+    EXPECT_EQ(config::get_channel(6).pixel_count, 120);
+    EXPECT_TRUE(run("ch 6 fixtures 1:120"));
+    EXPECT_TRUE(run("fix 6 1 reversed 1"));
+    EXPECT_FALSE(run("ch 6 fixtures 1:60,61:60"));
+    EXPECT_TRUE(has("they are its bars"));
+    EXPECT_FALSE(run("ch 6 gaps 5:1"));
+    EXPECT_TRUE(config::get_channel(6).fixtures[0].reversed);
+    EXPECT_TRUE(run("ribbit detect 6"));
+    EXPECT_EQ(::fake::modules().detect_output, 6);
+    EXPECT_TRUE(run("ribbit"));
+    EXPECT_TRUE(has("search=searching: 0 cards"));
+    ::fake::modules().detect_why = "a search is running";
+    EXPECT_FALSE(run("ribbit detect 6"));
+    EXPECT_TRUE(has("a search is running"));
+    EXPECT_FALSE(run("ribbit detect 8"));
+    EXPECT_FALSE(run("ribbit now"));
+    EXPECT_TRUE(run("fix 6 1 white off"));  // the rest is saved
+    EXPECT_TRUE(has("warn=white_led:a search is running"));
+    ::fake::modules().detect_why = nullptr;
+    EXPECT_TRUE(run("fix 6 all white off"));
+    EXPECT_FALSE(has("warn="));
+    EXPECT_TRUE(::fake::modules().line_job.kind == shield::Job::White);
+    EXPECT_EQ(::fake::modules().line_job.output, 6);
+    EXPECT_EQ(::fake::modules().line_job.mode_of(0), config::kWhiteOff);
+    EXPECT_TRUE(run("fix 6 1"));
+    EXPECT_TRUE(has("white=add"));  // what the bar says, until it is written in it
+    EXPECT_TRUE(run("ch 6 protocol Off"));
+    config::set_shield(config::Shield::V1);
+    config::init();
+}
+
 // ── show / ctrl / zones ─────────────────────────────────────────────────────
 
 TEST(show_sets_master_blackout_strobe_and_fade) {
@@ -909,9 +991,9 @@ TEST(scene_store_keeps_what_plays) {
     EXPECT_TRUE(has(":steady:"));
     EXPECT_TRUE(has(":pal=3"));
     // The same, by hand.
-    EXPECT_TRUE(run(("scene part " + std::to_string(before) + " 01 steady strip pal=4").c_str()));
+    EXPECT_TRUE(run(("scene part " + std::to_string(before) + " 01 steady chain pal=4").c_str()));
     EXPECT_TRUE(run("scene"));
-    EXPECT_TRUE(has("01:steady:strip:pal=4"));
+    EXPECT_TRUE(has("01:steady:chain:pal=4"));
     EXPECT_TRUE(run(("scene del " + std::to_string(before)).c_str()));
     run("scene stop");
 }
@@ -1041,20 +1123,28 @@ TEST(channel_keys_set_every_field) {
     const auto before = config::get_channel(2);
     EXPECT_TRUE(run("ch 2 protocol APA102"));
     EXPECT_TRUE(run("ch 2 dmx_start 7"));
-    EXPECT_TRUE(run("ch 2 brightness 80"));
-    EXPECT_TRUE(run("ch 2 grouping 3"));
-    EXPECT_TRUE(run("ch 2 invert 1"));
+    EXPECT_TRUE(run("ch 2 fixtures 1:30,31:30"));
+    EXPECT_TRUE(run("fix 2 all brightness 80"));
+    EXPECT_TRUE(run("fix 2 2 grouping 3"));
+    EXPECT_TRUE(run("fix 2 2 reversed 1"));
+    EXPECT_TRUE(run("fix 2 1 wb 00ff10"));
     EXPECT_TRUE(run("ch 2 gamma_x10 22"));
     EXPECT_TRUE(run("ch 2 clock_hz 2000000"));
     const auto& c = config::get_channel(2);
     EXPECT_EQ(c.dmx_start, 7);
-    EXPECT_EQ(c.brightness, 80);
-    EXPECT_EQ(c.grouping, 3);
-    EXPECT_TRUE(c.invert_direction);
+    EXPECT_EQ(c.fixtures[0].brightness + c.fixtures[1].brightness, 160);
+    EXPECT_EQ(c.fixtures[0].grouping, 1);
+    EXPECT_EQ(c.fixtures[1].grouping, 3);
+    EXPECT_TRUE(c.fixtures[1].reversed && !c.fixtures[0].reversed);
+    EXPECT_EQ(c.fixtures[0].wb[0] << 16 | c.fixtures[0].wb[1] << 8 | c.fixtures[0].wb[2], 0x00FF10);
+    EXPECT_EQ(c.pixel_count, 40);
     EXPECT_EQ(c.gamma_x10, 22);
     EXPECT_EQ(c.clock_hz, 2000000u);
-    for (const char* l : { "ch 2 dmx_start 0", "ch 2 brightness 256", "ch 2 grouping 9",
-                           "ch 2 invert x", "ch 2 gamma_x10 9", "ch 2 sparkle 1" })
+    for (const char* l :
+         { "ch 2 dmx_start 0", "ch 2 brightness 5", "ch 2 gamma_x10 9", "ch 2 sparkle 1", "fix 2",
+           "fix 2 1 brightness", "fix 8 1", "fix 2 0", "fix 2 3", "fix 2 x",
+           "fix 2 1 brightness 256", "fix 2 1 grouping 9", "fix 2 1 grouping 0",
+           "fix 2 1 reversed x", "fix 2 1 wb ff", "fix 2 1 profile 8", "fix 2 1 sparkle 1" })
         EXPECT_FALSE(run(l));
     config::set_channel(2, before);
 }

@@ -169,7 +169,7 @@ void setup() {
         c[2] = 77;
     config::replace_palettes(palettes, 2);
     const config::Scene scenes[2] = { config::make_scene("Opening", 0x07, 0,
-                                                         config::kFixtureModeStrip),
+                                                         config::kFixtureModeChain),
                                       config::make_scene("Big Finish", 0x03, 1) };
     config::replace_scenes(scenes, 2);
     config::set_control(config::default_control());

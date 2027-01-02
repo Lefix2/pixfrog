@@ -254,7 +254,9 @@ uint8_t build_patch_list(ListItem* items, OnClick* fns) {
     for (uint8_t i = 0; i < kChannelRows; ++i) {  // the address, not the protocol
         const auto& cc = config::get_channel(i);
         if (led::is_off(cc.protocol)) continue;
-        if (config::pixel_mapped(cc) && config::fixture_controlled(cc))  // both: the universes
+        if (led::is_dmx(cc.protocol))
+            std::snprintf(values[i], sizeof(values[i]), "%u.%u", cc.universe_start, cc.dmx_start);
+        else if (config::pixel_mapped(cc) && config::fixture_controlled(cc))  // both: the universes
             std::snprintf(values[i], sizeof(values[i]), "%u+F%u", cc.universe_start,
                           config::fix_universe(cc));
         else if (config::pixel_mapped(cc))
@@ -273,6 +275,31 @@ uint8_t build_patch_list(ListItem* items, OnClick* fns) {
 
 char g_patch_title[12];
 
+namespace {
+// Where the pixels of the open output are in the universes; for a DMX512 port, what
+// it copies.
+void edit_universe(uint8_t) {
+    enter_edit_uni(s.channel_index, config::get_channel(s.channel_index).universe_start,
+                   Screen::Menu);
+}
+void edit_first_slot(uint8_t) {
+    enter_edit(Field::ChDmx, ValueKind::Int, config::get_channel(s.channel_index).dmx_start, 1, 512,
+               1, "DMX", Screen::Menu, s.channel_index);
+}
+// Both rows of an address, from `n`.
+uint8_t address_rows(ListItem* items, OnClick* fns, uint8_t n) {
+    static char vuni[12], vdmx[8];
+    const auto& cc = config::get_channel(s.channel_index);
+    format_uni(vuni, sizeof(vuni), cc.universe_start);
+    std::snprintf(vdmx, sizeof(vdmx), "%u", cc.dmx_start);
+    items[n] = { "Uni", vuni };
+    fns[n++] = edit_universe;
+    items[n] = { led::is_dmx(cc.protocol) ? "First ch" : "DMX", vdmx };
+    fns[n++] = edit_first_slot;
+    return n;
+}
+}  // namespace
+
 uint8_t build_output_patch(ListItem* items, OnClick* fns) {
     const auto& cc = config::get_channel(s.channel_index);
     std::snprintf(g_patch_title, sizeof(g_patch_title), "PATCH %u", s.channel_index + 1);
@@ -282,9 +309,15 @@ uint8_t build_output_patch(ListItem* items, OnClick* fns) {
         fns[n++] = [](uint8_t) { go_back(); };
         return n;
     }
+    if (led::is_dmx(cc.protocol)) {
+        n        = address_rows(items, fns, n);
+        items[n] = back_item();
+        fns[n++] = [](uint8_t) { go_back(); };
+        return n;
+    }
     const bool pixels = config::pixel_mapped(cc), fixtures = config::fixture_controlled(cc);
-    static char vuni[12], vdmx[8], vfuni[12], vfdmx[8];
-    static char flabel[config::kMaxFixtures][16], fvalue[config::kMaxFixtures][10];
+    static char vfuni[12], vfdmx[8];
+    static char flabel[config::kMaxFixtures][20], fvalue[config::kMaxFixtures][10];
     items[n] = { "Pixel map", pixels ? "ON" : "OFF" };
     fns[n++] = [](uint8_t) {
         const auto& c = config::get_channel(s.channel_index);
@@ -292,25 +325,13 @@ uint8_t build_output_patch(ListItem* items, OnClick* fns) {
                    "Pixel map", Screen::Menu, s.channel_index);
     };
     if (pixels) {
-        format_uni(vuni, sizeof(vuni), cc.universe_start);
-        std::snprintf(vdmx, sizeof(vdmx), "%u", cc.dmx_start);
         items[n] = { "Layout", packing_label(config::pixel_layout(cc)) };
         fns[n++] = [](uint8_t) {
             const auto& c = config::get_channel(s.channel_index);
             enter_edit(Field::ChPacking, ValueKind::Packing, config::pixel_layout(c), 0,
-                       config::kPackControl - 1, 1, "DMX layout", Screen::Menu, s.channel_index);
+                       config::kPackCount - 1, 1, "DMX layout", Screen::Menu, s.channel_index);
         };
-        items[n] = { "Uni", vuni };
-        fns[n++] = [](uint8_t) {
-            const auto& c = config::get_channel(s.channel_index);
-            enter_edit_uni(s.channel_index, c.universe_start, Screen::Menu);
-        };
-        items[n] = { "DMX", vdmx };
-        fns[n++] = [](uint8_t) {
-            const auto& c = config::get_channel(s.channel_index);
-            enter_edit(Field::ChDmx, ValueKind::Int, c.dmx_start, 1, 512, 1, "DMX", Screen::Menu,
-                       s.channel_index);
-        };
+        n = address_rows(items, fns, n);
     }
     items[n] = { "Fixtures", fixtures ? "ON" : "OFF" };
     fns[n++] = [](uint8_t) {
@@ -341,16 +362,15 @@ uint8_t build_output_patch(ListItem* items, OnClick* fns) {
         as.kind = ValueKind::Profile;
         for (size_t k = 0; k < nf; ++k) {
             std::snprintf(flabel[k], sizeof(flabel[k]), "F%u %u-%u", static_cast<unsigned>(k + 1),
-                          cc.fixtures[k].pos + 1u,
-                          cc.fixtures[k].pos + config::fixture_len(cc.fixtures[k]));
-            format_value(as, config::fixture_profile(cc.fixtures[k]), fvalue[k], sizeof(fvalue[k]));
+                          cc.fixtures[k].pos + 1u, cc.fixtures[k].pos + cc.fixtures[k].len);
+            format_value(as, cc.fixtures[k].profile, fvalue[k], sizeof(fvalue[k]));
             items[n] = { flabel[k], fvalue[k] };
             fns[n++] = [](uint8_t row) {
                 g_fix_index      = static_cast<uint8_t>(row - first_row);
                 const auto& c    = config::get_channel(s.channel_index);
                 const int32_t hi = config::get_profiles().count ? config::get_profiles().count - 1
                                                                 : 0;
-                int32_t cur      = config::fixture_profile(c.fixtures[g_fix_index]);
+                int32_t cur      = c.fixtures[g_fix_index].profile;
                 if (cur > hi) cur = 0;  // its profile left the bank: the first, as the box plays it
                 enter_edit(Field::FixProfile, ValueKind::Profile, cur, 0, hi, 1, "DMX profile",
                            Screen::Menu, s.channel_index);
@@ -792,17 +812,17 @@ constexpr size_t kProtocolCount = static_cast<size_t>(led::Protocol::COUNT);
 
 // The output menu is layout-driven: the visible items depend on the protocol
 // family — an Off output shows only Proto; clocked SPI strips add Clock. Its
-// DMX side (universe, address, layout) is the output's patch, under DMX.
+// DMX side (universe, address, layout) is the output's patch, under DMX; a DMX512
+// port is nothing else, and has it here as well.
 enum class ChItem : uint8_t {
     Proto,
-    Fixtures,  // fixtures submenu: what the output is made of
+    Uni,
+    FirstSlot,
+    Ribbit,    // RibBit line: its settings, in a submenu
+    Fixtures,  // fixtures submenu: what the output is made of (a line: under RibBit)
     Gaps,      // dead pixels submenu
     Order,
-    White,  // RGBW strips: the white LED for the box's own colours
-    Bright,
     Gamma,
-    Group,
-    Invert,
     Clock,
     Identify,
     Back,
@@ -818,14 +838,23 @@ uint8_t channel_items(const config::ChannelConfig& cc, ChItem* out) {
         out[n++] = ChItem::Back;
         return n;
     }
-    out[n++] = ChItem::Fixtures;
-    out[n++] = ChItem::Gaps;
-    out[n++] = ChItem::Order;
-    if (led::is_rgbw(cc.protocol)) out[n++] = ChItem::White;
-    out[n++] = ChItem::Bright;
+    if (led::is_dmx(cc.protocol)) {
+        out[n++] = ChItem::Uni;
+        out[n++] = ChItem::FirstSlot;
+        out[n++] = ChItem::Back;
+        return n;
+    }
+    const bool line = led::is_line(cc.protocol);
+    if (line) {
+        // Its fixtures are its bars, which have no dead pixel and know the order
+        // of their colours.
+        out[n++] = ChItem::Ribbit;
+    } else {
+        out[n++] = ChItem::Fixtures;
+        out[n++] = ChItem::Gaps;
+        out[n++] = ChItem::Order;
+    }
     out[n++] = ChItem::Gamma;
-    out[n++] = ChItem::Group;
-    out[n++] = ChItem::Invert;
     if (led::is_clocked(cc.protocol)) out[n++] = ChItem::Clock;
     out[n++] = ChItem::Identify;
     out[n++] = ChItem::Back;
@@ -862,36 +891,12 @@ OnClick channel_action(ChItem it) {
             enter_edit(Field::ChColorOrder, ValueKind::ColorOrder, ocur, omin, omax, 1, "Order",
                        Screen::Menu, s.channel_index);
         };
-    case ChItem::White:
-        return [](uint8_t) {
-            const auto& cc = config::get_channel(s.channel_index);
-            enter_edit(Field::ChWhite, ValueKind::WhiteMode, config::white_mode(cc), 0,
-                       config::kWhiteCount - 1, 1, "White", Screen::Menu, s.channel_index);
-        };
-    case ChItem::Bright:
-        return [](uint8_t) {
-            const auto& cc = config::get_channel(s.channel_index);
-            enter_edit(Field::ChBrightness, ValueKind::Percent, brightness_pct(cc.brightness), 0,
-                       100, 1, "Bright", Screen::Menu, s.channel_index);
-        };
     case ChItem::Gamma:
         return [](uint8_t) {
             // Stored ×10: 10 = linear, 22 = the classic 2.2.
             const auto& cc = config::get_channel(s.channel_index);
             enter_edit(Field::ChGamma, ValueKind::Int, cc.gamma_x10, 10, 40, 1, "Gamma",
                        Screen::Menu, s.channel_index);
-        };
-    case ChItem::Group:
-        return [](uint8_t) {
-            const auto& cc = config::get_channel(s.channel_index);
-            enter_edit(Field::ChGrouping, ValueKind::Int, cc.grouping, 1, 8, 1, "Group",
-                       Screen::Menu, s.channel_index);
-        };
-    case ChItem::Invert:
-        return [](uint8_t) {
-            const auto& cc = config::get_channel(s.channel_index);
-            enter_edit(Field::ChInvert, ValueKind::Bool, cc.invert_direction ? 1 : 0, 0, 1, 1,
-                       "Invert", Screen::Menu, s.channel_index);
         };
     case ChItem::Clock:
         return [](uint8_t) {
@@ -903,6 +908,9 @@ OnClick channel_action(ChItem it) {
                        kClockChoices[kClockChoiceCount - 1], 1, "Clock", Screen::Menu,
                        s.channel_index);
         };
+    case ChItem::Uni: return edit_universe;
+    case ChItem::FirstSlot: return edit_first_slot;
+    case ChItem::Ribbit: return [](uint8_t) { go(NodeId::Ribbit); };
     case ChItem::Gaps: return [](uint8_t) { go(NodeId::Gaps); };
     case ChItem::Fixtures: return [](uint8_t) { go(NodeId::Fixtures); };
     case ChItem::Identify:
@@ -912,19 +920,40 @@ OnClick channel_action(ChItem it) {
     return nullptr;
 }
 
+// Beside RibBit and its Autodetect: how far the search of this output is, or
+// what it gave.
+void format_search(char* out, size_t cap) {
+    const shield::Search f = shield::last_search();
+    const bool ours        = f.output == s.channel_index;
+    const size_t known     = config::get_line(s.channel_index).count;
+    if (ours && f.step == shield::Step::Running)
+        std::snprintf(out, cap, f.setting ? "..." : "%u...", f.cards);
+    else if (ours && f.step == shield::Step::Failed)
+        std::snprintf(out, cap, "failed");
+    else if (ours && f.step == shield::Step::Done && !f.cards)
+        std::snprintf(out, cap, f.found == ribbit::Found::Unread ? "unread" : "no card");
+    else if (known)
+        std::snprintf(out, cap, "%u card%s", static_cast<unsigned>(known), known == 1 ? "" : "s");
+    else
+        std::snprintf(out, cap, "-");
+}
+
+// How many fixtures, and the LEDs they come to.
+void format_fixtures(char* out, size_t cap) {
+    const auto& cc = config::get_channel(s.channel_index);
+    std::snprintf(out, cap, "%u, %upx",
+                  static_cast<unsigned>(config::fixture_count(cc.fixtures, config::kMaxFixtures)),
+                  static_cast<unsigned>(config::live_leds(cc)));
+}
+
 uint8_t build_channel(ListItem* items, OnClick* fns) {
     const auto& cc = config::get_channel(s.channel_index);
     std::snprintf(g_channel_title, sizeof(g_channel_title), "OUTPUT %u", s.channel_index + 1);
 
-    static char vwhite[8];
-    std::snprintf(vwhite, sizeof(vwhite), "%s", white_mode_label(config::white_mode(cc)));
-    static char vproto[8], vorder[8], vbri[8], vgrp[8], vinv[8], vclk[12], vgam[8], vgaps[8],
-        vfix[16];
+    static char vproto[8], vorder[8], vclk[12], vgam[8], vgaps[8], vfix[16], vdet[12];
+    format_search(vdet, sizeof(vdet));
     std::snprintf(vproto, sizeof(vproto), "%s", protocol_name(cc.protocol));
     std::snprintf(vorder, sizeof(vorder), "%s", color_order_name(cc.color_order));
-    std::snprintf(vbri, sizeof(vbri), "%u%%", brightness_pct(cc.brightness));
-    std::snprintf(vgrp, sizeof(vgrp), "%u", cc.grouping);
-    std::snprintf(vinv, sizeof(vinv), "%s", cc.invert_direction ? "ON" : "OFF");
     format_clock_mhz(static_cast<int32_t>(cc.clock_hz), vclk, sizeof(vclk));
     std::snprintf(vgam, sizeof(vgam), "%u.%u", cc.gamma_x10 / 10, cc.gamma_x10 % 10);
     const size_t ngaps = led::gap_count(cc.gaps, led::kMaxPixelGaps);
@@ -933,31 +962,59 @@ uint8_t build_channel(ListItem* items, OnClick* fns) {
     else
         std::snprintf(vgaps, sizeof(vgaps), "-");
 
-    // How many, and the LEDs they come to.
-    std::snprintf(vfix, sizeof(vfix), "%u, %upx",
-                  static_cast<unsigned>(config::fixture_count(cc.fixtures, config::kMaxFixtures)),
-                  static_cast<unsigned>(cc.pixel_count));
+    format_fixtures(vfix, sizeof(vfix));
 
     ChItem order[15];
     const uint8_t count = channel_items(cc, order);
     for (uint8_t i = 0; i < count; ++i) {
         switch (order[i]) {
         case ChItem::Proto: items[i] = { "Proto", vproto }; break;
+        case ChItem::Uni:  // and the first channel, which always follows
+            address_rows(items, fns, i);
+            break;
+        case ChItem::FirstSlot: break;
         case ChItem::Gaps: items[i] = { "Dead px", vgaps }; break;
         case ChItem::Fixtures: items[i] = { "Fixtures", vfix }; break;
         case ChItem::Order: items[i] = { "Order", vorder }; break;
-        case ChItem::White: items[i] = { "White", vwhite }; break;
-        case ChItem::Bright: items[i] = { "Bright", vbri }; break;
         case ChItem::Gamma: items[i] = { "Gamma", vgam }; break;
         case ChItem::Identify: items[i] = { "Identify", "" }; break;
-        case ChItem::Group: items[i] = { "Group", vgrp }; break;
-        case ChItem::Invert: items[i] = { "Invert", vinv }; break;
         case ChItem::Clock: items[i] = { "Clock", vclk }; break;
+        case ChItem::Ribbit: items[i] = { "RibBit", vdet }; break;
         case ChItem::Back: items[i] = back_item(); break;
         }
         fns[i] = channel_action(order[i]);
     }
     return count;
+}
+
+// ── RIBBIT NODE ──────────────────────────────────────────────────────────────
+// The RibBit line of the open channel: Autodetect, the rate, and its bars.
+
+uint8_t build_ribbit(ListItem* items, OnClick* fns) {
+    std::snprintf(g_channel_title, sizeof(g_channel_title), "RIBBIT %u", s.channel_index + 1);
+    static char vdet[12];
+    format_search(vdet, sizeof(vdet));
+    const bool fast = ribbit::baud_for(config::get_channel(s.channel_index).clock_hz) ==
+                      ribbit::kFastBaud;
+    uint8_t n = 0;
+    items[n]  = { "Autodetect", vdet };
+    fns[n++]  = [](uint8_t) { shield::detect(s.channel_index); };  // stay
+    items[n]  = { "8 Mbit/s", fast ? "ON" : "OFF" };
+    fns[n++]  = [](uint8_t) {
+        const auto& cc = config::get_channel(s.channel_index);
+        enter_edit(Field::ChFastLine, ValueKind::Bool,
+                   ribbit::baud_for(cc.clock_hz) == ribbit::kFastBaud ? 1 : 0, 0, 1, 1, "8 Mbit/s",
+                    Screen::Menu, s.channel_index);
+    };
+    if (ribbit::card_of_bar(config::get_line(s.channel_index), 0) >= 0) {
+        static char vbars[16];
+        format_fixtures(vbars, sizeof(vbars));
+        items[n] = { "Bars", vbars };
+        fns[n++] = [](uint8_t) { go(NodeId::Bars); };
+    }
+    items[n] = back_item();
+    fns[n++] = [](uint8_t) { go_back(); };
+    return n;
 }
 
 // ── DEAD PIXELS NODE ─────────────────────────────────────────────────────────
@@ -976,12 +1033,12 @@ void preview_gap_edit(uint16_t pos0, uint16_t len) {
     dmx::set_preview_gaps(tmp, led::kMaxPixelGaps);
     // The strip ends where it did: a dead LED more is a live one less.
     led::normalize_gaps(tmp, led::kMaxPixelGaps);
-    preview_ruler(cc, config::fixtures_end(cc), tmp);
+    preview_ruler(config::fixtures_end(cc), tmp);
 }
 
 // The strip shown as a ruler up to its LED `last` (physical, 1-based), with
 // the dead LEDs of `gaps`: what an editor that moves along the wire points at.
-void preview_ruler(const config::ChannelConfig& cc, uint16_t last, const led::PixelGap* gaps) {
+void preview_ruler(uint16_t last, const led::PixelGap* gaps) {
     const uint32_t live = led::live_within(last, gaps, led::gap_count(gaps, led::kMaxPixelGaps));
     const uint16_t most = dmx::channel_max_pixels(s.channel_index);
     dmx::set_pixel_preview(s.channel_index, static_cast<uint16_t>(live < most ? live : most));
@@ -1034,17 +1091,97 @@ uint8_t build_gaps(ListItem* items, OnClick* fns) {
 
 // ── FIXTURES NODE ────────────────────────────────────────────────────────────
 // The open channel's fixtures ("F2 60-118  x59", R = mounted the other way
-// round), click to edit one: they are the output, which ends with the last of
-// them. [Add] puts one after it, as long as it is. "Split in" replaces the
-// list with N fixtures over the same LEDs.
+// round), click to edit one, or [All] for the settings of them all: they are the
+// output, which ends with the last of them. [Add] puts one after it, as long and
+// set as it is. "Split in" replaces the list with N fixtures over the same LEDs.
 
 namespace {
 
-void open_fixture(uint8_t k) {
-    g_fix_index                                  = k;
-    s.cur[static_cast<uint8_t>(NodeId::Fixture)] = 0;
-    s.scr[static_cast<uint8_t>(NodeId::Fixture)] = 0;
-    go(NodeId::Fixture);
+void open_fixture(uint8_t k, NodeId node = NodeId::Fixture) {
+    g_fix_index                       = k;
+    s.cur[static_cast<uint8_t>(node)] = 0;
+    s.scr[static_cast<uint8_t>(node)] = 0;
+    go(node);
+}
+
+// The rows of the open channel's fixtures, each opening `node` on it, after one
+// for them all when there are several.
+template <NodeId node> uint8_t fixture_rows(ListItem* items, OnClick* fns) {
+    static char labels[config::kMaxFixtures][20], values[config::kMaxFixtures][8];
+    const auto& cc  = config::get_channel(s.channel_index);
+    const size_t nf = config::fixture_count(cc.fixtures, config::kMaxFixtures);
+    uint8_t n       = 0;
+    if (nf > 1) {
+        items[n] = { "[All]", "" };
+        fns[n++] = [](uint8_t) { open_fixture(kAllFixtures, node); };
+    }
+    static uint8_t first_row;
+    first_row = n;
+    for (size_t k = 0; k < nf; ++k) {
+        const unsigned len = cc.fixtures[k].len;
+        std::snprintf(labels[k], sizeof(labels[k]), "F%u %u-%u", static_cast<unsigned>(k + 1),
+                      cc.fixtures[k].pos + 1u, cc.fixtures[k].pos + len);
+        std::snprintf(values[k], sizeof(values[k]), "x%u%s", len,
+                      cc.fixtures[k].reversed ? "R" : "");
+        items[n] = { labels[k], values[k] };
+        fns[n++] = [](uint8_t row) { open_fixture(static_cast<uint8_t>(row - first_row), node); };
+    }
+    return n;
+}
+
+// Opens the editor of the setting `F` of what is open: where they differ, it
+// starts from the first one.
+template <Field F> void edit_setting(uint8_t) {
+    const auto& cc = config::get_channel(s.channel_index);
+    int32_t is     = fixture_setting(cc, g_fix_index, F);
+    if (is < 0) is = setting_of(cc.fixtures[0], F);
+    switch (F) {
+    case Field::FixBright:
+        return enter_edit(F, ValueKind::Percent, brightness_pct(static_cast<uint8_t>(is)), 0, 100,
+                          1, "Bright", Screen::Menu, s.channel_index);
+    case Field::FixWhite:
+        return enter_edit(F, ValueKind::WhiteMode, is, 0, config::kWhiteCount - 1, 1, "White LED",
+                          Screen::Menu, s.channel_index);
+    case Field::FixGroup:
+        return enter_edit(F, ValueKind::Int, is, 1, config::kMaxGrouping, 1, "Group", Screen::Menu,
+                          s.channel_index);
+    default:
+        return enter_edit(F, ValueKind::Bool, is, 0, 1, 1, "Reversed", Screen::Menu,
+                          s.channel_index);
+    }
+}
+
+// The settings of fixture g_fix_index of the open channel, or of them all: a row
+// each, "mixed" where they differ. Returns how many.
+uint8_t setting_rows(ListItem* items, OnClick* fns) {
+    static char vbri[8], vgrp[8];
+    const auto& cc   = config::get_channel(s.channel_index);
+    const auto value = [&](Field f) { return fixture_setting(cc, g_fix_index, f); };
+    const auto& line = config::get_line(s.channel_index);
+    bool white       = false;
+    for (size_t k = 0; k < config::kMaxFixtures && cc.fixtures[k].len; ++k)
+        white |= (g_fix_index == kAllFixtures || g_fix_index == k) &&
+                 config::has_white_led(cc, line, k);
+
+    uint8_t n          = 0;
+    const int bri      = value(Field::FixBright);
+    const int grp      = value(Field::FixGroup);
+    const int rev      = value(Field::FixReversed);
+    const char* kMixed = "mixed";
+    std::snprintf(vbri, sizeof(vbri), "%u%%", brightness_pct(static_cast<uint8_t>(bri)));
+    std::snprintf(vgrp, sizeof(vgrp), "%d", grp);
+    items[n] = { "Bright", bri < 0 ? kMixed : vbri };
+    fns[n++] = edit_setting<Field::FixBright>;
+    if (white) {
+        const int w = value(Field::FixWhite);
+        items[n]    = { "White LED", w < 0 ? kMixed : white_mode_label(static_cast<uint8_t>(w)) };
+        fns[n++]    = edit_setting<Field::FixWhite>;
+    }
+    items[n] = { "Group", grp < 0 ? kMixed : vgrp };
+    fns[n++] = edit_setting<Field::FixGroup>;
+    items[n] = { "Reversed", rev < 0 ? kMixed : rev ? "ON" : "OFF" };
+    fns[n++] = edit_setting<Field::FixReversed>;
+    return n;
 }
 
 // How far along the wire the open channel can be driven: what the bus clocks
@@ -1061,9 +1198,9 @@ void add_fixture() {
     const size_t nf    = config::fixture_count(c.fixtures, config::kMaxFixtures);  // < max: the row
     const uint16_t pos = config::fixtures_end(c), end = wire_end(c);
     if (pos >= end) return;  // no LED left for it
-    uint16_t len = config::fixture_len(c.fixtures[nf - 1]);
+    uint16_t len = c.fixtures[nf - 1].len;
     if (len > end - pos) len = static_cast<uint16_t>(end - pos);
-    c.fixtures[nf] = config::make_fixture(pos, len);
+    c.fixtures[nf] = config::moved_fixture(c.fixtures[nf - 1], pos, len);
     config::set_channel(s.channel_index, c);
     dmx::mark_channel_dirty(s.channel_index);
     open_fixture(static_cast<uint8_t>(nf));
@@ -1073,10 +1210,8 @@ void add_fixture() {
 // to the start of the next (the wire's end for the last), physical, 0-based.
 void fixture_room(const config::ChannelConfig& cc, size_t k, uint16_t& lo, uint16_t& hi) {
     const size_t nf   = config::fixture_count(cc.fixtures, config::kMaxFixtures);
-    const uint16_t at = static_cast<uint16_t>(cc.fixtures[k].pos +
-                                              config::fixture_len(cc.fixtures[k]));
-    lo = k ? static_cast<uint16_t>(cc.fixtures[k - 1].pos + config::fixture_len(cc.fixtures[k - 1]))
-           : 0;
+    const uint16_t at = static_cast<uint16_t>(cc.fixtures[k].pos + cc.fixtures[k].len);
+    lo = k ? static_cast<uint16_t>(cc.fixtures[k - 1].pos + cc.fixtures[k - 1].len) : 0;
     hi = k + 1 < nf ? cc.fixtures[k + 1].pos : wire_end(cc);
     if (hi < at) hi = at;  // one longer than the frame rate drives keeps its length
 }
@@ -1084,19 +1219,10 @@ void fixture_room(const config::ChannelConfig& cc, size_t k, uint16_t& lo, uint1
 }  // namespace
 
 uint8_t build_fixtures(ListItem* items, OnClick* fns) {
-    static char labels[config::kMaxFixtures][16], values[config::kMaxFixtures][8], vsplit[4];
-    const auto& cc  = config::get_channel(s.channel_index);
-    const size_t nf = config::fixture_count(cc.fixtures, config::kMaxFixtures);
-    uint8_t n       = 0;
-    for (size_t k = 0; k < nf; ++k) {
-        const unsigned len = config::fixture_len(cc.fixtures[k]);
-        std::snprintf(labels[k], sizeof(labels[k]), "F%u %u-%u", static_cast<unsigned>(k + 1),
-                      cc.fixtures[k].pos + 1u, cc.fixtures[k].pos + len);
-        std::snprintf(values[k], sizeof(values[k]), "x%u%s", len,
-                      config::fixture_reversed(cc.fixtures[k]) ? "R" : "");
-        items[n] = { labels[k], values[k] };
-        fns[n++] = [](uint8_t idx) { open_fixture(idx); };
-    }
+    static char vsplit[4];
+    uint8_t n       = fixture_rows<NodeId::Fixture>(items, fns);
+    const size_t nf = config::fixture_count(config::get_channel(s.channel_index).fixtures,
+                                            config::kMaxFixtures);
     if (nf < config::kMaxFixtures) {
         items[n] = { "[Add]", "" };
         fns[n++] = [](uint8_t) { add_fixture(); };
@@ -1120,14 +1246,21 @@ uint8_t build_fixtures(ListItem* items, OnClick* fns) {
 }
 
 // ── FIXTURE NODE ─────────────────────────────────────────────────────────────
-// One fixture: where it starts, how long it is and which way round it is
-// mounted (its DMX profile, in DMX control mode, is picked in the output's
-// patch). The ranges stop at its neighbours, so two fixtures never overlap.
+// One fixture: where it starts, how long it is and its settings (its DMX profile
+// is picked in the output's patch). The ranges stop at its neighbours, so two
+// fixtures never overlap. Or the settings of them all.
 
 uint8_t build_fixture(ListItem* items, OnClick* fns) {
     const auto& cc  = config::get_channel(s.channel_index);
     const size_t nf = config::fixture_count(cc.fixtures, config::kMaxFixtures);
     uint8_t n       = 0;
+    if (g_fix_index == kAllFixtures) {
+        std::snprintf(g_fix_title, sizeof(g_fix_title), "FIXTURES");
+        n        = setting_rows(items, fns);
+        items[n] = back_item();
+        fns[n++] = [](uint8_t) { go_back(); };
+        return n;
+    }
     std::snprintf(g_fix_title, sizeof(g_fix_title), "FIXTURE %u", g_fix_index + 1u);
     if (g_fix_index >= nf) {  // it was removed (here or from the web)
         items[n] = back_item();
@@ -1137,16 +1270,16 @@ uint8_t build_fixture(ListItem* items, OnClick* fns) {
     const config::Fixture& f = cc.fixtures[g_fix_index];
     static char vfirst[8], vlen[8];
     std::snprintf(vfirst, sizeof(vfirst), "%u", f.pos + 1u);
-    std::snprintf(vlen, sizeof(vlen), "%u", static_cast<unsigned>(config::fixture_len(f)));
+    std::snprintf(vlen, sizeof(vlen), "%u", f.len);
     items[n] = { "First LED", vfirst };
     fns[n++] = [](uint8_t) {
         const auto& c = config::get_channel(s.channel_index);
         uint16_t lo, hi;
         fixture_room(c, g_fix_index, lo, hi);
         const config::Fixture& fx = c.fixtures[g_fix_index];
-        enter_edit(Field::FixFirst, ValueKind::Int, fx.pos + 1, lo + 1,
-                   hi - config::fixture_len(fx) + 1, 1, "First LED", Screen::Menu, s.channel_index);
-        preview_ruler(c, static_cast<uint16_t>(fx.pos + 1), c.gaps);
+        enter_edit(Field::FixFirst, ValueKind::Int, fx.pos + 1, lo + 1, hi - fx.len + 1, 1,
+                   "First LED", Screen::Menu, s.channel_index);
+        preview_ruler(static_cast<uint16_t>(fx.pos + 1), c.gaps);
     };
     items[n] = { "LEDs", vlen };
     fns[n++] = [](uint8_t) {
@@ -1154,17 +1287,11 @@ uint8_t build_fixture(ListItem* items, OnClick* fns) {
         uint16_t lo, hi;
         fixture_room(c, g_fix_index, lo, hi);
         const config::Fixture& fx = c.fixtures[g_fix_index];
-        enter_edit(Field::FixLen, ValueKind::Int, config::fixture_len(fx), 1, hi - fx.pos, 1,
-                   "LEDs", Screen::Menu, s.channel_index);
-        preview_ruler(c, static_cast<uint16_t>(fx.pos + config::fixture_len(fx)), c.gaps);
+        enter_edit(Field::FixLen, ValueKind::Int, fx.len, 1, hi - fx.pos, 1, "LEDs", Screen::Menu,
+                   s.channel_index);
+        preview_ruler(static_cast<uint16_t>(fx.pos + fx.len), c.gaps);
     };
-    items[n] = { "Reversed", config::fixture_reversed(f) ? "ON" : "OFF" };
-    fns[n++] = [](uint8_t) {
-        const auto& c = config::get_channel(s.channel_index);
-        enter_edit(Field::FixReversed, ValueKind::Bool,
-                   config::fixture_reversed(c.fixtures[g_fix_index]) ? 1 : 0, 0, 1, 1, "Reversed",
-                   Screen::Menu, s.channel_index);
-    };
+    n = static_cast<uint8_t>(n + setting_rows(items + n, fns + n));
     if (nf > 1) {  // the output keeps one
         items[n] = { "[Delete]", "" };
         fns[n++] = [](uint8_t) {
@@ -1176,6 +1303,32 @@ uint8_t build_fixture(ListItem* items, OnClick* fns) {
             go_back();
         };
     }
+    items[n] = back_item();
+    fns[n++] = [](uint8_t) { go_back(); };
+    return n;
+}
+
+// ── BARS AND BAR NODES ───────────────────────────────────────────────────────
+// The fixtures of a RibBit line: its bars, as Autodetect found them. Only their
+// settings are edited by hand.
+
+uint8_t build_bars(ListItem* items, OnClick* fns) {
+    uint8_t n = fixture_rows<NodeId::Bar>(items, fns);
+    items[n]  = back_item();
+    fns[n++]  = [](uint8_t) { go_back(); };
+    return n;
+}
+
+uint8_t build_bar(ListItem* items, OnClick* fns) {
+    const bool all = g_fix_index == kAllFixtures;
+    if (all)
+        std::snprintf(g_fix_title, sizeof(g_fix_title), "BARS");
+    else
+        std::snprintf(g_fix_title, sizeof(g_fix_title), "BAR F%u", g_fix_index + 1u);
+    uint8_t n = 0;
+    // A search may have found fewer.
+    if (all || config::get_channel(s.channel_index).fixtures[g_fix_index].len)
+        n = setting_rows(items, fns);
     items[n] = back_item();
     fns[n++] = [](uint8_t) { go_back(); };
     return n;

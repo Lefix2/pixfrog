@@ -65,7 +65,6 @@ struct Rig {
     // One fixture, the whole strip, until fixture() cuts it up.
     cfg::ChannelConfig& strip(int o, int leds) {
         out[o].protocol = led::Protocol::WS2815;
-        out[o].grouping = 1;
         cfg::set_one_fixture(out[o], static_cast<uint16_t>(leds));
         whole[o] = true;
         return out[o];
@@ -76,12 +75,11 @@ struct Rig {
         whole[o]                                    = false;
         f[cfg::fixture_count(f, cfg::kMaxFixtures)] = cfg::make_fixture(
             static_cast<uint16_t>(first), static_cast<uint16_t>(count), reversed);
+        cfg::count_pixels(out[o]);
     }
-    // `f` -1: the LEDs of no fixture — of a whole strip, all it has.
     void hang(int o, int f, uint8_t shape, uint8_t arg, std::vector<float> xy) {
-        if (f < 0 && whole[o]) f = 0;
         cfg::StageItem it{ static_cast<uint8_t>(o),
-                           f < 0 ? cfg::kStageRest : static_cast<uint8_t>(f),
+                           static_cast<uint8_t>(f),
                            shape,
                            arg,
                            static_cast<uint8_t>(xy.size() / 2),
@@ -105,22 +103,20 @@ struct Rig {
     // hang — worked out from the plan, not from the stage under test.
     std::vector<Led> leds(int o, const uint8_t* px, uint8_t bpp = 3) const {
         const cfg::ChannelConfig& c = out[o];
-        led::ChannelDesc d{};
-        d.pixel_count      = static_cast<uint16_t>(dmx::logic::channel_physical_pixels(c));
-        d.grouping         = c.grouping;
-        d.invert_direction = c.invert_direction;
-        d.gaps             = c.gaps;
-        d.gap_count        = static_cast<uint8_t>(dmx::logic::channel_gap_count(c));
+        std::vector<int32_t> shows(led::kMaxPixelsPerChannel);  // the pixel of each LED
+        const led::ChannelDesc d = dmx::logic::desc_of(c);
+        led::Walk walk(d);
+        for (uint32_t p = 0; p < d.pixel_count; ++p)
+            shows[p] = walk.pixel(p);
         std::vector<Led> r;
         dmx::stage::each_led(c, [&](uint8_t f, uint16_t i, uint32_t p) {
-            const uint8_t* q = led::source_pixel(d, px, static_cast<uint16_t>(p), bpp);
-            if (!q) return;
+            if (shows[p] < 0) return;
+            const uint8_t* q = px + shows[p] * bpp;
             for (size_t u = 0; u < stage->num_units; ++u) {
                 const auto& unit = stage->units[u];
                 if (unit.at.output != o || unit.at.fixture != f) continue;
-                r.push_back(Led{ dmx::stage::Shape(unit.at, unit.leds).led(i),
-                                 f == cfg::kStageRest ? -1 : f, static_cast<int>(q - px) / bpp,
-                                 q[0] << 16 | q[1] << 8 | q[2] });
+                r.push_back(Led{ dmx::stage::Shape(unit.at, unit.leds).led(i), f,
+                                 static_cast<int>(q - px) / bpp, q[0] << 16 | q[1] << 8 | q[2] });
             }
         });
         return r;
@@ -151,7 +147,7 @@ struct Rig {
         uint16_t lens[cfg::kMaxGroupMembers];
         for (size_t m = 0; m < group.count; ++m) {
             dmx::logic::Span of[cfg::kMaxFixtures];
-            dmx::logic::fixture_spans_by_index(out[group.members[m].output], of);
+            dmx::logic::fixture_spans(out[group.members[m].output], of);
             spans[m] = of[group.members[m].fixture];
             lens[m]  = spans[m].count;
         }
@@ -352,7 +348,7 @@ static void test_a_sweep_goes_the_way_it_points() {
 static void test_circles_come_out_of_their_point() {
     Rig r;
     r.strip(0, 200);  // a 20 x 10 screen
-    r.hang(0, -1, cfg::kStageGrid, 10, { 0, 0, 20, 0, 0, 10 });
+    r.hang(0, 0, cfg::kStageGrid, 10, { 0, 0, 20, 0, 0, 10 });
     r.ready();
     const cfg::Effect e = effect(cfg::kSceneFxChase, 50, 3);
     const auto far      = [&](cfg::Across a, uint64_t ms, Point c, uint8_t mode = 0) {
@@ -383,7 +379,7 @@ static void test_circles_come_out_of_their_point() {
 static void test_a_radar_turns_around_its_point() {
     Rig r;
     r.strip(0, 80);
-    r.hang(0, -1, cfg::kStageRing, 0, { 50, 50, 70, 50 });  // the first LED on the right
+    r.hang(0, 0, cfg::kStageRing, 0, { 50, 50, 70, 50 });  // the first LED on the right
     r.ready();
     const cfg::Effect e = effect(cfg::kSceneFxChase, 50, 3);
     const auto where    = [&](int turn, uint64_t ms, uint8_t mode = 0) {
@@ -428,7 +424,7 @@ static void test_a_radar_turns_around_its_point() {
 
 // ── The wiring ──────────────────────────────────────────────────────────────
 
-// Inverted, lit by three, with dead LEDs, fixtures mounted backwards: an LED
+// Lit by three, with dead LEDs, fixtures mounted backwards: an LED
 // shows the colour of where it hangs — or where the middle one of the three
 // does —, whatever its number.
 static void test_an_led_shows_its_place_however_it_is_wired() {
@@ -436,8 +432,6 @@ static void test_an_led_shows_its_place_however_it_is_wired() {
     for (int wiring = 0; wiring < 16; ++wiring) {
         Rig r;
         cfg::ChannelConfig& c = r.strip(0, 100);
-        c.invert_direction    = (wiring & 1) != 0;
-        c.grouping            = wiring & 2 ? 3 : 1;
         if (wiring & 4) {
             c.gaps[0] = { 10, 6 };
             c.gaps[1] = { 60, 4 };
@@ -446,13 +440,18 @@ static void test_an_led_shows_its_place_however_it_is_wired() {
         if (wiring & 8) {
             r.fixture(0, 0, 40);
             r.fixture(0, 40, 30, true);
-            r.fixture(0, 70, 40);
+            r.fixture(0, 70, wiring & 4 ? 40 : 30);
             r.bar(0, 0, 0, 0, 40, 40);
             r.bar(0, 1, 100, 10, 60, 0);
             r.hang(0, 2, cfg::kStageRing, 1, { 80, 40, 80, 30 });
         } else {
-            r.hang(0, -1, cfg::kStagePath, 0, { 0, 0, 60, 0, 60, 40, 100, 0 });
+            r.hang(0, 0, cfg::kStagePath, 0, { 0, 0, 60, 0, 60, 40, 100, 0 });
         }
+        for (cfg::Fixture& f : c.fixtures) {
+            f.reversed ^= (wiring & 1) != 0;
+            f.grouping  = wiring & 2 ? 3 : 1;
+        }
+        cfg::count_pixels(c);
         r.ready();
         for (int turn : { 0, 45, 90, 200 }) {
             const double w  = turn * (M_PI / 180);
@@ -476,22 +475,24 @@ static void test_an_led_shows_its_place_however_it_is_wired() {
                     --first;
                 while (last + 1 < leds.size() && leds[last + 1].pixel == leds[k].pixel)
                     ++last;
-                const double a  = along(leds[(first + last) / 2]);
-                const auto cell = static_cast<int>((a - low + 0.5) * cells / (high - low + 1));
-                bool there      = false;
-                for (int near = cell - 1; near <= cell + 1; ++near)
-                    if (near >= 0 && near < cells) {
-                        const uint8_t* p = &line[static_cast<size_t>(near) * 3];
-                        there            = there || leds[k].rgb == (p[0] << 16 | p[1] << 8 | p[2]);
-                    }
+                bool there = false;
+                for (const size_t middle : { (first + last) / 2, (first + last + 1) / 2 }) {
+                    const double a  = along(leds[middle]);
+                    const auto cell = static_cast<int>((a - low + 0.5) * cells / (high - low + 1));
+                    for (int near = cell - 1; near <= cell + 1; ++near)
+                        if (near >= 0 && near < cells) {
+                            const uint8_t* p = &line[static_cast<size_t>(near) * 3];
+                            there = there || leds[k].rgb == (p[0] << 16 | p[1] << 8 | p[2]);
+                        }
+                }
                 EXPECT_TRUE(there);
             }
         }
     }
 }
 
-// What an output has outside its fixtures stays dark, as everywhere: it lights
-// up once the plan says where it hangs. Without a plan the outputs are rows.
+// What an output has outside its fixtures stays dark, as everywhere, on the plan
+// or not. Without a plan the outputs are rows.
 static void test_what_plays_and_what_does_not() {
     const cfg::Effect e = effect(cfg::kSceneFxSolid, 0, 0, { 0xFFFFFF });
     const auto a        = cfg::make_across(cfg::kAcrossSweep);
@@ -502,9 +503,9 @@ static void test_what_plays_and_what_does_not() {
     r.ready();
     EXPECT_EQ(count_lit(r.play(0, e, a, at(e, 0))), 20);
     EXPECT_EQ(count_lit(r.play(1, e, a, at(e, 0))), 40);  // one fixture, all of it
-    r.bar(0, -1, 0, 5, 40, 5);
+    r.bar(0, 0, 0, 5, 40, 5);
     r.ready();
-    EXPECT_EQ(count_lit(r.play(0, e, a, at(e, 0))), 60);
+    EXPECT_EQ(count_lit(r.play(0, e, a, at(e, 0))), 20);
 
     // Four strips the plan says nothing of: a sweep down goes from one output
     // to the next.
@@ -522,7 +523,7 @@ static void test_what_plays_and_what_does_not() {
     }
     // A bar put on the plan and three that are not: the sweep crosses the one,
     // the others take what is at their height — the end of it, further along.
-    rows.bar(0, -1, 0, 0, 30, 0);
+    rows.bar(0, 0, 0, 0, 30, 0);
     rows.ready();
     const cfg::Effect g = effect(cfg::kSceneFxGradient, 0, 1, { 0xFF0000, 0x0000FF });
     const auto placed   = rows.play(0, g, a, at(g, 0));
@@ -566,12 +567,12 @@ static void test_an_effect_stays_within_its_group() {
         }
 }
 
-// A member on an output wired the other way, or mounted backwards: the same.
+// A member mounted backwards: the same.
 static void test_a_group_goes_by_place_too() {
-    for (int wiring = 0; wiring < 4; ++wiring) {
+    for (int wiring = 0; wiring < 2; ++wiring) {
         Rig r;
-        r.strip(0, 30).invert_direction = (wiring & 1) != 0;
-        r.fixture(0, 0, 30, (wiring & 2) != 0);
+        r.strip(0, 30);
+        r.fixture(0, 0, 30, (wiring & 1) != 0);
         r.strip(1, 30);
         r.fixture(1, 0, 30);
         r.bar(0, 0, 0, 0, 30, 0);
@@ -816,7 +817,7 @@ static void test_flames_and_blobs_take_the_rest_of_the_effect() {
 static void test_flames_and_blobs_on_a_row() {
     Rig r;
     r.strip(0, 60);
-    r.bar(0, -1, 0, 0, 59, 0);
+    r.bar(0, 0, 0, 0, 59, 0);
     r.ready();
     for (int turn : { 0, 90, 180, 270 })
         for (uint8_t g : { cfg::kSceneFxFire, cfg::kSceneFxBlobs }) {
@@ -978,9 +979,9 @@ static void some_of_a_stage(Rig& r, int first, int count, float dx, float dy) {
         const int o = k - first;
         r.strip(o, 30);
         if (k < 4)
-            r.bar(o, -1, kBars[k][0] - dx, kBars[k][1] - dy, kBars[k][2] - dx, kBars[k][3] - dy);
+            r.bar(o, 0, kBars[k][0] - dx, kBars[k][1] - dy, kBars[k][2] - dx, kBars[k][3] - dy);
         else
-            r.hang(o, -1, cfg::kStageRing, 0, { 130 - dx, 18 - dy, 141.5f - dx, 18 - dy });
+            r.hang(o, 0, cfg::kStageRing, 0, { 130 - dx, 18 - dy, 141.5f - dx, 18 - dy });
     }
     r.ready();
 }
@@ -1106,7 +1107,6 @@ static void test_white_and_capacity() {
     Rig r;
     r.strip(0, 20).protocol = led::Protocol::SK6812;
     r.ready();
-    cfg::set_white_mode(r.out[0], cfg::kWhiteSubstitute);
     const cfg::Effect e = effect(cfg::kSceneFxSolid, 0, 0, { 0xFFC080 });
     uint8_t px[80];
     std::memset(px, 0xAA, sizeof(px));
@@ -1147,13 +1147,13 @@ static void test_the_extremes_of_a_stage() {
             const cfg::Effect e = effect(cfg::kSceneFxRainbow, 100);
             Rig one;
             one.strip(0, 1);
-            one.bar(0, -1, 3, 3, 3, 3);
+            one.bar(0, 0, 3, 3, 3, 3);
             one.ready();
             EXPECT_EQ(count_lit(one.play(0, e, cfg::make_across(shape, turn, 0, 255), at(e, 9))),
                       1);
             Rig wide;
             wide.strip(0, 1024);
-            wide.hang(0, -1, cfg::kStagePath, 0, { -8191, -8191, 8191, 8191 });
+            wide.hang(0, 0, cfg::kStagePath, 0, { -8191, -8191, 8191, 8191 });
             wide.ready();
             const auto leds = wide.play(0, e, cfg::make_across(shape, turn, 255, 0), at(e, 9));
             EXPECT_EQ(count_lit(leds), 1024);
@@ -1179,7 +1179,7 @@ static void test_the_extremes_of_a_stage() {
         const uint8_t v = k == 0 ? 128 : k == 1 ? 0 : 255;
         int cell        = -2;
         dmx::stage::Course(cfg::make_across(cfg::kAcrossCircles, 0, v, v), false, box)
-            .each(*stage, dmx::stage::Pixels{ 0, k, 1, 1 },
+            .each(*stage, dmx::stage::Pixels{ 0, k, 1 },
                   [&](uint32_t, int32_t at_cell) { cell = at_cell; });
         EXPECT_EQ(cell, 0);
     }

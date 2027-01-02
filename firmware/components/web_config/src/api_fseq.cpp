@@ -69,7 +69,8 @@ bool apply_playlist_json(const cJSON* j, config::FseqPlaylist& p, const char** w
 // ── GET /api/fseq/files ──────────────────────────────────────────────────────
 
 esp_err_t handle_fseq_files(httpd_req_t* req) {
-    char names[fseq::kMaxFiles][fseq::kMaxNameLen];
+    static_assert(sizeof(g_io_buf) >= fseq::kMaxFiles * fseq::kMaxNameLen);
+    auto* names    = reinterpret_cast<char (*)[fseq::kMaxNameLen]>(g_io_buf);
     const size_t n = fseq::list_files(names, fseq::kMaxFiles);
     cJSON* arr     = cJSON_CreateArray();
     for (size_t i = 0; i < n; ++i)
@@ -142,7 +143,7 @@ esp_err_t handle_get_playlist(httpd_req_t* req) {
 
 esp_err_t handle_post_playlist(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
-    static char buf[4096];  // 16 items × (64-byte name + JSON) — off the httpd stack
+    auto& buf = g_io_buf;  // 16 items × (64-byte name + JSON)
     if (!read_body(req, buf, sizeof(buf) - 1)) return send_err(req, 400, "body too large or empty");
     cJSON* j = cJSON_Parse(buf);
     if (!j) return send_err(req, 400, "invalid JSON");
@@ -223,9 +224,7 @@ esp_err_t handle_fseq_upload(httpd_req_t* req) {
     if (!fp) return reject(500, "cannot create file on SD");
     ESP_LOGI(TAG, "FSEQ upload: %d bytes -> %s", total, name);
 
-    // Static buffer: the httpd task stack is small and only one upload can
-    // run at a time (guarded by g_fseq_upload_in_progress).
-    static char buf[4096];
+    auto& buf     = g_io_buf;
     int remaining = total;
     while (remaining > 0) {
         const int n = httpd_req_recv(

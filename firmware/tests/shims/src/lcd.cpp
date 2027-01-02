@@ -16,7 +16,7 @@ struct esp_lcd_panel_t {
     bool rgb   = false;  // LCD_CAM RGB panel, else a SPI vendor panel
     bool ready = false;  // reset + init done
     esp_lcd_rgb_panel_config_t cfg{};
-    std::vector<uint16_t> fbs[2];
+    std::vector<uint16_t> fbs[3];
     esp_lcd_rgb_panel_event_callbacks_t cbs{};
     void* user_ctx = nullptr;
 };
@@ -27,8 +27,9 @@ struct esp_lcd_panel_io_t {
 
 namespace {
 shim::LcdLog g_log;
-bool g_auto_vsync  = true;
-bool g_spi_host[3] = {};
+bool g_auto_vsync          = true;
+esp_lcd_panel_t* g_running = nullptr;  // the RGB panel that runs by itself
+bool g_spi_host[3]         = {};
 }  // namespace
 
 namespace shim {
@@ -44,6 +45,11 @@ void lcd_reset() {
 void lcd_auto_vsync(bool on) {
     g_auto_vsync = on;
 }
+void lcd_vsync() {
+    if (!g_running || !g_running->ready || !g_running->cbs.on_vsync) return;
+    ++g_log.vsyncs;
+    g_running->cbs.on_vsync(g_running, nullptr, g_running->user_ctx);
+}
 }  // namespace shim
 
 // ── RGB panel ───────────────────────────────────────────────────────────────
@@ -51,7 +57,7 @@ void lcd_auto_vsync(bool on) {
 esp_err_t esp_lcd_new_rgb_panel(const esp_lcd_rgb_panel_config_t* cfg,
                                 esp_lcd_panel_handle_t* ret_panel) {
     if (shim::should_fail(shim::Fault::LcdNewPanel)) return ESP_FAIL;
-    if (!cfg || !ret_panel || cfg->num_fbs < 1 || cfg->num_fbs > 2) return ESP_ERR_INVALID_ARG;
+    if (!cfg || !ret_panel || cfg->num_fbs < 1 || cfg->num_fbs > 3) return ESP_ERR_INVALID_ARG;
     auto* p              = new esp_lcd_panel_t;
     p->rgb               = true;
     p->cfg               = *cfg;
@@ -62,8 +68,10 @@ esp_err_t esp_lcd_new_rgb_panel(const esp_lcd_rgb_panel_config_t* cfg,
     g_log.pclk_hz = cfg->timings.pclk_hz;
     g_log.h_res   = cfg->timings.h_res;
     g_log.v_res   = cfg->timings.v_res;
+    g_log.v_front = cfg->timings.vsync_front_porch;
     for (int i = 0; i < 16; ++i)
         g_log.data_gpios[i] = cfg->data_gpio_nums[i];
+    if (!cfg->flags.refresh_on_demand) g_running = p;
     *ret_panel = p;
     return ESP_OK;
 }
@@ -82,12 +90,11 @@ esp_err_t esp_lcd_rgb_panel_get_frame_buffer(esp_lcd_panel_handle_t panel, uint3
     if (shim::should_fail(shim::Fault::LcdFrameBuffer)) return ESP_FAIL;
     if (!panel || !panel->rgb || fb_num > panel->cfg.num_fbs) return ESP_ERR_INVALID_ARG;
     *fb0 = panel->fbs[0].data();
-    if (fb_num == 2) {
-        va_list ap;
-        va_start(ap, fb0);
-        *va_arg(ap, void**) = panel->fbs[1].data();
-        va_end(ap);
-    }
+    va_list ap;
+    va_start(ap, fb0);
+    for (uint32_t i = 1; i < fb_num; ++i)
+        *va_arg(ap, void**) = panel->fbs[i].data();
+    va_end(ap);
     return ESP_OK;
 }
 
@@ -118,6 +125,7 @@ esp_err_t esp_lcd_panel_init(esp_lcd_panel_handle_t panel) {
 }
 esp_err_t esp_lcd_panel_del(esp_lcd_panel_handle_t panel) {
     if (!panel) return ESP_ERR_INVALID_ARG;
+    if (panel == g_running) g_running = nullptr;
     delete panel;
     ++g_log.panels_deleted;
     return ESP_OK;
@@ -135,8 +143,10 @@ esp_err_t esp_lcd_panel_draw_bitmap(esp_lcd_panel_handle_t panel, int x_start, i
     if (panel->rgb) {
         // Only the no-copy FB swap is modelled: drawing anything but a whole
         // frame buffer is a bug in the LED backend.
-        if (color_data != panel->fbs[0].data() && color_data != panel->fbs[1].data())
-            return ESP_ERR_INVALID_ARG;
+        bool ours = false;
+        for (const auto& fb : panel->fbs)
+            ours = ours || color_data == fb.data();
+        if (!ours) return ESP_ERR_INVALID_ARG;
         if (static_cast<uint32_t>(x_end) != panel->cfg.timings.h_res ||
             static_cast<uint32_t>(y_end) != panel->cfg.timings.v_res)
             return ESP_ERR_INVALID_ARG;

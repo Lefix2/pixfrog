@@ -15,37 +15,36 @@
 
 namespace pixfrog::output::common {
 
-// Per-channel gamma/white-balance LUTs, rebuilt lazily when the source
-// values change (4-byte compare per frame; powf only on a config commit).
-// C++17 inline variables: one instance shared by both backends.
-struct LutCacheEntry {
-    led::PixelLut lut;
-    uint32_t key = 0;  // gamma_x10 | wb_r<<8 | wb_g<<16 | wb_b<<24; 0 = never built
+// The gamma of each output, rebuilt lazily when its value changes (powf only on a
+// config commit). C++17 inline variables: one instance shared by both backends.
+struct GammaCache {
+    uint8_t table[256];
+    uint8_t x10 = 0;  // 0 = never built
 };
-inline LutCacheEntry g_lut_cache[config::kNumChannels];
+inline GammaCache g_gamma[config::kNumChannels];
 
-inline const led::PixelLut* channel_lut(size_t ch, const config::ChannelConfig& cc) {
-    const bool identity = (cc.gamma_x10 <= 10) && cc.wb_r == 255 && cc.wb_g == 255 &&
-                          cc.wb_b == 255;
-    if (identity) return nullptr;  // skip the per-byte lookups entirely
-    const uint32_t key = static_cast<uint32_t>(cc.gamma_x10) |
-                         (static_cast<uint32_t>(cc.wb_r) << 8) |
-                         (static_cast<uint32_t>(cc.wb_g) << 16) |
-                         (static_cast<uint32_t>(cc.wb_b) << 24);
-    auto& e = g_lut_cache[ch];
-    if (e.key != key) {
-        led::build_pixel_lut(e.lut, cc.gamma_x10, cc.wb_r, cc.wb_g, cc.wb_b);
-        e.key = key;
+inline const uint8_t* channel_gamma(size_t ch) {
+    const uint8_t x10 = config::get_channel(ch).gamma_x10;
+    if (x10 <= 10) return nullptr;  // linear: skip the per-byte lookups entirely
+    GammaCache& g = g_gamma[ch];
+    if (g.x10 != x10) {
+        led::build_gamma(g.table, x10);
+        g.x10 = x10;
     }
-    return &e.lut;
+    return g.table;
 }
 
-// The channel's strip (dmx::wire_desc) on its two bus bits, through its LUT.
+// The V2 shield has one clock for its eight outputs, on the bit that follows the
+// DATA of the first. They all run at the same rate (dmx::wire_desc).
+constexpr uint8_t kSharedClockBit = 1;
+
+// The channel's strip (dmx::wire_desc) on its two bus bits, with its gamma.
 inline led::ChannelDesc desc_for_channel(size_t ch) {
     led::ChannelDesc d = dmx::wire_desc(ch);
     d.bus_bit_data     = static_cast<uint8_t>(ch * 2);
     d.bus_bit_clock    = static_cast<uint8_t>(ch * 2 + 1);
-    d.lut              = channel_lut(ch, config::get_channel(ch));
+    if (config::shield_v2_wired()) d.bus_bit_clock = kSharedClockBit;
+    d.gamma = channel_gamma(ch);
     return d;
 }
 
@@ -80,15 +79,16 @@ inline size_t lcm(size_t a, size_t b) {
     return a / gcd(a, b) * b;
 }
 
-// Scope-validation patterns (cal 0..2) — fill `count` bus samples.
+// Scope-validation patterns (cal 0..2) — fill `count` bus samples, the first being
+// number `first` of the frame.
 inline void fill_calibration_pattern(uint16_t* samples, size_t count, uint8_t pattern_id,
-                                     uint32_t pclk_hz) {
+                                     uint32_t pclk_hz, size_t first = 0) {
     switch (pattern_id) {
     case 0: {
         // 1 kHz square wave on all 16 bits: half-period = pclk/1000/2 samples.
         const size_t half = pclk_hz / 2000;
         for (size_t i = 0; i < count; ++i) {
-            const bool high = ((i / half) & 1) == 0;
+            const bool high = (((first + i) / half) & 1) == 0;
             samples[i]      = high ? 0xFFFFu : 0x0000u;
         }
         break;
@@ -98,7 +98,7 @@ inline void fill_calibration_pattern(uint16_t* samples, size_t count, uint8_t pa
         // (= 16 µs at PCLK=16 MHz — comfortably scope-able).
         constexpr size_t per_bit = 256;
         for (size_t i = 0; i < count; ++i) {
-            samples[i] = static_cast<uint16_t>(1u << ((i / per_bit) % 16));
+            samples[i] = static_cast<uint16_t>(1u << (((first + i) / per_bit) % 16));
         }
         break;
     }
@@ -106,7 +106,7 @@ inline void fill_calibration_pattern(uint16_t* samples, size_t count, uint8_t pa
         // 0xAAAA on even samples, 0x5555 on odd samples — every sample
         // flips every bit, useful to see if PCLK is correct.
         for (size_t i = 0; i < count; ++i) {
-            samples[i] = (i & 1) ? 0x5555u : 0xAAAAu;
+            samples[i] = ((first + i) & 1) ? 0x5555u : 0xAAAAu;
         }
         break;
     }
@@ -124,6 +124,7 @@ inline void gpio_bitbang_probe_tick(const int* bus_gpio_16) {
     if (!s_gpio_owned) {
         for (int i = 0; i < 16; ++i) {
             const gpio_num_t g = static_cast<gpio_num_t>(bus_gpio_16[i]);
+            if (g < 0) continue;
             gpio_reset_pin(g);
             gpio_set_direction(g, GPIO_MODE_OUTPUT);
         }
@@ -132,7 +133,8 @@ inline void gpio_bitbang_probe_tick(const int* bus_gpio_16) {
     static bool s_level = false;
     s_level             = !s_level;
     for (int i = 0; i < 16; ++i) {
-        gpio_set_level(static_cast<gpio_num_t>(bus_gpio_16[i]), s_level ? 1 : 0);
+        if (bus_gpio_16[i] >= 0)
+            gpio_set_level(static_cast<gpio_num_t>(bus_gpio_16[i]), s_level ? 1 : 0);
     }
 }
 

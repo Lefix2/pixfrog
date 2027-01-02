@@ -12,8 +12,24 @@ add_compile_options(-Wall -Wextra -Wpedantic -Werror -fno-exceptions -fno-rtti)
 add_executable(test_led_protocols
     test_led_protocols.cpp
     ../src/led_protocols.cpp
-    ../src/encoder_frame.cpp
+    ../src/frame_encoder.cpp
+    ../src/encoder_dmx512.cpp
     ../src/encoder_nrz.cpp
+    ../src/encoder_ribbit.cpp
     ../src/encoder_spi.cpp
 )
 target_include_directories(test_led_protocols PRIVATE ../include ../src)
+
+add_executable(test_line_logic test_line_logic.cpp)
+target_include_directories(test_line_logic PRIVATE ../include)
+
+add_executable(test_ribbit
+    test_ribbit.cpp
+    ../src/led_protocols.cpp
+    ../src/frame_encoder.cpp
+    ../src/encoder_dmx512.cpp
+    ../src/encoder_nrz.cpp
+    ../src/encoder_ribbit.cpp
+    ../src/encoder_spi.cpp
+)
+target_include_directories(test_ribbit PRIVATE ../include ../src)

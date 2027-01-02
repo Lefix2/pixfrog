@@ -88,9 +88,7 @@ void configure(bool dhcp) {
         c.universe_start = 1;
         c.dmx_start      = 1;
         c.color_order    = led::ColorOrder::GRB;
-        c.brightness     = 255;
         c.gamma_x10      = 10;
-        c.wb_r = c.wb_g = c.wb_b = 255;
         std::memset(c.gaps, 0, sizeof(c.gaps));
         config::set_channel(ch, c);
     }
@@ -463,6 +461,48 @@ TEST(the_speaker_is_only_driven_on_a_board_with_the_r52_mod) {
     shim::gpio_input(board::kAmpProbeGpio, 1);
     boot();
     EXPECT_EQ(shim::i2s_log().channels, 1);  // modded: tried (no codec here: given back)
+}
+
+// The same box on a V2 shield: its version is read before anything is driven,
+// and the pins are the ones of that board.
+TEST(a_v2_shield_has_its_own_pins) {
+    struct Straps : shim::I2cDevice {
+        bool write(const uint8_t*, size_t) override { return true; }
+        bool read(uint8_t* d, size_t n) override {
+            std::memset(d, 0x8F, n);
+            return true;
+        }
+    } straps;
+    configure(true);
+    boot();
+    EXPECT_FALSE(config::shield_v2());
+    EXPECT_FALSE(shim::task_created("shield"));
+    EXPECT_EQ(shim::parlio_log().data_gpios[1], board::kLedBusGpio[1]);
+
+    auto off     = config::get_channel(0);
+    off.protocol = led::Protocol::Off;
+    config::set_channel(0, off);
+    output::render_frame();  // the unit of the V1 goes: a reboot would have done it
+    configure(true);
+
+    shim::i2c_attach(0x20, &straps);
+    shim::i2c_attach(0x21, &straps);
+    shim::i2s_reset();
+    shim::gpio_input(board::kAmpProbeGpio, 0);  // R52 is fitted there, as delivered
+    boot();
+    EXPECT_TRUE(config::shield_v2());
+    EXPECT_TRUE(shim::task_created("shield"));
+    output::render_frame();
+    for (int k = 1; k < 16; k += 2)  // DATA is connected by the output itself
+        EXPECT_EQ(shim::parlio_log().data_gpios[k], board::kLedBusGpioV2[k]);
+    EXPECT_EQ(shim::gpio_level(board::kC6ResetGpioV2), 0u);
+    EXPECT_EQ(shim::gpio_level(board::kAmpEnableGpioV2), 1u);
+    EXPECT_EQ(shim::gpio_level(board::kLedTransmitGpioV2), 0u);
+    EXPECT_EQ(shim::i2s_log().channels, 1);  // the speaker, without the mod
+    shim::i2c_attach(0x20, nullptr);
+    shim::i2c_attach(0x21, nullptr);
+    boot();
+    EXPECT_FALSE(config::shield_v2());
 }
 
 int main(int argc, char** argv) {

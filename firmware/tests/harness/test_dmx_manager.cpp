@@ -247,6 +247,40 @@ TEST(failsafe_blackout_after_timeout_on_the_fake_clock) {
     EXPECT_EQ(frame(1, d, 3)[0], 50);  // data comes back → recovery
 }
 
+// A DMX512 port sends its universe and nothing else: the show plays beside it, and
+// the last values stay when the desk is gone.
+TEST(a_dmx512_port_is_out_of_the_show) {
+    config::set_shield(config::Shield::V2);
+    auto c           = config::get_channel(0);
+    const auto was   = c;
+    c.protocol       = led::Protocol::DMX512;
+    c.universe_start = 1;
+    c.dmx_start      = 3;
+    config::set_channel(0, c);
+    dmx::mark_channel_dirty(0);
+    dmx::handle_pending_remaps();
+    EXPECT_EQ(dmx::channel_for_universe(1), 0);
+
+    set_failsafe(config::kFailsafeBlackout, 2);
+    const uint8_t d[512] = { 50, 60, 70, 80, 90 };  // whole: a short packet keeps the rest
+    const uint8_t* sent  = frame(1, d, sizeof(d));
+    EXPECT_TRUE(sent[0] == 70 && sent[1] == 80 && sent[2] == 90 && sent[3] == 0);
+    solid_scene(0, 255, 255, 255);
+    dmx::scene_start(0);
+    dmx::blackout_set(dmx::kAllOutputs, true);
+    dmx::identify_start(0);
+    EXPECT_FALSE((dmx::identify_configured_outputs() & 1) != 0);
+    shim::advance_ms(5000);
+    sent = decode0();
+    EXPECT_TRUE(sent[0] == 70 && sent[1] == 80 && sent[2] == 90 && sent[3] == 0);
+    EXPECT_FALSE(dmx::is_channel_failsafe(0));
+    dmx::blackout_set(dmx::kAllOutputs, false);
+    config::set_channel(0, was);
+    config::set_shield(config::Shield::V1);
+    dmx::mark_channel_dirty(0);
+    dmx::handle_pending_remaps();
+}
+
 TEST(failsafe_never_fires_on_a_never_driven_channel) {
     set_failsafe(config::kFailsafeColor, 1);
     EXPECT_FALSE(dmx::is_channel_failsafe(5));
@@ -354,7 +388,7 @@ TEST(identified_fixtures_blink_over_the_show) {
     std::string seen, beside;
     for (int i = 0; i < 7; ++i, shim::advance_ms(250)) {
         const uint8_t* px  = decode0();
-        seen              += px[4 * 3 + 1] == 255 ? '#' : px[4 * 3] == 0 ? '.' : '-';
+        seen              += px[2 * 3 + 1] == 255 ? '#' : px[2 * 3] == 0 ? '.' : '-';
         beside            += px[0] == 10 ? '-' : '?';
     }
     EXPECT_STREQ(seen.c_str(), "#.#.#.-");  // then back to the scene
@@ -494,7 +528,6 @@ TEST(compact_auto_patch_shares_universes) {
         auto c     = saved[ch];
         c.protocol = led::Protocol::WS2815;
         config::set_one_fixture(c, 50);  // 150 B
-        c.grouping = 1;
         config::set_channel(ch, c);
     }
     for (size_t ch = 3; ch < config::kNumChannels; ++ch) {
@@ -984,7 +1017,8 @@ void control_output() {
     config::set_profiles(config::ProfileBank{});  // the presets
     auto c = config::get_channel(0);
     config::set_one_fixture(c, 60);
-    c.packing        = config::kPackControl;
+    config::set_dmx_modes(c, false, true);
+    config::set_fix_address(c, 1, 1);
     c.universe_start = 1;
     c.dmx_start      = 1;
     std::memset(c.fixtures, 0, sizeof(c.fixtures));
@@ -1151,7 +1185,7 @@ TEST(control_mode_frees_the_universes_pixels_would_take) {
         auto c     = config::get_channel(ch);
         c.protocol = led::Protocol::SK6812;
         config::set_one_fixture(c, 300);
-        c.packing = config::kPackControl;
+        config::set_dmx_modes(c, false, true);
         std::memset(c.fixtures, 0, sizeof(c.fixtures));
         c.fixtures[0] = config::make_fixture(0, 300, false, 3);
         config::set_channel(ch, c);
@@ -1167,7 +1201,6 @@ TEST(control_mode_frees_the_universes_pixels_would_take) {
     EXPECT_EQ(next, 2);
     EXPECT_EQ(config::get_channel(7).universe_start, 1);
     EXPECT_EQ(config::get_channel(7).dmx_start, 7 * 16 + 1);
-    // The legacy "control" layout became the two switches.
     EXPECT_TRUE(!config::pixel_mapped(config::get_channel(3)));
     EXPECT_TRUE(config::fixture_controlled(config::get_channel(3)));
     EXPECT_EQ(config::fix_universe(config::get_channel(7)), 1);
@@ -1258,12 +1291,10 @@ void two_outputs_of_bars() {
         auto c         = g_saved_ch[ch];
         c.protocol     = led::Protocol::WS2815;
         config::set_one_fixture(c, 20);
-        c.grouping         = 1;
-        c.invert_direction = false;
         std::memset(c.gaps, 0, sizeof(c.gaps));
         std::memset(c.fixtures, 0, sizeof(c.fixtures));
         for (uint16_t k = 0; k < 5; ++k)
-            c.fixtures[k] = { static_cast<uint16_t>(k * 4), 4 };
+            c.fixtures[k] = config::make_fixture(static_cast<uint16_t>(k * 4), 4);
         c.universe_start = static_cast<uint16_t>(200 + ch);
         config::set_channel(ch, c);
         dmx::mark_channel_dirty(ch);
@@ -1741,13 +1772,13 @@ TEST(output_preview_shrinks_the_front_buffer_to_rgb) {
 }
 
 // ... LED by LED as the strip hangs: dead LEDs dark, the direction and the
-// grouping applied — what the encoder clocks out, not the buffer it reads.
+// grouping of its fixtures applied — what the encoder clocks out, not the buffer it reads.
 TEST(output_preview_follows_the_strip) {
     one_channel(4);
-    auto c             = config::get_channel(0);
-    c.gaps[0]          = { 1, 2 };  // LEDs 2 and 3 are dead
-    c.invert_direction = true;
+    auto c    = config::get_channel(0);
+    c.gaps[0] = { 1, 2 };  // LEDs 2 and 3 are dead
     config::set_one_fixture(c, 6);
+    c.fixtures[0].reversed = true;
     config::set_channel(0, c);
     apply_channels();
     const uint8_t d[12] = { 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4 };
@@ -1772,10 +1803,9 @@ TEST(output_preview_follows_the_strip) {
     EXPECT_EQ(led_frame[0] | led_frame[2], 0);
     EXPECT_EQ(dmx::output_leds(config::kNumChannels, led_frame, 6), 0u);
 
-    c.gaps[0]          = {};
-    c.invert_direction = false;
-    c.grouping         = 2;
+    c.gaps[0] = {};
     config::set_one_fixture(c, 4);
+    c.fixtures[0].grouping = 2;
     config::set_channel(0, c);
     apply_channels();
     frame(1, d, sizeof(d));
@@ -1784,7 +1814,8 @@ TEST(output_preview_follows_the_strip) {
     EXPECT_EQ(rgb[0], 1);
     EXPECT_EQ(rgb[3], 1);
     EXPECT_EQ(rgb[6], 2);
-    c.grouping = 1;
+    EXPECT_EQ(config::get_channel(0).pixel_count, 2);  // what the desk sends
+    c.fixtures[0].grouping = 1;
     config::set_channel(0, c);
     one_channel();
 }
@@ -1805,13 +1836,13 @@ TEST(rgbw_white_led_takes_the_shared_white_of_the_box_colours) {
     EXPECT_EQ(px[1], 40);   // 120 - 80
     EXPECT_EQ(px[2], 0);
     EXPECT_EQ(px[3], 80);  // the shared white, on W
-    config::set_white_mode(c, config::kWhiteAdd);
+    c.fixtures[0].white = config::kWhiteAdd;
     config::set_channel(0, c);
     apply_channels();
     px = frame(1, desk, 4);
     EXPECT_EQ(px[0], 200);
     EXPECT_EQ(px[3], 80);
-    config::set_white_mode(c, config::kWhiteOff);
+    c.fixtures[0].white = config::kWhiteOff;
     config::set_channel(0, c);
     apply_channels();
     px = frame(1, desk, 4);
@@ -1819,7 +1850,7 @@ TEST(rgbw_white_led_takes_the_shared_white_of_the_box_colours) {
     EXPECT_EQ(px[3], 0);
     // The desk's pixels: as sent, whatever the mode.
     dmx::scene_stop();
-    config::set_white_mode(c, config::kWhiteSubstitute);
+    c.fixtures[0].white = config::kWhiteSubstitute;
     config::set_channel(0, c);
     apply_channels();
     px = frame(1, desk, 4);

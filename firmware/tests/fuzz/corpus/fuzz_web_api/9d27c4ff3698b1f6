@@ -1,0 +1,1 @@
+{"protocol":"WS2815","pixel_map":false,"fixture_ctl":true,"dmx_start":500,"fixtures":[{"first":1,"count":20,"profile":2},{"first":21,"count":20,"reversed":true,"profile":3}]}

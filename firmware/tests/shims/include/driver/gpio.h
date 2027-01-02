@@ -24,4 +24,5 @@ esp_err_t gpio_config(const gpio_config_t* cfg);
 esp_err_t gpio_reset_pin(gpio_num_t pin);
 esp_err_t gpio_set_direction(gpio_num_t pin, gpio_mode_t mode);
 esp_err_t gpio_set_level(gpio_num_t pin, unsigned level);
+esp_err_t gpio_input_enable(gpio_num_t pin);
 int gpio_get_level(gpio_num_t pin);  // shim::gpio_input(), 1 by default (pulled up)

@@ -64,10 +64,12 @@ foreach(entry IN LISTS PIXFROG_SUITES)
 endforeach()
 
 add_test(NAME dmx_manager_across COMMAND test_across)
+add_test(NAME led_protocols_line COMMAND test_line_logic)
+add_test(NAME led_protocols_ribbit COMMAND test_ribbit)
 
 set(PIXFROG_TEST_ENV
     "ASAN_OPTIONS=detect_leaks=1:abort_on_error=1;UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1")
-set_tests_properties(led_protocols dmx_manager dmx_manager_across artnet config_store sacn osc
-    fseq_player fpp_sync web_config PROPERTIES ENVIRONMENT "${PIXFROG_TEST_ENV}")
+set_tests_properties(led_protocols led_protocols_line led_protocols_ribbit dmx_manager dmx_manager_across artnet
+    config_store sacn osc fseq_player fpp_sync web_config PROPERTIES ENVIRONMENT "${PIXFROG_TEST_ENV}")
 
 add_subdirectory(harness)

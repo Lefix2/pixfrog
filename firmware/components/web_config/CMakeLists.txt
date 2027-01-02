@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "src/web_config.cpp" "src/web_util.cpp" "src/api_show.cpp" "src/api_live.cpp" "src/api_config.cpp" "src/api_stage.cpp" "src/api_midi.cpp" "src/api_status.cpp" "src/web_push.cpp" "src/api_system.cpp" "src/api_fseq.cpp" "src/web_mdns.cpp"
+    SRCS "src/web_config.cpp" "src/web_util.cpp" "src/api_show.cpp" "src/api_live.cpp" "src/api_config.cpp" "src/api_stage.cpp" "src/api_midi.cpp" "src/api_ribbit.cpp" "src/api_status.cpp" "src/web_push.cpp" "src/api_system.cpp" "src/api_fseq.cpp" "src/web_mdns.cpp"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES
         artnet
@@ -14,6 +14,7 @@ idf_component_register(
         led_protocols
         osc
         sacn
+        shield
         ui
         esp_system
         esp_timer
@@ -27,8 +28,8 @@ idf_component_register(
         freertos
 )
 
-# The SPA and its drawing engine (engine/build.sh) ship gzipped (~600 KB →
-# ~215 KB): httpd serves one request at a time, so every byte of a page load
+# The SPA and its drawing engine (engine/build.sh) ship gzipped (~635 KB →
+# ~222 KB): httpd serves one request at a time, so every byte of a page load
 # stalls the API polls behind it. Python's gzip with mtime=0 keeps the blobs
 # reproducible.
 idf_build_get_property(python PYTHON)

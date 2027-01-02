@@ -7,13 +7,15 @@
 //   The frame buffers live in PSRAM (three on PARLIO, two on LCD_CAM), sized
 //   to the frame length the current channel config actually needs (the unit is
 //   recreated on a config commit that changes that length).
-//   render_task encodes the full next frame into fb_back in one pass
-//   (led::encode_frame) while the previous frame is still emitting from the
-//   other FB, calls esp_cache_msync(DIR_C2M) on the written region, waits on
-//   done_sem (released by on_color_trans_done ISR) and kicks
-//   esp_lcd_panel_draw_bitmap() — encode and emission overlap.
+//   render_task encodes the full next frame into the back one (led::FrameEncoder)
+//   while the previous frame is still emitting: block by block in the internal
+//   RAM, each carried to the PSRAM by a DMA while the next is being made
+//   (frame_copy.h).
 //
 //   No chunked refill. No real-time sub-frame deadline on the encoder.
+//
+//   The DMX512 ports of a V2 shield have their own clock and their own
+//   peripheral (dmx_ports.h).
 
 #pragma once
 
@@ -23,11 +25,12 @@
 namespace pixfrog::output {
 
 struct InitConfig {
-    const int* bus_gpio_16;          // bit k of the bus → GPIO bus_gpio_16[k]
+    const int* bus_gpio_16;          // bit k of the bus → GPIO bus_gpio_16[k], -1 = no pin
     uint32_t pclk_hz;                // PCLK frequency; must match led_protocols::kPclkHz
     uint32_t max_samples_per_frame;  // hard upper cap on the frame length; the PSRAM
                                      // frame buffers are sized to the config's actual
                                      // need, never to this cap
+    int transmit_gpio = -1;          // V2 shield: high while its RibBit lines transmit
 };
 
 // Initialize the active output backend. The TX unit (and its PSRAM frame
@@ -47,6 +50,12 @@ bool render_frame(uint32_t timeout_ms = 50);
 
 // Block until any in-flight emission completes. Useful at shutdown.
 void wait_idle();
+
+// V2 shield: stops the bus and lets go of its DATA pins, for as long as someone
+// else speaks on a RibBit line (the search for its cards). The strips keep their
+// image. render_task does it, at its next frame: wait for held().
+void hold(bool on);
+bool held();
 
 // Returns the actual frame buffer size in bytes that was allocated per FB.
 // Useful for boot-time diagnostics.

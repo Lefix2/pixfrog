@@ -16,6 +16,7 @@ idf_component_register(
         net
         osc
         sacn
+        shield
         led_output
         ui
         control_console

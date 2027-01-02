@@ -7,13 +7,15 @@ namespace pixfrog::web::impl {
 
 httpd_handle_t g_server = nullptr;
 
+char g_io_buf[4096];
+
 // ── Log capture ring ────────────────────────────────────────────────────────
 // A vprintf tee on esp_log: every formatted log line also lands in a fixed ring
 // so the Diagnostics tab can read recent logs over HTTP (GET /api/logs). The
 // original sink (UART) is preserved. The hook runs in task context — esp_log is
 // not called from ISRs here — so a short spinlock around the ring is enough.
 
-char g_log_ring[kLogRing];
+EXT_RAM_BSS_ATTR char g_log_ring[kLogRing];
 size_t g_log_head             = 0;  // next write position
 bool g_log_wrapped            = false;
 portMUX_TYPE g_log_mux        = portMUX_INITIALIZER_UNLOCKED;
@@ -248,11 +250,6 @@ bool require_auth(httpd_req_t* req) {
     httpd_resp_sendstr(req, "{\"error\":\"unauthorized\"}");
     return false;
 }
-
-const char* const kProtoNames[] = { "Off",    "WS2815", "WS2812B", "WS2811", "SK6812",
-                                    "WS2814", "APA102", "SK9822",  "LPD8806" };
-static_assert(sizeof(kProtoNames) / sizeof(kProtoNames[0]) ==
-              static_cast<size_t>(led::Protocol::COUNT));
 
 int lookup(const char* const* names, size_t count, const char* s) {
     for (size_t i = 0; i < count; ++i)

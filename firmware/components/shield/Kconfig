@@ -1,0 +1,17 @@
+menu "Shield"
+
+    config PIXFROG_SHIELD_V2_SIMULATED
+        bool "Bench: pretend that a V2 shield is there"
+        default n
+        help
+            For a board without the V2 shield. The box offers what the V2 brings
+            (RibBit and its settings, the 48 V line screen), and Autodetect
+            finds cards that do not exist, another line on each output
+            (components/shield/include/sim_line.h). The pins stay those of
+            the V1: strips on the other outputs work, and an output set to
+            RibBit really sends its frames on its DATA pin.
+
+            Never for a show: nobody reads those frames. Build it with
+            sdkconfig.bench.v2.
+
+endmenu

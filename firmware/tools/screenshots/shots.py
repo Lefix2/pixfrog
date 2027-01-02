@@ -32,9 +32,9 @@ EMULATORS = {
 }
 
 # What the site and the docs show, per UI language (index-{en,fr}.html,
-# docs/PATCH.md, docs/SHOW_CONTROL.md); --all takes every screen below.
+# docs/PATCH.md, docs/SHOW_CONTROL.md, docs/HARDWARE.md); --all takes every screen below.
 SITE_WEB    = {"en": {"dashboard", "channels", "scenes", "effects", "profiles", "channel-control", "control",
-                      "stage", "live", "live-boxes", "one-stage"},
+                      "stage", "live", "live-boxes", "one-stage", "line"},
                "fr": {"dashboard", "scenes", "live"}}
 SITE_DEVICE = {("nv3007", "home")}
 
@@ -56,6 +56,7 @@ WEB = [
     ("maint", "maint", None),
     ("profiles", "profiles", '[data-pf-row="2"]'),
     ("control", "control", None),
+    ("line", "line", None),
     ("network", "network", None),
     ("system", "system", None),
     ("stage", "stage", None),
@@ -170,12 +171,28 @@ def shoot_web(out, langs, every):
             snap(page, "one-stage", lang)
             page.close()
 
+    def shoot_v2(browser, lang):
+        """What only the V2 shield has: a RibBit line found."""
+        with Box(free_port(), "--v2") as box:
+            box.post("/api/global", {"lang": 1 if lang == "fr" else 0})
+            box.post("/api/channel/0", {"protocol": "RibBit", "clock_hz": 8000000})
+            box.post("/api/ribbit/detect", {"output": 0})
+            time.sleep(1)
+            page = browser.new_page(viewport={"width": 1440, "height": 900})
+            page.goto(box.url + "/")
+            page.locator('div[data-nav="channels"]').click()
+            time.sleep(0.6)
+            snap(page, "ribbit", lang)
+            page.close()
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--no-proxy-server"])
         for lang in langs:
             shoot_screens(browser, lang)
             if every or {"live-boxes", "one-stage"} & SITE_WEB[lang]:
                 shoot_boxes(browser, lang)
+            if every:
+                shoot_v2(browser, lang)
         browser.close()
 
 

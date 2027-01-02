@@ -1,6 +1,6 @@
 #include "encoder_spi.h"
 
-#include "encoder_nrz.h"  // source_pixel / corrected / transformed_rgb (shared transform)
+#include "encoder_nrz.h"  // transformed_rgb (shared transform)
 
 namespace pixfrog::led::detail {
 
@@ -52,9 +52,10 @@ size_t encode_spi(const ChannelDesc& desc, const uint8_t* pixels, uint16_t* out_
     }
 
     const uint16_t px_max = desc.pixel_count;
+    Walk walk(desc);
     for (uint16_t pi = 0; pi < px_max; ++pi) {
         uint8_t rgb[3];
-        transformed_rgb(desc, pixels, pi, rgb);
+        transformed_rgb(desc, walk, pixels, pi, rgb);
         const uint8_t r = rgb[0], g = rgb[1], b = rgb[2];
 
         switch (desc.protocol) {

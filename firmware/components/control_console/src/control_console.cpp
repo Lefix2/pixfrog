@@ -6,6 +6,7 @@
 #include <strings.h>
 
 #include "esp_app_desc.h"
+#include "esp_attr.h"
 #include "esp_console.h"
 #include "esp_heap_caps.h"
 #include "esp_idf_version.h"
@@ -27,6 +28,7 @@
 #include "net.h"
 #include "osc.h"
 #include "sacn.h"
+#include "shield.h"
 #include "ui.h"
 #include "web_config.h"
 
@@ -35,11 +37,6 @@ namespace pixfrog::console {
 namespace {
 
 constexpr const char* TAG = "CONSOLE";
-
-const char* const kProtocolNames[] = { "Off",    "WS2815", "WS2812B", "WS2811", "SK6812",
-                                       "WS2814", "APA102", "SK9822",  "LPD8806" };
-static_assert(sizeof(kProtocolNames) / sizeof(kProtocolNames[0]) ==
-              static_cast<size_t>(led::Protocol::COUNT));
 
 // ── response helpers ────────────────────────────────────────────────────────
 // Handlers always return 0 (via ok/err) so esp_console never appends its own
@@ -269,8 +266,8 @@ int cmd_chstat(int, char**) {
         const auto& c = config::get_channel(ch);
         printf("ch%u protocol=%s universe=%u pixels=%u active=%d capacity_ok=%d failsafe=%d "
                "merge=%d\n",
-               static_cast<unsigned>(ch), kProtocolNames[static_cast<size_t>(c.protocol)],
-               c.universe_start, c.pixel_count, dmx::is_channel_active(ch) ? 1 : 0,
+               static_cast<unsigned>(ch), led::protocol_name(c.protocol), c.universe_start,
+               c.pixel_count, dmx::is_channel_active(ch) ? 1 : 0,
                dmx::is_channel_capacity_ok(ch) ? 1 : 0, dmx::is_channel_failsafe(ch) ? 1 : 0,
                dmx::is_channel_merging(ch) ? 1 : 0);
     }
@@ -491,17 +488,13 @@ int cmd_global(int argc, char** argv) {
 
 void print_channel(size_t ch, const config::ChannelConfig& c) {
     printf("channel=%u\n", static_cast<unsigned>(ch));
-    printf("protocol=%s\n", kProtocolNames[static_cast<size_t>(c.protocol)]);
+    printf("protocol=%s\n", led::protocol_name(c.protocol));
     printf("order=%s\n", led::kColorOrderNames[static_cast<size_t>(c.color_order)]);
     printf("universe=%u\n", c.universe_start);
     printf("dmx_start=%u\n", c.dmx_start);
     printf("pixels=%u\n", c.pixel_count);  // what its fixtures add up to
-    printf("brightness=%u\n", c.brightness);
-    printf("grouping=%u\n", c.grouping);
-    printf("invert=%d\n", c.invert_direction ? 1 : 0);
     printf("clock_hz=%lu\n", static_cast<unsigned long>(c.clock_hz));
     printf("gamma_x10=%u\n", c.gamma_x10);
-    printf("wb=%02x%02x%02x\n", c.wb_r, c.wb_g, c.wb_b);
     // first dead LED (1-based):count, comma-separated; "-" = none
     const size_t ng = led::gap_count(c.gaps, led::kMaxPixelGaps);
     printf("gaps=");
@@ -512,20 +505,15 @@ void print_channel(size_t ch, const config::ChannelConfig& c) {
     // universe / dmx_start) and fixture control (from fix_universe / fix_dmx).
     printf("pixel_map=%d\n", config::pixel_mapped(c) ? 1 : 0);
     printf("packing=%s\n", config::packing_id(config::pixel_layout(c)));
-    printf("white=%s\n", config::white_mode_id(config::white_mode(c)));
     printf("fixture_ctl=%d\n", config::fixture_controlled(c) ? 1 : 0);
     printf("fix_universe=%u\n", config::fix_universe(c));
     printf("fix_dmx=%u\n", config::fix_dmx_start(c));
     printf("universes=%u\n", static_cast<unsigned>(dmx::channel_universe_span(c)));
-    // first LED (1-based):count[:r][:pN], comma-separated
+    // first LED (1-based):count, comma-separated; their settings: fix <n> all
     const size_t nf = config::fixture_count(c.fixtures, config::kMaxFixtures);
     printf("fixtures=");
-    for (size_t k = 0; k < nf; ++k) {
-        printf("%s%u:%u", k ? "," : "", c.fixtures[k].pos + 1u, config::fixture_len(c.fixtures[k]));
-        if (config::fixture_reversed(c.fixtures[k])) printf(":r");
-        if (config::fixture_profile(c.fixtures[k]))
-            printf(":p%u", config::fixture_profile(c.fixtures[k]));
-    }
+    for (size_t k = 0; k < nf; ++k)
+        printf("%s%u:%u", k ? "," : "", c.fixtures[k].pos + 1u, c.fixtures[k].len);
     printf("\n");
     // Fixture control — the patch sheet: universe.address+channels per fixture
     if (config::fixture_controlled(c)) {
@@ -562,46 +550,49 @@ bool parse_gaps(const char* arg, led::PixelGap out[led::kMaxPixelGaps]) {
     return n > 0;
 }
 
-// "first:count[:r][:pN],…" (first 1-based) → the fixture list. False on an
-// empty one, a malformed entry, a fixture past the wire's last LED or two
-// fixtures sharing an LED.
+// "first:count,…" (first 1-based) → the fixture list, each with the settings of
+// the one it replaces at its rank. False on an empty one, a malformed entry, a
+// fixture past the wire's last LED or two fixtures sharing an LED.
 bool parse_fixtures(const char* arg, config::Fixture out[config::kMaxFixtures]) {
-    config::Fixture parsed[config::kMaxFixtures] = {};
-    size_t n                                     = 0;
-    static char buf[config::kMaxFixtures * 16];  // off the console task's stack
+    static config::Fixture parsed[config::kMaxFixtures];  // off the console task's stack
+    static char buf[config::kMaxFixtures * 10];
+    memset(parsed, 0, sizeof(parsed));
+    size_t n = 0;
     if (strlen(arg) >= sizeof(buf)) return false;
     copy_str(buf, sizeof(buf), arg);
     char* save = nullptr;
     for (char* tok = strtok_r(buf, ",", &save); tok; tok = strtok_r(nullptr, ",", &save)) {
-        if (n == config::kMaxFixtures) return false;
-        uint32_t first = 0, count = 0, profile = 0;
-        bool reversed = false;
-        char* save2   = nullptr;
-        int field     = 0;
-        for (char* f = strtok_r(tok, ":", &save2); f; f = strtok_r(nullptr, ":", &save2), ++field) {
-            if (field == 0) {
-                if (!parse_u32_in(f, 1, led::kMaxPixelsPerChannel, first)) return false;
-            } else if (field == 1) {
-                if (!parse_u32_in(f, 1, led::kMaxPixelsPerChannel, count)) return false;
-            } else if (strcmp(f, "r") == 0) {
-                reversed = true;
-            } else if (f[0] != 'p' || !parse_u32_in(f + 1, 0, config::kMaxProfiles - 1, profile)) {
-                return false;
-            }
-        }
-        if (field < 2 || first + count - 1 > led::kMaxPixelsPerChannel) return false;
-        parsed[n++] = config::make_fixture(static_cast<uint16_t>(first - 1),
-                                           static_cast<uint16_t>(count), reversed,
-                                           static_cast<uint8_t>(profile));
+        char* colon = strchr(tok, ':');
+        if (!colon || n == config::kMaxFixtures) return false;
+        *colon         = '\0';
+        uint32_t first = 0, count = 0;
+        if (!parse_u32_in(tok, 1, led::kMaxPixelsPerChannel, first) ||
+            !parse_u32_in(colon + 1, 1, led::kMaxPixelsPerChannel, count) ||
+            first + count - 1 > led::kMaxPixelsPerChannel)
+            return false;
+        parsed[n] = out[n].len ? config::moved_fixture(out[n], first - 1, count)
+                               : config::make_fixture(static_cast<uint16_t>(first - 1),
+                                                      static_cast<uint16_t>(count));
+        ++n;
     }
     for (size_t a = 0; a < n; ++a)
         for (size_t b = a + 1; b < n; ++b)
-            if (parsed[a].pos < parsed[b].pos + config::fixture_len(parsed[b]) &&
-                parsed[b].pos < parsed[a].pos + config::fixture_len(parsed[a]))
+            if (parsed[a].pos < parsed[b].pos + parsed[b].len &&
+                parsed[b].pos < parsed[a].pos + parsed[a].len)
                 return false;
     if (n == 0) return false;
     memcpy(out, parsed, sizeof(parsed));
     return true;
+}
+
+// Stores an output that a command changed, and writes in its bars what they keep.
+int commit_channel(size_t ch, const config::ChannelConfig& c) {
+    if (const char* why = config::refuse_fixtures(ch, c)) return err(why);
+    const bool persisted = config::set_channel(ch, c);
+    dmx::mark_channel_dirty(ch);
+    if (!persisted) printf("warn=not_persisted\n");
+    if (const char* why = shield::write_bars(ch, c)) printf("warn=white_led:%s\n", why);
+    return ok();
 }
 
 int cmd_ch(int argc, char** argv) {
@@ -620,17 +611,23 @@ int cmd_ch(int argc, char** argv) {
     uint32_t u              = 0;
 
     if (strcmp(key, "protocol") == 0) {
-        const int p = lookup_name(kProtocolNames, static_cast<size_t>(led::Protocol::COUNT), val);
+        const bool v2 = config::shield_v2();
+        int p         = led::protocol_from_name(val, v2);
+        if (p < 0 && parse_u32_in(val, 0, static_cast<uint32_t>(led::Protocol::COUNT) - 1, u) &&
+            led::offered(static_cast<led::Protocol>(u), v2))
+            p = static_cast<int>(u);
         if (p < 0)
-            return err("protocol: Off|WS2815|WS2812B|WS2811|SK6812|WS2814|APA102|SK9822|"
-                       "LPD8806 or 0..8");
+            return err(v2 ? "protocol: Off|WS2815|WS2812B|WS2811|SK6812|WS2814|APA102|SK9822|"
+                            "LPD8806|DMX512|RibBit or its number"
+                          : "protocol: Off|WS2815|WS2812B|WS2811|SK6812|WS2814|APA102|SK9822|"
+                            "LPD8806 or 0..8");
         c.protocol = static_cast<led::Protocol>(p);
     } else if (strcmp(key, "order") == 0) {
         const int o = lookup_name(led::kColorOrderNames,
                                   static_cast<size_t>(led::ColorOrder::COUNT), val);
         if (o < 0) return err("order: RGB..BGR, RGBW..BGRW, WRGB..WBGR or 0..17");
         const auto order = static_cast<led::ColorOrder>(o);
-        if (led::order_has_white(order) && !led::is_off(c.protocol) && !led::is_rgbw(c.protocol))
+        if (led::order_has_white(order) && led::has_leds(c.protocol) && !led::is_rgbw(c.protocol))
             return err("order: a W order needs an RGBW protocol (SK6812, WS2814)");
         c.color_order = order;
     } else if (strcmp(key, "universe") == 0) {
@@ -641,23 +638,9 @@ int cmd_ch(int argc, char** argv) {
         c.dmx_start = static_cast<uint16_t>(u);
     } else if (strcmp(key, "pixels") == 0) {
         return err("pixels: read-only, what the fixtures add up to (ch <n> fixtures 1:<count>)");
-    } else if (strcmp(key, "brightness") == 0) {
-        if (!parse_u32_in(val, 0, 255, u)) return err("brightness: 0..255");
-        c.brightness = static_cast<uint8_t>(u);
-    } else if (strcmp(key, "grouping") == 0) {
-        if (!parse_u32_in(val, 1, 8, u)) return err("grouping: 1..8");
-        c.grouping = static_cast<uint8_t>(u);
-    } else if (strcmp(key, "invert") == 0) {
-        if (!parse_bool(val, c.invert_direction)) return err("invert: 0|1");
     } else if (strcmp(key, "gamma_x10") == 0) {
         if (!parse_u32_in(val, 10, 40, u)) return err("gamma_x10: 10 (linear)..40");
         c.gamma_x10 = static_cast<uint8_t>(u);
-    } else if (strcmp(key, "wb") == 0) {
-        uint8_t rgb[3];
-        if (parse_hex(val, rgb, 3) != 3) return err("wb: rrggbb (ffffff = unity)");
-        c.wb_r = rgb[0] ? rgb[0] : 255;
-        c.wb_g = rgb[1] ? rgb[1] : 255;
-        c.wb_b = rgb[2] ? rgb[2] : 255;
     } else if (strcmp(key, "clock_hz") == 0) {
         if (!parse_u32_in(val, led::kMinClockHz, led::kMaxClockHz, u))
             return err("clock_hz: 500000..8000000");
@@ -668,16 +651,7 @@ int cmd_ch(int argc, char** argv) {
     } else if (strcmp(key, "packing") == 0) {
         const int p = config::packing_from_id(val);
         if (p < 0) return err("packing: continuous|whole|fixture|colour");
-        if (p == config::kPackControl) {  // as before the two switches: fixtures alone
-            config::set_fix_address(c, c.universe_start, c.dmx_start);
-            config::set_dmx_modes(c, false, true);
-        } else {
-            config::set_pixel_layout(c, static_cast<uint8_t>(p));
-        }
-    } else if (strcmp(key, "white") == 0) {
-        const int m = config::white_mode_from_id(val);
-        if (m < 0) return err("white: substitute|off|add");
-        config::set_white_mode(c, static_cast<uint8_t>(m));
+        config::set_pixel_layout(c, static_cast<uint8_t>(p));
     } else if (strcmp(key, "pixel_map") == 0 || strcmp(key, "fixture_ctl") == 0) {
         if (!parse_u32_in(val, 0, 1, u)) return err("pixel_map, fixture_ctl: 0|1");
         if (key[0] == 'p')
@@ -692,18 +666,79 @@ int cmd_ch(int argc, char** argv) {
         config::set_fix_address(c, config::fix_universe(c), static_cast<uint16_t>(u));
     } else if (strcmp(key, "fixtures") == 0) {
         if (!parse_fixtures(val, c.fixtures))
-            return err("fixtures: first:count[:r][:pN],... (first 1-based, r = reversed, "
-                       "pN = DMX profile N; 1 to 32 of them, no overlap)");
+            return err("fixtures: first:count,... (first 1-based; 1 to 32 of them, no overlap)");
     } else {
-        return err("unknown key (protocol order universe dmx_start brightness grouping invert "
-                   "clock_hz gamma_x10 wb gaps packing white fixtures pixel_map fixture_ctl "
-                   "fix_universe fix_dmx)");
+        return err("unknown key (protocol order universe dmx_start clock_hz gamma_x10 gaps "
+                   "packing fixtures pixel_map fixture_ctl fix_universe fix_dmx)");
+    }
+    return commit_channel(ch, c);
+}
+
+// fix <ch> <n|all> [<key> <value>] — the settings of a fixture (n from 1), of all
+int cmd_fix(int argc, char** argv) {
+    const char* usage = "usage: fix <ch> <n|all> [<key> <value>]";
+    if (argc != 3 && argc != 5) return err(usage);
+    uint32_t ch = 0, n = 0, u = 0;
+    if (!parse_u32_in(argv[1], 0, config::kNumChannels - 1, ch)) return err("channel: 0..7");
+    config::ChannelConfig c = config::get_channel(ch);
+    const size_t count      = config::fixture_count(c.fixtures, config::kMaxFixtures);
+    const bool all          = strcmp(argv[2], "all") == 0;
+    if (!all && !parse_u32_in(argv[2], 1, static_cast<uint32_t>(count), n))
+        return err("fixture: from 1, or all");
+    const size_t from = all ? 0 : n - 1, to = all ? count : n;
+
+    if (argc == 3) {
+        for (size_t k = from; k < to; ++k) {
+            const config::Fixture& f = c.fixtures[k];
+            printf("f%u first=%u count=%u reversed=%d brightness=%u wb=%02x%02x%02x grouping=%u "
+                   "white=%s profile=%u\n",
+                   static_cast<unsigned>(k + 1), f.pos + 1u, f.len, f.reversed ? 1 : 0,
+                   f.brightness, f.wb[0], f.wb[1], f.wb[2], f.grouping,
+                   config::has_white_led(c, config::get_line(ch), k)
+                       ? config::white_mode_id(f.white)
+                       : "-",
+                   f.profile);
+        }
+        return ok();
     }
 
-    const bool persisted = config::set_channel(ch, c);
-    dmx::mark_channel_dirty(ch);
-    if (!persisted) printf("warn=not_persisted\n");
-    return ok();
+    const char* key = argv[3];
+    const char* val = argv[4];
+    config::Fixture to_set{};
+    bool config::Fixture::* flag    = nullptr;
+    uint8_t config::Fixture::* byte = nullptr;
+    if (strcmp(key, "reversed") == 0) {
+        if (!parse_bool(val, to_set.reversed)) return err("reversed: 0|1");
+        flag = &config::Fixture::reversed;
+    } else if (strcmp(key, "brightness") == 0) {
+        if (!parse_u32_in(val, 0, 255, u)) return err("brightness: 0..255");
+        byte = &config::Fixture::brightness;
+    } else if (strcmp(key, "grouping") == 0) {
+        if (!parse_u32_in(val, 1, config::kMaxGrouping, u)) return err("grouping: 1..8");
+        byte = &config::Fixture::grouping;
+    } else if (strcmp(key, "profile") == 0) {
+        if (!parse_u32_in(val, 0, config::kMaxProfiles - 1, u)) return err("profile: 0..7");
+        byte = &config::Fixture::profile;
+    } else if (strcmp(key, "white") == 0) {
+        const int m = config::white_mode_from_id(val);
+        if (m < 0) return err("white: substitute|off|add");
+        u    = static_cast<uint32_t>(m);
+        byte = &config::Fixture::white;
+    } else if (strcmp(key, "wb") == 0) {
+        if (parse_hex(val, to_set.wb, 3) != 3) return err("wb: rrggbb (ffffff = full)");
+    } else {
+        return err("unknown key (reversed brightness wb grouping white profile)");
+    }
+    for (size_t k = from; k < to; ++k) {
+        config::Fixture& f = c.fixtures[k];
+        if (flag)
+            f.*flag = to_set.*flag;
+        else if (byte)
+            f.*byte = static_cast<uint8_t>(u);
+        else
+            memcpy(f.wb, to_set.wb, sizeof(f.wb));
+    }
+    return commit_channel(ch, c);
 }
 
 // autopatch <base> [compact] [continuous|whole|fixture|colour] [fix <universe>]
@@ -723,7 +758,7 @@ int cmd_autopatch(int argc, char** argv) {
         else if (strcmp(argv[i], "fix") == 0 && i + 1 < argc &&
                  parse_u32_in(argv[i + 1], 0, 32767, fb))
             o.fix_base = static_cast<int32_t>(fb), ++i;  // where the fixtures' block starts
-        else if (p >= 0 && p != config::kPackControl)  // a mode of an output, not a layout for all
+        else if (p >= 0)
             o.packing = static_cast<int8_t>(p);
         else
             return err(usage);
@@ -736,8 +771,10 @@ int cmd_autopatch(int argc, char** argv) {
         const auto& c = config::get_channel(i);
         printf("ch%u=universe %u dmx %u %s", static_cast<unsigned>(i),
                static_cast<unsigned>(c.universe_start), static_cast<unsigned>(c.dmx_start),
-               config::pixel_mapped(c) ? config::packing_id(config::pixel_layout(c)) : "-");
-        if (config::fixture_controlled(c))
+               led::has_leds(c.protocol) && config::pixel_mapped(c)
+                   ? config::packing_id(config::pixel_layout(c))
+                   : "-");
+        if (led::has_leds(c.protocol) && config::fixture_controlled(c))
             printf(" fixtures %u.%u", config::fix_universe(c), config::fix_dmx_start(c));
         printf("\n");
     }
@@ -1304,7 +1341,7 @@ int cmd_scene(int argc, char** argv) {
         int mode = config::kFixtureModeEach, shape = config::kAcrossOff;
         if (argc < 5 || !parse_scene_index(argv[2], n))
             return err("usage: scene part <n> <outputs-hex|g<group>> <effect|steady> "
-                       "[each|strip|chain|mirror] [rev] [pal=<palette>] "
+                       "[each|chain|mirror] [rev] [pal=<palette>] "
                        "[across=<sweep|circles|radar> [turn=<0..359>] [x=<0..255>] "
                        "[y=<0..255>] [phaser_only]]");
         const bool on_group = argv[3][0] == 'g';
@@ -1349,7 +1386,7 @@ int cmd_scene(int argc, char** argv) {
                 mode = -1;
                 for (uint8_t m = 0; m < config::kFixtureModeCount; ++m)
                     if (is(config::fixture_mode_id(m))) mode = m;
-                if (mode < 0) return err("mode: each|strip|chain|mirror");
+                if (mode < 0) return err("mode: each|chain|mirror");
             }
         }
         part.effect       = static_cast<uint8_t>(fx);
@@ -1561,6 +1598,7 @@ int cmd_fseq_playlist(int argc, char** argv) {
 }
 
 int cmd_fseq(int argc, char** argv) {
+    EXT_RAM_BSS_ATTR static char names[fseq::kMaxFiles][fseq::kMaxNameLen];
     if (argc == 1) {
         const char* f = fseq::active_file();
         // One key per line, as every other command: tools parse key=value lines.
@@ -1571,7 +1609,6 @@ int cmd_fseq(int argc, char** argv) {
                    static_cast<unsigned>(fseq::duration_ms()));
         if (fseq::status() == fseq::Status::Error) printf("error=%s\n", fseq::error_string());
         // List available files
-        char names[fseq::kMaxFiles][fseq::kMaxNameLen];
         const size_t n = fseq::list_files(names, fseq::kMaxFiles);
         for (size_t i = 0; i < n; ++i)
             printf("file%u=%s\n", static_cast<unsigned>(i), names[i]);
@@ -1598,7 +1635,6 @@ int cmd_fseq(int argc, char** argv) {
         return ok();
     }
     if (strcmp(argv[1], "list") == 0) {
-        char names[fseq::kMaxFiles][fseq::kMaxNameLen];
         const size_t n = fseq::list_files(names, fseq::kMaxFiles);
         printf("count=%u\n", static_cast<unsigned>(n));
         for (size_t i = 0; i < n; ++i)
@@ -1912,6 +1948,36 @@ int cmd_ctrl(int argc, char** argv) {
     return apply_control(c);
 }
 
+// ribbit — the RibBit lines. Registered with the V2 shield only.
+int cmd_ribbit(int argc, char** argv) {
+    uint32_t ch = 0;
+    if (argc == 3 && strcmp(argv[1], "detect") == 0) {
+        if (!parse_u32_in(argv[2], 0, config::kNumChannels - 1, ch))
+            return err("usage: ribbit detect <0..7>");
+        if (const char* why = shield::detect(ch)) return err(why);
+        return ok();
+    }
+    if (argc != 1) return err("usage: ribbit [detect <0..7>]");
+    const shield::Search s = shield::last_search();
+    char text[96];
+    shield::describe(s, text, sizeof(text));
+    printf("search=%s\n", text);
+    for (size_t i = 0; i < config::kNumChannels; ++i) {
+        if (!led::is_line(config::get_channel(i).protocol)) continue;
+        const ribbit::Line& l = config::get_line(i);
+        for (size_t k = 0; k < l.count; ++k) {
+            const ribbit::Card& c = l.cards[k];
+            printf("ch%u card=%u model=%u pixels=%u white=%s most=%u fw=%u.%u "
+                   "serial=%02x%02x%02x%02x%02x\n",
+                   static_cast<unsigned>(i), static_cast<unsigned>(k + 1), c.model, c.pixels,
+                   ribbit::has_white(c) ? config::white_mode_id(ribbit::white_mode(c)) : "-",
+                   c.most, c.fw[0], c.fw[1], c.serial[0], c.serial[1], c.serial[2], c.serial[3],
+                   c.serial[4]);
+        }
+    }
+    return ok();
+}
+
 void register_cmd(const char* name, const char* help, esp_console_cmd_func_t fn) {
     const esp_console_cmd_t cmd = {
         .command        = name,
@@ -1933,7 +1999,7 @@ void start() {
     repl_cfg.prompt                    = "pixfrog>";
     // A full-universe dmxw is "dmxw 32767 1 " + 1024 hex chars ≈ 1040 bytes.
     repl_cfg.max_cmdline_length = 1152;
-    repl_cfg.task_stack_size    = 8192;
+    repl_cfg.task_stack_size    = 6144;
 
     // The board's USB port is a USB-UART bridge into UART0 (the RTS→EN reset
     // circuit gives it away), so the REPL rides the default UART console.
@@ -1952,6 +2018,7 @@ void start() {
     register_cmd("chstat", "Per-channel activity + capacity flags", cmd_chstat);
     register_cmd("global", "global [<key> <value>] — get/set GlobalConfig", cmd_global);
     register_cmd("ch", "ch <n> [<key> <value>] — get/set ChannelConfig", cmd_ch);
+    register_cmd("fix", "fix <ch> <n|all> [<key> <value>] — the settings of its fixtures", cmd_fix);
     register_cmd(
         "autopatch",
         "autopatch <base> [compact] [continuous|whole|fixture|colour] — re-address all channels",
@@ -1983,6 +2050,11 @@ void start() {
         "fseq",
         "fseq [list | play <file> [loop] | stop | seek <ms> | playlist ...] — FSEQ show player",
         cmd_fseq);
+    if (config::shield_v2())
+        register_cmd("ribbit",
+                     "ribbit [detect <0..7>] — the cards of the RibBit lines: list them, find "
+                     "those of one",
+                     cmd_ribbit);
     register_cmd("cal", "cal [-1|0|1|2|3] — get/set calibration pattern (3 = GPIO bit-bang probe)",
                  cmd_cal);
     register_cmd("loglevel", "loglevel <none..verbose> — set global log level", cmd_loglevel);

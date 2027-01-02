@@ -167,7 +167,7 @@ void setup() {
     config::replace_palettes(palettes, 2);
     config::Scene scenes[kSceneCount] = {
         config::make_scene("Red", 0x03, kFxRed), config::make_scene("Blue", 0x07, kFxBlue),
-        config::make_scene("Chase", 0x07, kFxChase, config::kFixtureModeStrip),
+        config::make_scene("Chase", 0x07, kFxChase, config::kFixtureModeChain),
         config::make_scene("Top", 0, kFxRed, config::kFixtureModeEach, 0)
     };
     config::replace_scenes(scenes, kSceneCount);
@@ -324,7 +324,7 @@ TEST(hand_picked_colours_stand_in_for_the_palette) {
     config::Effect stripes = effect(config::kSceneFxStripes, kRed);
     stripes.param          = 12;  // LEDs a stripe
     config::set_effect(kFxRed, stripes);
-    config::Scene sc    = config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeStrip);
+    config::Scene sc    = config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeChain);
     sc.parts[0].palette = kPalGreen + 1;
     config::set_scene(kSceneRed, sc);
     dmx::scene_start(kSceneRed);
@@ -1148,7 +1148,7 @@ TEST(one_colour_of_a_look_changes_and_the_others_stay) {
     stripes.colors[1][2]   = 150;
     config::set_effect(kFxRed, stripes);
     config::set_scene(kSceneRed,
-                      config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeStrip));
+                      config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeChain));
     dmx::scene_start(kSceneRed);
     frame();
     EXPECT_TRUE(px(0) == kRed && px(0, kBar) == kBlue);
@@ -1177,7 +1177,7 @@ TEST(a_colour_past_the_last_of_an_effect_adds_one_to_it) {
     stripes.colors[1][2]   = 150;
     config::set_effect(kFxRed, stripes);
     config::set_scene(kSceneRed,
-                      config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeStrip));
+                      config::make_scene("Red", 0x03, kFxRed, config::kFixtureModeChain));
     dmx::scene_start(kSceneRed);
     frame();
     EXPECT_TRUE(px(0, 2 * kBar) == kRed);  // two stripes, again

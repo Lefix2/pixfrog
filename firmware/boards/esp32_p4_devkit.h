@@ -80,6 +80,20 @@
 //  GPIO36 — must read HIGH for reliable serial-download boot
 //  GPIO34 — JTAG source select at boot
 //
+// ════════════════════════════════════════════════════════════════════════════
+// The V2 shield  (hardware/pcb/V2/pixfrog_shield) — what differs from the above
+// ════════════════════════════════════════════════════════════════════════════
+//
+//  The I2C bus and the display's CLK, MOSI, DC and BL are the same on both; the
+//  version is read on that bus before any other pin is driven (shield::look).
+//
+//  LED bus: DATA 1-8 on GPIO2, 4, 22, 23, 26, 27, 5, 3; one CLOCK, GPIO46, for
+//  the eight outputs; TXEN2 on GPIO1, the direction of the RibBit lines.
+//  Display CS : GPIO48    RST : GPIO47
+//  GPIO53     : the speaker amplifier's enable, and nothing else
+//  GPIO54     : reset of the module's ESP32-C6, held low for good
+//  Not wired  : GPIO24, 25, 32, 33
+//
 // GPIO matrix: every peripheral signal is routed through the GPIO matrix,
 // so any free GPIO is a valid LCD_CAM data line or SPI pin. The only
 // hard constraints are the strapping pins above and the fixed RMII pins.
@@ -120,7 +134,15 @@ constexpr int kLedBusGpio[16] = {
      2,  3,   4,  5,  22, 23,  24, 25,
     26, 46,  32, 33,  47, 48,  53, 54,
 };
+
+// V2 shield: the same order, -1 = no pin. Its clock is the CLOCK bit of output 1
+// (kSharedClockBit in led_output).
+constexpr int kLedBusGpioV2[16] = {
+     2, 46,   4, -1,  22, -1,  23, -1,
+    26, -1,  27, -1,   5, -1,   3, -1,
+};
 // clang-format on
+constexpr int kLedTransmitGpioV2 = 1;  // TXEN2, 10 kΩ to ground: listening until driven
 
 // ────────────────────────────────────────────────────────────────────────────
 // Ethernet — RMII to on-board IP101GRI PHY
@@ -170,12 +192,14 @@ constexpr uint8_t kEncoderI2cAddr = 0x36;  // Adafruit seesaw 4991 default
 // a pin; the others are the pins its signals come out on. The GPIO matrix links
 // the two, so any free GPIO is valid.
 
-constexpr int kDisplaySpiHost  = 1;   // SPI2_HOST (spi_host_device_t), not GPIO1
-constexpr int kDisplayClkGpio  = 0;   // header pin 23, "SCL" on the panel
-constexpr int kDisplayMosiGpio = 6;   // header pin 15, "SDA" on the panel
-constexpr int kDisplayCsGpio   = 20;  // header pin 13
-constexpr int kDisplayDcGpio   = 21;  // header pin 11
-constexpr int kDisplayRstGpio  = 27;  // header pin 38, "RES" on the panel
+constexpr int kDisplaySpiHost   = 1;   // SPI2_HOST (spi_host_device_t), not GPIO1
+constexpr int kDisplayClkGpio   = 0;   // header pin 23, "SCL" on the panel
+constexpr int kDisplayMosiGpio  = 6;   // header pin 15, "SDA" on the panel
+constexpr int kDisplayCsGpio    = 20;  // header pin 13
+constexpr int kDisplayDcGpio    = 21;  // header pin 11
+constexpr int kDisplayRstGpio   = 27;  // header pin 38, "RES" on the panel
+constexpr int kDisplayCsGpioV2  = 48;  // V2 shield: header pin 33
+constexpr int kDisplayRstGpioV2 = 47;  // V2 shield: header pin 37
 // 20 MHz: the P4's default SPI clock source can't derive 40 MHz cleanly
 // (spi_bus_add_device → "invalid sclk speed"); 20 MHz is a clean divisor and
 // well within the GPIO-matrix routing limit. Plenty for the 320×240 panel.
@@ -233,6 +257,9 @@ constexpr int kSdPowerGpio = 45;  // active low
 
 // Read once at boot, before the LED outputs: high = R52 removed (main.cpp).
 constexpr int kAmpProbeGpio = 53;
+// V2 shield: no LED output there, the amplifier is enabled through R52.
+constexpr int kAmpEnableGpioV2 = 53;
+constexpr int kC6ResetGpioV2   = 54;  // low: the module's ESP32-C6 stays in reset
 
 constexpr uint16_t kCodecI2cAddr = 0x18;
 constexpr int kI2sMclkGpio       = 13;

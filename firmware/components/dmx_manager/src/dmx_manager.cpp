@@ -5,6 +5,7 @@
 #include <cstring>
 #include <new>
 
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -159,8 +160,8 @@ uint8_t* g_fix_snap[config::kNumChannels]{};  // PSRAM: what a fading fixture sh
 uint32_t g_fix_fade_start[config::kNumChannels][config::kMaxFixtures];
 uint16_t g_fix_fade_len[config::kNumChannels][config::kMaxFixtures];
 // The stage plan as the effects that cross it need it (across_logic.h), worked
-// out again when one plays after the plan or an output changed, and the lines
-// they are drawn on. PSRAM.
+// out again when the plan or an output changed, and the lines they are drawn on.
+// PSRAM.
 stage::Stage* g_stage = nullptr;
 bool g_stage_due      = true;
 Outline g_within;  // the larger one it stands in
@@ -270,8 +271,8 @@ std::atomic<uint32_t> g_identify_fix_t0_ms{ 0 };
 // Universe → slot lookup, indexed by the flat 15-bit Art-Net Port-Address.
 // Sized for the whole addressable range so routing is a single load; every
 // read goes through slot_for_universe(), which rejects the out-of-range
-// numbers sACN and FSEQ can produce.
-uint16_t g_universe_to_slot[logic::kMaxUniverseNumber + 1]{};
+// numbers sACN and FSEQ can produce. 64 kB, for one load a packet: in the PSRAM.
+EXT_RAM_BSS_ATTR uint16_t g_universe_to_slot[logic::kMaxUniverseNumber + 1]{};
 bool g_universe_to_slot_valid = false;
 
 // Reverse mapping slot → the channels it feeds (bit n = channel n; two with
@@ -313,9 +314,9 @@ SemaphoreHandle_t g_sync_sem = nullptr;
 // current contents of config_store. Called from init() and from
 // handle_pending_remaps() when the UI signals a config change.
 void rebuild_universe_lut() {
-    // Static: 8 channel configs (fixtures included) are ~1.7 kB, too much for
+    // Static: 8 channel configs (fixtures included) are ~3.4 kB, too much for
     // app_main's stack at boot. init() and the render task never overlap.
-    static config::ChannelConfig chans[config::kNumChannels];
+    EXT_RAM_BSS_ATTR static config::ChannelConfig chans[config::kNumChannels];
     for (size_t ch = 0; ch < config::kNumChannels; ++ch)
         chans[ch] = config::get_channel(ch);
 
@@ -519,6 +520,18 @@ void mark_stage_dirty() {
     xEventGroupSetBits(g_remap_eg, kRemapStageBit);
 }
 
+namespace {
+// The stage after a change. Here, before anything is drawn: it takes 2 kB of stack,
+// and a look that needs it is as deep as this task goes. The plan is read without the
+// config's lock, held for as long as a flash write: one being replaced right now reads
+// as a mix of both for a moment, until its change is signalled.
+[[gnu::noinline]] void lay_stage() {
+    stage::build(*g_stage, effective_channel, config::get_stage());
+    stage::stand_within(*g_stage, g_within.corner, g_within.count);
+    g_stage_due = false;
+}
+}  // namespace
+
 void handle_pending_remaps() {
     if (!g_remap_eg) return;
     // Only bits 0..9 are ever set (channels, global, stage plan). Clearing the
@@ -526,11 +539,10 @@ void handle_pending_remaps() {
     // xEventGroupClearBits.
     const EventBits_t bits = xEventGroupClearBits(g_remap_eg, kRemapAllChannelsMask |
                                                                   kRemapGlobalBit | kRemapStageBit);
+    if (bits || g_stage_due) lay_stage();
     if (!bits) return;
-    g_stage_due = true;
-    // Any channel bit (or global) currently triggers a full LUT rebuild.
-    // The LUT covers 32k entries × 2 B = 64 kB so the rebuild is cheap
-    // (~100 µs) and runs once per UI commit — not per frame.
+    // Any channel bit (or global) currently triggers a full LUT rebuild: 64 kB, once
+    // per UI commit, not per frame.
     if (bits & (kRemapAllChannelsMask | kRemapGlobalBit)) {
         rebuild_universe_lut();
         validate_capacity();
@@ -587,7 +599,7 @@ bool auto_patch(const AutoPatch& opt, uint16_t* next_free, size_t* universes) {
 }
 
 size_t channel_pixel_span(const config::ChannelConfig& cc) {
-    return logic::pixel_universes_used(cc, &config::get_profiles());
+    return logic::pixel_universes_used(cc);
 }
 
 size_t channel_fixture_span(const config::ChannelConfig& cc) {
@@ -738,7 +750,7 @@ void identify_start(size_t channel_index, uint8_t blinks) {
 uint8_t identify_configured_outputs() {
     uint8_t mask = 0;
     for (size_t ch = 0; ch < config::kNumChannels; ++ch)
-        if (config::get_channel(ch).protocol != led::Protocol::Off) mask |= 1u << ch;
+        if (led::has_leds(config::get_channel(ch).protocol)) mask |= 1u << ch;
     return mask;
 }
 
@@ -1467,17 +1479,12 @@ logic::FxTime place_time(logic::FxClock (&own)[4], uint32_t key, bool joins,
     return logic::clock_tick(c, key, e, g_show_ms);
 }
 
-// The stage, for a look that crosses it. The plan is read without the config's
-// lock, held for as long as a flash write: one being replaced right now reads as
-// a mix of both for a moment, until its change is signalled.
+// The stage, for a look that crosses it.
 const stage::Stage* stage_now() {
-    const bool other = std::memcmp(&g_within, &g_frame->within, sizeof(g_within)) != 0;
-    if (g_stage_due) stage::build(*g_stage, effective_channel, config::get_stage());
-    if (g_stage_due || other) {
+    if (std::memcmp(&g_within, &g_frame->within, sizeof(g_within)) != 0) {
         g_within = g_frame->within;
         stage::stand_within(*g_stage, g_within.corner, g_within.count);
     }
-    g_stage_due = false;
     return g_stage;
 }
 
@@ -1550,7 +1557,7 @@ void render_source(size_t ch, const config::ChannelConfig& cc, const logic::Look
                                                                        : g.failsafe_mode;
         logic::fill_failsafe_pattern(buf, kMaxBytesPerChan, cc.pixel_count, bpp, mode, g.failsafe_r,
                                      g.failsafe_g, g.failsafe_b);
-        logic::white_from_rgb(buf, cc.pixel_count, bpp, config::white_mode(cc));
+        logic::white_of_fixtures(buf, cc, bpp);
         return;
     }
 
@@ -1608,6 +1615,12 @@ void tick_clocks() {
     g_flash_ms = g_clock.wall + static_cast<uint64_t>(g_clock.flash);
 }
 
+// Apart from frame_begin: an output is 0.4 kB, off the stack before a play is drawn.
+[[gnu::noinline]] void measure_outputs() {
+    for (size_t o = 0; o < config::kNumChannels; ++o)
+        logic::fixture_spans(effective_channel(o), g_spans_r[o]);
+}
+
 // Render task, at the first output a frame draws: its time, its copy of the
 // board with what is held down on it, the fixture spans of every output, and
 // each play's strip drawn once.
@@ -1627,8 +1640,7 @@ void frame_begin() {
     const auto now = static_cast<uint32_t>(g_wall_ms);
     g_frame->apply_holds(now);
 
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        logic::fixture_spans_by_index(effective_channel(o), g_spans_r[o]);
+    measure_outputs();
     const auto& groups = config::get_groups();
     for (size_t p = 0; p < kMaxPlays; ++p) {
         const logic::Play& pl = g_frame->plays[p];
@@ -1663,7 +1675,7 @@ void frame_begin() {
 
 // The plays' slices over output `ch`, then the per-fixture crossfades from
 // what each changed fixture showed (`last`: the output's last picture).
-void overlay_plays(size_t ch, uint8_t* dst, const uint8_t* last, uint8_t bpp, uint8_t white) {
+void overlay_plays(size_t ch, uint8_t* dst, const uint8_t* last, uint8_t bpp) {
     const auto now = static_cast<uint32_t>(g_wall_ms);
     for (size_t f = 0; f < config::kMaxFixtures; ++f) {
         const logic::Span& sp = g_spans_r[ch][f];
@@ -1685,7 +1697,7 @@ void overlay_plays(size_t ch, uint8_t* dst, const uint8_t* last, uint8_t bpp, ui
                                       g_play_lens[p][m]);
                     const uint32_t put = g_play_lens[p][m] < sp.count ? g_play_lens[p][m]
                                                                       : sp.count;
-                    logic::white_from_rgb(dst + at, put, bpp, white);
+                    logic::white_from_rgb(dst + at, put, bpp, sp.white);
                     break;
                 }
         }
@@ -1713,14 +1725,13 @@ void overlay_identify(size_t ch, const config::ChannelConfig& cc, uint8_t* dst) 
     }
     const uint8_t level = since % kIdentifyPeriodMs < kIdentifyPeriodMs / 2 ? 255 : 0;
     const uint8_t bpp   = led::bytes_per_pixel(cc.protocol);
-    const auto blink    = [&](size_t first, size_t count) {
-        std::memset(dst + first * bpp, level, count * bpp);
-        logic::white_from_rgb(dst + first * bpp, static_cast<uint32_t>(count), bpp,
-                                 config::white_mode(cc));
-    };
-    if (which == kWholeOutput) return blink(0, cc.pixel_count);
-    for (size_t f = 0; f < config::kMaxFixtures; ++f)
-        if ((which >> f) & 1) blink(g_spans_r[ch][f].first, g_spans_r[ch][f].count);
+    for (size_t f = 0; f < config::kMaxFixtures; ++f) {
+        if (which != kWholeOutput && !((which >> f) & 1)) continue;
+        const logic::Span& sp = g_spans_r[ch][f];
+        uint8_t* at           = dst + static_cast<size_t>(sp.first) * bpp;
+        std::memset(at, level, static_cast<size_t>(sp.count) * bpp);
+        logic::white_from_rgb(at, sp.count, bpp, sp.white);
+    }
 }
 
 // Dims `n` bytes at `at` of output `ch`, whose picture `dst` of `bytes` is kept
@@ -1756,15 +1767,17 @@ void dim_groups(size_t ch, uint8_t* dst, size_t bytes, uint8_t bpp) {
     }
 }
 
-}  // namespace
+// Output `ch`, into its back buffer `dst`.
+[[gnu::noinline]] void draw_output(size_t ch, uint8_t* dst) {
+    const config::ChannelConfig cc = effective_channel(ch);
 
-bool decode_pixels_for_channel(size_t ch) {
-    if (ch >= config::kNumChannels) return false;
-    uint8_t* dst = pixel_back_buffer(ch);
-    if (!dst) return false;
-    if (g_frame_due || ((g_drawn >> ch) & 1)) frame_begin();
-    g_drawn                        |= static_cast<uint8_t>(1u << ch);
-    const config::ChannelConfig cc  = effective_channel(ch);
+    // A DMX512 port is the copy of a universe, whatever the show does: the last
+    // values when nobody sends it any more.
+    if (led::is_dmx(cc.protocol)) {
+        static_assert(kUniverseSize <= kMaxBytesPerChan);
+        logic::port_slots(dst, cc, universe_front_buffer_for(cc.universe_start));
+        return;
+    }
 
     // Identify blink: top priority — it answers "which strip is this?".
     if (identify_channel() == static_cast<int>(ch)) {
@@ -1772,8 +1785,8 @@ bool decode_pixels_for_channel(size_t ch) {
         const uint8_t lvl = identify_lit() ? 255 : 0;  // 2 Hz blink, starting lit
         logic::fill_failsafe_pattern(dst, kMaxBytesPerChan, cc.pixel_count, bpp,
                                      config::kFailsafeColor, lvl, lvl, lvl);
-        logic::white_from_rgb(dst, cc.pixel_count, bpp, config::white_mode(cc));
-        return true;
+        logic::white_of_fixtures(dst, cc, bpp);
+        return;
     }
 
     const uint32_t preview = g_pixel_preview.load(std::memory_order_relaxed);
@@ -1796,7 +1809,7 @@ bool decode_pixels_for_channel(size_t ch) {
             std::memory_order_relaxed);
         logic::fill_preview_pattern(dst, kMaxBytesPerChan, count, emit,
                                     led::bytes_per_pixel(cc.protocol), gps, ngaps);
-        return true;
+        return;
     }
 
     // The crossfades keep a 32-bit stamp — a difference, so its wrap is harmless.
@@ -1823,7 +1836,7 @@ bool decode_pixels_for_channel(size_t ch) {
     }
 
     // Scenes on groups: their fixtures, over whatever the output shows.
-    overlay_plays(ch, dst, last, bpp, config::white_mode(cc));
+    overlay_plays(ch, dst, last, bpp);
 
     // Show control last: it dims whatever the output renders.
     g_dimmed &= static_cast<uint8_t>(~(1u << ch));
@@ -1832,8 +1845,26 @@ bool decode_pixels_for_channel(size_t ch) {
                       !logic::strobe_lit(g_flash_ms, strobe_effective(ch));
     dim(ch, dst, bytes, dst, bytes, dark ? 0 : master_effective(ch));
     overlay_identify(ch, cc, dst);
+}
+
+}  // namespace
+
+bool decode_pixels_for_channel(size_t ch) {
+    if (ch >= config::kNumChannels) return false;
+    uint8_t* dst = pixel_back_buffer(ch);
+    if (!dst) return false;
+    if (g_frame_due || ((g_drawn >> ch) & 1)) frame_begin();
+    g_drawn |= static_cast<uint8_t>(1u << ch);
+    draw_output(ch, dst);
     return true;
 }
+
+namespace {
+uint16_t emitted_leds(const config::ChannelConfig& cc) {
+    return logic::emitted_leds(cc, led::kPclkHz, config::get_global().refresh_rate_hz,
+                               led::kMaxSamplesPerFrame);
+}
+}  // namespace
 
 bool is_channel_capacity_ok(size_t ch) {
     if (ch >= config::kNumChannels) return false;
@@ -1846,12 +1877,13 @@ void validate_capacity() {
 
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
         const auto& cc            = config::get_channel(ch);
-        const uint16_t emitted    = effective_channel(ch).pixel_count;
-        const bool ok             = emitted >= cc.pixel_count;
+        const uint32_t leds       = config::fixtures_end(cc);
+        const uint16_t emitted    = emitted_leds(cc);
+        const bool ok             = emitted >= leds;
         g_channel_capacity_ok[ch] = ok;
         if (!ok) {
-            ESP_LOGW(TAG, "ch %zu: %u px requested, %u emitted at %u Hz (proto=%d)", ch,
-                     static_cast<unsigned>(cc.pixel_count), static_cast<unsigned>(emitted),
+            ESP_LOGW(TAG, "ch %zu: %u LEDs requested, %u sent at %u Hz (proto=%d)", ch,
+                     static_cast<unsigned>(leds), static_cast<unsigned>(emitted),
                      static_cast<unsigned>(refresh), static_cast<int>(cc.protocol));
         }
     }
@@ -1866,36 +1898,40 @@ uint16_t channel_max_pixels(size_t ch) {
 
 config::ChannelConfig effective_channel(size_t ch) {
     config::ChannelConfig cc = config::get_channel(ch < config::kNumChannels ? ch : 0);
-    cc.pixel_count           = logic::effective_pixel_count(
-        cc, led::kPclkHz, config::get_global().refresh_rate_hz, led::kMaxSamplesPerFrame);
+    config::cut_wire(cc, emitted_leds(cc));
     return cc;
 }
 
+namespace {
+// The V2 shield has one clock for its eight outputs: that of the slowest strip.
+uint32_t clock_on_the_wire(const config::ChannelConfig& cc) {
+    uint32_t hz = cc.clock_hz;
+    if (!config::shield_v2_wired() || !led::is_clocked(cc.protocol)) return hz;
+    for (size_t i = 0; i < config::kNumChannels; ++i) {
+        const config::ChannelConfig& other = config::get_channel(i);
+        if (led::is_clocked(other.protocol) && other.clock_hz < hz) hz = other.clock_hz;
+    }
+    return hz;
+}
+}  // namespace
+
 led::ChannelDesc wire_desc(size_t ch) {
-    const config::ChannelConfig cc = effective_channel(ch);
-    led::ChannelDesc d{};
-    d.protocol         = cc.protocol;
-    d.color_order      = cc.color_order;
-    d.pixel_count      = static_cast<uint16_t>(logic::channel_physical_pixels(cc));
-    d.brightness       = cc.brightness;
-    d.grouping         = cc.grouping;
-    d.invert_direction = cc.invert_direction;
-    d.clock_hz         = cc.clock_hz;
-    // The stored (normalized) runs: `cc` is a copy that dies here.
-    d.gap_count = static_cast<uint8_t>(logic::channel_gap_count(cc));
-    d.gaps      = d.gap_count ? config::get_channel(ch).gaps : nullptr;
+    // The stored record, not a copy: the description points into it.
+    const config::ChannelConfig& cc = config::get_channel(ch);
+    led::ChannelDesc d              = logic::desc_of(cc);
+    d.pixel_count                   = emitted_leds(cc);
+    d.clock_hz                      = clock_on_the_wire(cc);
+    if (led::is_line(cc.protocol)) d.line = &config::get_line(ch);
 
     // Pixel-count preview: emit the physical LED count decode published — the
     // lit count, or larger on the one frame a shrink blanks the dropped tail.
     // Neutralize per-channel transforms (color_order stays so the ruler's
     // colours land right) so LED N on the wire is LED N on the screen.
     if (pixel_preview_channel() == static_cast<int>(ch)) {
-        d.pixel_count      = preview_emit_count();
-        d.brightness       = 255;
-        d.grouping         = 1;
-        d.invert_direction = false;
-        d.gaps             = nullptr;  // the ruler already paints the gaps in place
-        d.gap_count        = 0;
+        d.pixel_count = preview_emit_count();
+        d.fixtures    = nullptr;
+        d.gaps        = nullptr;  // the ruler already paints the gaps in place
+        d.gap_count   = 0;
     }
     return d;
 }
@@ -1903,7 +1939,9 @@ led::ChannelDesc wire_desc(size_t ch) {
 uint64_t frame_emit_us() {
     uint64_t longest = 0;
     for (size_t ch = 0; ch < config::kNumChannels; ++ch) {
-        const uint64_t t = logic::channel_t_dma_us(effective_channel(ch), led::kPclkHz);
+        led::ChannelDesc d = logic::desc_of(config::get_channel(ch));
+        d.pixel_count      = emitted_leds(config::get_channel(ch));
+        const uint64_t t   = logic::wire_time_us(d, led::kPclkHz);
         if (t > longest) longest = t;
     }
     return longest;
@@ -1949,6 +1987,7 @@ bool is_channel_failsafe(size_t channel_index) {
     if (channel_index >= config::kNumChannels) return false;
     const auto& g = config::get_global();
     if (g.failsafe_mode == config::kFailsafeHold) return false;
+    if (led::is_dmx(config::get_channel(channel_index).protocol)) return false;  // it holds
     return logic::failsafe_due(g_last_activity_us[channel_index].load(std::memory_order_relaxed),
                                esp_timer_get_time(), g.failsafe_timeout_s);
 }

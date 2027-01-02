@@ -135,27 +135,39 @@ static cJSON* build_scenes_json() {
     return jscenes;
 }
 
+// A fixture with its settings; "white" where there is a white LED to set.
+static cJSON* fixture_json(const config::Fixture& f, bool white) {
+    cJSON* j = cJSON_CreateObject();
+    cJSON_AddNumberToObject(j, "first", f.pos + 1);  // on the wire, from 1
+    cJSON_AddNumberToObject(j, "count", f.len);
+    cJSON_AddBoolToObject(j, "reversed", f.reversed);
+    cJSON_AddNumberToObject(j, "brightness", f.brightness);
+    char wb[8];
+    snprintf(wb, sizeof(wb), "#%02x%02x%02x", f.wb[0], f.wb[1], f.wb[2]);
+    cJSON_AddStringToObject(j, "wb", wb);
+    cJSON_AddNumberToObject(j, "grouping", f.grouping);
+    if (white) cJSON_AddStringToObject(j, "white", config::white_mode_id(f.white));
+    cJSON_AddNumberToObject(j, "profile", f.profile);
+    return j;
+}
+
 static cJSON* build_channels_json() {
     cJSON* jchs = cJSON_CreateArray();
     for (size_t i = 0; i < config::kNumChannels; ++i) {
         const auto& c = config::get_channel(i);
         cJSON* jc     = cJSON_CreateObject();
         cJSON_AddNumberToObject(jc, "id", static_cast<double>(i));
-        cJSON_AddStringToObject(jc, "protocol", kProtoNames[static_cast<size_t>(c.protocol)]);
+        cJSON_AddStringToObject(jc, "protocol", led::protocol_name(c.protocol));
         cJSON_AddStringToObject(jc, "color_order",
                                 led::kColorOrderNames[static_cast<size_t>(c.color_order)]);
         cJSON_AddNumberToObject(jc, "universe_start", c.universe_start);
         cJSON_AddNumberToObject(jc, "dmx_start", c.dmx_start);
-        cJSON_AddNumberToObject(jc, "pixel_count", c.pixel_count);  // what the fixtures add up to
+        // What the fixtures add up to: the pixels to fill, the LEDs they light.
+        cJSON_AddNumberToObject(jc, "pixel_count", c.pixel_count);
+        cJSON_AddNumberToObject(jc, "leds", config::live_leds(c));
         cJSON_AddNumberToObject(jc, "max_pixels", dmx::channel_max_pixels(i));
-        cJSON_AddNumberToObject(jc, "brightness", c.brightness);
-        cJSON_AddNumberToObject(jc, "grouping", c.grouping);
-        cJSON_AddBoolToObject(jc, "invert", c.invert_direction);
         cJSON_AddNumberToObject(jc, "clock_hz", static_cast<double>(c.clock_hz));
         cJSON_AddNumberToObject(jc, "gamma_x10", c.gamma_x10);
-        char wb[8];
-        snprintf(wb, sizeof(wb), "#%02x%02x%02x", c.wb_r, c.wb_g, c.wb_b);
-        cJSON_AddStringToObject(jc, "wb", wb);
         // [[first dead LED, 1-based physical], count], ...
         cJSON* jg = cJSON_AddArrayToObject(jc, "gaps");
         for (size_t k = 0; k < led::gap_count(c.gaps, led::kMaxPixelGaps); ++k) {
@@ -171,7 +183,6 @@ static cJSON* build_channels_json() {
         cJSON_AddBoolToObject(jc, "pixel_map", config::pixel_mapped(c));
         cJSON_AddStringToObject(jc, "packing", config::packing_id(config::pixel_layout(c)));
         cJSON_AddBoolToObject(jc, "fixture_ctl", config::fixture_controlled(c));
-        cJSON_AddStringToObject(jc, "white", config::white_mode_id(config::white_mode(c)));
         cJSON_AddNumberToObject(jc, "fix_universe", config::fix_universe(c));
         cJSON_AddNumberToObject(jc, "fix_dmx_start", config::fix_dmx_start(c));
         cJSON_AddNumberToObject(jc, "universes",
@@ -191,23 +202,10 @@ static cJSON* build_channels_json() {
                 cJSON_AddItemToArray(jpatch, row);
             }
         }
-        // [[first LED, 1-based physical], count], ... — same shape as the gaps.
         cJSON* jf = cJSON_AddArrayToObject(jc, "fixtures");
-        for (size_t k = 0; k < config::fixture_count(c.fixtures, config::kMaxFixtures); ++k) {
-            cJSON* pair = cJSON_CreateArray();
-            cJSON_AddItemToArray(pair, cJSON_CreateNumber(c.fixtures[k].pos + 1));
-            cJSON_AddItemToArray(pair, cJSON_CreateNumber(config::fixture_len(c.fixtures[k])));
-            const uint8_t profile = config::fixture_profile(c.fixtures[k]);
-            // [first, count, reversed, profile]: the last two only when they say something
-            if (profile) {
-                cJSON_AddItemToArray(
-                    pair, cJSON_CreateNumber(config::fixture_reversed(c.fixtures[k]) ? 1 : 0));
-                cJSON_AddItemToArray(pair, cJSON_CreateNumber(profile));
-            } else if (config::fixture_reversed(
-                           c.fixtures[k]))  // [first, count, 1]: mounted backwards
-                cJSON_AddItemToArray(pair, cJSON_CreateNumber(1));
-            cJSON_AddItemToArray(jf, pair);
-        }
+        for (size_t k = 0; k < config::fixture_count(c.fixtures, config::kMaxFixtures); ++k)
+            cJSON_AddItemToArray(
+                jf, fixture_json(c.fixtures[k], config::has_white_led(c, config::get_line(i), k)));
         cJSON_AddItemToArray(jchs, jc);
     }
     return jchs;
@@ -273,6 +271,7 @@ esp_err_t handle_get_config(httpd_req_t* req) {
     cJSON_AddNumberToObject(root, "fps", static_cast<double>(dmx::get_stats().current_fps));
     cJSON_AddStringToObject(root, "version", esp_app_get_description()->version);
     cJSON_AddStringToObject(root, "ota_partition", esp_ota_get_running_partition()->label);
+    cJSON_AddNumberToObject(root, "shield", config::shield_v2() ? 2 : 1);
     cJSON_AddNumberToObject(root, "active_scene", dmx::active_scene());
     cJSON_AddNumberToObject(root, "identify_channel", dmx::identify_channel());
     const char* fseq_file = fseq::active_file();
@@ -403,7 +402,46 @@ void refuse(const char** why, const char* msg) {
     if (why && !*why) *why = msg;
 }
 
-// "fixtures": [[first LED (1-based), count], ...] replaces the whole list. An
+// Reads one fixture: what it does not say is the default. Returns what is wrong.
+const char* parse_fixture(const cJSON* j, config::Fixture& f) {
+    uint32_t first, count, u;
+    if (!json_u32(j, "first", 1, led::kMaxPixelsPerChannel, first) ||
+        !json_u32(j, "count", 1, led::kMaxPixelsPerChannel, count) ||
+        first + count - 1 > led::kMaxPixelsPerChannel)
+        return "fixtures: first 1..1024, count 1.., within 1024 LEDs";
+    f = config::make_fixture(static_cast<uint16_t>(first - 1), static_cast<uint16_t>(count));
+    if (cJSON_HasObjectItem(j, "reversed") && !json_bool(j, "reversed", f.reversed))
+        return "fixtures: reversed true|false";
+    if (cJSON_HasObjectItem(j, "brightness")) {
+        if (!json_u32(j, "brightness", 0, 255, u)) return "fixtures: brightness 0..255";
+        f.brightness = static_cast<uint8_t>(u);
+    }
+    if (cJSON_HasObjectItem(j, "grouping")) {
+        if (!json_u32(j, "grouping", 1, config::kMaxGrouping, u)) return "fixtures: grouping 1..8";
+        f.grouping = static_cast<uint8_t>(u);
+    }
+    if (cJSON_HasObjectItem(j, "profile")) {
+        if (!json_u32(j, "profile", 0, config::kMaxProfiles - 1, u))
+            return "fixtures: profile 0..7";
+        f.profile = static_cast<uint8_t>(u);
+    }
+    if (cJSON_HasObjectItem(j, "wb")) {
+        unsigned r, g, b;
+        if (!hex_rgb(json_str(j, "wb"), r, g, b)) return "fixtures: wb #rrggbb";
+        f.wb[0] = static_cast<uint8_t>(r);
+        f.wb[1] = static_cast<uint8_t>(g);
+        f.wb[2] = static_cast<uint8_t>(b);
+    }
+    if (cJSON_HasObjectItem(j, "white")) {
+        const char* s = json_str(j, "white");
+        const int m   = s ? config::white_mode_from_id(s) : -1;
+        if (m < 0) return "fixtures: white substitute|off|add";
+        f.white = static_cast<uint8_t>(m);
+    }
+    return nullptr;
+}
+
+// "fixtures": [{"first": 1, "count": 60, ...}, ...] replaces the whole list. An
 // empty or malformed one, or two fixtures sharing an LED, is refused and the
 // stored list kept: an output is its fixtures, and they never overlap (a dead
 // LED inside one is fine).
@@ -416,30 +454,15 @@ void apply_fixtures_json(const cJSON* jc, config::ChannelConfig& c, const char**
     }
     if (!cJSON_IsArray(jf) || cJSON_GetArraySize(jf) < 1 ||
         cJSON_GetArraySize(jf) > static_cast<int>(config::kMaxFixtures))
-        return refuse(why, "fixtures: 1 to 32 [first, count] pairs");
+        return refuse(why, "fixtures: 1 to 32 of them");
     config::Fixture parsed[config::kMaxFixtures] = {};
     size_t n                                     = 0;
-    for (const cJSON* pair = jf->child; pair; pair = pair->next) {
-        const cJSON* jp = cJSON_GetArrayItem(pair, 0);
-        const cJSON* jl = cJSON_GetArrayItem(pair, 1);
-        if (!cJSON_IsNumber(jp) || !cJSON_IsNumber(jl) || jp->valuedouble < 1 ||
-            jl->valuedouble < 1 ||
-            jp->valuedouble + jl->valuedouble - 1 > led::kMaxPixelsPerChannel)
-            return refuse(why, "fixtures: first 1..1024, count 1.., within 1024 LEDs");
-        const cJSON* jr = cJSON_GetArrayItem(pair, 2);  // optional third: 1 = reversed
-        const bool rev  = cJSON_IsNumber(jr) && jr->valuedouble != 0;
-        const cJSON* jq = cJSON_GetArrayItem(pair, 3);  // optional fourth: the DMX profile
-        if (jq && (!cJSON_IsNumber(jq) ||
-                   !(jq->valuedouble >= 0 && jq->valuedouble <= config::kMaxProfiles - 1)))
-            return refuse(why, "fixtures: profile 0..7");
-        parsed[n++] = config::make_fixture(static_cast<uint16_t>(jp->valuedouble - 1),
-                                           static_cast<uint16_t>(jl->valuedouble), rev,
-                                           jq ? static_cast<uint8_t>(jq->valuedouble) : 0);
-    }
+    for (const cJSON* j = jf->child; j; j = j->next)
+        if (const char* wrong = parse_fixture(j, parsed[n++])) return refuse(why, wrong);
     for (size_t a = 0; a < n; ++a)
         for (size_t b = a + 1; b < n; ++b)
-            if (parsed[a].pos < parsed[b].pos + config::fixture_len(parsed[b]) &&
-                parsed[b].pos < parsed[a].pos + config::fixture_len(parsed[a])) {
+            if (parsed[a].pos < parsed[b].pos + parsed[b].len &&
+                parsed[b].pos < parsed[a].pos + parsed[a].len) {
                 static char msg[48];
                 snprintf(msg, sizeof(msg), "fixtures %u and %u overlap",
                          static_cast<unsigned>(a + 1), static_cast<unsigned>(b + 1));
@@ -552,14 +575,15 @@ void apply_channel_json(const cJSON* j, config::ChannelConfig& c, const char** w
     bool b     = false;
     const char* s;
     if ((s = json_str(j, "protocol"))) {
-        const int p = lookup(kProtoNames, static_cast<size_t>(led::Protocol::COUNT), s);
+        const int p = led::protocol_from_name(s, config::shield_v2());
         if (p >= 0) {
             c.protocol = static_cast<led::Protocol>(p);
         } else {
-            // DMX512 output moved to the DMX node firmware: a backup from that
-            // era comes back disabled; a POST asking for it is refused.
-            if (std::strcmp(s, "DMX512") == 0) c.protocol = led::Protocol::Off;
-            refuse(why, "bad protocol");
+            // RibBit and DMX512 need the V2 shield: a backup that holds one comes
+            // back disabled without it, a POST asking for it is refused.
+            const bool known = led::protocol_from_name(s, true) >= 0;
+            if (known) c.protocol = led::Protocol::Off;
+            refuse(why, known ? "this protocol needs the V2 shield" : "bad protocol");
         }
     }
     if ((s = json_str(j, "color_order"))) {
@@ -567,7 +591,7 @@ void apply_channel_json(const cJSON* j, config::ChannelConfig& c, const char** w
         const auto order = static_cast<led::ColorOrder>(o);
         if (o < 0)
             refuse(why, "bad color_order");
-        else if (led::order_has_white(order) && !led::is_off(c.protocol) &&
+        else if (led::order_has_white(order) && led::has_leds(c.protocol) &&
                  !led::is_rgbw(c.protocol))
             refuse(why, "color_order: a W order needs an RGBW protocol");
         else
@@ -575,44 +599,18 @@ void apply_channel_json(const cJSON* j, config::ChannelConfig& c, const char** w
     }
     if (json_u32(j, "universe_start", 0, 32767, u)) c.universe_start = static_cast<uint16_t>(u);
     if (json_u32(j, "dmx_start", 1, 512, u)) c.dmx_start = static_cast<uint16_t>(u);
-    if (json_u32(j, "brightness", 0, 255, u)) c.brightness = static_cast<uint8_t>(u);
-    if (json_u32(j, "grouping", 1, 8, u)) c.grouping = static_cast<uint8_t>(u);
-    if (json_bool(j, "invert", b)) c.invert_direction = b;
     if (json_u32(j, "clock_hz", led::kMinClockHz, led::kMaxClockHz, u)) c.clock_hz = u;
     if (json_u32(j, "gamma_x10", 10, 40, u)) c.gamma_x10 = static_cast<uint8_t>(u);
-    unsigned r, g, bl;
-    if (hex_rgb(json_str(j, "wb"), r, g, bl)) {  // 0 would black a colour out: unity
-        c.wb_r = r ? static_cast<uint8_t>(r) : 255;
-        c.wb_g = g ? static_cast<uint8_t>(g) : 255;
-        c.wb_b = bl ? static_cast<uint8_t>(bl) : 255;
-    }
     if (json_u32(j, "fix_universe", 0, 32767, u))
         config::set_fix_address(c, static_cast<uint16_t>(u), config::fix_dmx_start(c));
     if (json_u32(j, "fix_dmx_start", 1, 512, u))
         config::set_fix_address(c, config::fix_universe(c), static_cast<uint16_t>(u));
     if ((s = json_str(j, "packing"))) {
         const int p = config::packing_from_id(s);
-        // A body of before the two switches (an older backup, a script) names
-        // neither: its layout then says it all — pixel mapping alone, or
-        // "control": the fixtures alone, where the output is addressed.
-        const bool before = !cJSON_HasObjectItem(j, "pixel_map") &&
-                            !cJSON_HasObjectItem(j, "fixture_ctl");
-        if (p == config::kPackControl) {
-            config::set_fix_address(c, c.universe_start, c.dmx_start);
-            config::set_dmx_modes(c, false, true);
-        } else if (p >= 0) {
+        if (p >= 0)
             config::set_pixel_layout(c, static_cast<uint8_t>(p));
-            if (before) config::set_dmx_modes(c, true, false);
-        } else {
-            refuse(why, "packing: continuous|whole|fixture|colour");
-        }
-    }
-    if ((s = json_str(j, "white"))) {
-        const int m = config::white_mode_from_id(s);
-        if (m >= 0)
-            config::set_white_mode(c, static_cast<uint8_t>(m));
         else
-            refuse(why, "white: substitute|off|add");
+            refuse(why, "packing: continuous|whole|fixture|colour");
     }
     if (json_bool(j, "pixel_map", b)) config::set_dmx_modes(c, b, config::fixture_controlled(c));
     if (json_bool(j, "fixture_ctl", b)) config::set_dmx_modes(c, config::pixel_mapped(c), b);
@@ -629,18 +627,7 @@ static void restore_global(cJSON* jg) {
 static void restore_channel(size_t i, cJSON* jc) {
     auto c = config::get_channel(i);
     apply_channel_json(jc, c, nullptr);
-    // A backup of before the fixtures were mandatory: "pixel_count" was the
-    // output's length, "fixtures" empty or not there at all.
-    uint32_t leds = 0;
-    int adopted   = -1;
-    if (json_u32(jc, "pixel_count", 1, dmx::kMaxPixelsPerChan, leds)) {
-        const cJSON* jf = cJSON_GetObjectItemCaseSensitive(jc, "fixtures");
-        if (cJSON_GetArraySize(jf) == 0) std::memset(c.fixtures, 0, sizeof(c.fixtures));
-        c.pixel_count = static_cast<uint16_t>(leds);
-        adopted       = config::adopt_led_count(c);
-    }
     config::set_channel(i, c);
-    config::adopt_on_stage(i, adopted);
     dmx::mark_channel_dirty(i);
 }
 
@@ -766,7 +753,7 @@ static const char* parse_part_json(const cJSON* jp, config::ScenePart& p) {
     if (!index("palette", config::kMaxPalettes, palette))
         return "part palette: an index in the palette bank (-1 = the effect's colours)";
     if (!named("fixture_mode", config::kFixtureModeCount, config::fixture_mode_id, mode))
-        return "part fixture_mode: each, strip, chain or mirror";
+        return "part fixture_mode: each, chain or mirror";
     if (!named("across", config::kAcrossCount, config::across_id, across))
         return "part across: off, sweep, circles or radar";
     if (!index("turn", config::kAcrossTurns, turn) || turn < 0) return "part turn: 0..359";
@@ -909,10 +896,10 @@ void add_network_applied(cJSON* resp, const config::GlobalConfig& g) {
 esp_err_t handle_restore(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // Full backup ≈ 3 kB + ~300 B per effect and ~70 B per palette (31 max) +
-    // up to ~1.4 kB per scene (30 max, 8 parts each) + up to ~400 B of fixtures
+    // up to ~1.4 kB per scene (30 max, 8 parts each) + up to ~4 kB of fixtures
     // per channel + the groups + the stage plan (9 kB max) + the MIDI map (4 kB
     // max). In PSRAM, once: that much internal RAM is dear.
-    constexpr size_t kRestoreMax = 98304;
+    constexpr size_t kRestoreMax = 131072;
     static char* buf             = nullptr;
     if (!buf) buf = static_cast<char*>(heap_caps_malloc(kRestoreMax, MALLOC_CAP_SPIRAM));
     if (!buf) buf = static_cast<char*>(malloc(kRestoreMax));
@@ -1096,8 +1083,9 @@ esp_err_t handle_post_channel(httpd_req_t* req) {
         return send_ok(req);
     }
 
-    static char buf[1536];  // 32 fixtures + 8 gaps + the rest; off the httpd stack
-    if (!read_body(req, buf, sizeof(buf) - 1)) return send_err(req, 400, "body too large or empty");
+    char* buf = big_body_buffer();  // 32 fixtures of ~130 bytes, and the rest
+    if (!buf) return send_err(req, 500, "out of memory");
+    if (!read_body(req, buf, kBigBodyMax - 1)) return send_err(req, 400, "body too large or empty");
 
     cJSON* j = cJSON_Parse(buf);
     if (!j) return send_err(req, 400, "invalid JSON");
@@ -1105,6 +1093,7 @@ esp_err_t handle_post_channel(httpd_req_t* req) {
     config::ChannelConfig c = config::get_channel(static_cast<size_t>(idx));
     const char* why         = nullptr;
     apply_channel_json(j, c, &why);
+    if (!why) why = config::refuse_fixtures(static_cast<size_t>(idx), c);
     if (why) {
         cJSON_Delete(j);
         return send_err(req, 400, why);
@@ -1113,6 +1102,11 @@ esp_err_t handle_post_channel(httpd_req_t* req) {
     cJSON_Delete(j);
     config::set_channel(static_cast<size_t>(idx), c);
     dmx::mark_channel_dirty(static_cast<size_t>(idx));
+    if ((why = shield::write_bars(static_cast<size_t>(idx), c))) {
+        static char msg[128];
+        snprintf(msg, sizeof(msg), "saved, except the white LED of the bars: %s", why);
+        return send_err(req, 409, msg);
+    }
     return send_ok(req);
 }
 
@@ -1190,9 +1184,7 @@ esp_err_t handle_autopatch(httpd_req_t* req) {
     cJSON_Delete(j);
     if (!ok) return send_err(req, 400, "base 0..32767");
     if (bad_fb) return send_err(req, 400, "fix_base 0..32767 (-1 = after the pixels)");
-    // "control" is an output's mode, not a pixel layout to give every output.
-    if (bad_p || packing == config::kPackControl)
-        return send_err(req, 400, "packing: keep|continuous|whole|fixture|colour");
+    if (bad_p) return send_err(req, 400, "packing: keep|continuous|whole|fixture|colour");
 
     uint16_t next    = 0;
     size_t universes = 0;

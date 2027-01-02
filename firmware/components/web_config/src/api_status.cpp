@@ -251,7 +251,7 @@ esp_err_t handle_coredump_get(httpd_req_t* req) {
 
     httpd_resp_set_type(req, "application/octet-stream");
     httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"pixfrog-coredump.bin\"");
-    static char buf[4096];  // httpd stack is small; one download at a time
+    auto& buf        = g_io_buf;
     size_t off       = addr - part->address;
     size_t remaining = size;
     while (remaining > 0) {

@@ -3,7 +3,11 @@
 // tests of the SPA against the actual API instead of a hand-written mock.
 //
 //   pixfrog_api_host [--port 8080] [--rollback] [--password <pwd>] [--demo]
-//                    [--mac <hex>] [--peer <name>,<port>,<mac>[,<hub>]]
+//                    [--mac <hex>] [--peer <name>,<port>,<mac>[,<hub>]] [--v2]
+//
+// --v2 is a box on the V2 shield. Its search for the cards of a RibBit line takes
+// half a second and finds a supply and eight bars of 120, one of them without
+// its LED count — or nobody, on output 8.
 //
 // Boxes started with each other's --peer are one fleet: each also answers at an
 // address of its own, 127.x.y.1 by its port, and Art-Net runs between them.
@@ -13,6 +17,7 @@
 // screenshots (tools/screenshots/).
 //
 // State starts from factory defaults (in-memory NVS) on every launch.
+#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -27,9 +32,11 @@
 #include "dmx_logic.h"
 #include "dmx_manager.h"
 #include "fakes/fseq_fake.h"
+#include "fakes/modules_fake.h"
 #include "fseq_player.h"
 #include "hub_election.h"
 #include "shim_control.h"
+#include "sim_line.h"
 #include "web_config.h"
 #include "web_internal.h"
 
@@ -55,6 +62,23 @@ esp_err_t handle_reference(httpd_req_t* req) {
 
 volatile bool g_stop = false;
 
+// The shield task's part: the real jobs, on simulated lines (sim_line.h).
+void answer_jobs() {
+    while (true) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        auto& m = fake::modules();
+        if (m.search.step != shield::Step::Running) continue;
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        const shield::Job job = m.line_job;
+        shield::SimLine line(job.output, nullptr, nullptr);
+        const char* why  = shield::refuse(job);
+        shield::Search s = m.search;
+        s.step           = shield::Step::Failed;
+        s.why            = why;
+        m.search         = why ? s : shield::run(job, line);
+    }
+}
+
 // Where the box serving `port` is, for its siblings.
 uint32_t address_of(uint16_t port) {
     return 0x7F000001u | static_cast<uint32_t>(port) << 8;
@@ -74,7 +98,7 @@ void seed_stage() {
                           std::initializer_list<int> xy) {  // in LED pitches
         cfg::StageItem it{};
         it.output  = static_cast<uint8_t>(output);
-        it.fixture = fixture < 0 ? cfg::kStageRest : static_cast<uint8_t>(fixture);
+        it.fixture = static_cast<uint8_t>(fixture);
         it.shape   = shape;
         it.arg     = arg;
         for (int v : xy) {
@@ -192,7 +216,8 @@ void keep_demo_alive() {
         for (int i = 0; i < 25; ++i)
             pixfrog::dmx::note_packet_rx();
         pixfrog::dmx::set_current_fps(60);
-        // Render as render_task does, so the dashboard's live preview moves.
+        // Draw as compose_task does, so the dashboard's live preview moves.
+        pixfrog::dmx::handle_pending_remaps();
         pixfrog::dmx::swap_universes();
         pixfrog::dmx::update_show_control();
         for (size_t ch = 0; ch < pixfrog::config::kNumChannels; ++ch) {
@@ -233,6 +258,9 @@ int main(int argc, char** argv) {
                 shim::mdns_add_peer(name, address_of(static_cast<uint16_t>(peer_port)), "pixfrog",
                                     name, "v0.0.0-host", mac, hub,
                                     static_cast<uint16_t>(peer_port));
+        } else if (!std::strcmp(argv[i], "--v2")) {
+            pixfrog::config::set_shield(pixfrog::config::Shield::V2);
+            std::thread(answer_jobs).detach();
         } else if (!std::strcmp(argv[i], "--no-persist"))
             no_persist = true;
     }

@@ -345,12 +345,11 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
     }
     case config::CtlFn::FixMode: {
         ofl_range(caps, 0, 0, ofl_cap("NoFunction"));
-        const char* const kModes[4] = { "Each fixture", "Fixtures in a row", "Mirrored",
-                                        "Whole strip" };
-        for (int b = 0; b < 4; ++b) {
+        const char* const kModes[3] = { "Each fixture", "Fixtures in a row", "Mirrored" };
+        for (int b = 0; b < 3; ++b) {
             cJSON* c = ofl_cap("EffectParameter");
             cJSON_AddStringToObject(c, "comment", kModes[b]);
-            ofl_range(caps, b ? b * 64 : 1, b * 64 + 63, c);
+            ofl_range(caps, b ? b * 64 : 1, b == 2 ? 255 : b * 64 + 63, c);
         }
         break;
     }
@@ -829,17 +828,14 @@ static esp_err_t send_index(httpd_req_t* req, int idx) {
 }
 
 // An effect, palette or scene body (a name and 4 colours + the phaser, or a
-// name and up to 8 parts of ~170 B). Static, off the httpd stack — the server
-// runs one handler at a time.
-static char g_scene_body[2048];
-
-// The posted JSON, in the shared buffer; nullptr once the error is answered.
+// name and up to 8 parts of ~170 B), in the shared buffer; nullptr once the error
+// is answered.
 static cJSON* read_scene_body(httpd_req_t* req) {
-    if (!read_body(req, g_scene_body, sizeof(g_scene_body) - 1)) {
+    if (!read_body(req, g_io_buf, sizeof(g_io_buf) - 1)) {
         send_err(req, 400, "body too large or empty");
         return nullptr;
     }
-    cJSON* j = cJSON_Parse(g_scene_body);
+    cJSON* j = cJSON_Parse(g_io_buf);
     if (!j) send_err(req, 400, "invalid JSON");
     return j;
 }
