@@ -18,8 +18,8 @@ without a missed frame.
 | **Fixtures** | an output is a list of fixtures: bars, tubes, rings. Effects play on each, on a group, or across the whole stage |
 | **Inputs** | Art-Net 4, sACN, OSC, `.fseq` sequences on microSD, FPP MultiSync, MIDI through the web page |
 | **Pixels, fixtures, or both** | a media server maps the pixels while a desk dims, colours or replaces them, fixture by fixture, like conventional luminaires |
-| **Looks** | 31 effects, 31 palettes, 30 scenes, with crossfades. They play alone, without a computer |
-| **Live** | the box played by hand from a phone, a computer or an APC mini, with other pixfrogs in step |
+| **Looks** | 31 effects, 63 colours and palettes, 30 scenes on four layers, with crossfades. They play alone, without a computer |
+| **Live** | colours and effects by group, strobes and flashes on triggers, from a phone, a computer or an APC mini, with other pixfrogs in step |
 | **Settings** | on the box with a screen and a knob, on a web page, or on a USB console |
 | **Safety** | what happens when the signal stops is yours to choose, and a failed update goes back by itself |
 

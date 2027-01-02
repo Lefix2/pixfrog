@@ -70,10 +70,20 @@ the effects see them. They still take time on the wire and count in the
 ## Groups
 
 A group is a list of up to 64 fixtures taken on any outputs, in the order you choose:
-"Top", from the left edge to the right one, whatever the wiring. There are 16. A scene
-plays on a group as on one long strip, and a desk aims at it.
+"Top", from the left edge to the right one, whatever the wiring. There are 16. Live, the
+scenes, the triggers, a desk and OSC all aim at groups, or at everything. An output is wiring:
+nothing plays on one by itself.
 
-- **Web**: *Groups*. Pick fixtures or whole outputs, drag to reorder.
+**The order is the way an effect takes.** A chase goes from the first fixture to the last,
+whatever the output or the place of each.
+
+![The Groups screen: the fixtures of a group, numbered on the stage](img/web-groups.png)
+
+- **Web**: *Groups*. A tap on the stage takes a fixture or leaves it. *Number by touch*, then
+  touch the fixtures one after the other, or slide over them. *Left to right*, *Top to bottom*,
+  *Center to edges* and the others sort them by where they hang. *Preview* plays an effect on
+  the group, for the order to be seen.
+- ***One group per output*** makes a group of each output that is on.
 - **API**: `POST /api/groups {"groups": [{"name": "Top", "members": [[0,0],[1,0]]}]}`,
   the whole list at once. A member is `[output, fixture]`, both from 0.
 
@@ -87,15 +97,17 @@ uses the fixtures it plays on:
 
 | Mode | The effect runs |
 |---|---|
-| `each` (default) | on every fixture, by itself |
-| `chain` | over the fixtures end to end, as one strip |
+| `each` (default on everything) | on every fixture, by itself |
+| `step` | a fixture is one point: the effect goes from one to the next |
+| `chain` (default on a group) | over the fixtures end to end, as one strip |
 | `mirror` | over the first half, mirrored on the second |
 | [across the stage](SHOW_CONTROL.md#effects-across-the-stage) | over the plan of the rig, wherever each LED hangs |
 
 `reverse` starts from the far end (in `mirror`, from the centre out).
 
-A fixture shows one thing at a time. The last scene started on it has it, through an
-output or a group; one that nothing took shows what its output shows.
+On a [layer](SHOW_CONTROL.md#layers), a fixture shows one thing at a time: the group played
+last among those it is in, or else everything. One that nothing took shows what its output
+receives.
 
 ## What drives an output
 
@@ -167,7 +179,7 @@ their own.
 
 | From | How |
 |---|---|
-| Web | *Auto-patch*, which is also the patch sheet: to print, with the DMX charts, or as CSV |
+| Web | *Auto-patch*, which also gives [the document](#the-document) and the patch as CSV |
 | Box | *DMX → Auto-patch* (aligned) |
 | Console | `autopatch <base> [compact] [continuous\|whole\|fixture\|colour] [fix <universe>]` |
 | API | `POST /api/autopatch {"base", "compact", "packing", "fix_base"}` |
@@ -177,6 +189,20 @@ The box listens to 72 universes at most, and says when a patch needs more.
 **Overlaps.** Whoever set the addresses, the box looks for ranges that share DMX
 channels. The web page marks them (⚠), the console lists them (`overlaps`), and
 `GET /api/config` carries them in `patch_clashes`.
+
+## The document
+
+*Print, PDF* in *Auto-patch*, or *Print the configuration* in *Maintenance*, opens the whole
+configuration in a window, to print or to save as a PDF from the browser:
+
+- the DMX addresses: control universe, fixtures, pixels;
+- the groups and their order, the numbers of the scenes, effects and palettes;
+- the triggers, the MIDI map;
+- the OSC addresses, when OSC is on;
+- the commands of the API, with the names of this show;
+- the DMX charts.
+
+Each part can be left out.
 
 ## In the code
 

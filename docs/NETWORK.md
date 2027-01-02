@@ -73,10 +73,18 @@ itself beyond 100 ms.
 OSC 1.0, messages and bundles. A bundle is done at once, whatever its time tag. The box
 answers nothing.
 
-An address is `/pixfrog/<command>` for the whole box, `/pixfrog/output/<1..8>/<command>`
-for an output, `/pixfrog/group/<number or name>/<command>` for a group. The number or the
-name can be a pattern (`*`, `?`, `[1-4]`, `{Top,Bar}`), case does not matter, and `_`
-stands for a space.
+Off by default: *Network → OSC* on the page, *Box → Network → OSC* on the box, or `global osc_enabled 1`.
+The document of the [configuration](PATCH.md#the-document) lists the addresses of a show.
+
+| Address | Acts on |
+|---|---|
+| `/pixfrog/<command>` | the whole box |
+| `/pixfrog/group/<number or name>/<command>` | a group |
+| `/pixfrog/all/<command>` | everything, but what the groups have of their own |
+| `/pixfrog/layer/<1..4>/<command>`, `/pixfrog/layer/<1..4>/group/…` | the same on a [layer](SHOW_CONTROL.md#layers), the first otherwise |
+
+The number or the name of a group can be a pattern (`*`, `?`, `[1-4]`, `{Top,Bar}`), case does
+not matter, and `_` stands for a space.
 
 | Command | Value |
 |---|---|
@@ -93,10 +101,14 @@ stands for a space.
 | `strobe` | Hz, 0–25 |
 | `release` | gives everything changed by hand back to the scenes |
 
+For a layer: `/pixfrog/layer/<1..4>/level`, 0–100 or 0.0–1.0, and `/blend`, `cover` `add` `max`
+`mask`.
+
 For the whole box only:
 
 | Command | Value |
 |---|---|
+| `trigger/<1..32 or name>` | a [trigger](SHOW_CONTROL.md#triggers): 1 = its button is down, 0 = up. Without a value, each message turns it on, then off |
 | `bpm` | the tempo. `bpm/<low>/<high>` takes a share, 0–1, of that range |
 | `beat`, `tap` | a beat falls now; a tapped tempo |
 | `freeze` | 1 or nothing, 0, `"toggle"` |
