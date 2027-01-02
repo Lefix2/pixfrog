@@ -55,6 +55,10 @@ in the next one, never half in this one.
 | 8 × 512 LEDs at 60 Hz | 4.1 / 6 | 8.4 / 6 | 14.0 / 6 |
 | 8 × 1024 LEDs at 30 Hz | 6.5 / 12 | 14.6 / 12 | 23.9 / 12 |
 
+Each [layer](SHOW_CONTROL.md#layers) in use is drawn too. Four layers of fire, blobs, waves and
+twinkle across the stage, with a trigger over them, take 13 ms for 3000 LEDs, at 60 Hz, and
+20 ms for 4096, which brings the rate down to 50.
+
 Eight RibBit lines, 4000 LEDs in all, take 9 ms to encode at 4 Mbit/s.
 
 When drawing takes longer than the frame, the rate drops, and the interfaces still get
@@ -109,12 +113,14 @@ gives no end-of-frame interrupt, so a buffer is known free one frame after its s
 **The settings** are written by several tasks (page, box, console, Art-Net). Every
 `config::set_*` takes the config lock; read, change and write under one
 `config::ScopedLock`. The frame pipeline never takes it: it reads scenes, effects and
-palettes through a sequence counter, `config::copy_scene_part()`, and tries again if a
+palettes through a sequence counter, `config::copy_scene_look()`, and tries again if a
 write went by.
 
-**The board** (`board_logic.h`) holds what plays where, what was changed by hand and the
-pads held down. Any task changes it under `g_play_mux`. `compose` copies it once per
-frame, so a frame shows a change whole or not at all.
+**The board** (`board_logic.h`) holds what each group is asked on each layer, by a scene and
+by hand, and the triggers that are down. Any task changes it under `g_play_mux`. `compose` copies it once per
+frame, so a frame shows a change whole or not at all. From that copy `picture_logic.h` works
+out the looks and which fixture shows which; each is drawn once, then laid over those of the
+layers below.
 
 Lock order: config, then `g_play_mux`.
 

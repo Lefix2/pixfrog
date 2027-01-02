@@ -29,7 +29,7 @@ def run(board: Board):
     board.cmd("ch 0 fixture_ctl 0")  # pixels alone: a fixture dimmer elsewhere would black them
     board.cmd("fx set 0 solid c86432 0 0")
     board.cmd("scene clear 0")
-    board.cmd("scene part 0 01 0")
+    board.cmd("scene part 0 all 0")
     c.check("link up", board.wait_link())
     prime_network()
 
@@ -84,7 +84,7 @@ def run(board: Board):
     # The four colours of an effect: still blobs, all of them black but one.
     board.cmd("fx set 1 blobs ff0000,00ff00,0000ff,ffffff 0 4")
     board.cmd("scene clear 1")
-    board.cmd("scene part 1 01 1")
+    board.cmd("scene part 1 all 1")
     say("scene", 2)
     for k, colour in enumerate(FOUR):
         say("colors", *(colour if i == k else BLACK for i in range(4)))
@@ -95,7 +95,7 @@ def run(board: Board):
     board.cmd("ctrl clear")
     for k in range(4):
         for fn in ("red", "green", "blue"):
-            board.cmd(f"ctrl add {fn} ff {k}")
+            board.cmd(f"ctrl add {fn} all index={k}")
     board.cmd(f"ctrl universe {CTRL_UNI}")
     board.cmd("ctrl address 1")
     board.cmd("ctrl enable 1")

@@ -25,7 +25,9 @@ using dmx::logic::FxTime;
 
 constexpr int kOutputs  = config::kNumChannels;
 constexpr int kGroups   = config::kMaxGroups;
-constexpr int kPlaces   = kOutputs + kGroups;  // the outputs, then the groups
+constexpr int kRows     = config::kRows;  // everything, then the groups
+constexpr int kLayers   = config::kLayers;
+constexpr size_t kUnits = kOutputs * config::kMaxFixtures;
 constexpr int kOutputPx = led::kMaxPixelsPerChannel;
 
 config::Effect g_effect{};  // the one being described, and drawn by pf_render
@@ -36,12 +38,13 @@ config::FixtureGroup g_group[kGroups]{};
 struct Play {
     config::Effect effect;
     config::Across across;
-    uint8_t place, mode;
+    uint8_t row, run, layer, mode;
     uint32_t key;
 };
-Play g_play[kPlaces]{};
+Play g_play[kLayers * kRows]{};
 int g_plays = 0;
-dmx::logic::FxClock g_clock[kPlaces]{};
+config::SceneLayer g_layer[kLayers]{};
+dmx::logic::FxClock g_clock[kLayers][kRows]{};
 dmx::logic::FxClock g_run_clock{};
 
 config::StageConfig g_plan{};
@@ -79,26 +82,60 @@ const dmx::stage::Stage& stage_now() {
     return g_stage;
 }
 
-// Play `p` along its group: one strip, then each member's slice into its
-// fixture.
-void draw_on_group(const Play& p, uint64_t t) {
-    const config::FixtureGroup& g = g_group[p.place - kOutputs];
-    dmx::logic::Span spans[config::kMaxGroupMembers];
-    uint16_t lens[config::kMaxGroupMembers];
-    for (size_t m = 0; m < g.count; ++m) {
-        dmx::logic::Span of[config::kMaxFixtures];
-        dmx::logic::fixture_spans(g_output[g.members[m].output], of);
-        spans[m] = of[g.members[m].fixture];
-        lens[m]  = spans[m].count;
+bool in_group(const config::FixtureGroup& g, const config::FixtureRef& at) {
+    for (size_t m = 0; m < g.count; ++m)
+        if (g.members[m].output == at.output && g.members[m].fixture == at.fixture) return true;
+    return false;
+}
+bool on_row(int row, const config::FixtureRef& at) {
+    return row == config::kRowEverything || in_group(g_group[row - 1], at);
+}
+
+// What g_play[k] shows, over what is drawn already: along the fixtures of its run, on
+// those of its place no later one of its layer takes.
+void draw(int k, uint64_t t) {
+    const Play& p                = g_play[k];
+    const config::SceneLayer how = g_layer[p.layer];
+    static config::FixtureRef on[kUnits];
+    static uint16_t lens[kUnits];
+    static bool want[kUnits];
+    dmx::logic::Span spans[kOutputs][config::kMaxFixtures]{};
+    for (int o = 0; o < kOutputs; ++o)
+        if (led::has_leds(g_output[o].protocol)) dmx::logic::fixture_spans(g_output[o], spans[o]);
+    const auto span = [&](const config::FixtureRef& at) { return spans[at.output][at.fixture]; };
+    const bool all  = p.run == config::kRowEverything;
+    size_t n        = 0;
+    if (all) {
+        for (int o = 0; o < kOutputs; ++o)
+            for (size_t f = 0; f < config::kMaxFixtures; ++f)
+                if (spans[o][f].count)
+                    on[n++] = config::FixtureRef{ u8(o), u8(static_cast<int>(f)) };
+    } else {
+        const config::FixtureGroup& g = g_group[p.run - 1];
+        for (; n < g.count; ++n)
+            on[n] = g.members[n];
     }
-    const FxTime at = dmx::logic::clock_tick(g_clock[p.place], p.key, p.effect, t);
-    const auto span = [&](size_t m) { return spans[m]; };
-    if (!dmx::stage::fill_group(g_strip, sizeof(g_strip), g, lens, span, p.effect, p.mode, p.across,
-                                at, &stage_now(), &g_lines))
+    for (size_t m = 0; m < n; ++m) {
+        lens[m] = span(on[m]).count;
+        want[m] = lens[m] && on_row(p.row, on[m]);
+        for (int over = k + 1; want[m] && over < g_plays; ++over)
+            want[m] = g_play[over].layer != p.layer || !on_row(g_play[over].row, on[m]);
+    }
+    const FxTime at = dmx::logic::clock_tick(g_clock[p.layer][p.row], p.key, p.effect, t);
+    if (!dmx::stage::fill_along(g_strip, sizeof(g_strip), dmx::stage::Along{ on, lens, n, all },
+                                span, p.effect, p.mode, p.across, at, &stage_now(), &g_lines, want))
         return;
-    size_t from = 0;
-    for (size_t m = 0; m < g.count; from += lens[m++])
-        dmx::logic::put_member(g_px[g.members[m].output], 3, spans[m], g_strip + from * 3, lens[m]);
+    const uint8_t* slice = g_strip;
+    for (size_t m = 0; m < n; slice += lens[m++] * size_t{ 3 }) {
+        if (!want[m]) continue;
+        static uint8_t px[kOutputPx * 3];
+        const dmx::logic::Span& sp = span(on[m]);
+        uint8_t* to                = g_px[on[m].output] + sp.first * size_t{ 3 };
+        dmx::logic::Span here      = sp;
+        here.first                 = 0;
+        dmx::logic::put_member(px, 3, here, slice, sp.count);
+        dmx::logic::lay_over(to, px, px, sp.count, 3, how.blend, 255u - how.dim);
+    }
 }
 }  // namespace
 
@@ -279,12 +316,13 @@ PF_EXPORT void pf_across(int shape, int turn, int x, int y, int phaser_only) {
     g_across = config::make_across(u8(shape), turn, u8(x), u8(y), phaser_only != 0);
 }
 
-// The box an effect on `place` crosses, x0 y0 x1 y1 in LED pitches at pf_out(),
-// as floats: where its point is a share of the way from one side to the other.
-PF_EXPORT void pf_box(int place) {
-    const bool group           = place >= kOutputs && place < kPlaces;
-    const dmx::stage::Reach on = group ? reach_of(stage_now(), g_group[place - kOutputs])
-                                       : stage_now().whole;
+// The box an effect on `row` — everything, or a group from 1 — crosses, x0 y0 x1 y1
+// in LED pitches at pf_out(), as floats: where its point is a share of the way from
+// one side to the other.
+PF_EXPORT void pf_box(int row) {
+    dmx::stage::Reach on = stage_now().whole;
+    if (row > 0 && row < kRows)
+        on = reach_of(stage_now(), g_group[row - 1].members, g_group[row - 1].count);
     const auto from = on.inside(0, 0), to = on.inside(1, 1);
     const float box[4] = { from.x, from.y, to.x, to.y };
     std::memcpy(g_out, box, sizeof(box));
@@ -299,21 +337,38 @@ PF_EXPORT int pf_corners() {
     return rig.some ? static_cast<int>(dmx::stage::Reach::kWays) : 0;
 }
 
-// Nothing plays. Then, in the order a scene starts its parts, the effect just
-// described on a place: an output (0..7) or a group (8..23), spread over the
-// fixtures as `mode` says or across the stage. `key` names the look there: while
-// it stays the same, a change of speed carries on from where the motion is.
+// Nothing plays, on four layers that cover each other. Then the layers that do
+// something else, and — the lower ones first, and on a layer those that go over the
+// others last — the effect just described on a row: everything (0) or a group (from
+// 1), along the fixtures of `run`, itself or another row whose picture it has in its
+// own colours. `mode`: how it spreads over them. `key` names the look there: while it
+// stays the same, a change of speed carries on from where the motion is.
 PF_EXPORT void pf_stop() {
     g_plays = 0;
+    std::memset(g_layer, 0, sizeof(g_layer));
 }
-PF_EXPORT void pf_play(int place, int mode, int reverse, int key) {
-    if (place < 0 || place >= kPlaces || g_plays >= kPlaces) return;
+PF_EXPORT void pf_layer(int layer, int blend, int level) {
+    if (layer < 0 || layer >= kLayers) return;
+    g_layer[layer] = config::SceneLayer{ u8(blend), u8(255 - level) };
+}
+PF_EXPORT void pf_play(int layer, int row, int run, int mode, int reverse, int key) {
+    if (layer < 0 || layer >= kLayers || row < 0 || row >= kRows || run < 0 || run >= kRows ||
+        g_plays >= kLayers * kRows)
+        return;
     Play& p  = g_play[g_plays++];
     p.effect = g_effect;
     p.across = g_across;
-    p.place  = u8(place);
-    p.mode   = config::pack_scene_mode(u8(mode), reverse != 0, -1);
+    p.row    = u8(row);
+    p.run    = u8(run);
+    p.layer  = u8(layer);
+    p.mode   = config::pack_scene_mode(u8(mode), reverse != 0);
     p.key    = static_cast<uint32_t>(key);
+}
+PF_EXPORT int pf_blend_from_id() {
+    g_str[sizeof(g_str) - 1] = 0;
+    for (uint8_t b = 0; b < config::kBlendCount; ++b)
+        if (std::strcmp(g_str, config::blend_id(b)) == 0) return b;
+    return -1;
 }
 
 // ── Frames ──────────────────────────────────────────────────────────────────
@@ -329,17 +384,8 @@ PF_EXPORT int pf_frame(double t_ms, int max_samples) {
     const uint64_t t = ms(t_ms);
     if (max_samples < 1 || max_samples > kOutputPx) max_samples = kOutputPx;
     std::memset(g_px, 0, sizeof(g_px));
-    for (int i = 0; i < g_plays; ++i) {
-        const Play& p = g_play[i];
-        if (p.place >= kOutputs) {
-            draw_on_group(p, t);
-        } else if (led::has_leds(g_output[p.place].protocol)) {
-            dmx::stage::fill_output(g_px[p.place], sizeof(g_px[0]), g_output[p.place], 3, p.place,
-                                    p.effect, p.mode, p.across,
-                                    dmx::logic::clock_tick(g_clock[p.place], p.key, p.effect, t),
-                                    &stage_now(), &g_lines);
-        }
-    }
+    for (int k = 0; k < g_plays; ++k)
+        draw(k, t);
     size_t len   = 0;
     g_out[len++] = 'L';
     g_out[len++] = kOutputs;

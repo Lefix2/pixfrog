@@ -121,13 +121,41 @@ struct Rig {
         });
         return r;
     }
-    // Output `o` playing `e`.
+    dmx::logic::Span span(const cfg::FixtureRef& r) const {
+        dmx::logic::Span of[cfg::kMaxFixtures];
+        dmx::logic::fixture_spans(out[r.output], of);
+        return of[r.fixture];
+    }
+    // `e` along `on`, as its LEDs show it from their outputs' buffers.
+    std::vector<Led> along(const std::vector<cfg::FixtureRef>& on, bool everything,
+                           const cfg::Effect& e, cfg::Across a, const FxTime& t, uint8_t mode) {
+        std::vector<uint16_t> lens;
+        for (const cfg::FixtureRef& r : on)
+            lens.push_back(span(r).count);
+        std::vector<uint8_t> strip(4096 * 3);
+        const uint32_t n = dmx::stage::fill_along(
+            strip.data(), strip.size(),
+            dmx::stage::Along{ on.data(), lens.data(), on.size(), everything },
+            [this](const cfg::FixtureRef& r) { return span(r); }, e, mode, a, t, stage.get(),
+            lines.get());
+        std::vector<Led> r;
+        uint32_t from = 0;
+        for (size_t m = 0; m < on.size(); from += lens[m++]) {
+            std::vector<uint8_t> px(led::kMaxPixelsPerChannel * 3);
+            dmx::logic::put_member(px.data(), 3, span(on[m]), strip.data() + from * 3, lens[m]);
+            for (const Led& l : leds(on[m].output, px.data()))
+                if (l.fixture == on[m].fixture) r.push_back(l);
+        }
+        EXPECT_EQ(n, from);
+        return r;
+    }
+    // The fixtures of output `o` in `e` playing on everything.
     std::vector<Led> play(int o, const cfg::Effect& e, cfg::Across a, const FxTime& t,
                           uint8_t mode = cfg::kFixtureModeEach) {
-        std::vector<uint8_t> px(led::kMaxPixelsPerChannel * 3, 0xAA);
-        dmx::stage::fill_output(px.data(), px.size(), out[o], 3, static_cast<size_t>(o), e, mode, a,
-                                t, stage.get(), lines.get());
-        return leds(o, px.data());
+        std::vector<cfg::FixtureRef> on;
+        for (size_t f = 0; f < cfg::fixture_count(out[o].fixtures, cfg::kMaxFixtures); ++f)
+            on.push_back({ static_cast<uint8_t>(o), static_cast<uint8_t>(f) });
+        return along(on, true, e, a, t, mode);
     }
     // Every output playing it.
     std::vector<Led> play_all(const cfg::Effect& e, cfg::Across a, const FxTime& t,
@@ -143,28 +171,7 @@ struct Rig {
     // And the group, its LEDs only, member after member.
     std::vector<Led> play_group(const cfg::Effect& e, cfg::Across a, const FxTime& t,
                                 uint8_t mode = cfg::kFixtureModeEach) {
-        dmx::logic::Span spans[cfg::kMaxGroupMembers];
-        uint16_t lens[cfg::kMaxGroupMembers];
-        for (size_t m = 0; m < group.count; ++m) {
-            dmx::logic::Span of[cfg::kMaxFixtures];
-            dmx::logic::fixture_spans(out[group.members[m].output], of);
-            spans[m] = of[group.members[m].fixture];
-            lens[m]  = spans[m].count;
-        }
-        std::vector<uint8_t> strip(4096 * 3);
-        const uint32_t n = dmx::stage::fill_group(
-            strip.data(), strip.size(), group, lens, [&](size_t m) { return spans[m]; }, e, mode, a,
-            t, stage.get(), lines.get());
-        std::vector<Led> r;
-        uint32_t from = 0;
-        for (size_t m = 0; m < group.count; from += lens[m++]) {
-            std::vector<uint8_t> px(led::kMaxPixelsPerChannel * 3);
-            dmx::logic::put_member(px.data(), 3, spans[m], strip.data() + from * 3, lens[m]);
-            for (const Led& l : leds(group.members[m].output, px.data()))
-                if (l.fixture == group.members[m].fixture) r.push_back(l);
-        }
-        EXPECT_EQ(n, from);
-        return r;
+        return along({ group.members, group.members + group.count }, false, e, a, t, mode);
     }
 };
 
@@ -1101,41 +1108,42 @@ static void test_what_does_not_go_from_rig_to_rig() {
 
 // ── The edges ───────────────────────────────────────────────────────────────
 
-// An RGBW output lights its white die for what the box draws, as without a
-// stage; what does not fit is left to the fixtures.
-static void test_white_and_capacity() {
+// What does not fit is not drawn; without a stage, the fixtures play it on their
+// own; only the members asked for are drawn.
+static void test_capacity_and_members() {
     Rig r;
-    r.strip(0, 20).protocol = led::Protocol::SK6812;
+    r.strip(0, 20);
+    r.strip(1, 20);
     r.ready();
-    const cfg::Effect e = effect(cfg::kSceneFxSolid, 0, 0, { 0xFFC080 });
-    uint8_t px[80];
-    std::memset(px, 0xAA, sizeof(px));
-    dmx::stage::fill_output(px, sizeof(px), r.out[0], 4, 0, e, 0,
-                            cfg::make_across(cfg::kAcrossSweep), at(e, 0), r.stage.get(),
-                            r.lines.get());
-    for (int k = 0; k < 20; ++k) {
-        EXPECT_EQ(px[k * 4], 0x7F);
-        EXPECT_EQ(px[k * 4 + 2], 0);
-        EXPECT_EQ(px[k * 4 + 3], 0x80);
-    }
-    uint8_t small[8];
-    std::memset(small, 0x55, sizeof(small));
-    dmx::stage::fill_output(small, sizeof(small), r.out[0], 4, 0, e, 0,
-                            cfg::make_across(cfg::kAcrossSweep), at(e, 0), r.stage.get(),
-                            r.lines.get());
-    EXPECT_EQ(small[7], 0x55);
-    // Before the stage could be allocated: over the fixtures.
-    dmx::stage::fill_output(px, sizeof(px), r.out[0], 4, 0, e, 0,
-                            cfg::make_across(cfg::kAcrossSweep), at(e, 0), nullptr, nullptr);
-    EXPECT_EQ(px[79], 0x80);
+    const cfg::Effect e            = effect(cfg::kSceneFxSolid, 0, 0, { 0xFFC080 });
+    const cfg::Across sweep        = cfg::make_across(cfg::kAcrossSweep);
+    const cfg::FixtureRef on[2]    = { { 0, 0 }, { 1, 0 } };
+    const uint16_t lens[2]         = { 20, 20 };
+    const dmx::stage::Along bars[] = { { on, lens, 2, true } };
+    const auto span                = [&](const cfg::FixtureRef& f) { return r.span(f); };
+    uint8_t px[40 * 3];
+    std::memset(px, 0x55, sizeof(px));
+    EXPECT_EQ(dmx::stage::fill_along(px, sizeof(px) - 1, bars[0], span, e, 0, sweep, at(e, 0),
+                                     r.stage.get(), r.lines.get()),
+              0);
+    EXPECT_EQ(px[0], 0x55);
+    const bool second[2] = { false, true };
+    EXPECT_EQ(dmx::stage::fill_along(px, sizeof(px), bars[0], span, e, 0, sweep, at(e, 0),
+                                     r.stage.get(), r.lines.get(), second),
+              40);
+    EXPECT_EQ(px[19 * 3], 0x55);
+    for (int k = 20; k < 40; ++k)
+        EXPECT_EQ(px[k * 3] << 16 | px[k * 3 + 1] << 8 | px[k * 3 + 2], 0xFFC080);
+    // Before the stage could be allocated.
+    EXPECT_EQ(dmx::stage::fill_along(px, sizeof(px), bars[0], span, e, 0, sweep, at(e, 0), nullptr,
+                                     nullptr),
+              40);
+    EXPECT_EQ(px[2], 0x80);
 
-    r.member(0, 0);  // a fixture the output has not
-    const uint16_t none = 0;
-    uint8_t strip[12];
-    EXPECT_EQ(dmx::stage::fill_group(
-                  strip, sizeof(strip), r.group, &none, [](size_t) { return dmx::logic::Span{}; },
-                  e, 0, cfg::make_across(cfg::kAcrossSweep), at(e, 0), r.stage.get(),
-                  r.lines.get()),
+    const cfg::FixtureRef gone[1] = { { 0, 3 } };  // a fixture the output has not
+    const uint16_t none[1]        = { 0 };
+    EXPECT_EQ(dmx::stage::fill_along(px, sizeof(px), dmx::stage::Along{ gone, none, 1 }, span, e, 0,
+                                     sweep, at(e, 0), r.stage.get(), r.lines.get()),
               0);
 }
 
@@ -1208,7 +1216,7 @@ int main() {
     test_a_line_is_drawn_once_a_frame();
     test_rigs_that_stand_on_one_stage();
     test_what_does_not_go_from_rig_to_rig();
-    test_white_and_capacity();
+    test_capacity_and_members();
     test_the_extremes_of_a_stage();
     std::printf("PASS=%d FAIL=%d\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

@@ -109,7 +109,8 @@ sends the images and finds the cards; no board has been built.
 - [ ] *(owner)* **Live, on real hardware** — written and tested on simulated
       boxes only. To see on the bench: `hw_validate` `show` and `multiboard`,
       then two rigs on one stage, for the step between them under a wave that
-      goes from one to the other; an APC mini mk1 and mk2 (pads, lights, faders);
+      goes from one to the other; an APC mini mk1 and mk2 (pads, lights, faders,
+      a strobe held on a pad);
       the link page saved as a file, for the prompt the browser gives it; the
       free stack of `artnet_rx` (console `tasks`) after a session.
 - [ ] *(owner)* **Effects across the stage, on real hardware** — `hw_validate`

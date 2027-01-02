@@ -37,26 +37,21 @@ uint8_t build_main(ListItem* items, OnClick* fns) {
 // crossfade time, FSEQ files, and what the strips do when the live input drops.
 
 namespace {
-// What the live controls ask for, anywhere: a browser may ride one bar alone.
+// What the live controls ask for, anywhere: a browser may ride one group alone.
 struct Riding {
-    int32_t effect  = kPickScene;
+    int32_t effect  = kPickSame;
     int32_t palette = 0;
     bool own_colors = false;  // picked by hand, in no palette
 };
 Riding riding() {
-    static dmx::LiveView v;  // 1.4 kB, and one UI task
-    dmx::live_view(v);
     Riding r;
-    const auto look = [&](const dmx::EffectOverride& o) {
-        if (r.effect == kPickScene && o.bank >= 0) r.effect = effect_pick(o.bank);
-        if (r.palette || r.own_colors) return;
+    for (size_t row = 0; row < config::kRows; ++row) {
+        const dmx::EffectOverride o = dmx::place_view(0, row).ride;
+        if (r.effect == kPickSame && o.bank >= 0) r.effect = effect_pick(o.bank);
+        if (r.palette || r.own_colors) continue;
         r.palette    = o.palette + 1;
         r.own_colors = o.num_colors > 0;
-    };
-    for (const auto& o : v.outputs)
-        look(o);
-    for (const auto& g : v.groups)
-        look(g);
+    }
     return r;
 }
 }  // namespace
@@ -70,7 +65,7 @@ uint8_t build_show(ListItem* items, OnClick* fns) {
         truncate(vscene, sizeof(vscene), config::get_scene(static_cast<size_t>(sc)).name);
     else
         vscene[0] = '\0';
-    if (on.effect == kPickScene)
+    if (on.effect == kPickSame)
         std::snprintf(veffect, sizeof(veffect), "-");
     else
         effect_label(on.effect, veffect, sizeof(veffect));
@@ -82,7 +77,7 @@ uint8_t build_show(ListItem* items, OnClick* fns) {
     std::snprintf(vmaster, sizeof(vmaster), "%u%%",
                   (static_cast<unsigned>(dmx::grand_master()) * 100u + 32767u) / 65535u);
     std::snprintf(vbo, sizeof(vbo), "%s", dmx::blackout_local() ? "ON" : "OFF");
-    const uint8_t hz10 = dmx::strobe_local(0);
+    const uint8_t hz10 = dmx::strobe_local();
     if (hz10)
         std::snprintf(vstrobe, sizeof(vstrobe), "%uHz", hz10 / 10u);
     else
@@ -94,10 +89,19 @@ uint8_t build_show(ListItem* items, OnClick* fns) {
     uint8_t n = 0;
     items[n]  = { "Scenes", vscene };
     fns[n++]  = [](uint8_t) { go(NodeId::Scenes); };
-    items[n]  = { "Effect", veffect };
-    fns[n++]  = [](uint8_t) {
-        enter_edit(Field::ShowEffect, ValueKind::Effect, riding().effect, kPickScene,
-                    static_cast<int32_t>(config::num_effects()) - 1, 1, "Effect", Screen::Menu);
+    if (config::num_triggers()) {
+        static char von[8];
+        unsigned on_now = 0;
+        for (uint32_t t = dmx::triggers_on(); t; t &= t - 1)
+            ++on_now;
+        std::snprintf(von, sizeof(von), on_now ? "%u on" : "", on_now);
+        items[n] = { "Triggers", von };
+        fns[n++] = [](uint8_t) { go(NodeId::Triggers); };
+    }
+    items[n] = { "Effect", veffect };
+    fns[n++] = [](uint8_t) {
+        enter_edit(Field::ShowEffect, ValueKind::Effect, riding().effect, kPickSame,
+                   static_cast<int32_t>(config::num_effects()) - 1, 1, "Effect", Screen::Menu);
     };
     items[n] = { "Colours", vcolors };
     fns[n++] = [](uint8_t) {
@@ -119,7 +123,7 @@ uint8_t build_show(ListItem* items, OnClick* fns) {
     fns[n++] = [](uint8_t) { dmx::blackout_toggle(); };  // instant, like the desk button
     items[n] = { "Strobe", vstrobe };
     fns[n++] = [](uint8_t) {
-        enter_edit(Field::ShowStrobe, ValueKind::Int, dmx::strobe_local(0) / 10, 0, 25, 1,
+        enter_edit(Field::ShowStrobe, ValueKind::Int, dmx::strobe_local() / 10, 0, 25, 1,
                    "Strobe Hz", Screen::Menu);
     };
     items[n] = { "Fade", vfade };
@@ -429,7 +433,7 @@ uint8_t build_testpattern(ListItem* items, OnClick* fns) {
 // ── SCENES NODE ──────────────────────────────────────────────────────────────
 // Play/stop only: one click starts a scene (they are edited under "Edit
 // scenes"). Every playing scene is starred: several play at once when they are
-// on different outputs or groups (a scene claims only its own).
+// on different groups or layers.
 
 uint8_t build_scenes(ListItem* items, OnClick* fns) {
     static char marked[config::kMaxScenes][kOledCols + 1];
@@ -447,6 +451,28 @@ uint8_t build_scenes(ListItem* items, OnClick* fns) {
     uint8_t n = count;
     items[n]  = { "[Stop]", "" };
     fns[n++]  = [](uint8_t) { dmx::scene_stop(); };
+    items[n]  = back_item();
+    fns[n++]  = [](uint8_t) { go_back(); };
+    return n;
+}
+
+// ── TRIGGERS NODE ────────────────────────────────────────────────────────────
+// The buttons. The knob cannot hold one: a click starts it, the next ends it.
+
+uint8_t build_triggers(ListItem* items, OnClick* fns) {
+    const auto count  = static_cast<uint8_t>(config::num_triggers());
+    const uint32_t on = dmx::triggers_on();
+    for (uint8_t i = 0; i < count; ++i) {
+        const auto& t = config::get_trigger(i);
+        items[i]      = { t.name[0] ? t.name : "(no name)", (on >> i) & 1 ? "ON" : "" };
+        fns[i]        = [](uint8_t at) {
+            if ((dmx::triggers_on() >> at) & 1)
+                dmx::trigger_release(at, true);
+            else
+                dmx::trigger_press(at, true);
+        };
+    }
+    uint8_t n = count;
     items[n]  = back_item();
     fns[n++]  = [](uint8_t) { go_back(); };
     return n;
@@ -560,8 +586,8 @@ uint8_t build_control(ListItem* items, OnClick* fns) {
 }
 
 // ── SLOT NODE ────────────────────────────────────────────────────────────────
-// One control slot: its function, the outputs it acts on, and the fields that
-// only some functions have (colour number, 16-bit master).
+// One control slot: its function, the group and the layer it acts on, and the fields
+// that only some functions have (colour or trigger number, 16-bit master).
 
 uint8_t build_control_slot(ListItem* items, OnClick* fns) {
     const auto& c = config::get_control();
@@ -574,9 +600,10 @@ uint8_t build_control_slot(ListItem* items, OnClick* fns) {
         return n;
     }
     const auto& sl = c.slots[g_ctl_slot];
-    static char vfn[10], vmask[10], vidx[4], vfine[4];
+    static char vfn[10], vrow[10], vlayer[4], vidx[4], vfine[4];
     std::snprintf(vfn, sizeof(vfn), "%s", ctl_fn_label(sl.fn));
-    format_mask(sl.mask, vmask, sizeof(vmask));
+    group_label(sl.row, vrow, sizeof(vrow));
+    std::snprintf(vlayer, sizeof(vlayer), "%u", config::control_slot_layer(sl) + 1u);
     std::snprintf(vidx, sizeof(vidx), "%u", sl.index + 1u);
     std::snprintf(vfine, sizeof(vfine), "%s", (sl.flags & config::kCtlFlagFine) ? "ON" : "OFF");
     items[n] = { "Function", vfn };
@@ -584,13 +611,32 @@ uint8_t build_control_slot(ListItem* items, OnClick* fns) {
         enter_edit(Field::CtlSlotFn, ValueKind::CtlFn, config::get_control().slots[g_ctl_slot].fn,
                    0, static_cast<int32_t>(config::CtlFn::Count) - 1, 1, "Function", Screen::Menu);
     };
-    items[n] = { "Outputs", vmask };
-    fns[n++] = [](uint8_t) {
-        enter_edit(Field::CtlSlotMask, ValueKind::Mask,
-                   config::get_control().slots[g_ctl_slot].mask, 1, 255, 1, "Outputs",
-                   Screen::Menu);
-    };
     const auto fn = static_cast<config::CtlFn>(sl.fn);
+    if (config::ctl_fn_placed(fn) && (sl.row || config::get_groups().count)) {
+        items[n] = { "Plays on", vrow };
+        fns[n++] = [](uint8_t) {
+            const int32_t hi  = config::get_groups().count;
+            const int32_t cur = config::get_control().slots[g_ctl_slot].row;
+            enter_edit(Field::CtlSlotRow, ValueKind::Group, cur > hi ? 0 : cur, 0, hi, 1,
+                       "Plays on", Screen::Menu);
+        };
+    }
+    if (config::ctl_fn_layered(fn)) {
+        items[n] = { "Layer", vlayer };
+        fns[n++] = [](uint8_t) {
+            enter_edit(Field::CtlSlotLayer, ValueKind::Int,
+                       config::control_slot_layer(config::get_control().slots[g_ctl_slot]) + 1, 1,
+                       static_cast<int32_t>(config::kLayers), 1, "Layer", Screen::Menu);
+        };
+    }
+    if (fn == config::CtlFn::Trigger) {
+        items[n] = { "Trigger #", vidx };
+        fns[n++] = [](uint8_t) {
+            enter_edit(Field::CtlSlotIndex, ValueKind::Int,
+                       config::get_control().slots[g_ctl_slot].index + 1, 1,
+                       static_cast<int32_t>(config::kMaxTriggers), 1, "Trigger #", Screen::Menu);
+        };
+    }
     if (fn == config::CtlFn::Red || fn == config::CtlFn::Green || fn == config::CtlFn::Blue) {
         items[n] = { "Colour #", vidx };
         fns[n++] = [](uint8_t) {
@@ -1354,33 +1400,18 @@ void open_part(uint8_t k) {
     go(NodeId::ScenePart);
 }
 
-// Output `o` joins the open part (leaving the part it was in) or leaves it. A
-// part keeps its last output: it has to play somewhere.
-void toggle_part_output(uint8_t o) {
-    if (g_scene_index >= config::num_scenes()) return;
-    auto sc = config::get_scene(g_scene_index);
-    if (g_part_index >= sc.num_parts) return;
-    auto p = sc.parts[g_part_index];
-    p.mask = static_cast<uint8_t>(p.mask ^ (1u << o));
-    if (p.mask == 0) return;
-    // A part left without an output is gone: follow ours to where it sits now.
-    g_part_index = static_cast<uint8_t>(config::scene_set_part(sc, g_part_index, p));
-    config::set_scene(g_scene_index, sc);
-}
-
-// Where [Add part] would put a new part of `sc`: the outputs no part holds
-// yet, else the first group none plays on. False when there is neither, or no
-// room for a part.
+// Where [Add part] would put a new part of `sc`: the first place no part holds, a
+// layer after the other. False when there is none, or no room for a part.
 bool free_part(const config::Scene& sc, config::ScenePart& out) {
     if (sc.num_parts >= config::kMaxSceneParts || config::num_effects() == 0) return false;
-    out      = config::ScenePart{};
-    out.mask = static_cast<uint8_t>(~config::scene_mask(sc));
-    if (out.mask) return true;
-    for (uint8_t g = 0; g < config::get_groups().count; ++g)
-        if (!((config::scene_groups(sc) >> g) & 1)) {
-            out.fixture_mode = config::pack_scene_mode(config::kFixtureModeEach, false, g);
-            return true;
-        }
+    for (uint8_t l = 0; l < config::kLayers; ++l)
+        for (uint8_t r = 0; r <= config::get_groups().count; ++r)
+            if (!config::scene_part(sc, l, r)) {
+                out              = config::ScenePart{};
+                out.row          = r;
+                out.fixture_mode = config::pack_scene_mode(config::kFixtureModeEach, false, l);
+                return true;
+            }
     return false;
 }
 
@@ -1391,8 +1422,8 @@ uint8_t build_scene_list(ListItem* items, OnClick* fns) {
     const auto count = static_cast<uint8_t>(config::num_scenes());
     for (uint8_t i = 0; i < count; ++i) {
         const auto& sc = config::get_scene(i);
-        if (sc.num_parts == 1 && config::part_group(sc.parts[0]) >= 0)
-            group_label(config::part_group(sc.parts[0]) + 1, values[i], sizeof(values[i]));
+        if (sc.num_parts == 1 && sc.parts[0].row)
+            group_label(sc.parts[0].row, values[i], sizeof(values[i]));
         else
             std::snprintf(values[i], sizeof(values[i]), "%up", sc.num_parts);
         items[i] = { sc.name[0] ? sc.name : "(no name)", values[i] };
@@ -1402,8 +1433,8 @@ uint8_t build_scene_list(ListItem* items, OnClick* fns) {
     if (count < config::kMaxScenes) {
         items[n] = { "[New]", "" };
         fns[n++] = [](uint8_t) {
-            // The first effect on every output, as from the web and the console.
-            const int idx = config::add_scene(config::make_scene("New scene", 0xFF, 0));
+            // The first effect everywhere, as from the web and the console.
+            const int idx = config::add_scene(config::make_scene("New scene", 0));
             if (idx >= 0) open_scene(static_cast<uint8_t>(idx));
         };
     }
@@ -1413,8 +1444,8 @@ uint8_t build_scene_list(ListItem* items, OnClick* fns) {
 }
 
 // ── SCENE NODE ───────────────────────────────────────────────────────────────
-// One scene: its name, one row per part ("1234----  Chase", or its group's
-// name) and [Add part], then play / stop to see the result, and delete.
+// One scene: its name, one row per part ("Top  Chase", "2 Top" on layer 2) and
+// [Add part], then play / stop to see the result, and delete.
 
 uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
     uint8_t n = 0;
@@ -1435,10 +1466,10 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
     };
     constexpr uint8_t kFirstPartRow = 1;
     for (uint8_t k = 0; k < sc.num_parts; ++k) {
-        if (const int g = config::part_group(sc.parts[k]); g >= 0)
-            group_label(g + 1, plabel[k], sizeof(plabel[k]));
-        else
-            format_mask(sc.parts[k].mask, plabel[k], sizeof(plabel[k]));
+        size_t at = 0;
+        if (const int l = config::part_layer(sc.parts[k]))
+            at = static_cast<size_t>(std::snprintf(plabel[k], sizeof(plabel[k]), "%d ", l + 1));
+        group_label(sc.parts[k].row, plabel[k] + at, sizeof(plabel[k]) - at);
         effect_label(effect_pick(sc.parts[k].effect), pvalue[k], sizeof(pvalue[k]));
         items[n] = { plabel[k], pvalue[k] };
         fns[n++] = [](uint8_t row) { open_part(static_cast<uint8_t>(row - kFirstPartRow)); };
@@ -1451,7 +1482,7 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
             config::ScenePart p;
             if (!free_part(e, p)) return;
             e.parts[e.num_parts++] = p;  // on the first effect
-            config::set_scene(g_scene_index, e);
+            dmx::scene_edit(g_scene_index, e);
             const uint8_t parts = config::get_scene(g_scene_index).num_parts;
             if (parts) open_part(static_cast<uint8_t>(parts - 1));
         };
@@ -1473,9 +1504,9 @@ uint8_t build_scene_edit(ListItem* items, OnClick* fns) {
 }
 
 // ── PART NODE ────────────────────────────────────────────────────────────────
-// One part of the open scene: the outputs or the fixture group it plays on, the
-// effect of the bank it plays there and in which colours, how the effect
-// spreads: across the stage plan or over the fixtures, and its direction.
+// One part of the open scene: the group and the layer it plays on, the effect of the
+// bank it plays there and in which colours, how the effect spreads: across the stage
+// plan or over the fixtures, and its direction.
 
 uint8_t build_scene_part(ListItem* items, OnClick* fns) {
     uint8_t n = 0;
@@ -1488,36 +1519,33 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
         return n;
     }
     const config::ScenePart& p = config::get_scene(g_scene_index).parts[g_part_index];
-    static char vgroup[10], vmask[10], veffect[10], vpalette[10];
-    group_label(config::part_group(p) + 1, vgroup, sizeof(vgroup));
-    format_mask(p.mask, vmask, sizeof(vmask));
+    static char vrow[10], vlayer[4], veffect[10], vpalette[10];
+    group_label(p.row, vrow, sizeof(vrow));
+    std::snprintf(vlayer, sizeof(vlayer), "%d", config::part_layer(p) + 1);
     effect_label(effect_pick(p.effect), veffect, sizeof(veffect));
     palette_label(p.palette, vpalette, sizeof(vpalette));
-    items[n] = { "Plays on", vgroup };
-    fns[n++] = [](uint8_t) {
-        const auto& sc   = config::get_scene(g_scene_index);
-        const int32_t hi = config::get_groups().count;
-        int32_t cur      = config::part_group(sc.parts[g_part_index]) + 1;
-        // Back to outputs only when there are some to play on.
-        const int32_t lo = cur == 0 || config::scene_mask(sc) != 0xFF ? 0 : 1;
-        if (cur > hi) cur = lo;
-        enter_edit(Field::PartGroup, ValueKind::Group, cur, lo, hi, 1, "Plays on", Screen::Menu);
-    };
-    if (config::part_group(p) < 0) {
-        items[n] = { "Outputs", vmask };
+    if (p.row || config::get_groups().count) {
+        items[n] = { "Plays on", vrow };
         fns[n++] = [](uint8_t) {
-            s.cur[static_cast<uint8_t>(NodeId::PartOutputs)] = 0;
-            s.scr[static_cast<uint8_t>(NodeId::PartOutputs)] = 0;
-            go(NodeId::PartOutputs);
+            const int32_t hi  = config::get_groups().count;
+            const int32_t cur = config::get_scene(g_scene_index).parts[g_part_index].row;
+            enter_edit(Field::PartRow, ValueKind::Group, cur > hi ? 0 : cur, 0, hi, 1, "Plays on",
+                       Screen::Menu);
         };
     }
+    items[n] = { "Layer", vlayer };
+    fns[n++] = [](uint8_t) {
+        enter_edit(Field::PartLayer, ValueKind::Int,
+                   config::part_layer(config::get_scene(g_scene_index).parts[g_part_index]) + 1, 1,
+                   static_cast<int32_t>(config::kLayers), 1, "Layer", Screen::Menu);
+    };
     items[n] = { "Effect", veffect };
     fns[n++] = [](uint8_t) {
         const int32_t hi  = static_cast<int32_t>(config::num_effects()) - 1;
-        const int32_t cur = effect_pick(
-            config::get_scene(g_scene_index).parts[g_part_index].effect);
-        enter_edit(Field::PartEffect, ValueKind::Effect, cur > hi ? hi : cur, kPickSteady, hi, 1,
-                   "Effect", Screen::Menu);
+        const auto& part  = config::get_scene(g_scene_index).parts[g_part_index];
+        const int32_t cur = effect_pick(part.effect);
+        enter_edit(Field::PartEffect, ValueKind::Effect, cur > hi ? hi : cur,
+                   part.row ? kPickSame : kPickBlack, hi, 1, "Effect", Screen::Menu);
     };
     items[n] = { "Colours", vpalette };
     fns[n++] = [](uint8_t) {
@@ -1577,39 +1605,9 @@ uint8_t build_scene_part(ListItem* items, OnClick* fns) {
         for (size_t k = g_part_index; k + 1 < e.num_parts; ++k)
             e.parts[k] = e.parts[k + 1];
         e.parts[--e.num_parts] = config::ScenePart{};
-        config::set_scene(g_scene_index, e);
+        dmx::scene_edit(g_scene_index, e);
         go_back();
     };
-    items[n] = back_item();
-    fns[n++] = [](uint8_t) { go_back(); };
-    return n;
-}
-
-// ── PART OUTPUTS NODE ────────────────────────────────────────────────────────
-// The eight outputs, one click each: ON in this part, "part N" when another
-// part of the scene holds it (a click takes it over), OFF when none does.
-
-uint8_t build_part_outputs(ListItem* items, OnClick* fns) {
-    static char labels[config::kNumChannels][10], values[config::kNumChannels][12];
-    uint8_t n       = 0;
-    const bool gone = g_scene_index >= config::num_scenes() ||
-                      g_part_index >= config::get_scene(g_scene_index).num_parts;
-    if (!gone) {
-        const auto& sc = config::get_scene(g_scene_index);
-        for (uint8_t o = 0; o < config::kNumChannels; ++o) {
-            std::snprintf(labels[o], sizeof(labels[o]), "Output %u", o + 1u);
-            std::snprintf(values[o], sizeof(values[o]), "OFF");
-            for (uint8_t k = 0; k < sc.num_parts; ++k) {
-                if (!((sc.parts[k].mask >> o) & 1)) continue;
-                if (k == g_part_index)
-                    std::snprintf(values[o], sizeof(values[o]), "ON");
-                else
-                    std::snprintf(values[o], sizeof(values[o]), "part %u", k + 1u);
-            }
-            items[n] = { labels[o], values[o] };
-            fns[n++] = toggle_part_output;
-        }
-    }
     items[n] = back_item();
     fns[n++] = [](uint8_t) { go_back(); };
     return n;

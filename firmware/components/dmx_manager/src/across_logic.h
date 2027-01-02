@@ -106,7 +106,7 @@ struct Stage {
     Point at[config::kNumChannels][led::kMaxPixelsPerChannel];
     Place place[config::kNumChannels][config::kMaxFixtures];
     Reach rig;      // all of it
-    Reach whole;    // what an effect on the outputs crosses: the same, or stand_within()
+    Reach whole;    // what an effect on everything crosses: the same, or stand_within()
     uint32_t salt;  // for the sparks of two rigs of one stage to be each its own
     Unit units[kMaxUnits];
     size_t num_units;
@@ -172,14 +172,14 @@ inline void stand_within(Stage& s, const int16_t (*corner)[2], size_t count) {
     }
 }
 
-// What an effect on group `g` crosses.
-inline Reach reach_of(const Stage& s, const config::FixtureGroup& g) {
-    Frame on;
-    for (size_t m = 0; m < g.count; ++m) {
-        const Stage::Place& p = s.place[g.members[m].output][g.members[m].fixture];
-        on.add(p.reach, p.placed);
+// What an effect on the `n` fixtures `on` crosses.
+inline Reach reach_of(const Stage& s, const config::FixtureRef* on, size_t n) {
+    Frame around;
+    for (size_t m = 0; m < n; ++m) {
+        const Stage::Place& p = s.place[on[m].output][on[m].fixture];
+        around.add(p.reach, p.placed);
     }
-    return on.reach();
+    return around.reach();
 }
 
 // The angle of (x, y) in turns, 0 to 1, clockwise from the right on the plan.
@@ -558,52 +558,40 @@ inline void cross(uint8_t* dst, uint8_t bpp, const Stage& stage, const Pixels& o
     });
 }
 
-// Renders `e` on output `o`, `cc` as it is lit: across the stage when it does
-// (`mode` then holds for what stays on the fixtures), else over its fixtures.
-inline void fill_output(uint8_t* dst, size_t dst_capacity, const config::ChannelConfig& cc,
-                        uint8_t bpp, size_t o, const config::Effect& e, uint8_t mode,
-                        const config::Across& a, const logic::FxTime& t, const Stage* stage,
-                        Lines* lines) {
-    const uint32_t n = cc.pixel_count;
-    if (!stage || !lines || !crosses(a, e) || bpp == 0 || n > led::kMaxPixelsPerChannel ||
-        static_cast<size_t>(n) * bpp > dst_capacity)
-        return logic::fill_effect_on_channel(dst, dst_capacity, cc, bpp, e, mode, t);
-    const bool alone = config::across_phaser_only(a);
-    if (alone) {
-        const config::Effect pattern = undimmed(e);
-        logic::fill_on_channel(dst, dst_capacity, cc, bpp, mode,
-                               [&](uint8_t* d, size_t cap, uint16_t count) {
-                                   logic::fill_effect_run(d, cap, count, bpp, pattern, t);
-                               });
-    }
-    cross(dst, bpp, *stage, Pixels{ o, 0, n },
-          Course(a, config::scene_reverse_of(mode), stage->whole), alone, e, t, *lines);
-    logic::white_of_fixtures(dst, cc, bpp);
-}
+// The fixtures a look runs along, in its order, and how many pixels each has.
+struct Along {
+    const config::FixtureRef* on;
+    const uint16_t* lens;
+    size_t count;
+    bool everything = false;  // the whole rig: it crosses all of the stage, else these alone
+};
 
-// The same on group `g`, into `strip`, RGB, member after member: what
-// logic::render_group_strip gives, and logic::put_member lays out. `span(m)` is
-// member `m` in its output's buffer (a logic::Span) and lens[m] its length. The
-// effect stays within the group.
+// Draws `e` along `along` into `strip`, RGB, fixture after fixture: across the stage
+// when it does (`mode` then holds for what stays on the fixtures), else as
+// logic::render_group_strip. `span(ref)` is a fixture in its output's buffer (a
+// logic::Span); `want` as there. Returns the strip length, 0 when nothing is drawn.
 template <typename SpanOf>
-inline uint32_t fill_group(uint8_t* strip, size_t cap, const config::FixtureGroup& g,
-                           const uint16_t* lens, SpanOf span, const config::Effect& e, uint8_t mode,
-                           const config::Across& a, const logic::FxTime& t, const Stage* stage,
-                           Lines* lines) {
+inline uint32_t fill_along(uint8_t* strip, size_t cap, const Along& along, SpanOf span,
+                           const config::Effect& e, uint8_t mode, const config::Across& a,
+                           const logic::FxTime& t, const Stage* stage, Lines* lines,
+                           const bool* want = nullptr) {
     if (!stage || !lines || !crosses(a, e))
-        return logic::render_group_strip(strip, cap, lens, g.count, e, mode, t);
+        return logic::render_group_strip(strip, cap, along.lens, along.count, e, mode, t, want);
     const bool alone = config::across_phaser_only(a);
     uint32_t total   = 0;
-    for (size_t m = 0; m < g.count; ++m)
-        total += lens[m];
+    for (size_t m = 0; m < along.count; ++m)
+        total += along.lens[m];
     if (total == 0 || static_cast<size_t>(total) * 3 > cap) return 0;
-    if (alone) logic::render_group_strip(strip, cap, lens, g.count, undimmed(e), mode, t);
-    const Course course(a, config::scene_reverse_of(mode), reach_of(*stage, g));
+    if (alone)
+        logic::render_group_strip(strip, cap, along.lens, along.count, undimmed(e), mode, t, want);
+    const Course course(a, config::scene_reverse_of(mode),
+                        along.everything ? stage->whole : reach_of(*stage, along.on, along.count));
     size_t from = 0;
-    for (size_t m = 0; m < g.count; from += lens[m++]) {
-        const logic::Span s = span(m);
+    for (size_t m = 0; m < along.count; from += along.lens[m++]) {
+        if (want && !want[m]) continue;
+        const logic::Span s = span(along.on[m]);
         if (!s.count) continue;
-        const Pixels on{ g.members[m].output, s.first, s.count };
+        const Pixels on{ along.on[m].output, s.first, s.count };
         cross(strip + from * 3, 3, *stage, on, course, alone, e, t, *lines);
     }
     return total;

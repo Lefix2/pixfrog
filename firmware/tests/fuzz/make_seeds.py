@@ -195,7 +195,7 @@ RECEIVERS = [
     b"\2" + art_dmx(1, b"\x40" * 60) + SEP + art_dmx(1, b"\x01" * 60),  # other source: merge
     b"\0" + bytes(art(0x2000, 14)) + SEP + art_address() + SEP + art_ipprog(),
     b"\0" + art_nzs(1, 0xDD, b"\7" * 10) + SEP + art_timecode() + SEP + art_trigger(),
-    b"\2" + art_command('Show={"scene":"Fire"}&Show={"release":7}&') + SEP + art_command('Show={}'),
+    b"\2" + art_command('Show={"scene":"Fire"}&Show={"triggers":{"Strobe":"release"}}&') + SEP + art_command('Show={}'),
     b"\1" + sacn_data(1, bytes(range(170))),
     b"\1" + sacn_data(1, b"\x11" * 510, prio=100) + SEP + sacn_data(1, b"\x22" * 510, prio=150, cid=9),
     b"\1" + sacn_data(1, b"\5" * 60, sync=7) + SEP + sacn_data(2, b"\6" * 60, sync=7) + SEP +
@@ -205,9 +205,11 @@ RECEIVERS = [
     # OSC: the show, its colours and its rhythm.
     b"\x08" + osc("/pixfrog/scene", 1) + SEP + osc("/pixfrog/color/2", (0, 80, 255)),
     b"\x08" + osc_bundle(osc("/pixfrog/colors", "#ff0000", "#00ff00"), osc("/pixfrog/beat")),
-    b"\x08" + osc("/pixfrog/output/[1-2]/color/*/r", 0.5) + SEP + osc("/pixfrog/effect", "Chase"),
+    b"\x08" + osc("/pixfrog/layer/[1-2]/color/*/r", 0.5) + SEP + osc("/pixfrog/effect", "Chase"),
     b"\x08" + osc("/pixfrog/group/*/master", 0.25) + SEP + osc("/pixfrog/release"),
     b"\x08" + osc("/pixfrog/bpm/20/500", 0.225) + SEP + osc("/pixfrog/tap") + SEP + osc("/pixfrog/tap"),
+    b"\x08" + osc("/pixfrog/trigger/1", 1) + SEP + osc("/pixfrog/trigger/Strobe", 0) + SEP +
+    osc("/pixfrog/layer/2/level", 0.5),
     b"\x08" + osc("/pixfrog/fseq/play", "show") + SEP + osc("/pixfrog/fseq/stop"),
     b"\x08" + osc("/pixfrog/blackout", "toggle") + SEP + osc("/pixfrog/strobe", 5.0) + SEP +
     osc("/pixfrog/across", "sweep") + SEP + osc("/pixfrog/wave", "sin") + SEP + osc("/pixfrog/freeze"),
@@ -256,8 +258,8 @@ scene move 0 1
 scene name 0 Renamed
 scene play 0
 scene stop
-scene part 0 f0 2 chain
-scene part 0 ff 99
+scene part 0 g1 2 chain
+scene part 0 all 99
 scene clear 0
 fx
 fx add Extra
@@ -303,27 +305,34 @@ rollback ack
 factory-reset
 reboot
 show
-show master 40 0f
+show master 40 g0
 show blackout toggle
-show strobe 12 f0
+show strobe 12 g1
+show layer 2 128 add
 show fade 1500
 ctrl
 ctrl preset full
 ctrl enable 1
 ctrl universe 77
 ctrl address 500
-ctrl add scene 0f
-ctrl add bank 0f
+ctrl add scene g0
+ctrl add bank all layer=2
 ctrl add ph_wave
-ctrl add wings f0
-ctrl set 0 master ff 0 1
+ctrl add trigger index=4
+ctrl add layer layer=1
+ctrl set 0 master all fine
 ctrl del 1
-scene play 1 0f
+scene play 1 g0
+scene play 1 layer=2
 scene stop 1
-scene part 0 0f 1 mirror rev
-scene part 0 g0 1 strip rev pal=12
+scene part 0 all 1 mirror rev
+scene part 0 g0 1 step rev layer=2 pal=12
+scene part 0 g0 same pal=3 across=radar
 scene part 0 g99 1 pal=99
-scene play 0 group 0
+trigger
+trigger press 0
+trigger release 0
+trigger off 1
 palette
 palette add Extra
 palette set 0 ff0000,00ff00,0000ff,ffffff
@@ -334,21 +343,21 @@ ctrl add palette g0
 ctrl add bank g0
 ctrl add direction g1
 fx envelope 1 64 128
-ctrl add ph_attack 0f
+ctrl add ph_attack all
 ctrl add ph_decay g0
 show master 40
 show tempo 128
 show freeze 1
-show look effect steady 0f
+show look effect steady all
 show look effect 3 g0
 show look palette 12
-show look colors ff0000,0000ff,00ff00 f0
+show look colors ff0000,0000ff,00ff00 g1 layer=3
 show look wave ramp_up g15
 show look mode mirror
 show look speed off
 show look clear
 scene store Tonight
-scene part 0 0f steady strip pal=12""".splitlines()
+scene part 0 all black layer=3""".splitlines()
 
 # fuzz_web_api: byte 0 = route index (kRoutes order), byte 1 = wildcard index.
 ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/scene",
@@ -359,21 +368,22 @@ ROUTES = ["/api/config", "/api/global", "/api/channel", "/api/restore", "/api/sc
           "GET /api/control/fixture", "/api/effect", "/api/effects/add", "/api/effects/move",
           "/api/groups", "/api/profiles", "GET /api/profile/2/fixture",
           "/api/stage", "/api/palette", "/api/palettes/add", "/api/palettes/move", "/api/midi",
-          "SHOW"]
+          "SHOW", "/api/trigger", "/api/triggers/add", "/api/triggers/move", "/api/live/layout"]
 R = {r: i for i, r in enumerate(ROUTES)}
 WEB = [
     (R["/api/global"], 0, '{"refresh_hz":45,"short_name":"rig-a"}'),
     (R["/api/global"], 0, '{"web_enabled":true,"sacn_enabled":true,"web_password":"pa55"}'),
-    (R["/api/global"], 0, '{"failsafe_mode":2,"failsafe_color":[1,2,3],"scene_mask":255}'),
+    (R["/api/global"], 0, '{"failsafe_mode":2,"failsafe_color":[1,2,3]}'),
     (R["/api/channel"], 2, '{"fixtures":[{"first":1,"count":321}],"protocol":"WS2812B"}'),
     (R["/api/channel"], 3, '{"protocol":"APA102","fixtures":[{"first":1,"count":81}],"gaps":[[5,1],[40,3]]}'),
     (R["/api/channel"], 0x80, '{"fixtures":[{"first":1,"count":500,"brightness":200,"wb":"#ffd0a0"},'
                               '{"first":501,"count":499,"reversed":true,"grouping":3,"white":"add"}],'
                               '"color_order":"GRBW","protocol":"SK6812"}'),
-    (R["/api/scene"], 0, '{"name":"Zones","parts":[{"mask":15,"effect":3,"fixture_mode":"chain"},'
-                         '{"mask":240,"effect":1}]}'),
+    (R["/api/scene"], 0, '{"name":"Zones","parts":[{"effect":3,"fixture_mode":"chain"},'
+                         '{"group":1,"layer":2,"effect":"same","palette":4}],"layers":[{},{},'
+                         '{"blend":"add","level":60}]}'),
     (R["DEL /api/scene"], 1, ""),
-    (R["/api/scenes/add"], 0, '{"name":"Web","parts":[{"mask":255,"effect":3}]}'),
+    (R["/api/scenes/add"], 0, '{"name":"Web","parts":[{"group":-1,"effect":3}]}'),
     (R["/api/effect"], 3, '{"name":"Blobs","generator":3,"speed":40,"param":4,'
                           '"colors":["#005aff","#ff008c"]}'),
     (R["/api/effects/add"], 0, '{"name":"Web","generator":8,"colors":["#ff0000"]}'),
@@ -391,12 +401,9 @@ WEB = [
     (R["/api/channel"], 1, '{"pixel_map":true,"fixture_ctl":true,"packing":"colour",'
                            '"fix_universe":9,"fix_dmx_start":500}'),
     (R["/api/channel"], 2, '{"pixel_map":false,"fixture_ctl":false}'),
-    (R["/api/restore"], 0, '{"backup_version":3,"channels":[{"protocol":"WS2815","pixel_count":40,'
+    (R["/api/restore"], 0, '{"backup_version":4,"channels":[{"protocol":"WS2815","pixel_count":40,'
                            '"fixtures":[{"first":1,"count":20,"reversed":1,"profile":2},'
                            '{"first":21,"count":20}]},{"fixtures":[[1,20]]}]}'),
-    # A backup from before the effect bank: scenes that carry their own look.
-    (R["/api/restore"], 0, '{"backup_version":1,"scenes":[{"name":"Old","effect":1,"speed":60,'
-                           '"colors":["#ff0000","#0000ff"],"mask":15,"fixture_mode":"mirror"}]}'),
     (R["/api/scenes/move"], 0, '{"from":3,"to":0}'),
     (R["/api/scenes/stop"], 0, "{}"),
     (R["/api/rollback/ack"], 0, "{}"),
@@ -407,42 +414,40 @@ WEB = [
     # First fuzzer find: out-of-range numbers were cast before the range check.
     (R["/api/channel"], 1, '{"gamma_x10":-5,"fixtures":[{"first":1,"count":1e40,"grouping":-1}]}'),
     (R["/api/global"], 0, '{"refresh_hz":-60,"home_timeout_s":1e300}'),
-    (R["/api/show"], 0, '{"outputs":15,"master":40,"blackout":"toggle","strobe_hz":5}'),
+    (R["/api/show"], 0, '{"groups":[0],"master":40,"blackout":"toggle","strobe_hz":5}'),
     (R["/api/control"], 0, '{"preset":"full","enabled":true,"universe":77,"address":9}'),
-    (R["/api/control"], 0, '{"slots":[{"fn":"scene","mask":15},{"fn":"master","fine":true},'
+    (R["/api/control"], 0, '{"slots":[{"fn":"scene","group":1},{"fn":"master","fine":true},'
+                           '{"fn":"trigger","index":3},{"fn":"layer","layer":2},'
                            '{"fn":"red","index":2},{"fn":"none"}]}'),
     (R["GET /api/control/fixture"], 0, ""),
-    (R["/api/scene"], 1, '{"outputs":240}'),
     (R["/api/global"], 0, '{"scene_fade_ms":2500}'),
-    # Scenes on fixture groups: a part on one, in a palette, the scene-wide
-    # group of older clients, a play on a group, control channels aimed at one.
+    # Scenes on fixture groups: a part on one, in a palette, control channels at one.
     (R["/api/scene"], 0, '{"parts":[{"group":0,"effect":2,"palette":12,"fixture_mode":"mirror",'
-                         '"reverse":true},{"mask":15,"group":-1,"effect":1,"palette":-1}]}'),
-    (R["/api/scene"], 2, '{"group":0,"parts":[{"mask":0,"effect":2}]}'),
-    (R["/api/scene"], 1, '{"group":0}'),
+                         '"reverse":true},{"group":-1,"effect":-3,"palette":-1}]}'),
+    (R["/api/scene"], 1, "{}"),
     (R["/api/control"], 0, '{"slots":[{"fn":"bank","group":0},{"fn":"direction","group":1},'
-                           '{"fn":"fixmode","mask":3}]}'),
+                           '{"fn":"fixmode","layer":3}]}'),
     (R["/api/palette"], 1, '{"name":"Sea","colors":["#0014a0",[0,110,255],"#00ffbe"]}'),
     (R["/api/palettes/add"], 0, '{"name":"Web","colors":["#ff0000"]}'),
     (R["/api/palettes/move"], 0, '{"from":3,"to":0}'),
-    (R["/api/restore"], 0, '{"backup_version":3,"palettes":[{"name":"One","colors":["#112233"]}],'
-                           '"scenes":[{"name":"P","parts":[{"mask":255,"effect":0,"palette":0}]}]}'),
+    (R["/api/restore"], 0, '{"backup_version":4,"palettes":[{"name":"One","colors":["#112233"]}],'
+                           '"scenes":[{"name":"P","parts":[{"effect":0,"palette":0}]}]}'),
     (R["/api/effect"], 1, '{"phaser":{"wave":"pwm","width":100,"attack":64,"decay":255}}'),
     (R["/api/stage"], 0, '{"stage":[[0,0,"path",0,0,60,0,0],[0,-1,"path",1,0,0,12.5,-3,40,0],'
                          '[2,3,"ring",1,120,34,120,11.25],[7,31,"grid",138,-8,0,8,0,-8,12]]}'),
-    (R["/api/midi"], 0, '{"midi":["note:9:36 scene:3 held","cc:0:7 level:all","bend:3 level:g1",'
-                        '"apc:116 effect:-1","apc:115 palette:own","key:44 beat","key:6 wave:sin"]}'),
-    # The live controls: a ride, a scene on groups, a flash held then let go, the
+    (R["/api/midi"], 0, '{"midi":["note:9:36 trigger:3","cc:0:7 level@all","bend:3 level@g1",'
+                        '"apc:116 effect:-1","apc:115 palette:own@g2","key:44 beat","key:6 wave:sin"]}'),
+    # The live controls: a ride, a scene on groups, a trigger held then let go, the
     # levels and the clock of the box; what plays stored as a scene.
-    (R["/api/show"], 0, '{"outputs":3,"groups":1,"set":{"effect":-1,"palette":4,"speed":200,'
+    (R["/api/show"], 0, '{"all":true,"groups":1,"layer":2,"set":{"effect":-1,"palette":4,"speed":200,'
                         '"wave":"pwm","mode":"mirror","reverse":true},"now":true}'),
     (R["/api/show"], 0, '{"set":{"colors":["#ff0000","#0000ff"],"generator":4,"param":null}}'),
     (R["/api/show"], 0, '{"set":{"slots":[null,"#00ff80"]}}'),
     (R["/api/global"], 0, '{"osc_enabled":true,"osc_port":7001,"priority":"pixels,osc,dmx"}'),
     (R["/api/show"], 0, '{"groups":1,"scene":2,"fade_ms":800}'),
-    (R["/api/show"], 0, '{"hold":77,"outputs":255,"set":{"effect":-1,"colors":["#ffffff"]},'
-                        '"strobe_hz":12.5}'),
-    (R["/api/show"], 0, '{"release":77,"scene":null,"clear":true}'),
+    (R["/api/show"], 0, '{"triggers":{"0":"press","Strobe":"keep","7":"on"},"strobe_hz":12.5}'),
+    (R["/api/show"], 0, '{"triggers":{"0":"release","7":"off"},"scene":null,"clear":true}'),
+    (R["/api/show"], 0, '{"layer":3,"level":40,"blend":"mask"}'),
     (R["/api/show"], 0, '{"groups":3,"master":55.5,"blackout":true,"strobe_hz":3}'),
     (R["/api/show"], 0, '{"bpm":128.5,"beat":true,"freeze":"toggle","fade_ms":null}'),
     (R["/api/scenes/add"], 0, '{"name":"Tonight","from":"live"}'),
@@ -450,8 +455,15 @@ WEB = [
     # this one passes on.
     (R["SHOW"], 0, '{"scene":"fire","groups":["Bars",2,"nowhere"],"clear":true,"fade_ms":0,'
                    '"clock":[123456,4096]}'),
-    (R["SHOW"], 0, '{"stop":"Rainbow","outputs":3,"set":{"effect":"Blobs","colors":["#ff0000"]}}'),
-    (R["SHOW"], 0, '{"hold":9,"set":{"effect":"No such"},"strobe_hz":12,"blackout":"toggle"}'),
+    (R["SHOW"], 0, '{"stop":"Rainbow","groups":3,"set":{"effect":"Blobs","colors":["#ff0000"]}}'),
+    (R["SHOW"], 0, '{"triggers":{"Blinder":"press"},"set":{"effect":"No such"},"blackout":"toggle"}'),
+    (R["/api/trigger"], 0, '{"name":"Strobe","mode":"toggle","groups":[0,2],"effect":-1,"palette":3,'
+                           '"strobe_hz":12.5,"blend":"add","level":80,"fade_in":50,"fade_out":400}'),
+    (R["/api/triggers/add"], 0, '{"name":"Sweep","mode":"once","effect":1,"fixture_mode":"step",'
+                                '"reverse":true,"length":1500,"across":"sweep","turn":90}'),
+    (R["/api/trigger"], 2, '{"scene":1,"mode":"held"}'),
+    (R["/api/triggers/move"], 0, '{"from":3,"to":0}'),
+    (R["/api/live/layout"], 0, '{"live_layout":{"view":"full","blocks":[["stage",6],["x",3]]}}'),
     (R["/api/show"], 0, '{"scene":2,"boxes":[{"ip":"10.0.0.7","show":{"scene":"Rainbow & co",'
                         '"groups":["Bars"]}},{"ip":"10.0.0.8"}]}'),
     (R["/api/show"], 0, '{"stop":2,"groups":[0,"Bars"],"boxes":[{"ip":"224.0.0.1","show":{}}]}'),

@@ -15,7 +15,7 @@
   var S = (function () {  // the box's state: what this browser kept, else the snapshot
     try {
       var kept = JSON.parse(localStorage.getItem(STORE) || 'null');
-      if (kept && kept.config && kept.config.version === SNAP.config.version) return kept;
+      if (kept && kept.config && kept.config.version === SNAP.config.version && kept.config.triggers) return kept;
     } catch (e) {}
     return JSON.parse(JSON.stringify(SNAP));
   })();
@@ -46,20 +46,13 @@
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
   function ok(extra) { return Object.assign({ ok: true }, extra || {}); }
   function bad(code, msg) { return { __status: code, __text: msg }; }
-  // Looks from before the palettes and the parts' own places — kept by this
-  // browser, or in a file. A scene as a whole then played on a group: its
-  // first part, along it.
-  function upgradeLooks(c) {
-    if (!c.palettes) c.palettes = clone(SNAP.config.palettes);
-    if (!c.stage) c.stage = [];
-    if (!c.midi) c.midi = [];
-    c.scenes.forEach(function (sc) {
-      if (sc.group >= 0 && sc.parts.length) sc.parts = [Object.assign(sc.parts[0], { group: sc.group })];
-      delete sc.group;
-      tidyScene(sc);
-    });
+  // What a file may leave out, and its scenes as the firmware keeps them.
+  function complete(c) {
+    ['palettes', 'triggers'].forEach(function (k) { if (!c[k]) c[k] = clone(SNAP.config[k]); });
+    ['groups', 'stage', 'midi'].forEach(function (k) { if (!c[k]) c[k] = []; });
+    c.scenes.forEach(tidyScene);
   }
-  upgradeLooks(S.config);
+  complete(S.config);
 
   // ── the box's routes ──────────────────────────────────────────────────────
   function configJson() {
@@ -70,9 +63,9 @@
   }
   function backupJson() {
     var c = S.config;
-    return { backup_version: 3, firmware: c.version + ' (demo)', global: clone(c.global),
+    return { backup_version: 4, firmware: c.version + ' (demo)', global: clone(c.global),
              channels: clone(c.channels), effects: clone(c.effects), palettes: clone(c.palettes),
-             scenes: clone(c.scenes),
+             scenes: clone(c.scenes), triggers: clone(c.triggers), live_layout: clone(c.live_layout),
              control: clone(c.control), playlist: clone(S.playlist), groups: clone(c.groups || []),
              profiles: clone(c.profiles || []), stage: clone(c.stage), midi: clone(c.midi) };
   }
@@ -128,32 +121,33 @@
     return !p.across || p.across === 'off' ? {}
          : { across: p.across, turn: p.turn || 0, x: p.x != null ? p.x : 128, y: p.y != null ? p.y : 128, phaser_only: !!p.phaser_only };
   }
-  // A scene's parts as the firmware keeps them: an output or a group in one
-  // part only, a part that plays nowhere dropped — a scene left with none
-  // keeps its first, the look it plays on a group it is called on; `mask` is
-  // every output its parts play on.
+  // A scene as the firmware keeps it: one part for a place of a layer, the first; and
+  // a blend and a level for each layer it uses.
   function tidyScene(sc) {
-    var seen = 0, groups = {};
-    var all = (sc.parts || []).map(function (p) {
-      var g = p.group >= 0 && !groups[p.group] ? p.group : -1, m = p.group >= 0 ? 0 : p.mask & ~seen;
-      if (g >= 0) groups[g] = true;
-      seen |= m;
-      return Object.assign({ mask: m, group: g, effect: p.effect | 0, palette: p.palette >= 0 ? p.palette : -1,
+    var seen = {}, top = 0;
+    sc.parts = (sc.parts || []).map(function (p) {
+      return Object.assign({ group: p.group >= 0 ? p.group : -1, layer: p.layer | 0, effect: p.effect | 0, palette: p.palette >= 0 ? p.palette : -1,
                              fixture_mode: p.fixture_mode || 'each', reverse: !!p.reverse }, crossing(p));
+    }).filter(function (p) {
+      var at = p.layer + ':' + p.group, first = !seen[at];
+      seen[at] = true;
+      top = Math.max(top, p.layer);
+      return first;
     });
-    sc.parts = all.filter(function (p) { return p.mask || p.group >= 0; });
-    if (!sc.parts.length && all.length) sc.parts = [all[0]];
-    sc.mask = seen;
+    for (var l = 0, was = sc.layers || [], now = sc.layers = []; l <= top; ++l) now.push(Object.assign({ blend: 'cover', level: 100 }, was[l]));
     return sc;
   }
   function inUse(what, i) {
-    return S.config.scenes.some(function (sc) { return sc.parts.some(function (p) { return p[what] === i; }); });
+    return S.config.scenes.some(function (sc) { return sc.parts.some(function (p) { return p[what] === i; }); })
+        || S.config.triggers.some(function (g) { return g.scene < 0 && g[what] === i; });
   }
   // What is numbered follows an edit of its list — a "scene", an "effect", a
-  // "palette": `fn` gives its new number, null when it is gone. The scenes'
-  // parts, and the MIDI map.
+  // "palette", a "trigger": `fn` gives its new number, null when it is gone. The
+  // scenes' parts, the triggers and the MIDI map.
   function renumber(what, fn) {
-    if (what !== 'scene') S.config.scenes.forEach(function (sc) { sc.parts.forEach(function (p) { if (p[what] >= 0) p[what] = fn(p[what]); }); });
+    function follow(p) { if (p[what] >= 0) { var x = fn(p[what]); p[what] = x === null ? -1 : x; } }
+    if (what !== 'scene') S.config.scenes.forEach(function (sc) { sc.parts.forEach(follow); });
+    S.config.triggers.forEach(follow);
     S.config.midi = S.config.midi.map(function (l) {
       var m = l.match(new RegExp('^(\\S+ ' + what + ':)(\\d+)(.*)$')), x = m && fn(+m[2]);
       return !m ? l : x === null ? null : m[1] + x + m[3];
@@ -162,23 +156,21 @@
   function renumberScenes(fn) {
     renumber('scene', fn);
     return edit(function (b) {
-      function to(s) { var x = s >= 0 ? fn(s) : s; return x === null ? -1 : x; }
-      b.scenes = b.scenes.map(to);
-      b.plays = b.plays.map(function (pl) { return [to(pl[0]), pl[1]]; }).filter(function (pl) { return pl[0] !== -1; });
+      b.rows.forEach(function (r) { if (r.scene >= 0) { var x = fn(r.scene); if (x === null) drop(r); else r.scene = x; } });
     });
   }
   function without(i) { return function (x) { return x > i ? x - 1 : x === i ? null : x; }; }
   function moved(a, b) {
     return function (x) { return x === a ? b : a < b && x > a && x <= b ? x - 1 : b < a && x >= b && x < a ? x + 1 : x; };
   }
-  // The two lists scenes are made from, edited alike: one entry, add, move.
+  // The lists of looks and of triggers, edited alike: one entry, add, move.
   function bankRoute(p, body, list, what, blank, max) {
     var m = p.match(/^(\d+)(\/delete)?$/);
     if (m) {
       var i = +m[1];
       if (!list[i]) return bad(404, 'no such ' + what);
       if (m[2]) {
-        if (inUse(what, i)) return bad(409, what + ' in use by a scene');
+        if (inUse(what, i)) return bad(409, what + ' in use');
         list.splice(i, 1);
         renumber(what, without(i));
         return ok();
@@ -198,97 +190,126 @@
     return ok();
   }
   // ── what plays, and the live controls ─────────────────────────────────────
-  // After the firmware's own rules (dmx_manager/src/board_logic.h), without
-  // the fades and the fixtures two groups share. The status is the state; the
-  // board is that by place, "o0" to "o7" and "g0"…: the scene on each output
-  // (-1 none, -2 a live look), those on groups, what is ridden where, and the
-  // part a live look started from (`base`: the firmware keeps it to itself).
-  var SHOWS = ['effect', 'palette', 'generator', 'colors'], STAYS = ['palette', 'colors', 'speed'];
+  // After the firmware's own rules (dmx_manager/src/board_logic.h and
+  // picture_logic.h), without the fades. The status is the state: its "rows" are
+  // what each place of a layer is asked, a place being a group or everything (-1).
+  // `turn`, kept with them: when it was taken — between two groups the later shows.
+  var LIVE = -2, SAME = -2, BLACK = -3;  // the scene of a look by hand; two effects
+  var TINTS = ['palette', 'colors', 'slots'], SHOWS = TINTS.concat('effect', 'generator');
   var SHAPE = ['param', 'generator', 'wave', 'rate', 'spread', 'width', 'attack', 'decay', 'block', 'groups', 'wings'];
-  var STEADY = { mask: 0, group: -1, effect: -1, palette: -1, fixture_mode: 'each', reverse: false };
-  var holds = [], clock = { at: 0, last: Date.now() };
-  S.status.show = Object.assign(clone(SNAP.status.show), S.status.show);
-  function asks(ride, fields) { return !!ride && fields.some(function (k) { return ride[k] != null; }); }
-  // fn(place, output | -1, group | -1) for the places of `on`; none named = everywhere.
-  function eachPlace(on, fn) {
-    var all = !on.outputs && !on.groups;
-    for (var o = 0; o < 8; ++o) if (all || (on.outputs >> o) & 1) fn('o' + o, o, -1);
-    (S.config.groups || []).forEach(function (_, g) { if (all || (on.groups >> g) & 1) fn('g' + g, -1, g); });
-  }
-  function board() {
-    var sh = S.status.show, b = { scenes: sh.scenes.slice(), plays: clone(sh.plays), rides: {}, base: clone(sh.base || {}) };
-    sh.live.forEach(function (r) { eachPlace(r, function (at) { b.rides[at] = clone(r.set); }); });
-    return b;
-  }
+  var presses = [], clock = { at: 0, last: Date.now() };
+  function asks(set, fields) { return fields.some(function (k) { return set[k] != null; }); }
+  function shows(r) { return !!r && r.scene !== -1; }
+  function board() { return { rows: clone(S.status.show.rows), layers: clone(S.status.show.layers) }; }
   function setBoard(b) {
-    var sh = S.status.show, live = {};
-    // A live look nobody asks a look of any more is over.
-    b.scenes = b.scenes.map(function (s, o) { return s === -2 && !asks(b.rides['o' + o], SHOWS) ? -1 : s; });
-    b.plays = b.plays.filter(function (pl) { return pl[0] !== -2 || asks(b.rides['g' + pl[1]], SHOWS); });
-    eachPlace({}, function (at, o, g) {
-      var set = b.rides[at] || {}, key = JSON.stringify(set);
-      if (key === '{}') return;
-      live[key] = live[key] || { outputs: 0, groups: 0, set: set };
-      if (o >= 0) live[key].outputs |= 1 << o; else live[key].groups |= 1 << g;
-    });
-    sh.scenes = b.scenes; sh.plays = b.plays; sh.base = b.base; sh.live = Object.keys(live).map(function (k) { return live[k]; });
-    S.status.active_scene = b.scenes.filter(function (n) { return n >= 0; }).concat([-1])[0];
+    var sh = S.status.show;
+    b.rows.forEach(function (r) { if (r.scene === LIVE && !asks(r.set, SHOWS)) r.scene = -1; });  // over: nobody asks a look of it
+    sh.rows = b.rows.filter(function (r) { return shows(r) || Object.keys(r.set).length; })
+                    .sort(function (x, y) { return x.layer - y.layer || x.group - y.group; });
+    sh.layers = b.layers;
+    S.status.active_scene = sh.rows.map(function (r) { return r.scene; }).filter(function (n) { return n >= 0; }).concat([-1])[0];
   }
-  // The outputs of `mask` show something of their own: over for the groups
-  // that have no fixture elsewhere.
-  function takeBack(b, mask) {
-    b.plays = b.plays.filter(function (pl) { return S.config.groups[pl[1]].members.some(function (m) { return !((mask >> m[0]) & 1); }); });
+  function edit(fn) { var b = board(); fn(b); setBoard(b); return ok(); }
+  function rowAt(b, l, g) { return b.rows.filter(function (r) { return r.layer === l && r.group === g; })[0]; }
+  function place(b, l, g) {
+    var r = rowAt(b, l, g);
+    if (!r) b.rows.push(r = { layer: l, group: g, scene: -1, set: {}, turn: 0 });
+    return r;
   }
-  function onGroup(b, n, g) { b.plays = b.plays.filter(function (pl) { return pl[1] !== g; }).concat([[n, g]]); }
-  function keepRide(b, at) { Object.keys(b.rides[at] || {}).forEach(function (k) { if (STAYS.indexOf(k) < 0) delete b.rides[at][k]; }); }
+  function turns(b) { return b.rows.reduce(function (m, r) { return Math.max(m, r.turn || 0); }, 0); }
+  function drop(r) { r.scene = -1; r.set = {}; }
+  // `on`: the places, bit 0 = everything and g + 1 = a group, none = all of them; and
+  // the layer, -1 = all of them.
+  function covers(on, r) { return (on.layer < 0 || on.layer === r.layer) && (!on.rows || (on.rows >> (r.group + 1)) & 1); }
+  function partAt(sc, l, g) { return sc.parts.filter(function (p) { return p.layer === l && p.group === g; })[0]; }
+  function layerFor(sc, l) { return !sc.parts.length || sc.parts.some(function (p) { return p.layer === l; }) ? l : sc.parts[0].layer; }
+  function partFor(sc, l, g) {  // on a place it may have nothing for
+    l = layerFor(sc, l);
+    return partAt(sc, l, g) || partAt(sc, l, -1) || sc.parts[0];
+  }
   function startScene(b, n, on) {
-    var sc = S.config.scenes[n];
-    takeBack(b, on.outputs || on.groups ? sc.mask & on.outputs : sc.mask);
-    eachPlace(on, function (at, o, g) {
-      if (o >= 0 ? !((sc.mask >> o) & 1) : !on.groups && !sc.parts.some(function (p) { return p.group === g; })) return;
-      if (o >= 0) b.scenes[o] = n; else onGroup(b, n, g);
-      keepRide(b, at);
-    });
-  }
-  function stopThere(b, on) {
-    takeBack(b, on.outputs || on.groups ? on.outputs : 255);
-    eachPlace(on, function (at, o, g) {
-      if (o >= 0) b.scenes[o] = -1; else b.plays = b.plays.filter(function (pl) { return pl[1] !== g; });
-      keepRide(b, at);
-    });
-  }
-  function stopScene(b, n, on) {  // that one alone, where it plays there
-    eachPlace(on, function (at, o, g) {
-      if (o >= 0) { if (b.scenes[o] === n) b.scenes[o] = -1; }
-      else b.plays = b.plays.filter(function (pl) { return pl[0] !== n || pl[1] !== g; });
-    });
-  }
-  function rideThere(b, on, set) {
-    var all = !on.outputs && !on.groups, lights = asks(set, SHOWS);
-    var wake = lights && all && !b.plays.length && b.scenes.every(function (n) { return n === -1; });
-    if (lights && !all) takeBack(b, on.outputs);
-    eachPlace(on, function (at, o, g) {
-      var r = b.rides[at] = b.rides[at] || {}, played = b.plays.some(function (pl) { return pl[1] === g; });
-      if (o >= 0) {
-        if (b.scenes[o] === -1 && (wake || (lights && !all))) { b.scenes[o] = -2; b.base[at] = STEADY; }
-      } else if (lights && !all && !played) {  // from what its first fixture shows
-        var first = S.config.groups[g].members[0][0];
-        b.base[at] = partAt(b, first, -1) || STEADY;
-        Object.assign(r, Object.assign({}, b.rides['o' + first], r));
-        onGroup(b, -2, g);
+    var sc = S.config.scenes[n], all = !on.rows, named = on.layer >= 0, from = turns(b);
+    var whole = all && (named || partAt(sc, 0, -1));
+    b.layers.forEach(function (_, l) {
+      if (named && l !== on.layer) return;
+      var of = named ? layerFor(sc, l) : l, there = sc.parts.some(function (p) { return p.layer === of; }), took = false, alone = true;
+      for (var g = -1; g < S.config.groups.length; ++g) {
+        var p = all ? partAt(sc, of, g) : (on.rows >> (g + 1)) & 1 && there ? partFor(sc, of, g) : null, r = rowAt(b, l, g);
+        if (p) {
+          Object.assign(place(b, l, g), { scene: n, set: {}, turn: from + 1 + sc.parts.indexOf(p) });
+          took = true;
+        } else if (whole && r) drop(r);
+        else if (shows(r)) alone = false;
       }
-      if ('effect' in set) SHAPE.forEach(function (k) { delete r[k]; });
-      if ('palette' in set || 'colors' in set) { delete r.palette; delete r.colors; }
-      if (set.mode != null && set.across == null && !r.phaser_only) delete r.across;
-      Object.keys(set).forEach(function (k) { if (set[k] == null) delete r[k]; else r[k] = set[k]; });
+      if (took && (all || alone) && !named) b.layers[l] = clone(sc.layers[l] || { blend: 'cover', level: 100 });
     });
   }
-  // The part a scene has on an output or a group, or the start of a live look.
-  function partAt(b, o, g) {
-    var n = o >= 0 ? b.scenes[o] : b.plays.filter(function (pl) { return pl[1] === g; }).map(function (pl) { return pl[0]; })[0];
-    if (n === -2) return b.base[o >= 0 ? 'o' + o : 'g' + g] || STEADY;
-    var parts = (S.config.scenes[n] || { parts: [] }).parts;
-    return parts.filter(function (p) { return o >= 0 ? (p.mask >> o) & 1 : p.group === g; })[0] || (g >= 0 && n >= 0 ? parts[0] : null);
+  // One that plays as it was stored goes where its parts go now.
+  function sceneEdited(b, n, was) {
+    var sc = S.config.scenes[n], top = turns(b);
+    if (!b.rows.some(function (r) { return r.scene === n && partAt(was, r.layer, r.group); })) return;
+    b.rows.forEach(function (r) { if (r.scene === n && partAt(was, r.layer, r.group) && !partAt(sc, r.layer, r.group)) drop(r); });
+    sc.parts.forEach(function (p) {
+      var r = place(b, p.layer, p.group);
+      if (r.scene !== n && !partAt(was, p.layer, p.group)) Object.assign(r, { scene: n, set: {}, turn: ++top });
+    });
+    b.layers.forEach(function (_, l) {
+      if (b.rows.some(function (r) { return r.scene === n && r.layer === l; }) && JSON.stringify(was.layers[l]) !== JSON.stringify(sc.layers[l]))
+        b.layers[l] = clone(sc.layers[l] || { blend: 'cover', level: 100 });
+    });
+  }
+  function change(r, set) {
+    if ('effect' in set) SHAPE.forEach(function (k) { delete r[k]; });
+    if ('palette' in set || 'colors' in set) TINTS.forEach(function (k) { delete r[k]; });
+    if (set.mode != null && set.across == null && !r.phaser_only) delete r.across;
+    Object.keys(set).forEach(function (k) { if (set[k] == null) delete r[k]; else r[k] = clone(set[k]); });
+  }
+  function take(b, r, set, light) {
+    if (light || !(shows(r) || Object.keys(r.set).length)) r.turn = turns(b) + 1;
+    if (light && !shows(r)) r.scene = LIVE;
+    change(r.set, set);
+  }
+  function ride(b, on, set) {
+    var l = Math.max(0, on.layer), lights = asks(set, SHOWS), effect = set.effect != null, idle = !b.rows.some(shows);
+    if (on.rows) {
+      for (var g = -1; g < S.config.groups.length; ++g) if ((on.rows >> (g + 1)) & 1) take(b, place(b, l, g), set, lights);
+      return;
+    }
+    var all = place(b, l, -1);
+    b.rows.forEach(function (r) {
+      if (r.layer !== l || r.group < 0) return;
+      if (effect) drop(r);
+      else if (r.scene >= 0 || (shows(r) && !shows(all))) change(r.set, set);
+      else {  // it follows everything: what it asked for itself goes
+        var undo = {};
+        Object.keys(set).forEach(function (k) { undo[k] = null; });
+        change(r.set, undo);
+      }
+    });
+    take(b, all, set, lights && (effect || idle));
+  }
+  // What a place draws: the part, what is asked over it, the group it runs along.
+  // Null when it shows nothing.
+  function asked(b, l, g) {
+    var own = rowAt(b, l, g), all = rowAt(b, l, -1), under = all ? all.set : {}, scenes = S.config.scenes;
+    if (!own) return null;
+    var set = clone(own.set), part = own.scene >= 0 ? partFor(scenes[own.scene], l, g) : { effect: -1, palette: -1, fixture_mode: g < 0 ? 'each' : 'chain' };
+    if (g < 0) return shows(own) ? { part: part, set: set, run: -1 } : null;
+    var follows = !shows(own) || (set.effect == null && (own.scene === LIVE || part.effect === SAME));
+    if (follows && shows(all)) {
+      if (!shows(own) && !Object.keys(set).length) return null;
+      if (own.scene >= 0 && part.palette >= 0 && !asks(set, TINTS)) set.palette = part.palette;
+      if (asks(set, TINTS)) { under = clone(under); TINTS.forEach(function (k) { delete under[k]; }); }
+      return { part: all.scene >= 0 ? partFor(scenes[all.scene], l, -1) : { effect: -1, palette: -1, fixture_mode: 'each' },
+               run: asks(set, ['mode', 'across', 'reverse']) ? g : -1, follows: true, set: Object.assign({}, under, set) };
+    }
+    if (!shows(own)) return null;
+    if (own.scene === LIVE) {  // along the group, and the rest from everything
+      if (!asks(set, TINTS)) TINTS.forEach(function (k) { if (under[k] != null) set[k] = under[k]; });
+      if (!asks(set, TINTS) && all && all.scene >= 0) { var p = partFor(scenes[all.scene], l, -1); if (p.palette >= 0) set.palette = p.palette; }
+      if (set.speed == null && under.speed != null) set.speed = under.speed;
+    }
+    return { part: part, set: set, run: g };
   }
   function rideOver(fx, r) {
     var k = r.speed ? Math.pow(10, (r.speed - 128) / 127) : 1;
@@ -301,76 +322,108 @@
   }
   function lookOf(part, r) {
     var pal = r.colors || (S.config.palettes[r.palette != null ? r.palette : part.palette] || {}).colors;
-    var bank = S.config.effects[r.effect != null ? r.effect : part.effect], cols = pal || ['#ffffff'];
+    var which = r.effect != null ? r.effect : part.effect, bank = S.config.effects[which], cols = which === BLACK ? ['#000000'] : pal || ['#ffffff'];
     var fx = rideOver(bank || { generator: r.generator == null && cols.length > 1 ? 4 : FX_SOLID, colors: cols, speed: 0, param: 0 }, r);
     if (bank && pal) fx.colors = pal.slice(0, bank.colors.length);
+    (r.slots || []).forEach(function (c, k) { if (c) fx.colors[k] = c; });
     var way = {};
     ['across', 'turn', 'x', 'y', 'phaser_only'].forEach(function (k) { way[k] = r[k] != null ? r[k] : part[k]; });
     if (r.across == null && r.mode != null && !way.phaser_only) way.across = 'off';
-    return Object.assign({ fx: fx, mode: r.mode || part.fixture_mode, reverse: r.reverse != null ? !!r.reverse : !!part.reverse }, crossing(way));
+    return Object.assign({ which: which, fx: fx, mode: r.mode || part.fixture_mode, reverse: r.reverse != null ? !!r.reverse : !!part.reverse }, crossing(way));
+  }
+  // ── triggers: pressed, or on their way out ──
+  function pressOf(i) { return presses.filter(function (p) { return p.i === i; })[0]; }
+  function letGo(p, when) { p.down = false; p.until = when; }
+  function press(i, what) {
+    var t = S.config.triggers[i], p = pressOf(i), now = Date.now(), down = p && p.down;
+    if (what === 'on') what = down ? 'keep' : 'press';
+    if (what === 'keep') { if (p) p.said = now; return; }
+    if (what === 'press') {
+      if (down && t.mode === 'toggle') return letGo(p, now);
+      presses = presses.filter(function (q) { return q !== p; }).concat([{ i: i, down: true, since: now, said: now }]);
+    } else if (down && (what === 'off' || t.mode === 'held')) letGo(p, now);
+  }
+  function settlePresses(now) {
+    presses = presses.filter(function (p) {
+      var t = S.config.triggers[p.i];
+      if (!t) return false;
+      if (p.down && t.mode === 'once' && now - p.since >= t.length) letGo(p, p.since + t.length);
+      if (p.down && t.mode === 'held' && now - p.said >= 10000) letGo(p, now);  // dmx::kHoldMs
+      return p.down || now - p.until < t.fade_out;
+    });
+    S.status.show.triggers = presses.reduce(function (m, p) { return p.down ? m | 1 << p.i : m; }, 0);
+  }
+  function pressLevel(p, t, now) {
+    function coming(at) { return t.fade_in ? Math.min(1, (at - p.since) / t.fade_in) : 1; }
+    return p.down ? coming(now) : coming(p.until) * (t.fade_out ? Math.max(0, 1 - (now - p.until) / t.fade_out) : 0);
   }
   // POST /api/show (web_config/src/api_live.cpp).
   function showCommand(c) {
-    var sh = S.status.show, on = { outputs: c.outputs | 0, groups: c.groups | 0 }, all = !on.outputs && !on.groups, b = board();
-    if (all && ('outputs' in c || 'groups' in c)) return bad(400, 'outputs, groups: one at least, or neither for everywhere');
-    if (c.scene != null && !S.config.scenes[c.scene]) return bad(400, 'scene: an index in the scene list, or null');
-    if ('fade_ms' in c) sh.fade_ms = c.fade_ms == null ? S.config.global.scene_fade_ms : c.fade_ms;
-    if (c.release) holds = holds.filter(function (h) { return h.hold !== c.release; });
-    if (c.clear) eachPlace(on, function (at) { delete b.rides[at]; });
-    if (c.hold) {
-      holds = holds.filter(function (h) { return h.hold !== c.hold; }).concat([Object.assign({ said: Date.now(), on: on }, c)]);
-    } else {
-      if (c.stop != null) stopScene(b, c.stop, on);
-      if (c.scene != null) startScene(b, c.scene, on);
-      else if ('scene' in c) stopThere(b, on);
-      if (c.set) rideThere(b, on, c.set);
-      if ('master' in c && all) sh.grand = c.master;
-      else if ('master' in c) eachPlace(on, function (at, o, g) { if (o >= 0) sh.master_local[o] = c.master; else sh.group_master[g] = c.master; });
-      if ('blackout' in c) {
-        var outs = all ? 255 : on.outputs, dark = c.blackout;
-        if (dark === 'toggle') dark = (sh.blackout_local & outs) !== outs || (sh.group_blackout & on.groups) !== on.groups;
-        sh.blackout = sh.blackout_local = dark ? sh.blackout_local | outs : sh.blackout_local & ~outs;
-        sh.group_blackout = dark ? sh.group_blackout | on.groups : sh.group_blackout & ~on.groups;
-      }
-      if ('strobe_hz' in c) eachPlace(on, function (at, o, g) { if (o >= 0) sh.strobe_hz[o] = c.strobe_hz; else if (!all) sh.group_strobe_hz[g] = c.strobe_hz; });
+    var sh = S.status.show, b = board(), G = S.config.groups;
+    function listed(list, v) {
+      if (typeof v === 'number') return list[v] ? v : -1;
+      return list.map(function (x) { return x.name.toLowerCase(); }).indexOf(String(v).toLowerCase());
     }
+    var groups = Array.isArray(c.groups) ? c.groups.reduce(function (m, v) { var g = listed(G, v); return g < 0 ? m : m | 1 << g; }, 0) : c.groups | 0;
+    if ('groups' in c && !groups && !c.all) return bad(400, 'groups: one at least, or leave it out for everywhere');
+    var on = { rows: groups << 1 | (c.all ? 1 : 0), layer: c.layer == null ? -1 : c.layer }, all = !on.rows || c.all;
+    var scene = c.scene == null ? -1 : listed(S.config.scenes, c.scene);
+    if (c.scene != null && scene < 0) return bad(400, 'scene: one of the scene list, or null');
+    if (('level' in c || 'blend' in c) && on.layer < 0) return bad(400, 'level, blend: with a "layer"');
+    function there(fn) { b.rows.forEach(function (r) { if (covers(on, r)) fn(r); }); }
+    function eachGroup(fn) { G.forEach(function (_, g) { if ((groups >> g) & 1) fn(g); }); }
+    if ('fade_ms' in c) sh.fade_ms = c.fade_ms == null ? S.config.global.scene_fade_ms : c.fade_ms;
+    if (c.clear) there(function (r) { r.set = {}; });
+    if (c.stop != null) there(function (r) { if (r.scene === listed(S.config.scenes, c.stop)) drop(r); });
+    if (scene >= 0) startScene(b, scene, on);
+    else if ('scene' in c) there(drop);
+    if (c.set) ride(b, on, c.set);
+    if ('master' in c) { if (all) sh.grand = sh.grand_local = c.master; eachGroup(function (g) { sh.group_master[g] = c.master; }); }
+    if ('blackout' in c) {
+      var dark = c.blackout === 'toggle' ? (all && !sh.blackout_local) || (sh.group_blackout & groups) !== groups : !!c.blackout;
+      if (all) sh.blackout = sh.blackout_local = dark;
+      sh.group_blackout = dark ? sh.group_blackout | groups : sh.group_blackout & ~groups;
+    }
+    if ('strobe_hz' in c) { if (all) sh.strobe_hz = sh.strobe_hz_local = c.strobe_hz; eachGroup(function (g) { sh.group_strobe_hz[g] = c.strobe_hz; }); }
+    if ('level' in c) b.layers[on.layer].level = c.level;
+    if ('blend' in c) b.layers[on.layer].blend = c.blend;
+    Object.keys(c.triggers || {}).forEach(function (k) { var i = listed(S.config.triggers, /^\d+$/.test(k) ? +k : k); if (i >= 0) press(i, c.triggers[k]); });
+    settlePresses(Date.now());
     if ('bpm' in c) sh.bpm = c.bpm;
     if (c.beat) clock.at = Math.round(clock.at / 500) * 500;
     if ('freeze' in c) sh.freeze = c.freeze === 'toggle' ? !sh.freeze : !!c.freeze;
     setBoard(b);
-    sh.master = sh.master_local.map(function (m) { return m * sh.grand / 100; });
     return clone(sh);
   }
-  function edit(fn) { var b = board(); fn(b); setBoard(b); return ok(); }
   // What plays as a scene: a look tuned by hand joins the banks with it
   // (dmx_manager/src/store_logic.h).
   function storeLive(name) {
     var b = board(), parts = [], C = S.config;
-    function place(list, item, same) {
+    function bank(list, item, same) {
       for (var i = 0; i < list.length; ++i) if (same(list[i])) return i;
       return list.push(item) - 1;
     }
-    eachPlace({}, function (at, o, g) {
-      var part = partAt(b, o, g), r = b.rides[at] || {};
-      if (!part || (g >= 0 && !b.plays.some(function (pl) { return pl[1] === g; }))) return;
-      var l = lookOf(part, r), p = { mask: o >= 0 ? 1 << o : 0, group: g, effect: r.effect != null ? r.effect : part.effect, palette: r.palette != null ? r.palette : part.palette };
+    b.rows.slice().sort(drawOrder).forEach(function (row) {
+      var a = asked(b, row.layer, row.group), r = a && a.set;
+      if (!a) return;
+      var l = lookOf(a.part, r), p = { group: row.group, layer: row.layer, effect: l.which, palette: r.palette != null ? r.palette : a.part.palette };
       Object.assign(p, { fixture_mode: l.mode, reverse: l.reverse }, crossing(l));
-      if ((l.fx.phaser.wave || 'none') === 'none') ['rate', 'spread', 'width', 'attack', 'decay'].forEach(function (k) { delete r[k]; });
-      if (r.colors) p.palette = place(C.palettes, { name: name, colors: r.colors }, function (x) { return x.colors.join() === r.colors.join(); });
-      if (asks(r, SHAPE.concat('speed'))) {
-        var fx = rideOver(C.effects[p.effect] || l.fx, r);
+      if (r.colors || r.slots) p.palette = bank(C.palettes, { name: name, colors: l.fx.colors.slice(0, r.colors ? r.colors.length : 4) }, function (x) { return x.colors.join() === l.fx.colors.join(); });
+      if (a.follows && a.run < 0 && !asks(row.set, SHAPE.concat('speed'))) {  // the picture of everything, in other colours
+        p = { group: row.group, layer: row.layer, effect: SAME, palette: p.palette };
+      } else if (l.which !== BLACK && asks(r, SHAPE.concat('speed'))) {
+        var fx = rideOver(C.effects[l.which] || l.fx, r);
         fx.name = name;
-        p.effect = place(C.effects, fx, function (x) { return JSON.stringify(Object.assign({}, x, { name: name })) === JSON.stringify(fx); });
+        p.effect = bank(C.effects, fx, function (x) { return JSON.stringify(Object.assign({}, x, { name: name })) === JSON.stringify(fx); });
       }
-      function look(q) { return JSON.stringify(Object.assign({}, q, { mask: 0 })); }
-      var alike = parts.filter(function (q) { return g < 0 && look(q) === look(p); })[0];
-      if (alike) alike.mask |= p.mask; else parts.push(p);
+      parts.push(p);
     });
     if (!parts.length) return bad(409, 'nothing plays');
-    if (parts.length > 8) return bad(409, 'more than 8 looks at once: a scene holds 8 parts');
-    C.scenes.push(tidyScene({ name: name, parts: parts }));
-    return ok({ index: C.scenes.length - 1, wider: false });
+    if (parts.length > 12) return bad(409, 'more than 12 looks at once: a scene holds 12 parts');
+    C.scenes.push(tidyScene({ name: name, parts: parts, layers: b.layers }));
+    return ok({ index: C.scenes.length - 1 });
   }
+  function drawOrder(x, y) { return x.layer - y.layer || (y.group < 0) - (x.group < 0) || (x.turn || 0) - (y.turn || 0); }
   var identify = { mask: 0, t0: 0 }, flash = { on: [], t0: 0 };  // outputs in turn; fixtures together
   function bpp(proto) { return proto === 'Off' ? 0 : (proto === 'SK6812' ? 4 : 3); }
 
@@ -475,19 +528,22 @@
     if (p === '/api/stage') { S.config.stage = clone(body.stage || []); return ok({ stage: S.config.stage }); }
     if (p === '/api/midi') { S.config.midi = clone(body.midi || []); return ok({ midi: S.config.midi }); }
     if ((m = p.match(/^\/api\/effects?\/(.+)$/))) return bankRoute(m[1], body, S.config.effects, 'effect', { name: 'New effect', generator: FX_SOLID, colors: ['#ffffff'], speed: 0, param: 0 }, 31);
-    if ((m = p.match(/^\/api\/palettes?\/(.+)$/))) return bankRoute(m[1], body, S.config.palettes, 'palette', { name: 'New palette', colors: ['#ffffff'] }, 31);
+    if ((m = p.match(/^\/api\/palettes?\/(.+)$/))) return bankRoute(m[1], body, S.config.palettes, 'palette', { name: 'New palette', colors: ['#ffffff'] }, 63);
+    if ((m = p.match(/^\/api\/triggers?\/(.+)$/))) return bankRoute(m[1], body, S.config.triggers, 'trigger', Object.assign(clone(SNAP.config.triggers[0]), { name: 'New trigger' }), 32);
+    if (p === '/api/live/layout') { S.config.live_layout = clone(body.live_layout || null); return ok(); }
     if ((m = p.match(/^\/api\/scene\/(\d+)(\/(play|stop|delete))?$/))) {
       var n = +m[1];
       if (!S.config.scenes[n]) return bad(400, 'scene index');
-      if (m[3] === 'play') return edit(function (b) { startScene(b, n, { outputs: body.outputs, groups: body.group == null ? 0 : 1 << body.group }); });
-      if (m[3] === 'stop' || m[3] === 'delete') edit(function (b) { stopScene(b, n, {}); });
-      if (m[3] === 'stop') return ok();
+      if (m[3] === 'play') return edit(function (b) { startScene(b, n, { rows: body.group == null ? 0 : 2 << body.group, layer: -1 }); });
+      if (m[3] === 'stop') return edit(function (b) { b.rows.forEach(function (r) { if (r.scene === n) drop(r); }); });
       if (m[3] === 'delete') {
         S.config.scenes.splice(n, 1);
         return renumberScenes(without(n));
       }
+      var was = clone(S.config.scenes[n]);
       Object.keys(body).forEach(function (k) { S.config.scenes[n][k] = body[k]; });
       tidyScene(S.config.scenes[n]);
+      edit(function (b) { sceneEdited(b, n, was); });
       return ok();
     }
     if (p === '/api/scenes/add') {
@@ -495,7 +551,7 @@
       if (body.from === 'live') return storeLive(body.name);
       // Optional body: the new scene's fields (a duplicate sends a whole scene).
       S.config.scenes.push(tidyScene(Object.assign(
-        { name: 'New scene', parts: [{ mask: 255, effect: 0 }] }, body)));
+        { name: 'New scene', parts: [{ group: -1, effect: 0 }] }, body)));
       return ok({ index: S.config.scenes.length - 1 });
     }
     if (p === '/api/scenes/move') {
@@ -504,13 +560,13 @@
       list.splice(b, 0, list.splice(a, 1)[0]);
       return renumberScenes(moved(a, b));
     }
-    if (p === '/api/scenes/stop') return edit(function (b) { stopThere(b, {}); });
+    if (p === '/api/scenes/stop') return edit(function (b) { b.rows.forEach(drop); });
     if (p === '/api/groups') {
       S.config.groups = clone(body.groups || []);
       var lv = S.status.show;
       lv.group_master = S.config.groups.map(function (_, g) { return lv.group_master[g] == null ? 100 : lv.group_master[g]; });
       lv.group_strobe_hz = S.config.groups.map(function (_, g) { return lv.group_strobe_hz[g] || 0; });
-      lv.plays = lv.plays.filter(function (pl) { return S.config.groups[pl[1]]; });
+      lv.rows = lv.rows.filter(function (r) { return r.group < S.config.groups.length; });
       return ok();
     }
     if (p === '/api/profiles') {
@@ -538,11 +594,13 @@
       return ok();
     }
     if (p === '/api/restore') {
-      ['global', 'channels', 'effects', 'palettes', 'scenes', 'control', 'groups', 'profiles', 'stage', 'midi'].forEach(function (k) {
-        if (body[k]) S.config[k] = clone(body[k]);
+      ['global', 'channels', 'effects', 'palettes', 'scenes', 'triggers', 'live_layout', 'control', 'groups', 'profiles', 'stage', 'midi'].forEach(function (k) {
+        if (k in body) S.config[k] = clone(body[k]);
       });
-      upgradeLooks(S.config);
+      complete(S.config);
       S.status.show = clone(SNAP.status.show);
+      S.status.show.rows = [];
+      presses = [];
       if (body.playlist) S.playlist = clone(body.playlist);
       return ok();
     }
@@ -586,67 +644,75 @@
   // What the outputs show, drawn by the firmware's own engine, which the page
   // brings for its previews (Engine in web_ui.html): the box has one of its
   // own. Dark until it has loaded.
-  var E = null, rigAt = -1;
-  function engine() {
+  var engines = [];
+  function engine(k) {  // one for what plays, one for the triggers over it
+    var E = engines[k];
     if (!E && window.pfEngine) {
-      E = window.pfEngine();
-      E.load().catch(function () { E = null; });
+      E = engines[k] = { it: window.pfEngine(), rigAt: -1 };
+      E.it.load().catch(function () { engines[k] = null; });
     }
-    if (!E || !E.on()) return null;
-    if (rigAt !== writes) { E.rig(S.config.channels, S.config.groups); E.stage(S.config.stage); rigAt = writes; }
-    return E;
+    if (!E || !E.it.on()) return null;
+    if (E.rigAt !== writes) { E.it.rig(S.config.channels, S.config.groups); E.it.stage(S.config.stage); E.rigAt = writes; }
+    return E.it;
   }
-  // As if a desk were sending, on an output no scene plays on.
+  // As if a desk were sending, under what plays.
   var DESK = { generator: 2, colors: ['#ffffff'], speed: 60, param: 0 };
-  // The 'L' frame of the firmware's /api/ws, at most `max` samples an output:
-  // what plays on the outputs, on the groups over them, the levels, then the
-  // identify blinks.
+  // The 'L' frame of the firmware's /api/ws, at most `max` samples an output: the
+  // layers one over the other, the triggers, the levels, then the identify blinks.
   function ledFrame(max) {
-    var e = engine(), now = Date.now(), sh = S.status.show, b = board(), dark = 0, o;
-    if (!e) return new Uint8Array(2 + 8 * 4).fill(0).map(function (_, i) { return i === 0 ? 76 : i === 1 ? 8 : 0; });
+    var e = engine(0), over = engine(1), now = Date.now(), sh = S.status.show, b = board(), o;
+    if (!e || !over) return new Uint8Array(2 + 8 * 4).fill(0).map(function (_, i) { return i === 0 ? 76 : i === 1 ? 8 : 0; });
     if (!sh.freeze) clock.at += Math.min(1000, now - clock.last) * sh.bpm / 120;
     clock.last = now;
-    // What is held down, over the rest, as long as somebody says so (dmx::kHoldMs).
-    holds = holds.filter(function (h) { return now - h.said < 10000; });
-    holds.forEach(function (h) {
-      if (h.scene != null) startScene(b, h.scene, h.on);
-      if (h.set) rideThere(b, h.on, h.set);
-      if (h.blackout) dark |= h.on.outputs || 255;
-    });
-    var strobe = sh.strobe_hz.map(function (hz, i) { return holds.reduce(function (m, h) { return h.strobe_hz && (!h.on.outputs || (h.on.outputs >> i) & 1) ? Math.max(m, h.strobe_hz) : m; }, hz); });
-    function play(place, part, r, key) {
-      var l = lookOf(part, r || {});
-      e.effect(l.fx);
-      e.play(place, l.mode, l.reverse, key, l);
-    }
+    settlePresses(now);
+    presses.forEach(function (p) { var t = S.config.triggers[p.i]; if (p.down && t.scene >= 0) startScene(b, t.scene, { rows: t.groups << 1, layer: -1 }); });
+    function play(on, l, row, run, look, key) { on.effect(look.fx); on.play(l, row + 1, run + 1, look.mode, look.reverse, key, look); }
     e.stop();
-    for (o = 0; o < 8; ++o) {
-      var at0 = partAt(b, o, -1);
-      if (at0) play(o, at0, b.rides['o' + o], b.scenes[o] * 8 + 16 + at0.effect);
-      else { e.effect(DESK); e.play(o, 'chain', false, 1000 + o); }
-    }
-    b.plays.forEach(function (pl) { var pg = partAt(b, -1, pl[1]); if (pg) play(8 + pl[1], pg, b.rides['g' + pl[1]], pl[0]); });
-    var out = e.frame(clock.at, max).slice(), at = 2, seq = identifyChannel();
-    var lit = function (since) { return (now - since) % 500 < 250 ? 255 : 0; };
-    for (o = 0; o < 8; ++o) {
-      var leds = out[at] | out[at + 1] << 8, n = out[at + 2] | out[at + 3] << 8, px = at + 4;
-      var dim = ((sh.blackout | dark) >> o) & 1 || (strobe[o] && now * strobe[o] / 1000 % 1 >= .5) ? 0 : sh.master[o] / 100;
-      if (dim < 1) for (var k = px; k < px + n * 3; ++k) out[k] *= dim;
-      (S.config.groups || []).forEach(function (grp, g) {  // the groups' own levels, on their fixtures
-        var lvl = (sh.group_blackout >> g) & 1 ? 0 : sh.group_master[g] / 100;
-        if (lvl < 1) grp.members.forEach(function (m) {
-          var f = m[0] === o && S.config.channels[o].fixtures[m[1]];
-          for (var k = f ? px + Math.floor((f.first - 1) * n / leds) * 3 : 0, to = f ? px + Math.floor((f.first - 1 + f.count) * n / leds) * 3 : 0; k < to; ++k) out[k] *= lvl;
-        });
+    b.layers.forEach(function (y, l) { e.layer(l, y.blend, y.level); });
+    if (!shows(rowAt(b, 0, -1))) { e.effect(DESK); e.play(0, 0, 0, 'each', false, 1000); }
+    b.rows.sort(drawOrder).forEach(function (r) {
+      var a = asked(b, r.layer, r.group);
+      if (a && b.layers[r.layer].level) { var l = lookOf(a.part, a.set); play(e, r.layer, r.group, a.run, l, l.which + 16); }
+    });
+    var out = e.frame(clock.at, max).slice(), seq = identifyChannel(), outs = [];
+    for (var at = 2; outs.length < 8; at = outs[outs.length - 1].px + outs[outs.length - 1].n * 3)
+      outs.push({ leds: out[at] | out[at + 1] << 8, n: out[at + 2] | out[at + 3] << 8, px: at + 4 });
+    // fn(k) for every byte of these fixtures, or of those of the groups of a mask (0 =
+    // all there is).
+    function bytesOf(list, fn) {
+      list.forEach(function (m) {
+        var q = outs[m[0]], f = S.config.channels[m[0]].fixtures[m[1]];
+        if (!f || !q.leds) return;
+        for (var k = q.px + Math.floor((f.first - 1) * q.n / q.leds) * 3, to = q.px + Math.floor((f.first - 1 + f.count) * q.n / q.leds) * 3; k < to; ++k) fn(k);
       });
-      if (seq === o) out.fill(lit(identify.t0), px, px + n * 3);
-      if (now - flash.t0 < 1500) flash.on.forEach(function (f) {  // whole fixtures
-        if (f[0] !== o) return;
-        var fx = S.config.channels[o].fixtures[f[1]];
-        if (fx) out.fill(lit(flash.t0), px + Math.floor((fx.first - 1) * n / leds) * 3, px + Math.floor((fx.first - 1 + fx.count) * n / leds) * 3);
-      });
-      at = px + n * 3;
     }
+    function bytes(groups, fn) {
+      if (!groups) return outs.forEach(function (q) { for (var k = q.px; k < q.px + q.n * 3; ++k) fn(k); });
+      var seen = {};
+      bytesOf([].concat.apply([], S.config.groups.filter(function (_, g) { return (groups >> g) & 1; }).map(function (g) { return g.members; }))
+        .filter(function (m) { var k = m.join(); return seen[k] ? false : seen[k] = true; }), fn);
+    }
+    var lit = function (since, hz) { return !hz || (now - since) * hz / 1000 % 1 < .5; };
+    presses.forEach(function (p) {
+      var t = S.config.triggers[p.i], much = pressLevel(p, t, now) * t.level / 100;
+      if (t.scene >= 0) return;
+      over.stop(); over.layer(0);
+      for (var g = -1, look = lookOf(t, { speed: t.speed || null }); g < S.config.groups.length; ++g)
+        if (g < 0 ? !t.groups : (t.groups >> g) & 1) play(over, 0, g, g, look, p.i + 1);
+      var px = over.frame(now - p.since, max), dark = !lit(p.since, t.strobe_hz);
+      bytes(t.groups, function (k) {
+        var x = out[k], v = dark ? 0 : px[k];
+        out[k] = t.blend === 'add' ? Math.min(255, x + v * much) : t.blend === 'max' ? Math.max(x, v * much)
+               : t.blend === 'mask' ? x * (1 - much + much * v / 255) : x + (v - x) * much;
+      });
+    });
+    function level(groups, v) { if (v < 1) bytes(groups, function (k) { out[k] *= v; }); }
+    (S.config.groups || []).forEach(function (_, g) {
+      level(1 << g, (sh.group_blackout >> g) & 1 || !lit(0, sh.group_strobe_hz[g]) ? 0 : sh.group_master[g] / 100);
+    });
+    level(0, sh.blackout || !lit(0, sh.strobe_hz) ? 0 : sh.grand / 100);
+    if (seq >= 0) { var q = outs[seq]; out.fill(lit(identify.t0, 2) ? 255 : 0, q.px, q.px + q.n * 3); }
+    if (now - flash.t0 < 1500) bytesOf(flash.on, function (k) { out[k] = lit(flash.t0, 2) ? 255 : 0; });
     return out;
   }
   // The dashboard's small preview: the same, as its 'P' frame.

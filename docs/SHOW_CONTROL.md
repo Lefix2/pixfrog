@@ -16,16 +16,35 @@ another program.
 | | Says | Up to |
 |---|---|---:|
 | **Effect** | how it moves: a generator, a speed, a phaser, and how many colours it takes | 31 |
-| **Palette** | in which colours: one to four, with a name | 31 |
-| **Scene** | where: which effect, in which palette, on which outputs or group | 30 |
+| **Palette** | in which colours: one (a solid colour) to four, with a name | 63 |
+| **Scene** | where: which effect, in which palette, on everything or on a group, on which [layer](#layers) | 30 |
+| **Trigger** | what a button throws over it all: a strobe, a flash, a scene. See [Triggers](#triggers) | 32 |
 
-A scene has one to eight **parts**. A part sends one effect to a set of outputs, or to a
-[group](PATCH.md#groups), and says [how it spreads](PATCH.md#how-an-effect-spreads). Parts
-on groups play over parts on outputs, so a scene can wash the whole rig and draw something
+A scene has one to twelve **parts**. A part sends one effect to a [group](PATCH.md#groups),
+or to everything, on a layer, and says [how it spreads](PATCH.md#how-an-effect-spreads). On
+a layer, a group plays over everything, so a scene can wash the whole rig and draw something
 else on a few bars. What no part names is left alone.
 
-Effects and palettes are shared: change one, and every scene that uses it follows. One in
-use cannot be deleted.
+With *Same as everything* in place of an effect, a group continues the picture of the rest in
+other colours.
+
+Effects and palettes are shared: change one, and every scene and trigger that uses it
+follows. One in use cannot be deleted.
+
+### Layers
+
+A look plays on one of four layers. The highest is in front, and each has a level and a way
+to lie on the ones below:
+
+| Blend | |
+|---|---|
+| Cover | in front of them |
+| Add | adds its light |
+| Maximum | the brightest of the two, colour by colour |
+| Mask | dims them where it is dark: white lets through, black hides |
+
+A scene keeps the blend and the level of the layers it uses. One layer is enough for most
+shows: the others show in the *Full* view of Live, and with *Add a layer* in a scene.
 
 ### Generators
 
@@ -56,6 +75,11 @@ An effect takes its colours from the first of these that gives any:
 4. its own colours.
 
 A chase takes the first colour of a palette of four. A Rainbow makes its own and takes none.
+
+Every colour is set on a wheel, hue around and saturation from the centre, or by its value:
+R, G, B from 0 to 255, H in degrees, S and V in percent, or the hex code. *Palettes* lists
+the solid colours first, then the palettes; a solid colour that gets a second one becomes a
+palette.
 
 ### Dimmer phaser
 
@@ -98,12 +122,12 @@ chase head of 1 is 8 LEDs wide.
 |---|---|---|
 | `.effect.json` | one effect | Effects → Export |
 | `.effects.json` | the whole bank | Effects → Export the whole bank |
-| `.show.json` | effects, palettes, scenes, groups, DMX profiles, control universe | Maintenance → Export show |
+| `.show.json` | effects, palettes, scenes, triggers, groups, DMX profiles, control universe | Maintenance → Export show |
 | backup | everything, the rig and the network included | Maintenance |
 
 A show replaces the looks and leaves the outputs as they are: it is for a box whose rig is
 set up as the show expects. Between two boxes of one network no file is needed:
-*Maintenance → From another pixfrog* copies effects, palettes and scenes.
+*Maintenance → From another pixfrog* copies effects, palettes, scenes and triggers.
 
 A show can also be prepared at home in the
 [online demo](https://lefix2.github.io/pixfrog/demo/), exported, and imported on the box.
@@ -143,7 +167,7 @@ the colour of the place where it hangs, whatever its output or its wiring.
 Arrow and point snap to eighths of a turn and to the middle, unless Alt is held. *Reverse*
 runs it the other way.
 
-- **On outputs** it crosses the whole stage; **on a group**, the group alone.
+- **On everything** it crosses the whole stage; **on a group**, the group alone.
 - **Phaser only** leaves the pattern on the fixtures and sends just the
   [phaser](#dimmer-phaser) across: a wave over bars that each play their own chase.
 - **Wings 2** makes a sweep come in from both sides.
@@ -155,9 +179,10 @@ plan as the rig is there, and the scenes are right again.
 
 ## Playing scenes
 
-A scene takes the outputs and the groups its parts name, and leaves the others. So two
-scenes on outputs 1–4 and 5–8 play side by side, and one started over another takes only
-its own places. It can also be started on some outputs only, or on one group.
+A scene with a part for everything on the first layer is the whole show: it takes the place
+of what plays. One made for groups, or for a higher layer, takes those places only and leaves
+the others, so two scenes on two groups play side by side. A scene can also be started on one
+group, whatever it was made for.
 
 Every change crossfades over the **scene fade**, 0 to 25.5 s, eased: live to scene, scene to
 scene, scene to live.
@@ -166,7 +191,7 @@ scene, scene to live.
 |---|---|
 | Web | [Live](#the-live-screen), or ▶ in the list of scenes |
 | Box | *Show → Scenes* |
-| Console | `scene play <n> [<outputs-hex> \| group <g>]`, `scene stop [<n>]` |
+| Console | `scene play <n> [all \| g<group>] [layer=<0..3>]`, `scene stop [<n>]` |
 | API | [`POST /api/show`](#the-command) |
 | Desk | a Scene slot of the [control universe](#dmx-control-universe), or an Art-Net trigger |
 
@@ -174,43 +199,88 @@ scene, scene to live.
 
 | | |
 |---|---|
-| Master | 0–100 %. One for the box (the grand master), one per output, one per group |
-| Blackout | the box, an output, a group |
-| Strobe | up to 25 Hz, flashes of 30 ms at most |
+| Master | 0–100 %. One for the box (the grand master), one per group |
+| Blackout | the box, a group |
+| Strobe | the box or a group, up to 25 Hz, flashes of 30 ms at most |
 
 Masters multiply, one blackout is enough, and the fastest strobe wins. All are back to
 neutral after a restart. Identify ignores them, so a strip can be found in a blackout.
 
 ## The Live screen
 
-Plays the box by hand: the stage, and under it a pad, a fader or a button for everything. On
-a phone the same comes in tabs.
+Plays the box by hand. Colours and effects are in columns, the groups in rows: a tap plays
+that column on that row, another tap lets go.
 
-![The Live screen: the stage, the places, the pads, the faders](img/web-live.png)
+![The Live screen: the stage, the triggers, the scenes, then colours and effects by group](img/web-live.png)
 
 | | |
 |---|---|
-| **Where** | *Everything*, or the outputs and groups picked, on the chips or on the stage |
-| **Scenes** | a pad starts a scene, a lit one stops it. *Store* makes a scene of what plays |
-| **Colors** | a palette over the scene's, or its colours one by one. *Save as a palette* keeps them |
-| **Effects** | an effect in place of the scene's. *Steady* leaves the colours alone |
+| **Stage** | the outputs, live. A fixture picks its group, the floor beside it picks everything |
+| **Triggers** | [what a button throws](#triggers) over the show |
+| **Scenes** | a pad starts a scene where its parts go, a lit one stops it. *Store* makes a scene of what plays |
+| **Colors** | the solid colours, or the palettes. The chip of a row opens the wheel, for a colour that is in no list; *Add to the list* keeps it |
+| **Effects** | *Default* is the scene's, *Steady* the colours alone |
+| **Levels** | a fader and a blackout for the box and for each group. The mark beside it is what comes out |
+| **Layers** | which [layer](#layers) the pads play on, its blend and its level |
 | **Shape** | speed, size, phaser, Block / Groups / Wings. ↺ gives a slider back to the scene |
-| **Spread over** | each fixture, in a row, mirrored, or [across the stage](#effects-across-the-stage) |
-| **Levels** | a fader and a blackout per output and per group. The mark beside it is what comes out |
-| **Time** | tempo, strobe, fade; White, Strobe and Black while they are held |
+| **Spread over** | [each fixture, step by step, in a row, mirrored](PATCH.md#how-an-effect-spreads), or [across the stage](#effects-across-the-stage) |
+| **Tempo** | tempo, strobe, fade |
 
-- **With *Everything***, a change goes to what plays, and leaves alone the outputs that show
-  the network. If nothing plays, it lights them all.
-- **Toggle or Flash.** A flash plays while the pad is held, then what was under it comes
-  back. Shift does the other one. If the page goes away, the flash ends within 10 s.
-- **From one scene to the next**, palette, colours and speed put on by hand stay. *Release*
-  gives everything back to the scenes, *Stop* stops them too.
+- **Without a group** there are no rows: everything plays together. Groups are made in
+  [*Groups*](PATCH.md#groups).
+- **The pads on top of a table** play on the row that is picked, its cells on their own.
+- **A group follows everything** for what it does not set: with colours of its own, it goes on
+  with the same picture in those colours. An effect of its own runs along the group, in the
+  order of its fixtures. Where two groups overlap, the one played last shows.
+- **With *Everything***, colours and shape go to what plays. If nothing plays, they light it
+  all. An effect takes the place of those of the groups.
+- **From one scene to the next**, what was changed by hand goes. *Release* gives everything
+  back to the scene, *Stop* stops it too.
 - **Tempo.** At 120 BPM every effect runs at its own speed, at 240 twice as fast, at 0 it
   stands still. A tap lines the effects up on the beat, and from the third the tempo
   follows. Strobe and fades keep to the clock.
 
 What is done by hand lives in the box, not in the page: two browsers, the menu of the box
 and the console move the same values. It is gone after a restart, and scenes play as stored.
+
+### Its layout
+
+*Simple* and *Full* are two layouts. The pencil of *Colors* and *Triggers* edits a list in
+place. *Layout* changes the one that shows: pull a block by its title, make it wider or
+narrower, drop it, add another. The box keeps both layouts, for every browser. A tap on the
+title of a block folds it, in this browser only.
+
+### Triggers
+
+A trigger lies over everything that plays, the time a button is held, then what was under it
+comes back.
+
+![The editor of a trigger](img/web-triggers.png)
+
+| | |
+|---|---|
+| Plays | an effect of the list, steady colours, black, or a scene |
+| Button | *Held*: as long as it is down. *On / off*: a press each. *Once*: for a given time |
+| Plays on | everything, or groups |
+| Strobe | 0–25 Hz |
+| Blend, level | as those of a [layer](#layers). A strobe that masks makes the look itself flash |
+| Fade in, fade out | up to 30 s |
+
+A new box has six: *White strobe*, *Strobe the look*, *Blinder*, *Sparkle*, *Sweep* and
+*Black*. To strobe from a controller: open *MIDI*, touch a pad of the controller, then tap the
+trigger.
+
+Up to eight play at once. If whoever holds one goes away, it ends within 10 s. Masters and
+blackout still apply over them.
+
+| From | |
+|---|---|
+| Live | a pad, a [MIDI control or a key](#midi-and-the-keyboard) |
+| Box | *Show → Triggers* |
+| Desk | a Trigger slot of the [control universe](#dmx-control-universe) |
+| OSC | [`/pixfrog/trigger/<number or name>`](NETWORK.md#osc): 1 down, 0 up |
+| API | `{"triggers": {"White strobe": "press"}}` in [the command](#the-command) |
+| Console | `trigger press <n>`, `trigger release <n>` |
 
 ### MIDI and the keyboard
 
@@ -221,21 +291,22 @@ An **Akai APC mini**, first or mk2, works at once:
 
 | | |
 |---|---|
-| Pads | three rows of scenes, two of palettes, two of effects; the last: White, Strobe, Black (held), tempo ÷ 2, beat, tempo × 2, freeze, blackout |
-| Faders 1–8 | the levels of outputs, then groups; those left over shape the look |
+| Pads, from the top | two rows of scenes, two of colours, two of effects; layers 1 to 4, tempo ÷ 2, beat, tempo × 2, freeze; the first eight triggers |
+| Faders 1–8 | the levels of the groups; those left over shape the look |
 | Fader 9 | the grand master |
-| Buttons under the faders | pick the place of that fader |
-| Buttons at the right | Toggle / Flash, Everything, Release, the scene's colours, reverse, the scene's effect, Steady, Stop |
-| Shift | flash instead of toggle; faders 1–8 become decay, attack, wave width, spread, fade, rate, size, speed |
+| Buttons under the faders | pick the group of that fader |
+| Buttons at the right | blackout, Everything, Release, the scene's colours, the scene's effect, Steady, reverse, Stop |
+| Shift | faders 1–8 become decay, attack, wave width, spread, fade, rate, size, speed |
 
-A pad is dim when it is there, bright when it plays, and pulses when it plays elsewhere than
-on the places picked. A fader waits until it passes the value it takes over, so the light
-never jumps.
+A pad is dim when it is there and bright when it plays. A fader waits until it passes the
+value it takes over, so the light never jumps.
 
-**Keyboard:** 1 to 9 and 0 are the first ten scenes, B the blackout, space the beat.
+**Keyboard:** 1 to 9 and 0 are the first ten scenes, 1 to 9 of the keypad the first nine
+triggers, B the blackout, space the beat.
 
 **Another controller:** open *MIDI*, touch a pad, a fader or a key, then click what it should
-do. Notes, control changes and pitch bends all work. The box keeps up to 128 links.
+do: a pad, a cell of a table (that colour on that group), a trigger, a fader, a button. Notes,
+control changes and pitch bends all work. The box keeps up to 128 links.
 
 **The browser.** Chrome, Edge, Opera and Firefox give MIDI to a page; Safari does not, nor
 does any browser on an iPhone. They give it to secure pages only, which the page of a box
@@ -254,8 +325,9 @@ Each box has to allow it once, with *Follow another pixfrog* on its Network scre
 Network → Follow*, or `global follow_live 1`. A box that follows can be played by any machine
 of the network, password or not.
 
-- **By name.** Scenes, effects and groups are looked up by their name, palettes travel as
-  colours: "Sunset" starts the Sunset of each box. A pad has a mark in its corner when a box
+- **By name.** Scenes, effects, triggers and groups are looked up by their name, palettes
+  travel as colours: "Sunset" starts the Sunset of each box. A group of the same name is one
+  row, one that only the other box has gets its own. A pad has a mark in its corner when a box
   lacks it, and *Copy…* sends it the show.
 - **On joining**, or after a restart, a box takes the look, the tempo and the levels.
 - **In time.** They share one clock, to a few milliseconds. If a speed was ridden before, a
@@ -269,7 +341,7 @@ stage then crosses both.
 ![Two boxes on one stage: the wave of the first goes on over the second](img/web-one-stage.png)
 
 - Pull it by its name to where it hangs. Both plans have to be drawn at the same scale.
-- Looks on outputs cross. A look on a group stays on that group.
+- Looks on everything cross. A look on a group stays on that group.
 - It holds for looks started from this page. A scene started from the menu or the desk of a
   box plays on its own rig.
 
@@ -281,7 +353,7 @@ refusal says why.
 
 ```json
 {"scene": "Sunset"}
-{"outputs": 3, "set": {"palette": 5}}
+{"triggers": {"White strobe": "press"}}
 {"groups": ["Top"], "set": {"effect": "Chase", "speed": 160, "colors": ["#ff2000"]}}
 {"set": {"across": "sweep", "turn": 90}}
 {"master": 80, "blackout": "toggle"}
@@ -289,15 +361,18 @@ refusal says why.
 
 | Field | Does |
 |---|---|
-| `outputs`, `groups` | where: a bit mask (1 = output 1, 3 = outputs 1 and 2), or for groups a list, `["Top", 2]`. Neither = everywhere |
+| `groups` | where: a list, `["Top", 2]`, or a bit mask. Left out = everywhere |
+| `all` | `true` = with `groups`, what the groups do not set too |
+| `layer` | 0–3. Left out: the first for a look, where its parts go for a scene, all of them to stop or clear |
 | `scene` | plays it there; `null` stops what plays there |
 | `stop` | stops that scene only |
 | `set` | changes the look there, see below |
 | `clear` | `true` = nothing changed by hand any more |
 | `now` | `true` = without the fade |
+| `level`, `blend` | of `layer` as a whole: 0–100, `"cover"` `"add"` `"max"` `"mask"` |
+| `triggers` | `{"<name or place>": "press"}`. `"release"` its button, `"keep"` every few seconds while it is down, or `"on"` and `"off"` whatever it was |
 | `master`, `blackout`, `strobe_hz` | the levels there: 0–100, `true` / `false` / `"toggle"`, 0–25 |
 | `bpm`, `beat`, `freeze`, `fade_ms` | the whole box: 0–480, `true` = now, `true` / `false` / `"toggle"`, 0–25500 or `null` = as set |
-| `hold`, `release` | a flash: with `"hold": 7`, it lasts until `{"release": 7}`, or 10 s after it was last said |
 | `within` | the outline of a larger stage: `[x, y, …]`, 1 to 16 points in LED pitches on this plan. `null` = this rig alone |
 | `boxes` | what other boxes do with it: `[{"ip": "10.0.0.5", "show": {…}}]` |
 
@@ -305,7 +380,7 @@ The fields of `set`; `null` gives one back to the scene:
 
 | Field | Value |
 |---|---|
-| `effect` | −1 = steady |
+| `effect` | −1 = steady, −3 = black |
 | `palette`, `colors` | a palette, or 1 to 4 `"#rrggbb"` in place of all the colours |
 | `slots` | the same list, with `null` for those that stay: `[null, "#00ff80"]` changes the second |
 | `speed` | 128 = as stored, 1 = ÷ 10, 255 = × 10 |
@@ -313,20 +388,22 @@ The fields of `set`; `null` gives one back to the scene:
 | `wave` | `none` `sin` `cos` `ramp_up` `ramp_down` `triangle` `pwm` `bump` |
 | `rate`, `spread`, `width`, `attack`, `decay` | the [phaser](#dimmer-phaser) |
 | `block`, `groups`, `wings`, `reverse` | |
-| `mode` | `each` `chain` `mirror`; alone, it brings a look back on its fixtures |
+| `mode` | `each` `step` `chain` `mirror`; alone, it brings a look back on its fixtures |
 | `across` | `off` `sweep` `circles` `radar` |
 | `turn`, `x`, `y`, `phaser_only` | 0–359° clockwise from the right; 0–255, 128 = the middle |
 
-Scenes, effects and groups go by their name or their place, from 0; a palette by its place.
+Scenes, effects, triggers and groups go by their name or their place, from 0; a palette by its
+place.
 `show` in `GET /api/status` says what plays, what was changed by hand, and the levels.
 
-On the console: `show look <field> <value|off> [<outputs-hex>|g<group>]`, `show look clear`,
-`show master <0..100>`, `show tempo <bpm>`, `show freeze 0|1`. `show` alone lists it all.
+On the console: `show look <field> <value|off> [all|g<group>] [layer=<0..3>]`, `show look
+clear`, `show layer <0..3> <0..255> [<blend>]`, `show master <0..100> [g<group>]`, `show tempo
+<bpm>`, `show freeze 0|1`. `show` alone lists it all.
 
 ## DMX control universe
 
 A fixture mode you compose yourself, to play the box from a lighting desk: a list of slots,
-each on one DMX channel, each acting on outputs or on a group.
+each on one DMX channel, each acting on everything or on a group, and on a layer.
 
 ![The control universe: preset, slots and what they act on](img/web-control.png)
 
@@ -338,7 +415,9 @@ each on one DMX channel, each acting on outputs or on a group.
 | Scene | bands of 8: 0–7 = none, 8–15 = scene 1, 16–23 = scene 2… |
 | Effect | bands of 8: 0–7 = the scene's, 8–15 = effect 1… |
 | Generator | 0 = the effect's, 1–255 over the 11 generators |
-| Palette | bands of 8: 0–7 = the scene's colours, 8–15 = palette 1… |
+| Trigger | ≥ 128 = pressed |
+| Layer | the level of a layer |
+| Palette | bands of 4: 0–3 = the scene's colours, 4–7 = palette 1… |
 | Red, Green, Blue *n* | colour *n*, over the palette; all three at 0 = none |
 | Speed | 0 = as stored, 1–127 slower, 128 = × 1, 129–255 faster, from ÷ 10 to × 10 |
 | Adjust | the generator's own second setting; 0 = the effect's |
@@ -347,7 +426,7 @@ each on one DMX channel, each acting on outputs or on a group.
 | Phaser attack, decay | 0 = the effect's, 1 = a hard edge, 2–255 |
 | Block, Groups, Wings | 0 = the effect's, 1 = off, 2–255 = N |
 | Direction | 0 = the scene's, 1–127 forward, 128–255 reverse |
-| Fixture mode | 0 = the scene's, 1–63 each, 64–127 in a row, 128–255 mirrored |
+| Fixture mode | 0 = the scene's, 1–63 each, 64–127 in a row, 128–191 mirrored, 192–255 step by step |
 | Across the stage | 0 = the scene's, 1–31 along the fixtures, 32–63 sweep, 64–95 circles, 96–127 radar; 128–159, 160–191, 192–255 the same for the phaser alone |
 | Way across | 0 = the scene's, 1–255 clockwise: 1 right, 65 down, 129 left, 193 up |
 | Centre X, Centre Y | 0 = the scene's, 1–255 from left to right, from top to bottom |
@@ -355,7 +434,7 @@ each on one DMX channel, each acting on outputs or on a group.
 | FSEQ | bands of 8: 0–7 = stop, 8–15 = file 1… |
 | Spare | nothing |
 
-Strobe, Fade and FSEQ do not aim at a group. The **DMX chart** lists what Speed and Adjust do
+Trigger, Layer, Fade and FSEQ do not aim at a group. The **DMX chart** lists what Speed and Adjust do
 for each effect.
 
 - **Levels follow the desk** all the time. A channel back at 0 gives way to the hand, then to
@@ -363,7 +442,7 @@ for each effect.
 - **Scene and FSEQ act when their band changes.** A scene started on the web keeps playing
   while the fader does not move, and a desk that starts at 0 stops nothing.
 - **Effect, Generator and Palette crossfade** over the scene fade.
-- **Two zones** take two Scene slots, on different outputs or groups.
+- **Two zones** take two Scene slots, on two groups.
 - **When the desk goes silent for 3 s**, master, blackout, strobe and fade return to neutral,
   and scenes stay. The rig is never left dark.
 
@@ -441,7 +520,7 @@ it.
 
 ## Who wins first
 
-Three sources can ask for the same output:
+Three sources can ask for the same fixture:
 
 | Source | Is |
 |---|---|

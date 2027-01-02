@@ -15,7 +15,7 @@ before it:
 |---|---|
 | | Dashboard, Live |
 | **Rig** | outputs and their fixtures, stage plan, groups |
-| **Looks** | effects, palettes, scenes |
+| **Looks** | effects, palettes and solid colours, scenes |
 | **DMX** | control universe, DMX profiles, fixture patch, pixel patch, auto-patch |
 | **Playback** | sequences, automations |
 | **Tools** | [Line calculator](HARDWARE.md#the-cable-of-a-line) |
@@ -63,8 +63,8 @@ password when there is one. A refused request says why, in clear, with a 400.
 
 | | |
 |---|---|
-| `POST /api/show` | [the live command](SHOW_CONTROL.md#the-command): scenes, colours, effects, levels, tempo |
-| `POST /api/scene/<n>/play`, `/stop` | `{}` everywhere, `{"outputs": 3}` or `{"group": 0}` |
+| `POST /api/show` | [the live command](SHOW_CONTROL.md#the-command): scenes, colours, effects, layers, triggers, levels, tempo |
+| `POST /api/scene/<n>/play`, `/stop` | `{}` where its parts go, or `{"group": 0}` |
 | `POST /api/scenes/stop` | every scene |
 | `POST /api/fseq/play`, `/stop` | `{"filename", "loop"}` or `{"playlist": true}` |
 | `POST /api/identify` | blinks `{"outputs": mask}` one after the other, or `{"fixtures": [[output, fixture], …]}` together |
@@ -83,10 +83,11 @@ password when there is one. A refused request says why, in clear, with a 400.
 
 | | |
 |---|---|
-| `POST /api/effect/<n>`, `/palette/<n>`, `/scene/<n>` | changes one; `/delete` after it removes it (409 while something uses it) |
-| `POST /api/effects/add`, `/palettes/add`, `/scenes/add` | adds one; `/move` instead of `/add` reorders |
+| `POST /api/effect/<n>`, `/palette/<n>`, `/scene/<n>`, `/trigger/<n>` | changes one; `/delete` after it removes it (409 while something uses it) |
+| `POST /api/effects/add`, `/palettes/add`, `/scenes/add`, `/triggers/add` | adds one; `/move` instead of `/add` reorders. A scene with `{"name", "from": "live"}` is what plays |
 | `POST /api/profiles`, `/api/control` | the DMX profiles, whole list; the control universe |
 | `POST /api/midi` | the MIDI map |
+| `POST /api/live/layout` | the blocks of the Live screen, `{"live_layout": {…}}`; `null` = as on a new box |
 | `POST /api/fseq/upload`, `/api/fseq/playlist` | sequences |
 
 **Run the box**
@@ -107,14 +108,25 @@ The bodies of the show:
 
 {"name": "Sunset", "colors": ["#ff4000", "#ff0060"]}
 
-{"name": "Opening", "parts": [
-  {"mask": 15, "effect": 0, "palette": 2, "fixture_mode": "chain", "reverse": false},
-  {"group": 1, "effect": 4, "palette": -1, "across": "sweep", "turn": 90}]}
+{"name": "Opening", "layers": [{"blend": "cover", "level": 100}, {"blend": "add", "level": 60}],
+ "parts": [
+  {"group": -1, "layer": 0, "effect": 0, "palette": 2, "across": "sweep", "turn": 90},
+  {"group": 1, "layer": 1, "effect": 4, "palette": -1, "fixture_mode": "chain", "reverse": false}]}
+
+{"name": "White strobe", "mode": "held", "groups": 0, "effect": -1, "palette": -1, "scene": -1,
+ "strobe_hz": 12, "blend": "cover", "level": 100, "fade_in": 0, "fade_out": 0}
 ```
 
-An effect, a palette, a scene. The generators, from 0: solid, chase, rainbow, blobs, gradient,
-fade, twinkle, fire, scanner, wave, stripes. In a part, `mask` is a bit per output, `group`, `effect` and
-`palette` are places in their lists, −1 for none.
+An effect, a palette, a scene, a trigger.
+
+- The generators, from 0: solid, chase, rainbow, blobs, gradient, fade, twinkle, fire, scanner,
+  wave, stripes.
+- `group`, `effect`, `palette` and `scene` are places in their lists. `group` −1 is everything,
+  `palette` −1 the effect's own colours. `effect` −1 is steady, −2 the same as everything,
+  −3 black.
+- In a trigger, `mode` is `held`, `toggle` or `once`; `groups` a bit per group, 0 for
+  everything; a `scene` plays in place of the effect; `length`, for `once`, and the fades are
+  in ms.
 
 Fields left out of a `POST` keep their value. Lists count from 0. Names are UTF-8, and
 one too long for its field is cut between two characters.
@@ -154,7 +166,7 @@ then `OK`, or `ERR` and a reason.
 | `overlaps`, `autopatch <base> …` | the patch |
 | `scene`, `fx`, `palette`, `profile`, `ctrl` | the show, and its DMX side |
 | `ribbit`, `ribbit detect <n>` | the cards of the RibBit lines, [V2 shield](HARDWARE.md#which-shield) only |
-| `show …` | the live controls |
+| `show …`, `trigger [press\|release\|off <n>]` | the live controls, the triggers |
 | `fseq …` | sequences |
 | `dmxw <universe> <slot> <hex>`, `dmxr`, `pixr <ch>` | writes and reads a universe, reads the pixels of an output |
 | `cal <n>` | test patterns on the 16 lines |

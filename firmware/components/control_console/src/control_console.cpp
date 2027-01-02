@@ -1012,10 +1012,20 @@ bool parse_effect_index(const char* s, uint32_t& out) {
 }
 
 // The same, or `steady`: the colours alone.
+// What stands for an effect, next to those of the bank.
+const char* look_word(int effect) {
+    return effect == config::kSteadyEffect ? "steady"
+         : effect == config::kSameEffect   ? "same"
+         : effect == config::kBlackEffect  ? "black"
+                                           : nullptr;
+}
 bool parse_look_effect(const char* s, uint32_t& out) {
-    if (strcmp(s, "steady") != 0) return parse_effect_index(s, out);
-    out = config::kSteadyEffect;
-    return true;
+    for (const uint8_t e : { config::kSteadyEffect, config::kSameEffect, config::kBlackEffect })
+        if (strcmp(s, look_word(e)) == 0) {
+            out = e;
+            return true;
+        }
+    return parse_effect_index(s, out);
 }
 
 bool parse_palette_index(const char* s, uint32_t& out) {
@@ -1252,30 +1262,82 @@ bool parse_scene_index(const char* s, uint32_t& out) {
     return config::num_scenes() > 0 && parse_u32_in(s, 0, config::num_scenes() - 1, out);
 }
 
+// `all`, everything for itself, or `g<n>`, one fixture group → its row.
+bool parse_row(const char* s, uint8_t& row) {
+    uint32_t g = 0;
+    if (strcmp(s, "all") == 0) {
+        row = config::kRowEverything;
+        return true;
+    }
+    if (s[0] != 'g' || !parse_u32_in(s + 1, 0, config::kMaxGroups - 1, g)) return false;
+    row = config::row_of_group(static_cast<int>(g));
+    return true;
+}
+
+// Trailing `[all|g<n>] [layer=<0..3>]`; everywhere when absent.
+bool parse_targets(int argc, char** argv, int at, dmx::Targets& on) {
+    for (bool placed = false; at < argc; ++at) {
+        uint32_t l  = 0;
+        uint8_t row = 0;
+        if (strncmp(argv[at], "layer=", 6) == 0) {
+            if (on.layer >= 0 || !parse_u32_in(argv[at] + 6, 0, config::kLayers - 1, l))
+                return false;
+            on.layer = static_cast<int8_t>(l);
+        } else if (!placed && parse_row(argv[at], row)) {
+            placed  = true;
+            on.rows = 1u << row;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+const char* row_name(size_t row, char (&buf)[8]) {
+    if (row == config::kRowEverything) return "all";
+    snprintf(buf, sizeof(buf), "g%d", config::group_of_row(static_cast<uint8_t>(row)));
+    return buf;
+}
+
 int cmd_scene(int argc, char** argv) {
+    char where[8];
     if (argc == 1) {
         printf("active=%d\n", dmx::active_scene());
-        printf("outputs=");  // scene per output, -1 = live input, -2 = a live look (`show look`)
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            printf("%s%d", o ? "," : "", dmx::scene_on_output(o));
+        printf("plays=");  // <layer>:<all|g<n>>:<scene>, -2 = a live look (`show look`)
+        const char* sep = "";
+        for (size_t l = 0; l < config::kLayers; ++l)
+            for (size_t r = 0; r < config::kRows; ++r)
+                if (const int s = dmx::place_view(l, r).scene; s != -1) {
+                    printf("%s%u:%s:%d", sep, static_cast<unsigned>(l), row_name(r, where), s);
+                    sep = ",";
+                }
         printf("\n");
         for (size_t i = 0; i < config::num_scenes(); ++i) {
             const auto& sc = config::get_scene(i);
-            // parts: <outputs-hex or g<group>>:<effect>:<fixture mode>[:rev][:pal=<palette>]
-            // [:across=<shape>:turn=<degrees>:x=<x>:y=<y>[:phaser_only]], comma-separated;
-            // the effect `steady` = the colours alone
-            printf("scene%u name=%s mask=%02x parts=", static_cast<unsigned>(i), sc.name,
-                   config::scene_mask(sc));
+            // parts: <all|g<group>>:<effect>:<fixture mode>[:rev][:layer=<layer>]
+            // [:pal=<palette>][:across=<shape>:turn=<degrees>:x=<x>:y=<y>[:phaser_only]],
+            // comma-separated; the effect `steady` = the colours alone, `same` = that of
+            // everything, `black` = none. layers: <blend>:<level 0..255>, to the last one
+            // it plays on.
+            printf("scene%u name=%s layers=", static_cast<unsigned>(i), sc.name);
+            sep = "";
+            for (size_t l = 0; l < config::kLayers; ++l)
+                if (config::scene_rows(sc, static_cast<int>(l))) {
+                    printf("%s%u:%s:%u", sep, static_cast<unsigned>(l),
+                           config::blend_id(sc.layers[l].blend), 255u - sc.layers[l].dim);
+                    sep = ",";
+                }
+            printf(" parts=");
             for (size_t k = 0; k < sc.num_parts; ++k) {
                 const auto& p = sc.parts[k];
-                printf(config::part_group(p) >= 0 ? "%sg%d" : "%s%02x", k ? "," : "",
-                       config::part_group(p) >= 0 ? config::part_group(p) : p.mask);
-                if (p.effect == config::kSteadyEffect)
-                    printf(":steady");
+                printf("%s%s", k ? "," : "", row_name(p.row, where));
+                if (const char* word = look_word(p.effect))
+                    printf(":%s", word);
                 else
                     printf(":%u", p.effect);
                 printf(":%s%s", config::fixture_mode_id(config::scene_mode_of(p.fixture_mode)),
                        config::scene_reverse_of(p.fixture_mode) ? ":rev" : "");
+                if (const int l = config::part_layer(p)) printf(":layer=%d", l);
                 if (config::part_palette(p) >= 0) printf(":pal=%d", config::part_palette(p));
                 if (const uint8_t shape = config::across_shape(p.across))
                     printf(":across=%s:turn=%d:x=%u:y=%u%s", config::across_id(shape),
@@ -1289,29 +1351,18 @@ int cmd_scene(int argc, char** argv) {
     }
 
     uint32_t n = 0;
-    if (strcmp(argv[1], "play") == 0 && argc == 5 && strcmp(argv[3], "group") == 0) {
-        // scene play <n> group <g> — on that fixture group (0-based)
-        uint32_t g = 0;
-        if (!parse_scene_index(argv[2], n) || !parse_u32_in(argv[4], 0, 15, g) ||
-            g >= config::get_groups().count)
-            return err("usage: scene play <index> group <group 0..count-1>");
-        dmx::group_play(static_cast<uint8_t>(n), static_cast<uint8_t>(g));
-        printf("active=%u\ngroup=%u\n", static_cast<unsigned>(n), static_cast<unsigned>(g));
-        return ok();
-    }
     if (strcmp(argv[1], "play") == 0) {
-        // scene play <n> [outputs-hex] — on the scene's mask (∩ outputs)
-        uint8_t outs = dmx::kAllOutputs;
-        if ((argc != 3 && argc != 4) || !parse_scene_index(argv[2], n) ||
-            (argc == 4 && parse_hex(argv[3], &outs, 1) != 1))
-            return err("usage: scene play <index> [outputs-hex]");
-        dmx::scene_start_on(static_cast<uint8_t>(n), outs);
+        // scene play <n> [all|g<group>] [layer=<0..3>] — where its parts go, or there
+        dmx::Targets on;
+        if (argc < 3 || !parse_scene_index(argv[2], n) || !parse_targets(argc, argv, 3, on) ||
+            on.groups() >> config::get_groups().count)
+            return err("usage: scene play <index> [all|g<group>] [layer=<0..3>]");
+        dmx::scene_start_at(static_cast<uint8_t>(n), on);
         printf("active=%u\n", static_cast<unsigned>(n));
-        printf("outputs=%02x\n", dmx::scene_outputs(static_cast<uint8_t>(n)));
         return ok();
     }
     if (strcmp(argv[1], "stop") == 0) {
-        // scene stop [n] — every output, or only those playing scene n
+        // scene stop [n] — everything, or only what plays scene n
         if (argc == 3) {
             if (!parse_scene_index(argv[2], n)) return err("usage: scene stop [index]");
             dmx::scene_stop_scene(static_cast<uint8_t>(n));
@@ -1326,31 +1377,27 @@ int cmd_scene(int argc, char** argv) {
         config::ScopedLock lock;
         auto sc = config::get_scene(n);
         copy_str(sc.name, sizeof(sc.name), argv[3]);
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
+        if (!dmx::scene_edit(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
     if (strcmp(argv[1], "part") == 0) {
-        // scene part <n> <outputs-hex|g<group>> <effect|steady> [mode] [rev]
-        // [pal=<palette>] [across=<shape>] [turn=<degrees>] [x=<x>] [y=<y>]
-        // [phaser_only] — those outputs, or that fixture group, play that effect;
-        // they leave the part they were in. `steady`: the colours alone. `rev`: from
-        // the far end. `pal`: in that palette. `across`: over the stage plan rather
-        // than along the fixtures, or only its phaser.
+        // scene part <n> <all|g<group>> <effect|steady|same|black> [mode] [rev]
+        // [layer=<0..3>] [pal=<palette>] [across=<shape>] [turn=<degrees>] [x=<x>]
+        // [y=<y>] [phaser_only] — everything, or that fixture group, plays that effect on
+        // that layer. `steady`: the colours alone. `rev`: from the far end. `pal`: in that
+        // palette. `across`: over the stage plan rather than along the fixtures, or only
+        // its phaser.
         config::ScenePart part{};
-        uint32_t fx = 0, g = 0, turn = 0, x = 128, y = 128;
+        uint32_t fx = 0, turn = 0, x = 128, y = 128, layer = 0;
         int mode = config::kFixtureModeEach, shape = config::kAcrossOff;
         if (argc < 5 || !parse_scene_index(argv[2], n))
-            return err("usage: scene part <n> <outputs-hex|g<group>> <effect|steady> "
-                       "[each|chain|mirror] [rev] [pal=<palette>] "
+            return err("usage: scene part <n> <all|g<group>> <effect|steady|same|black> "
+                       "[each|chain|mirror|step] [rev] [layer=<0..3>] [pal=<palette>] "
                        "[across=<sweep|circles|radar> [turn=<0..359>] [x=<0..255>] "
                        "[y=<0..255>] [phaser_only]]");
-        const bool on_group = argv[3][0] == 'g';
-        if (on_group && !parse_u32_in(argv[3] + 1, 0, config::kMaxGroups - 1, g))
-            return err("group: g0..g15");
-        if (!on_group && (parse_hex(argv[3], &part.mask, 1) != 1 || part.mask == 0))
-            return err("outputs: 2-digit hex, 01..ff");
+        if (!parse_row(argv[3], part.row)) return err("place: all or g0..g15");
         if (!parse_look_effect(argv[4], fx))
-            return err("effect: an existing index (see `fx`), or steady");
+            return err("effect: an existing index (see `fx`), steady, same or black");
         bool rev = false, phaser_only = false;
         for (int a = 5; a < argc; ++a) {
             const char* v   = nullptr;  // of `<key>=<value>`
@@ -1370,6 +1417,8 @@ int cmd_scene(int argc, char** argv) {
                 if (!parse_palette_index(v, p))
                     return err("pal: an existing index (see `palette`)");
                 part.palette = static_cast<uint8_t>(p + 1);
+            } else if (with("layer")) {
+                if (!parse_u32_in(v, 0, config::kLayers - 1, layer)) return err("layer: 0..3");
             } else if (with("across")) {
                 shape = -1;
                 for (uint8_t k = 0; k < config::kAcrossCount; ++k)
@@ -1386,19 +1435,23 @@ int cmd_scene(int argc, char** argv) {
                 mode = -1;
                 for (uint8_t m = 0; m < config::kFixtureModeCount; ++m)
                     if (is(config::fixture_mode_id(m))) mode = m;
-                if (mode < 0) return err("mode: each|chain|mirror");
+                if (mode < 0) return err("mode: each|chain|mirror|step");
             }
         }
         part.effect       = static_cast<uint8_t>(fx);
         part.fixture_mode = config::pack_scene_mode(static_cast<uint8_t>(mode), rev,
-                                                    on_group ? static_cast<int>(g) : -1);
+                                                    static_cast<uint8_t>(layer));
         part.across       = config::make_across(static_cast<uint8_t>(shape), static_cast<int>(turn),
                                                 static_cast<uint8_t>(x), static_cast<uint8_t>(y),
                                                 phaser_only);
         config::ScopedLock lock;
-        auto sc = config::get_scene(n);
-        if (config::scene_set_part(sc, sc.num_parts, part) < 0) return err("scene parts full (8)");
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
+        auto sc   = config::get_scene(n);
+        size_t at = 0;  // in place of the one it had there
+        while (at < sc.num_parts && (sc.parts[at].row != part.row ||
+                                     config::part_layer(sc.parts[at]) != static_cast<int>(layer)))
+            ++at;
+        if (config::scene_set_part(sc, at, part) < 0) return err("scene parts full (12)");
+        if (!dmx::scene_edit(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
     if (strcmp(argv[1], "clear") == 0) {
@@ -1407,13 +1460,12 @@ int cmd_scene(int argc, char** argv) {
         config::ScopedLock lock;
         auto sc      = config::get_scene(n);
         sc.num_parts = 0;
-        if (!config::set_scene(n, sc)) printf("warn=not_persisted\n");
+        if (!dmx::scene_edit(n, sc)) printf("warn=not_persisted\n");
         return ok();
     }
     if (strcmp(argv[1], "add") == 0) {
-        // scene add [name] — the first effect on every output, appended.
-        const int idx = config::add_scene(
-            config::make_scene(argc >= 3 ? argv[2] : "New scene", 0xFF, 0));
+        // scene add [name] — the first effect everywhere, appended.
+        const int idx = config::add_scene(config::make_scene(argc >= 3 ? argv[2] : "New scene", 0));
         if (idx < 0) return err("scene list full (30)");
         printf("index=%d\n", idx);
         return ok();
@@ -1422,10 +1474,9 @@ int cmd_scene(int argc, char** argv) {
         // scene store <name> — what plays now, live looks included, appended.
         if (argc != 3) return err("usage: scene store <name>");
         const char* why = nullptr;
-        bool wider      = false;
-        const int idx   = dmx::live_store(argv[2], &why, &wider);
+        const int idx   = dmx::live_store(argv[2], &why);
         if (idx < 0) return err(why);
-        printf("index=%d\nwider=%d\n", idx, wider);
+        printf("index=%d\n", idx);
         return ok();
     }
     if (strcmp(argv[1], "del") == 0) {
@@ -1647,28 +1698,21 @@ int cmd_fseq(int argc, char** argv) {
 
 // ── show / ctrl ─────────────────────────────────────────────────────────────
 
-// Optional trailing outputs mask (hex); all outputs when absent.
-bool parse_outputs(int argc, char** argv, int at, uint8_t& out) {
-    out = dmx::kAllOutputs;
-    if (argc <= at) return true;
-    return argc == at + 1 && parse_hex(argv[at], &out, 1) == 1;
-}
-
 unsigned percent_of(uint16_t level) {
     return (static_cast<unsigned>(level) * 100u + 32767u) / 65535u;
 }
 
 // What the live controls ask of a place, as `show look` takes it: nothing when
 // they leave it alone.
-void print_ride(const char* place, size_t i, const dmx::EffectOverride& o) {
+void print_ride(size_t layer, const char* place, const dmx::EffectOverride& o) {
     if (!dmx::override_asks(o)) return;
-    printf("look_%s%u=", place, static_cast<unsigned>(i));
+    printf("look_%u_%s=", static_cast<unsigned>(layer), place);
     const char* sep = "";
     for (const auto& f : dmx::kOverrideFields) {
         const int v = o.*f.at;
         if (v < 0) continue;
-        if (f.at == &dmx::EffectOverride::bank && v == config::kSteadyEffect)
-            printf("%s%s:steady", sep, f.id);
+        if (const char* word = f.at == &dmx::EffectOverride::bank ? look_word(v) : nullptr)
+            printf("%s%s:%s", sep, f.id, word);
         else if (f.name)
             printf("%s%s:%s", sep, f.id, f.name(static_cast<uint8_t>(v)));
         else
@@ -1681,24 +1725,19 @@ void print_ride(const char* place, size_t i, const dmx::EffectOverride& o) {
     printf("\n");
 }
 
-// show look <field> <value|off> [outputs-hex|g<group>]: the live controls, one
-// field at a time.
+// show look <field> <value|off> [all|g<group>] [layer=<0..3>]: the live controls,
+// one field at a time.
 int cmd_show_look(int argc, char** argv) {
     constexpr const char* kUsage = "usage: show look clear | <effect|palette|colors|speed|param|"
-                                   "generator|wave|...> <value|off> [outputs-hex|g<group>]";
+                                   "generator|wave|...> <value|off> [all|g<group>] "
+                                   "[layer=<0..3>]";
     if (argc == 3 && strcmp(argv[2], "clear") == 0) {
         dmx::live_clear(dmx::Targets{});
         return ok();
     }
-    if (argc != 4 && argc != 5) return err(kUsage);
     dmx::Targets on;
     uint32_t v = 0;
-    if (argc == 5 && argv[4][0] == 'g') {
-        if (!parse_u32_in(argv[4] + 1, 0, config::kMaxGroups - 1, v)) return err(kUsage);
-        on.groups = 1u << v;
-    } else if (argc == 5 && (parse_hex(argv[4], &on.outputs, 1) != 1 || !on.outputs)) {
-        return err(kUsage);
-    }
+    if (argc < 4 || !parse_targets(argc, argv, 4, on)) return err(kUsage);
     dmx::OverrideEdit e;
     const bool off = strcmp(argv[3], "off") == 0;
     if (strcmp(argv[2], "colors") == 0) {
@@ -1739,25 +1778,43 @@ int cmd_show_look(int argc, char** argv) {
     return ok();
 }
 
-// show — masters / blackout / strobe / tempo / live looks / scene fade (+
+// `g<n>` or nothing: one fixture group, or the whole show (0).
+bool parse_group(int argc, char** argv, int at, uint32_t& groups) {
+    uint32_t g = 0;
+    groups     = 0;
+    if (argc <= at) return true;
+    if (argc != at + 1 || argv[at][0] != 'g' ||
+        !parse_u32_in(argv[at] + 1, 0, config::kMaxGroups - 1, g))
+        return false;
+    groups = 1u << g;
+    return true;
+}
+
+// show — levels / blackout / strobe / tempo / layers / live looks / scene fade (+
 // control state)
+bool parse_on_off(const char* s, bool& on) {
+    on = strcmp(s, "on") == 0;
+    return on || strcmp(s, "off") == 0;
+}
 int cmd_show(int argc, char** argv) {
-    uint32_t v   = 0;
-    uint8_t outs = dmx::kAllOutputs;
+    uint32_t v = 0, groups = 0;
     if (argc == 1) {
-        printf("grand=%u\n", percent_of(dmx::grand_master()));
-        printf("master=");
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            printf("%s%u", o ? "," : "", percent_of(dmx::master_effective(o)));
-        printf("\nmaster_local=");
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            printf("%s%u", o ? "," : "", percent_of(dmx::master_local(o)));
-        printf("\nblackout=%02x\nblackout_local=%02x\n", dmx::blackout_effective(),
+        printf("grand=%u\n", percent_of(dmx::grand_effective()));
+        printf("grand_local=%u\n", percent_of(dmx::grand_master()));
+        printf("blackout=%d\nblackout_local=%d\n", dmx::blackout_effective(),
                dmx::blackout_local());
-        printf("strobe_hz10=");
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            printf("%s%u", o ? "," : "", dmx::strobe_effective(o));
-        printf("\nfade_ms=%lu\nfade_ms_config=%u\n",
+        printf("strobe_hz10=%u\nstrobe_hz10_local=%u\n", dmx::strobe_effective(),
+               dmx::strobe_local());
+        for (size_t g = 0; g < config::get_groups().count; ++g)
+            printf("group%u level=%u blackout=%d strobe_hz10=%u\n", static_cast<unsigned>(g),
+                   percent_of(dmx::group_master_local(g)),
+                   static_cast<int>((dmx::group_blackout_local() >> g) & 1),
+                   dmx::group_strobe_local(g));
+        for (size_t l = 0; l < config::kLayers; ++l)
+            printf("layer%u blend=%s level=%u\n", static_cast<unsigned>(l),
+                   config::blend_id(dmx::layer(l).blend), 255u - dmx::layer(l).dim);
+        printf("triggers=%08lx\nfade_ms=%lu\nfade_ms_config=%u\n",
+               static_cast<unsigned long>(dmx::triggers_on()),
                static_cast<unsigned long>(dmx::scene_fade_ms()),
                config::get_global().scene_fade_ms);
         printf("bpm10=%u\nfreeze=%d\n", dmx::tempo(), dmx::frozen());
@@ -1767,25 +1824,36 @@ int cmd_show(int argc, char** argv) {
                 printf("%s%g,%g", k ? "," : "", o.corner[k][0] * 0.25, o.corner[k][1] * 0.25);
             printf("\n");
         }
-        static dmx::LiveView live;  // 1.4 kB, and one console
-        dmx::live_view(live);
-        for (size_t o = 0; o < config::kNumChannels; ++o)
-            print_ride("out", o, live.outputs[o]);
-        for (size_t g = 0; g < config::kMaxGroups; ++g)
-            print_ride("group", g, live.groups[g]);
+        char where[8];
+        for (size_t l = 0; l < config::kLayers; ++l)
+            for (size_t r = 0; r < config::kRows; ++r)
+                print_ride(l, row_name(r, where), dmx::place_view(l, r).ride);
         printf("control=%s\n", !config::get_control().enabled ? "off"
                                : dmx::control_live()          ? "live"
                                                               : "idle");
         return ok();
     }
     if (strcmp(argv[1], "master") == 0) {
-        if (argc < 3 || !parse_u32_in(argv[2], 0, 100, v) || !parse_outputs(argc, argv, 3, outs))
-            return err("usage: show master <0..100> [outputs-hex]");
+        if (argc < 3 || !parse_u32_in(argv[2], 0, 100, v) || !parse_group(argc, argv, 3, groups))
+            return err("usage: show master <0..100> [g<group>]");
         const auto level = static_cast<uint16_t>(v * 65535u / 100u);
-        if (argc == 3)
-            dmx::grand_set(level);
+        if (groups)
+            dmx::group_master_set(groups, level);
         else
-            dmx::master_set(outs, level);
+            dmx::grand_set(level);
+        return ok();
+    }
+    if (strcmp(argv[1], "layer") == 0) {
+        // show layer <0..3> <level 0..255> [blend]
+        uint32_t level = 0;
+        int blend      = -1;
+        for (uint8_t b = 0; argc == 5 && b < config::kBlendCount; ++b)
+            if (strcmp(argv[4], config::blend_id(b)) == 0) blend = b;
+        if ((argc != 4 && argc != 5) || !parse_u32_in(argv[2], 0, config::kLayers - 1, v) ||
+            !parse_u32_in(argv[3], 0, 255, level) || (argc == 5 && blend < 0))
+            return err("usage: show layer <0..3> <0..255> [cover|add|max|mask]");
+        dmx::layer_level_set(v, static_cast<uint8_t>(level));
+        if (blend >= 0) dmx::layer_blend_set(v, static_cast<uint8_t>(blend));
         return ok();
     }
     if (strcmp(argv[1], "tempo") == 0) {
@@ -1803,23 +1871,26 @@ int cmd_show(int argc, char** argv) {
     }
     if (strcmp(argv[1], "look") == 0) return cmd_show_look(argc, argv);
     if (strcmp(argv[1], "blackout") == 0) {
-        if (argc < 3 || !parse_outputs(argc, argv, 3, outs))
-            return err("usage: show blackout on|off|toggle [outputs-hex]");
-        if (strcmp(argv[2], "on") == 0)
-            dmx::blackout_set(outs, true);
-        else if (strcmp(argv[2], "off") == 0)
-            dmx::blackout_set(outs, false);
-        else if (strcmp(argv[2], "toggle") == 0)
-            dmx::blackout_toggle(outs);
+        constexpr const char* kUsage = "usage: show blackout on|off|toggle [g<group>]";
+        if (argc < 3 || !parse_group(argc, argv, 3, groups)) return err(kUsage);
+        const bool was = groups ? (dmx::group_blackout_local() & groups) != 0
+                                : dmx::blackout_local();
+        bool on        = !was;
+        if (strcmp(argv[2], "toggle") != 0 && !parse_on_off(argv[2], on)) return err(kUsage);
+        if (groups)
+            dmx::group_blackout_set(groups, on);
         else
-            return err("usage: show blackout on|off|toggle [outputs-hex]");
-        printf("blackout=%02x\n", dmx::blackout_effective());
+            dmx::blackout_set(on);
+        printf("blackout=%d\n", on);
         return ok();
     }
     if (strcmp(argv[1], "strobe") == 0) {
-        if (argc < 3 || !parse_u32_in(argv[2], 0, 25, v) || !parse_outputs(argc, argv, 3, outs))
-            return err("usage: show strobe <0..25 Hz> [outputs-hex]");
-        dmx::strobe_set(outs, static_cast<uint8_t>(v * 10));
+        if (argc < 3 || !parse_u32_in(argv[2], 0, 25, v) || !parse_group(argc, argv, 3, groups))
+            return err("usage: show strobe <0..25 Hz> [g<group>]");
+        if (groups)
+            dmx::group_strobe_set(groups, static_cast<uint8_t>(v * 10));
+        else
+            dmx::strobe_set(static_cast<uint8_t>(v * 10));
         return ok();
     }
     if (strcmp(argv[1], "fade") == 0) {
@@ -1830,7 +1901,41 @@ int cmd_show(int argc, char** argv) {
         if (!config::set_global(g)) printf("warn=not_persisted\n");
         return ok();
     }
-    return err("usage: show [master|blackout|strobe|tempo|freeze|look|fade ...]");
+    return err("usage: show [master|layer|blackout|strobe|tempo|freeze|look|fade ...]");
+}
+
+// trigger — the buttons: their list, and a press
+int cmd_trigger(int argc, char** argv) {
+    if (argc == 1) {
+        printf("on=%08lx\n", static_cast<unsigned long>(dmx::triggers_on()));
+        for (size_t i = 0; i < config::num_triggers(); ++i) {
+            const config::Trigger& t = config::get_trigger(i);
+            printf("trigger%u name=%s mode=%s ", static_cast<unsigned>(i), t.name,
+                   config::trigger_mode_id(t.mode));
+            if (t.scene)
+                printf("scene=%u", t.scene - 1u);
+            else if (const char* word = look_word(t.effect))
+                printf("effect=%s", word);
+            else
+                printf("effect=%u", t.effect);
+            printf(" groups=%x blend=%s level=%u strobe_hz10=%u fade=%u,%u length=%u\n",
+                   static_cast<unsigned>(t.groups), config::blend_id(t.blend), 255u - t.dim,
+                   t.strobe_hz10, t.fade_in, t.fade_out, t.length);
+        }
+        return ok();
+    }
+    uint32_t n         = 0;
+    const bool press   = strcmp(argv[1], "press") == 0;
+    const bool release = strcmp(argv[1], "release") == 0;
+    if (argc != 3 || (!press && !release && strcmp(argv[1], "off") != 0) ||
+        !config::num_triggers() || !parse_u32_in(argv[2], 0, config::num_triggers() - 1, n))
+        return err("usage: trigger [press|release|off <index>]");
+    if (press)  // held for as long as the console does not say otherwise
+        dmx::trigger_press(static_cast<uint8_t>(n), true);
+    else
+        dmx::trigger_release(static_cast<uint8_t>(n), !release);
+    printf("on=%08lx\n", static_cast<unsigned long>(dmx::triggers_on()));
+    return ok();
 }
 
 void print_control(const config::ControlConfig& c) {
@@ -1843,45 +1948,39 @@ void print_control(const config::ControlConfig& c) {
     for (size_t i = 0; i < c.count; ++i) {
         const auto& s    = c.slots[i];
         const unsigned w = config::control_slot_width(s);
-        const int g      = config::control_slot_group(s);
-        char target[12];
-        if (g >= 0)
-            snprintf(target, sizeof(target), "group=%d", g);  // a fixture group
-        else
-            snprintf(target, sizeof(target), "mask=%02x", s.mask);
-        printf("slot%u dmx=%u%s fn=%s %s index=%u fine=%u\n", static_cast<unsigned>(i), at,
-               w == 2 ? "+1" : "", config::ctl_fn_id(s.fn), target, s.index,
+        char where[8];
+        printf("slot%u dmx=%u%s fn=%s place=%s layer=%u index=%u fine=%u\n",
+               static_cast<unsigned>(i), at, w == 2 ? "+1" : "", config::ctl_fn_id(s.fn),
+               row_name(s.row, where), config::control_slot_layer(s), s.index,
                (s.flags & config::kCtlFlagFine) ? 1u : 0u);
         at += w;
     }
 }
 
-// <fn> [mask-hex] [index] [fine] → slot
+// <fn> [all|g<group>] [index=<n>] [layer=<0..3>] [fine] → slot
 bool parse_ctl_slot(int argc, char** argv, int at, config::ControlSlot& out) {
     if (argc <= at) return false;
     const int fn = config::ctl_fn_from_id(argv[at]);
     if (fn < 0) return false;
-    out        = config::control_slot(static_cast<config::CtlFn>(fn));
-    uint32_t v = 0;
-    // The target: outputs as a hex mask, or g<n> for fixture group n (0-based).
-    bool group = false;
-    if (argc > at + 1 && argv[at + 1][0] == 'g') {
-        if (!parse_u32_in(argv[at + 1] + 1, 0, config::kMaxGroups - 1, v)) return false;
-        out.mask = static_cast<uint8_t>(v);
-        group    = true;
-    } else if (argc > at + 1 && parse_hex(argv[at + 1], &out.mask, 1) != 1) {
-        return false;
+    uint8_t row = config::kRowEverything, flags = 0;
+    uint32_t index = 0, layer = 0;
+    const uint32_t most = static_cast<config::CtlFn>(fn) == config::CtlFn::Trigger
+                            ? config::kMaxTriggers
+                            : config::kSceneColorsMax;
+    while (++at < argc) {
+        if (strcmp(argv[at], "fine") == 0)
+            flags = config::kCtlFlagFine;
+        else if (strncmp(argv[at], "index=", 6) == 0) {
+            if (!parse_u32_in(argv[at] + 6, 0, most - 1, index)) return false;
+        } else if (strncmp(argv[at], "layer=", 6) == 0) {
+            if (!parse_u32_in(argv[at] + 6, 0, config::kLayers - 1, layer)) return false;
+        } else if (!parse_row(argv[at], row)) {
+            return false;
+        }
     }
-    if (argc > at + 2) {
-        if (!parse_u32_in(argv[at + 2], 0, config::kSceneColorsMax - 1, v)) return false;
-        out.index = static_cast<uint8_t>(v);
-    }
-    if (argc > at + 3) {
-        if (!parse_u32_in(argv[at + 3], 0, 1, v)) return false;
-        out.flags = v ? config::kCtlFlagFine : 0;
-    }
-    if (group) out.flags |= config::kCtlFlagGroup;
-    return argc <= at + 4;
+    out = config::control_slot(static_cast<config::CtlFn>(fn), row, static_cast<uint8_t>(index),
+                               static_cast<uint8_t>(flags | (layer << 4)));
+    return true;
 }
 
 int apply_control(const config::ControlConfig& c) {
@@ -1923,14 +2022,15 @@ int cmd_ctrl(int argc, char** argv) {
     } else if (strcmp(sub, "add") == 0) {
         config::ControlSlot s{};
         if (!parse_ctl_slot(argc, argv, 2, s))
-            return err("usage: ctrl add <fn> [mask-hex|g<group>] [colour 0..3] [fine 0|1]");
+            return err("usage: ctrl add <fn> [all|g<group>] [index=<n>] [layer=<0..3>] [fine]");
         if (c.count >= config::kMaxControlSlots) return err("control mode full (32 slots)");
         c.slots[c.count++] = s;
     } else if (strcmp(sub, "set") == 0) {
         config::ControlSlot s{};
         if (argc < 4 || !parse_u32_in(argv[2], 0, c.count ? c.count - 1u : 0u, v) || !c.count ||
             !parse_ctl_slot(argc, argv, 3, s))
-            return err("usage: ctrl set <slot> <fn> [mask-hex|g<group>] [colour 0..3] [fine 0|1]");
+            return err("usage: ctrl set <slot> <fn> [all|g<group>] [index=<n>] [layer=<0..3>] "
+                       "[fine]");
         c.slots[v] = s;
     } else if (strcmp(sub, "del") == 0) {
         if (argc != 3 || !c.count || !parse_u32_in(argv[2], 0, c.count - 1u, v))
@@ -2035,15 +2135,16 @@ void start() {
                  cmd_fx);
     register_cmd("palette", "palette [set|name|add|del|move] — the palette bank", cmd_palette);
     register_cmd("scene",
-                 "scene [play <n> [outputs|group <g>]|stop [n]|name|part|clear|add|store|del|move] "
+                 "scene [play <n> [all|g<group>]|stop [n]|name|part|clear|add|store|del|move] "
                  "— standalone scenes",
                  cmd_scene);
     register_cmd("profile", "profile [add|del|name|preset|slots] — fixture DMX profiles",
                  cmd_profile);
     register_cmd("show",
-                 "show [master|blackout|strobe|tempo|freeze|look|fade] — grand master & live "
-                 "controls",
+                 "show [master|layer|blackout|strobe|tempo|freeze|look|fade] — grand master & "
+                 "live controls",
                  cmd_show);
+    register_cmd("trigger", "trigger [press|release|off <n>] — the buttons", cmd_trigger);
     register_cmd("ctrl", "ctrl [enable|universe|address|preset|add|set|del|clear] — DMX control",
                  cmd_ctrl);
     register_cmd(

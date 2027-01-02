@@ -132,6 +132,7 @@ int lookup(const char* const* names, size_t count, const char* s);
 cJSON* build_control_json();  // api_show.cpp
 bool apply_control_json(const cJSON* jc, config::ControlConfig& c, const char** why);
 cJSON* build_show_json();  // api_live.cpp
+cJSON* build_layers_json(const config::SceneLayer* layers, size_t n);
 // One command of the live controls: nullptr, or why nothing of it was done. One
 // that comes from `afar` was written for another box: what this one does not
 // have, or does not know, is left out.
@@ -143,6 +144,8 @@ int parse_colors_json(const cJSON* js, uint8_t out[config::kSceneColorsMax][3]);
 void apply_effect_json(const cJSON* je, config::Effect& e);
 void apply_palette_json(const cJSON* j, config::Palette& p);
 bool apply_scene_json(const cJSON* js, config::Scene& sc, const char** why);
+const char* apply_trigger_json(const cJSON* j, config::Trigger& t);  // nullptr, or why not
+bool set_layout_json(const cJSON* j, const char** why);
 // What a global update changed that the caller must act on (POST only).
 struct GlobalApplied {
     bool network = false;  // reboot to apply
@@ -156,6 +159,7 @@ GlobalApplied apply_global_json(const cJSON* j, config::GlobalConfig& g, const c
 void apply_channel_json(const cJSON* j, config::ChannelConfig& c, const char** why);
 cJSON* build_playlist_json();  // api_fseq.cpp
 cJSON* build_groups_json();    // api_config.cpp
+cJSON* build_layout_json();
 cJSON* build_profiles_json();  // api_show.cpp
 cJSON* build_stage_json();     // api_stage.cpp
 cJSON* build_midi_json();      // api_midi.cpp
@@ -192,6 +196,10 @@ esp_err_t handle_effects_move(httpd_req_t* req);
 esp_err_t handle_post_palette(httpd_req_t* req);
 esp_err_t handle_palettes_add(httpd_req_t* req);
 esp_err_t handle_palettes_move(httpd_req_t* req);
+esp_err_t handle_post_trigger(httpd_req_t* req);
+esp_err_t handle_triggers_add(httpd_req_t* req);
+esp_err_t handle_triggers_move(httpd_req_t* req);
+esp_err_t handle_post_layout(httpd_req_t* req);
 esp_err_t handle_post_scene(httpd_req_t* req);
 esp_err_t handle_scenes_add(httpd_req_t* req);
 esp_err_t handle_scenes_move(httpd_req_t* req);

@@ -77,17 +77,14 @@ void emu_set_failsafe(size_t ch, bool on) {
     if (ch < config::kNumChannels) g_failsafe[ch] = on;
 }
 namespace {
-int g_scene_out[config::kNumChannels]   = { -1, -1, -1, -1, -1, -1, -1, -1 };
-int g_identify                          = -1;
-uint16_t g_master[config::kNumChannels] = { kMasterFull, kMasterFull, kMasterFull, kMasterFull,
-                                            kMasterFull, kMasterFull, kMasterFull, kMasterFull };
-uint8_t g_blackout                      = 0;
-uint8_t g_strobe[config::kNumChannels]  = {};
-uint16_t g_grand                        = kMasterFull;
-uint16_t g_tempo                        = kTempoAsStored;
-EffectOverride g_ride;  // the live controls': the same on every output
-Hold g_hold;            // the menu's preview of it
-bool g_held = false;
+int g_scene         = -1;
+int g_identify      = -1;
+bool g_blackout     = false;
+uint8_t g_strobe    = 0;
+uint16_t g_grand    = kMasterFull;
+uint16_t g_tempo    = kTempoAsStored;
+uint32_t g_triggers = 0;
+EffectOverride g_ride;  // the live controls', everywhere
 }  // namespace
 void identify_start(size_t channel_index, uint8_t /*blinks*/) {
     g_identify = static_cast<int>(channel_index);
@@ -98,71 +95,47 @@ void identify_stop() {
 int identify_channel() {
     return g_identify;
 }
-// Zones as on the device (no crossfade: the emulator renders no pixels).
-void scene_start_on(uint8_t scene_index, uint8_t outputs, int32_t) {
-    if (scene_index >= config::num_scenes()) return;
-    const uint8_t mask = outputs & config::scene_mask(config::get_scene(scene_index));
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if ((mask >> o) & 1) g_scene_out[o] = scene_index;
-}
+// One scene at a time and no crossfade: the emulator renders no pixels.
 void scene_start(uint8_t scene_index) {
-    scene_start_on(scene_index, kAllOutputs);
-}
-void scene_stop_on(uint8_t outputs, int32_t) {
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if ((outputs >> o) & 1) g_scene_out[o] = -1;
+    if (scene_index < config::num_scenes()) g_scene = scene_index;
 }
 void scene_stop() {
-    scene_stop_on(kAllOutputs);
-    g_ride = EffectOverride{};
-}
-uint8_t scene_outputs(uint8_t index) {
-    uint8_t m = 0;
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if (g_scene_out[o] == index) m |= static_cast<uint8_t>(1u << o);
-    return m;
+    g_scene = -1;
+    g_ride  = EffectOverride{};
 }
 void scene_stop_scene(uint8_t scene_index, Targets, int32_t, By) {
-    scene_stop_on(scene_outputs(scene_index));
+    if (g_scene == scene_index) g_scene = -1;
 }
 bool scene_plays(uint8_t index) {
-    return scene_outputs(index) != 0;
-}
-int scene_on_output(size_t ch) {
-    const int scene = ch < config::kNumChannels ? g_scene_out[ch] : -1;
-    return scene < 0 && override_asks(g_ride, kRideShows) ? kLiveLook : scene;
+    return g_scene == index;
 }
 uint8_t hiding_outputs() {
-    uint8_t m = 0;
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if (scene_on_output(o) != -1) m |= static_cast<uint8_t>(1u << o);
-    return m;
+    return g_scene >= 0 || override_asks(g_ride, kRideShows) ? 0xFF : 0;
 }
-size_t active_plays(PlayInfo*, size_t) {
-    return 0;  // no groups here
+bool scene_edit(size_t scene_index, const config::Scene& scene) {
+    return config::set_scene(scene_index, scene);
 }
 void scene_list_edited(config::SceneEdit op, size_t a, size_t b) {
-    for (auto& sc : g_scene_out)
-        sc = config::remap_scene_index(sc, op, a, b);
+    g_scene = config::remap_scene_index(g_scene, op, a, b);
 }
 int active_scene() {
-    for (int sc : g_scene_out)
-        if (sc >= 0) return sc;
-    return -1;
+    return g_scene;
+}
+uint32_t triggers_on() {
+    return g_triggers;
+}
+void trigger_press(uint8_t index, bool) {
+    g_triggers |= 1u << index;
+}
+void trigger_release(uint8_t index, bool) {
+    g_triggers &= ~(1u << index);
 }
 uint32_t scene_fade_ms() {
     return config::get_global().scene_fade_ms;
 }
 
-void master_set(uint8_t outputs, uint16_t level) {
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if ((outputs >> o) & 1) g_master[o] = level;
-}
-uint16_t master_local(size_t ch) {
-    return ch < config::kNumChannels ? g_master[ch] : kMasterFull;
-}
-uint16_t master_effective(size_t ch) {
-    return static_cast<uint16_t>(static_cast<uint32_t>(master_local(ch)) * g_grand / kMasterFull);
+uint16_t grand_effective() {
+    return g_grand;
 }
 void grand_set(uint16_t level) {
     g_grand = level;
@@ -179,40 +152,25 @@ uint16_t tempo() {
 void live_ride(Targets, const OverrideEdit& e, int32_t, By) {
     apply_edit(g_ride, e);
 }
-void live_view(LiveView& out) {
-    out = LiveView{};
-    for (auto& o : out.outputs)
-        o = g_ride;
-    out.holds = g_held;
+PlaceView place_view(size_t layer, size_t row) {
+    PlaceView v;
+    if (layer == 0 && row == 0) v.ride = g_ride;
+    return v;
 }
-void hold(const Hold& h) {
-    g_hold = h;
-    g_held = true;
+void blackout_toggle() {
+    g_blackout = !g_blackout;
 }
-void hold_release(uint16_t) {
-    g_held = false;
-}
-void blackout_set(uint8_t outputs, bool on) {
-    g_blackout = on ? (g_blackout | outputs) : (g_blackout & static_cast<uint8_t>(~outputs));
-}
-void blackout_toggle(uint8_t outputs) {
-    blackout_set(outputs, (g_blackout & outputs) != outputs);
-}
-uint8_t blackout_local() {
+bool blackout_local() {
     return g_blackout;
 }
-uint8_t blackout_effective() {
+bool blackout_effective() {
     return g_blackout;
 }
-void strobe_set(uint8_t outputs, uint8_t hz10) {
-    for (size_t o = 0; o < config::kNumChannels; ++o)
-        if ((outputs >> o) & 1) g_strobe[o] = hz10;
+void strobe_set(uint8_t hz10) {
+    g_strobe = hz10;
 }
-uint8_t strobe_local(size_t ch) {
-    return ch < config::kNumChannels ? g_strobe[ch] : 0;
-}
-uint8_t strobe_effective(size_t ch) {
-    return strobe_local(ch);
+uint8_t strobe_local() {
+    return g_strobe;
 }
 bool control_live() {
     return false;
@@ -274,21 +232,14 @@ void emu_set_active(size_t ch, bool on) {
 }
 
 void emu_dump_show() {
-    EffectOverride seen = g_ride;
-    if (g_held) apply_edit(seen, g_hold.edit);
-    const auto look = [](const EffectOverride& o) {
-        std::printf("[%d,%d]",
-                    o.bank == config::kSteadyEffect ? -1
-                    : o.bank < 0                    ? -2
-                                                    : o.bank,
-                    o.palette);
-    };
-    std::printf("{\"grand\":%u,\"bpm\":%u,\"strobe\":%u,\"look\":", g_grand * 100u / kMasterFull,
-                g_tempo / 10u, g_strobe[0] / 10u);
-    look(g_ride);
-    std::printf(",\"seen\":");
-    look(seen);
-    std::printf(",\"scene\":%d}\n", active_scene());
+    std::printf("{\"grand\":%u,\"bpm\":%u,\"strobe\":%u,\"look\":[%d,%d],\"scene\":%d,"
+                "\"triggers\":%lu}\n",
+                g_grand * 100u / kMasterFull, g_tempo / 10u, g_strobe / 10u,
+                g_ride.bank == config::kSteadyEffect  ? -1
+                : g_ride.bank == config::kBlackEffect ? -2
+                : g_ride.bank < 0                     ? -3
+                                                      : g_ride.bank,
+                g_ride.palette, active_scene(), static_cast<unsigned long>(g_triggers));
     std::fflush(stdout);
 }
 

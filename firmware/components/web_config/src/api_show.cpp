@@ -7,7 +7,7 @@ namespace pixfrog::web::impl {
 
 // ── DMX control universe JSON ───────────────────────────────────────────────
 // {"enabled":true,"universe":100,"address":1,"footprint":6,
-//  "slots":[{"fn":"master","mask":255,"index":0,"fine":true}, ...]}
+//  "slots":[{"fn":"master","group":-1,"index":0,"fine":true,"layer":0}, ...]}
 
 cJSON* build_control_json() {
     const auto& c = config::get_control();
@@ -25,10 +25,10 @@ cJSON* build_control_json() {
         const auto& sl = c.slots[i];
         cJSON* j       = cJSON_CreateObject();
         cJSON_AddStringToObject(j, "fn", config::ctl_fn_id(sl.fn));
-        cJSON_AddNumberToObject(j, "mask", sl.mask);
+        cJSON_AddNumberToObject(j, "group", config::group_of_row(sl.row));  // -1 = everything
         cJSON_AddNumberToObject(j, "index", sl.index);
         cJSON_AddBoolToObject(j, "fine", (sl.flags & config::kCtlFlagFine) != 0);
-        cJSON_AddNumberToObject(j, "group", config::control_slot_group(sl));  // -1 = its outputs
+        cJSON_AddNumberToObject(j, "layer", config::control_slot_layer(sl));
         cJSON_AddItemToArray(js, j);
     }
     cJSON_AddItemToObject(jc, "slots", js);
@@ -75,32 +75,32 @@ bool apply_control_json(const cJSON* jc, config::ControlConfig& c, const char** 
             const cJSON* fn = cJSON_GetObjectItemCaseSensitive(js, "fn");
             const int f     = cJSON_IsString(fn) ? config::ctl_fn_from_id(fn->valuestring) : -1;
             if (f < 0) return *why = "slots[].fn: unknown function", false;
-            config::ControlSlot sl = config::control_slot(static_cast<config::CtlFn>(f));
-            const cJSON* m         = cJSON_GetObjectItemCaseSensitive(js, "mask");
-            if (m) {
-                if (!cJSON_IsNumber(m) || !(m->valuedouble >= 1 && m->valuedouble <= 255))
-                    return *why = "slots[].mask: 1..255", false;
-                sl.mask = static_cast<uint8_t>(m->valuedouble);
-            }
-            const cJSON* ix = cJSON_GetObjectItemCaseSensitive(js, "index");
-            if (ix) {
-                if (!cJSON_IsNumber(ix) ||
-                    !(ix->valuedouble >= 0 && ix->valuedouble <= config::kSceneColorsMax - 1))
-                    return *why = "slots[].index: 0..3", false;
-                sl.index = static_cast<uint8_t>(ix->valuedouble);
-            }
-            if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(js, "fine")) &&
-                f == static_cast<int>(config::CtlFn::Master))
-                sl.flags = config::kCtlFlagFine;
-            // "group": g acts on that fixture group instead of the outputs.
-            const cJSON* gr = cJSON_GetObjectItemCaseSensitive(js, "group");
-            if (cJSON_IsNumber(gr) && gr->valuedouble >= 0) {
-                if (gr->valuedouble >= config::kMaxGroups)
-                    return *why = "slots[].group: 0..15 (-1 = its outputs)", false;
-                sl.mask   = static_cast<uint8_t>(gr->valuedouble);
-                sl.flags |= config::kCtlFlagGroup;
-            }
-            parsed[n++] = sl;
+            const auto what   = static_cast<config::CtlFn>(f);
+            const auto number = [&](const char* key, int lo, int hi, int& out) {
+                const cJSON* j = cJSON_GetObjectItemCaseSensitive(js, key);
+                if (!j) return true;
+                if (!cJSON_IsNumber(j) || !(j->valuedouble >= lo && j->valuedouble <= hi))
+                    return false;
+                out = static_cast<int>(j->valuedouble);
+                return true;
+            };
+            int group = -1, index = 0, layer = 0;
+            const size_t indexes = what == config::CtlFn::Trigger ? config::kMaxTriggers
+                                                                  : config::kSceneColorsMax;
+            if (!number("group", -1, config::kMaxGroups - 1, group))
+                return *why = "slots[].group: 0..15 (-1 = everything)", false;
+            if (!number("index", 0, static_cast<int>(indexes) - 1, index))
+                return *why = "slots[].index: 0..3, of a trigger 0..31", false;
+            if (!number("layer", 0, config::kLayers - 1, layer))
+                return *why = "slots[].layer: 0..3", false;
+            uint8_t flags = 0;
+            if (what == config::CtlFn::Master &&
+                cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(js, "fine")))
+                flags = config::kCtlFlagFine;
+            if (config::ctl_fn_layered(what)) flags |= static_cast<uint8_t>(layer << 4);
+            const config::ControlSlot sl = config::control_slot(what, config::row_of_group(group),
+                                                                static_cast<uint8_t>(index), flags);
+            parsed[n++]                  = sl;
         }
         std::memcpy(c.slots, parsed, sizeof(c.slots));
         c.count = static_cast<uint8_t>(n);
@@ -129,27 +129,20 @@ static cJSON* ofl_cap(const char* type) {
     return c;
 }
 
-// "Master", or "Master (out 1-4)" when the slot does not cover every output.
-static void ofl_channel_name(char* out, size_t cap, const char* base, uint8_t mask) {
-    if (mask == 0xFF) {
+// "Master", "Master (Top)" of a group, "Effect (Top, layer 2)".
+static void ofl_channel_name(char* out, size_t cap, const char* base,
+                             const config::ControlSlot& sl) {
+    const int group   = config::group_of_row(sl.row);
+    const auto& bank  = config::get_groups();
+    const int layer   = config::control_slot_layer(sl);
+    const char* where = group >= 0 && group < bank.count ? bank.groups[group].name : "";
+    char on[16]       = "";
+    if (layer && sl.fn != static_cast<uint8_t>(config::CtlFn::Layer))
+        snprintf(on, sizeof(on), "%slayer %d", *where ? ", " : "", layer + 1);
+    if (*where || *on)
+        snprintf(out, cap, "%s (%s%s)", base, where, on);
+    else
         snprintf(out, cap, "%s", base);
-        return;
-    }
-    char outs[24] = "";
-    size_t n      = 0;
-    for (int o = 0; o < 8;) {
-        if (!((mask >> o) & 1)) {
-            ++o;
-            continue;
-        }
-        int e = o;
-        while (e + 1 < 8 && ((mask >> (e + 1)) & 1))
-            ++e;
-        n += static_cast<size_t>(snprintf(outs + n, sizeof(outs) - n, "%s%d", n ? "," : "", o + 1));
-        if (e > o) n += static_cast<size_t>(snprintf(outs + n, sizeof(outs) - n, "-%d", e + 1));
-        o = e + 1;
-    }
-    snprintf(out, cap, "%s (out %s)", base, outs);
 }
 
 // "0 = the effect's own, 1-255 = override" as an OFL capability pair.
@@ -164,13 +157,13 @@ static cJSON* ofl_generic(const char* comment) {
     return c;
 }
 
-// Bands of 8 over a list of `n`, from the second one up: `item(i)` is entry
+// Bands of `wide` over a list of `n`, from the second one up: `item(i)` is entry
 // i's capability, the values past the list do nothing.
-template <typename F> static void ofl_bands(cJSON* caps, size_t n, F item) {
+template <typename F> static void ofl_bands(cJSON* caps, size_t n, F item, size_t wide = 8) {
+    const auto at = [wide](size_t band) { return static_cast<int>(wide * band); };
     for (size_t i = 0; i < n; ++i)
-        ofl_range(caps, static_cast<int>(8 * (i + 1)), static_cast<int>(8 * (i + 1) + 7), item(i));
-    if (8 * (n + 1) <= 255)
-        ofl_range(caps, static_cast<int>(8 * (n + 1)), 255, ofl_cap("NoFunction"));
+        ofl_range(caps, at(i + 1), at(i + 2) - 1, item(i));
+    if (at(n + 1) <= 255) ofl_range(caps, at(n + 1), 255, ofl_cap("NoFunction"));
 }
 
 static cJSON* ofl_effect(const char* name) {
@@ -193,14 +186,17 @@ static void ofl_bank(cJSON* caps, const char* none, const char* colour = nullptr
 
 // The palette pool, with the colours a desk shows on its picker.
 static void ofl_palettes(cJSON* caps) {
-    ofl_range(caps, 0, 7, ofl_generic("The scene's own colours"));
-    ofl_bands(caps, config::num_palettes(), [](size_t i) {
-        const auto& p = config::get_palette(i);
-        cJSON* c      = ofl_cap("ColorPreset");
-        cJSON_AddStringToObject(c, "comment", p.name);
-        add_colors_json(c, p.colors, config::palette_num_colors(p));
-        return c;
-    });
+    ofl_range(caps, 0, 3, ofl_generic("The scene's own colours"));
+    ofl_bands(
+        caps, config::num_palettes(),
+        [](size_t i) {
+            const auto& p = config::get_palette(i);
+            cJSON* c      = ofl_cap("ColorPreset");
+            cJSON_AddStringToObject(c, "comment", p.name);
+            add_colors_json(c, p.colors, config::palette_num_colors(p));
+            return c;
+        },
+        4);
 }
 
 // The Speed channel: a tempo over the look as a whole (the generator's motion
@@ -246,6 +242,16 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
     case config::CtlFn::Master:
         cJSON_AddItemToObject(ch, "capability", ofl_cap("Intensity"));
         break;
+    case config::CtlFn::Layer:
+        cJSON_AddItemToObject(ch, "capability", ofl_generic("How much of the layer shows"));
+        break;
+    case config::CtlFn::Trigger: {
+        ofl_range(caps, 0, 127, ofl_cap("NoFunction"));
+        config::Trigger t;
+        ofl_range(caps, 128, 255,
+                  config::copy_trigger(sl.index, t) ? ofl_effect(t.name) : ofl_cap("NoFunction"));
+        break;
+    }
     case config::CtlFn::Blackout: {
         ofl_range(caps, 0, 127, ofl_cap("NoFunction"));
         cJSON* c = ofl_cap("ShutterStrobe");
@@ -345,11 +351,14 @@ static cJSON* ofl_channel(const config::ControlSlot& sl) {
     }
     case config::CtlFn::FixMode: {
         ofl_range(caps, 0, 0, ofl_cap("NoFunction"));
-        const char* const kModes[3] = { "Each fixture", "Fixtures in a row", "Mirrored" };
-        for (int b = 0; b < 3; ++b) {
+        const char* const kModes[] = { "Each fixture", "Fixtures in a row", "Mirrored",
+                                       "From fixture to fixture" };
+        static_assert(sizeof(kModes) / sizeof(kModes[0]) == config::kFixtureModeCount,
+                      "one name per mode");
+        for (int b = 0; b < config::kFixtureModeCount; ++b) {
             cJSON* c = ofl_cap("EffectParameter");
             cJSON_AddStringToObject(c, "comment", kModes[b]);
-            ofl_range(caps, b ? b * 64 : 1, b == 2 ? 255 : b * 64 + 63, c);
+            ofl_range(caps, b ? b * 64 : 1, b * 64 + 63, c);
         }
         break;
     }
@@ -432,6 +441,17 @@ static const char* ofl_base_name(const config::ControlSlot& sl, char* buf, size_
     case config::CtlFn::Turn: return "Way across";
     case config::CtlFn::CentreX: return "Centre X";
     case config::CtlFn::CentreY: return "Centre Y";
+    case config::CtlFn::Layer:
+        snprintf(buf, cap, "Layer %u", config::control_slot_layer(sl) + 1u);
+        return buf;
+    case config::CtlFn::Trigger: {
+        config::Trigger t;
+        if (config::copy_trigger(sl.index, t) && t.name[0])
+            snprintf(buf, cap, "%s", t.name);
+        else
+            snprintf(buf, cap, "Trigger %u", sl.index + 1u);
+        return buf;
+    }
     default: return nullptr;
     }
 }
@@ -515,11 +535,7 @@ static cJSON* build_fixture_json() {
             cJSON_AddItemToArray(mode_chs, cJSON_CreateNull());
             continue;
         }
-        const int grp = config::control_slot_group(sl);
-        if (grp >= 0 && grp < config::get_groups().count)  // "Master (Top)"
-            snprintf(base, sizeof(base), "%s (%s)", b, config::get_groups().groups[grp].name);
-        else
-            ofl_channel_name(base, sizeof(base), b, sl.mask);
+        ofl_channel_name(base, sizeof(base), b, sl);
         ofl_add_channel(avail, mode_chs, base, ofl_channel(sl),
                         config::control_slot_width(sl) == 2);
     }
@@ -828,7 +844,7 @@ static esp_err_t send_index(httpd_req_t* req, int idx) {
 }
 
 // An effect, palette or scene body (a name and 4 colours + the phaser, or a
-// name and up to 8 parts of ~170 B), in the shared buffer; nullptr once the error
+// name and up to 12 parts of ~170 B), in the shared buffer; nullptr once the error
 // is answered.
 static cJSON* read_scene_body(httpd_req_t* req) {
     if (!read_body(req, g_io_buf, sizeof(g_io_buf) - 1)) {
@@ -857,19 +873,35 @@ template <typename T> struct BankApi {
     bool (*erase)(size_t);
     bool (*move)(size_t, size_t);
     void (*edited)(config::SceneEdit, size_t, size_t);  // what plays follows
-    void (*apply)(const cJSON*, T&);
+    const char* (*apply)(const cJSON*, T&);             // nullptr, or why it is refused
     const char *missing, *in_use, *full;
 };
+// An effect and a palette take what is valid and leave the rest.
+template <typename T, void (*take)(const cJSON*, T&)>
+static const char* lenient(const cJSON* j, T& item) {
+    take(j, item);
+    return nullptr;
+}
 static constexpr BankApi<config::Effect> kEffectApi{
-    config::num_effects,   config::get_effect,         config::set_effect,      config::add_effect,
-    config::delete_effect, config::move_effect,        dmx::effect_list_edited, apply_effect_json,
-    "no such effect",      "effect in use by a scene", "effect bank full"
+    config::num_effects,     config::get_effect,
+    config::set_effect,      config::add_effect,
+    config::delete_effect,   config::move_effect,
+    dmx::effect_list_edited, lenient<config::Effect, apply_effect_json>,
+    "no such effect",        "effect in use by a scene or a trigger",
+    "effect bank full"
 };
 static constexpr BankApi<config::Palette> kPaletteApi{
-    config::num_palettes,        config::get_palette,    config::set_palette,
-    config::add_palette,         config::delete_palette, config::move_palette,
-    dmx::palette_list_edited,    apply_palette_json,     "no such palette",
-    "palette in use by a scene", "palette bank full"
+    config::num_palettes,     config::get_palette,
+    config::set_palette,      config::add_palette,
+    config::delete_palette,   config::move_palette,
+    dmx::palette_list_edited, lenient<config::Palette, apply_palette_json>,
+    "no such palette",        "palette in use by a scene or a trigger",
+    "palette bank full"
+};
+static constexpr BankApi<config::Trigger> kTriggerApi{
+    config::num_triggers,   config::get_trigger,  config::set_trigger,      config::add_trigger,
+    config::delete_trigger, config::move_trigger, dmx::trigger_list_edited, apply_trigger_json,
+    "no such trigger",      "trigger in use",     "trigger list full"
 };
 
 template <typename T>
@@ -887,9 +919,10 @@ static esp_err_t bank_post(httpd_req_t* req, const char* tail, const BankApi<T>&
     cJSON* j = read_scene_body(req);
     if (!j) return ESP_OK;
     config::ScopedLock lock;  // read-modify-write
-    T item = bank.get(i);
-    bank.apply(j, item);
+    T item          = bank.get(i);
+    const char* why = bank.apply(j, item);
     cJSON_Delete(j);
+    if (why) return send_err(req, 400, why);
     bank.set(i, item);
     return send_ok(req);
 }
@@ -900,8 +933,9 @@ template <typename T> static esp_err_t bank_add(httpd_req_t* req, T item, const 
     if (req->content_len > 0) {
         cJSON* j = read_scene_body(req);
         if (!j) return ESP_OK;
-        bank.apply(j, item);
+        const char* why = bank.apply(j, item);
         cJSON_Delete(j);
+        if (why) return send_err(req, 400, why);
     }
     const int idx = bank.add(item);
     return idx < 0 ? send_err(req, 409, bank.full) : send_index(req, idx);
@@ -953,6 +987,33 @@ esp_err_t handle_palettes_move(httpd_req_t* req) {
     return bank_move(req, kPaletteApi);
 }
 
+// ── Triggers ─────────────────────────────────────────────────────────────────
+// POST /api/trigger/{n}[/delete], /api/triggers/add, /api/triggers/move: as for the
+// effects, with the fields of apply_trigger_json. They are pressed by /api/show.
+
+esp_err_t handle_post_trigger(httpd_req_t* req) {
+    return bank_post(req, req->uri + strlen("/api/trigger/"), kTriggerApi);
+}
+
+esp_err_t handle_triggers_add(httpd_req_t* req) {
+    config::Trigger t{};
+    std::strncpy(t.name, "New trigger", sizeof(t.name) - 1);
+    t.effect = config::kSteadyEffect;
+    return bank_add(req, t, kTriggerApi);
+}
+
+esp_err_t handle_triggers_move(httpd_req_t* req) {
+    return bank_move(req, kTriggerApi);
+}
+
+// ── Live layout ──────────────────────────────────────────────────────────────
+// POST /api/live/layout {"live_layout": {…}|null}: what the Live screen shows, and
+// where, for every browser. The box keeps it without reading it.
+
+esp_err_t handle_post_layout(httpd_req_t* req) {
+    return post_list(req, "live_layout", set_layout_json, build_layout_json);
+}
+
 // ── Scenes ───────────────────────────────────────────────────────────────────
 // POST /api/scene/{n}          partial update (apply_scene_json)
 // POST /api/scene/{n}/play     play it
@@ -971,30 +1032,21 @@ esp_err_t handle_post_scene(httpd_req_t* req) {
         return send_err(req, 404, "no such scene");
 
     if (strstr(tail, "/play")) {
-        // Optional {"outputs": mask}: the zone to claim (∩ the scene's mask),
-        // or {"group": g}: play on that fixture group.
-        uint8_t outs = dmx::kAllOutputs;
-        int group    = -1;
+        // Optional {"group": g}: on that fixture group alone.
+        int group = -1;
         if (req->content_len > 0) {
             char pb[64];
             if (!read_body(req, pb, sizeof(pb) - 1)) return send_err(req, 400, "body too large");
             cJSON* pj       = cJSON_Parse(pb);
-            const cJSON* jo = pj ? cJSON_GetObjectItemCaseSensitive(pj, "outputs") : nullptr;
             const cJSON* jg = pj ? cJSON_GetObjectItemCaseSensitive(pj, "group") : nullptr;
-            const bool bad  = !pj ||
-                             (jo && (!cJSON_IsNumber(jo) ||
-                                     !(jo->valuedouble >= 1 && jo->valuedouble <= 255))) ||
-                             (jg && (!cJSON_IsNumber(jg) || jg->valuedouble < 0 ||
-                                     jg->valuedouble >= config::get_groups().count));
-            if (!bad && jo) outs = static_cast<uint8_t>(jo->valuedouble);
+            const bool bad  = !pj || (jg && (!cJSON_IsNumber(jg) || jg->valuedouble < 0 ||
+                                            jg->valuedouble >= config::get_groups().count));
             if (!bad && jg) group = static_cast<int>(jg->valuedouble);
             cJSON_Delete(pj);
-            if (bad) return send_err(req, 400, "outputs: 1..255, or group: an existing group");
+            if (bad) return send_err(req, 400, "group: an existing group");
         }
-        if (group >= 0)
-            dmx::group_play(static_cast<uint8_t>(idx), static_cast<uint8_t>(group));
-        else
-            dmx::scene_start_on(static_cast<uint8_t>(idx), outs);
+        dmx::scene_start_at(static_cast<uint8_t>(idx),
+                            group < 0 ? dmx::Targets{} : dmx::on_groups(1u << group));
         return send_ok(req);
     }
     if (strstr(tail, "/stop")) {
@@ -1016,14 +1068,14 @@ esp_err_t handle_post_scene(httpd_req_t* req) {
     const bool ok   = apply_scene_json(j, sc, &why);
     cJSON_Delete(j);
     if (!ok) return send_err(req, 400, why);
-    config::set_scene(static_cast<size_t>(idx), sc);
+    dmx::scene_edit(static_cast<size_t>(idx), sc);
     return send_ok(req);
 }
 
 esp_err_t handle_scenes_add(httpd_req_t* req) {
     if (!require_auth(req)) return ESP_OK;
     // A new scene plays the first effect everywhere until its parts are set.
-    config::Scene sc = config::make_scene("New scene", 0xFF, 0);
+    config::Scene sc = config::make_scene("New scene", 0);
     bool live        = false;
     if (req->content_len > 0) {
         cJSON* j = read_scene_body(req);
@@ -1037,15 +1089,8 @@ esp_err_t handle_scenes_add(httpd_req_t* req) {
     }
     if (live) {
         const char* why = nullptr;
-        bool wider      = false;
-        const int idx   = dmx::live_store(sc.name, &why, &wider);
-        if (idx < 0) return send_err(req, 409, why);
-        cJSON* root = cJSON_CreateObject();
-        cJSON_AddBoolToObject(root, "ok", true);
-        cJSON_AddNumberToObject(root, "index", idx);
-        // A group played on some of its bars only: the scene takes them all.
-        cJSON_AddBoolToObject(root, "wider", wider);
-        return send_json(req, root);
+        const int idx   = dmx::live_store(sc.name, &why);
+        return idx < 0 ? send_err(req, 409, why) : send_index(req, idx);
     }
     const int idx = config::add_scene(sc);
     if (idx < 0) return send_err(req, 409, "scene list full");

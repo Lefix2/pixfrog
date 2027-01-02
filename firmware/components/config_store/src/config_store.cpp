@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -25,8 +26,10 @@ constexpr const char* kKeyGlobal = "global";
 GlobalConfig g_global{};
 ChannelConfig g_channels[kNumChannels]{};
 EffectBank g_fx{};
-PaletteBank g_palettes{};
-SceneBank g_bank{};
+EXT_RAM_BSS_ATTR PaletteBank g_palettes{};
+EXT_RAM_BSS_ATTR SceneBank g_bank{};
+EXT_RAM_BSS_ATTR TriggerBank g_triggers{};
+EXT_RAM_BSS_ATTR LiveLayout g_layout{};
 ControlConfig g_control{};
 FseqPlaylist g_playlist{};
 GroupsConfig g_groups{};
@@ -45,7 +48,7 @@ ribbit::Line* g_lines = nullptr;
 // creation failed) locking is a no-op — boot is single-threaded until then.
 SemaphoreHandle_t g_mux = nullptr;
 
-// Seqlock over the effect, palette and scene banks' RAM images, for the
+// Seqlock over the effect, palette, scene and trigger banks' RAM images, for the
 // copy_*() readers: odd while an edit of one is in flight. Writers already
 // hold the config lock; 32-bit for the P4.
 std::atomic<uint32_t> g_bank_seq{ 0 };
@@ -56,19 +59,23 @@ struct BankEdit {
     BankEdit& operator=(const BankEdit&) = delete;
 };
 
-constexpr const char* kKeyScenesV3 = "scenes";  // layouts v1..v3, read once to migrate
 constexpr const char* kKeyEffects  = "effects";
 constexpr const char* kKeyPalettes = "palettes";
-constexpr const char* kKeyScenes   = "scenes4";
-constexpr const char* kKeyAcross   = "across";
+constexpr const char* kKeyScenes   = "scenes5";
+constexpr const char* kKeyTriggers = "triggers";
 constexpr const char* kKeyRollback = "rollback";
-constexpr const char* kKeyControl  = "control";
+constexpr const char* kKeyControl  = "control2";
 constexpr const char* kKeyPlaylist = "playlist";
 constexpr const char* kKeyGroups   = "groups";
 constexpr const char* kKeyProfiles = "profiles";
 constexpr const char* kKeyStage    = "stage";
-constexpr const char* kKeyMidi     = "midi";
+constexpr const char* kKeyMidi     = "midi2";
+constexpr const char* kKeyLayout   = "live";
 constexpr const char* kKeyShield   = "shield";
+// Of the firmwares whose scenes played on outputs: not read.
+constexpr const char* kKeysBefore[] = {
+    "scenes", "v_scenes", "scenes4", "across", "control", "midi"
+};
 
 GlobalConfig make_default_global() {
     GlobalConfig g{};
@@ -101,7 +108,7 @@ ChannelConfig make_default_channel(size_t idx) {
 }
 
 // Usable starter set: one effect per showcase generator, and a scene that
-// plays each on every output.
+// plays each on everything.
 void fill_default_scenes() {
     BankEdit edit;
     std::memset(&g_fx, 0, sizeof(g_fx));
@@ -136,14 +143,14 @@ void fill_default_scenes() {
         e.param      = d.param;
         e.num_colors = d.n;
         std::memcpy(e.colors, d.rgb, sizeof(e.colors));
-        g_bank.scenes[i] = make_scene(d.name, 0xFF, static_cast<uint8_t>(i));
+        g_bank.scenes[i] = make_scene(d.name, static_cast<uint8_t>(i));
     }
     g_fx.count   = static_cast<uint8_t>(kCount);
     g_bank.count = static_cast<uint8_t>(kCount);
 }
 
-// Two rows of eight, the width of a pad controller: the colour wheel, then
-// whites and mixes.
+// Two rows of eight, the width of a pad controller: the solids, then the whites
+// and the palettes.
 void fill_default_palettes() {
     struct Def {
         const char* name;
@@ -180,55 +187,48 @@ void fill_default_palettes() {
     g_palettes.count = static_cast<uint8_t>(kCount);
 }
 
+// What a console starts with under its fingers.
+void fill_default_triggers() {
+    BankEdit edit;
+    std::memset(&g_triggers, 0, sizeof(g_triggers));
+    size_t n       = 0;
+    const auto add = [&](const char* name, uint8_t effect, uint8_t mode) -> Trigger& {
+        Trigger& t = g_triggers.triggers[n++];
+        std::snprintf(t.name, sizeof(t.name), "%s", name);
+        t.effect = effect;
+        t.mode   = mode;
+        return t;
+    };
+    // Indexes in the factory effects and palettes.
+    constexpr uint8_t kTwinkle = 5, kScanner = 6, kWarmWhite = 8, kWhite = 9;
+    add("White strobe", kSteadyEffect, kTriggerHeld).strobe_hz10 = 120;
+    Trigger& beat    = add("Strobe the look", kSteadyEffect, kTriggerHeld);
+    beat.blend       = kBlendMask;
+    beat.strobe_hz10 = 100;
+    Trigger& blind   = add("Blinder", kSteadyEffect, kTriggerHeld);
+    blind.palette    = kWarmWhite + 1;
+    blind.blend      = kBlendAdd;
+    blind.fade_out   = 400;
+    Trigger& sparks  = add("Sparkle", kTwinkle, kTriggerToggle);
+    sparks.palette   = kWhite + 1;
+    sparks.blend     = kBlendAdd;
+    sparks.fade_in = sparks.fade_out = 300;
+    Trigger& sweep                   = add("Sweep", kScanner, kTriggerOnce);
+    sweep.palette                    = kWhite + 1;
+    sweep.fixture_mode               = pack_scene_mode(kFixtureModeChain);
+    sweep.blend                      = kBlendAdd;
+    sweep.length                     = 1500;
+    sweep.fade_out                   = 200;
+    add("Black", kBlackEffect, kTriggerHeld);
+    g_triggers.count = static_cast<uint8_t>(n);
+}
+
 // Loads a blob from NVS into dst (size bytes). Handles forward migration: if
 // the stored blob is smaller than size (struct grew), the tail is zero-filled
 // so new fields get their safe zero default. Returns false only on hard error
-// or if the stored blob is *larger* than expected (downgrade scenario).
-// Layout version of each blob, kept in its own one-byte "v_<key>" entry from
-// the second layout on: the partition is small, an entry takes three of its
-// slots, and having none reads as the first layout, by every firmware. Bump a
-// version when a struct's *layout* changes (fields moved, resized): the loader
-// can then tell old and new images apart without relying on their sizes never
-// colliding. A struct that only grows at the end keeps its version — the
-// shorter image loads zero-filled.
-uint8_t layout_version(const char* key) {
-    if (std::strcmp(key, kKeyScenesV3) == 0) return 3;  // v1 8×25 B, v2 8×34 B, v3 count+N×34 B
-    return 1;
-}
-
-void version_key(const char* key, char out[16]) {
-    std::snprintf(out, 16, "v_%s", key);
-}
-
-// The stored layout version of `key`, -1 when none was recorded.
-int stored_version(nvs_handle_t handle, const char* key) {
-    char vk[16];
-    version_key(key, vk);
-    uint8_t v = 0;
-    size_t n  = 1;
-    if (nvs_get_blob(handle, vk, &v, &n) != ESP_OK || n != 1) return -1;
-    return v;
-}
-
-void store_version(nvs_handle_t handle, const char* key) {
-    char vk[16];
-    version_key(key, vk);
-    const uint8_t ver = layout_version(key);
-    const int stored  = stored_version(handle, key);
-    if (ver > 1 && stored != ver)
-        nvs_set_blob(handle, vk, &ver, 1);
-    else if (ver <= 1 && stored >= 0)
-        nvs_erase_key(handle, vk);
-}
-
+// or if the stored blob is *larger* than expected (downgrade scenario). A struct
+// whose layout changes (fields moved, resized) takes another key.
 bool nvs_load_blob(nvs_handle_t handle, const char* key, void* dst, size_t size) {
-    // Written by a newer firmware with another layout (a downgrade): ignore it
-    // rather than misread it — the caller falls back to its defaults.
-    if (stored_version(handle, key) > layout_version(key)) {
-        ESP_LOGW(TAG, "%s: layout v%d is newer than this firmware's v%u — defaults", key,
-                 stored_version(handle, key), layout_version(key));
-        return false;
-    }
     size_t actual = 0;
     esp_err_t err = nvs_get_blob(handle, key, nullptr, &actual);
     if (err != ESP_OK) return false;
@@ -241,7 +241,6 @@ bool nvs_load_blob(nvs_handle_t handle, const char* key, void* dst, size_t size)
 void nvs_save_blob(nvs_handle_t handle, const char* key, const void* src, size_t size) {
     esp_err_t err = nvs_set_blob(handle, key, src, size);
     if (err != ESP_OK) ESP_LOGE(TAG, "nvs_set_blob(%s) failed: %d", key, err);
-    store_version(handle, key);
 }
 
 void save_effects(nvs_handle_t h) {
@@ -252,31 +251,18 @@ void save_palettes(nvs_handle_t h) {
     nvs_save_blob(h, kKeyPalettes, &g_palettes, palette_bank_bytes(g_palettes.count));
 }
 
-// The scenes in RAM and what NVS keeps of them differ (config::SceneRecord):
-// the work area to go from one to the other, on the heap for the time of it.
-union SceneWork {
-    SceneBankRecord bank;
-    uint8_t across[kAcrossBytesMax];
-};
-
 void save_scenes(nvs_handle_t h) {
-    auto* w = static_cast<SceneWork*>(std::malloc(sizeof(SceneWork)));
-    if (!w) {
+    auto* packed = static_cast<uint8_t*>(std::malloc(kSceneBytesMax));
+    if (!packed) {
         ESP_LOGE(TAG, "no memory to save the scenes");
         return;
     }
-    std::memset(w, 0, sizeof(*w));
-    w->bank.count = g_bank.count;
-    for (size_t i = 0; i < g_bank.count; ++i)
-        w->bank.scenes[i] = scene_record(g_bank.scenes[i]);
-    nvs_save_blob(h, kKeyScenes, &w->bank, scene_bank_bytes(g_bank.count));
-    // What an older image says of the same scenes must not come back: with
-    // nothing to keep, it goes.
-    if (const size_t bytes = pack_across(g_bank, w->across))
-        nvs_save_blob(h, kKeyAcross, w->across, bytes);
-    else
-        nvs_erase_key(h, kKeyAcross);
-    std::free(w);
+    nvs_save_blob(h, kKeyScenes, packed, pack_scenes(g_bank, packed));
+    std::free(packed);
+}
+
+void save_triggers(nvs_handle_t h) {
+    nvs_save_blob(h, kKeyTriggers, &g_triggers, trigger_bank_bytes(g_triggers.count));
 }
 
 // One blob, already up to date in RAM; false = not persisted.
@@ -308,10 +294,10 @@ void save_midi(nvs_handle_t h) {
 }
 
 // Persists what an edit touched: a bank, and what refers to it when the edit
-// moved those references (the scenes' parts, the global config's scenes, the
-// MIDI map). RAM is already updated; false = not persisted.
+// moved those references (the scenes' parts, the triggers, the global config's
+// scenes, the MIDI map). RAM is already updated; false = not persisted.
 constexpr unsigned kSaveEffects = 1, kSavePalettes = 2, kSaveScenes = 4, kSaveGlobal = 8,
-                   kSaveMidi = 16;
+                   kSaveMidi = 16, kSaveTriggers = 32;
 bool persist(unsigned what) {
     if (!g_nvs_ok) return false;
     nvs_handle_t h;
@@ -321,6 +307,7 @@ bool persist(unsigned what) {
     if (what & kSaveScenes) save_scenes(h);
     if (what & kSaveGlobal) nvs_save_blob(h, kKeyGlobal, &g_global, sizeof(g_global));
     if (what & kSaveMidi) save_midi(h);
+    if (what & kSaveTriggers) save_triggers(h);
     nvs_commit(h);
     nvs_close(h);
     return true;
@@ -349,24 +336,18 @@ bool load_bank(nvs_handle_t h, const char* key, Bank& bank, size_t max_count, si
     return size >= 4 && bank.count <= max_count && size == 4 + bank.count * record;
 }
 
-// The scenes, and how they cross the stage. False when there is no list this
-// firmware can read.
+// False when there is no list this firmware can read.
 bool load_scenes(nvs_handle_t h) {
-    auto* w = static_cast<SceneWork*>(std::malloc(sizeof(SceneWork)));
+    auto* packed = static_cast<uint8_t*>(std::malloc(kSceneBytesMax));
     // Going on would read as "no list" and write the factory scenes over it.
-    ESP_ERROR_CHECK(w ? ESP_OK : ESP_ERR_NO_MEM);
-    const bool ok = load_bank(h, kKeyScenes, w->bank, kMaxScenes, sizeof(SceneRecord));
+    ESP_ERROR_CHECK(packed ? ESP_OK : ESP_ERR_NO_MEM);
+    size_t n = kSceneBytesMax;
+    bool ok  = nvs_get_blob(h, kKeyScenes, packed, &n) == ESP_OK;
     if (ok) {
         BankEdit edit;
-        std::memset(&g_bank, 0, sizeof(g_bank));
-        g_bank.count = w->bank.count;
-        for (size_t i = 0; i < g_bank.count; ++i)
-            g_bank.scenes[i] = scene_from_record(w->bank.scenes[i]);
-        size_t n = sizeof(w->across);
-        if (nvs_get_blob(h, kKeyAcross, w->across, &n) == ESP_OK)
-            unpack_across(w->across, n, g_bank);
+        ok = unpack_scenes(packed, n, g_bank);
     }
-    std::free(w);
+    std::free(packed);
     return ok;
 }
 
@@ -386,28 +367,40 @@ void sanitize_banks() {
     sanitize_list(g_palettes.palettes, g_palettes.count, kMaxPalettes, sanitize_palette);
     std::memset(g_bank.reserved, 0, sizeof(g_bank.reserved));
     sanitize_list(g_bank.scenes, g_bank.count, kMaxScenes, sanitize_scene);
+    std::memset(g_triggers.reserved, 0, sizeof(g_triggers.reserved));
+    sanitize_list(g_triggers.triggers, g_triggers.count, kMaxTriggers, sanitize_trigger);
 }
 
-// Follows the parts' references into the effect or the palette bank (`ref`,
-// stored as index + `base`) through an edit of it. Returns true when a scene
-// changed (the scene list then needs persisting too).
-bool remap_parts(uint8_t ScenePart::* ref, int base, SceneEdit op, size_t a, size_t b) {
-    bool changed = false;
+// Follows `ref`, an index into a list stored as index + `base`, through an edit of
+// that list. True when it changed. What is no index stays: none, k*Effect.
+bool remap_ref(uint8_t& ref, int base, size_t count, SceneEdit op, size_t a, size_t b) {
+    const int from = ref - base;
+    if (from < 0 || from >= static_cast<int>(count)) return false;
+    const int to = remap_scene_index(from, op, a, b);
+    if (to == from) return false;
+    ref = static_cast<uint8_t>(to + base);
+    return true;
+}
+// The same for the parts of the scenes and for the triggers, into the effects or
+// the palettes. Returns what then needs persisting too.
+unsigned remap_looks(uint8_t ScenePart::* part, uint8_t Trigger::* trigger, int base, size_t count,
+                     SceneEdit op, size_t a, size_t b) {
+    unsigned changed = 0;
     for (size_t i = 0; i < g_bank.count; ++i)
-        for (size_t k = 0; k < g_bank.scenes[i].num_parts; ++k) {
-            uint8_t& v     = g_bank.scenes[i].parts[k].*ref;
-            const int from = v - base;
-            const int to   = remap_scene_index(from, op, a, b);
-            if (to < 0 || to == from || v == kSteadyEffect) continue;
-            v       = static_cast<uint8_t>(to + base);
-            changed = true;
-        }
+        for (size_t k = 0; k < g_bank.scenes[i].num_parts; ++k)
+            if (remap_ref(g_bank.scenes[i].parts[k].*part, base, count, op, a, b))
+                changed |= kSaveScenes;
+    for (size_t i = 0; i < g_triggers.count; ++i)
+        if (remap_ref(g_triggers.triggers[i].*trigger, base, count, op, a, b))
+            changed |= kSaveTriggers;
     return changed;
 }
-bool part_uses(uint8_t ScenePart::* ref, size_t v) {
+bool look_uses(uint8_t ScenePart::* part, uint8_t Trigger::* trigger, size_t v) {
     for (size_t s = 0; s < g_bank.count; ++s)
         for (size_t k = 0; k < g_bank.scenes[s].num_parts; ++k)
-            if (g_bank.scenes[s].parts[k].*ref == v) return true;
+            if (g_bank.scenes[s].parts[k].*part == v) return true;
+    for (size_t t = 0; t < g_triggers.count; ++t)
+        if (g_triggers.triggers[t].*trigger == v && !g_triggers.triggers[t].scene) return true;
     return false;
 }
 
@@ -427,6 +420,14 @@ bool remap_global_scene_refs(SceneEdit op, size_t a, size_t b) {
         g_global.failsafe_scene = static_cast<uint8_t>(fs);
         changed                 = true;
     }
+    return changed;
+}
+// And those of the triggers, `count` scenes in the list before the edit.
+bool remap_trigger_scenes(size_t count, SceneEdit op, size_t a, size_t b) {
+    bool changed = false;
+    BankEdit edit;
+    for (size_t i = 0; i < g_triggers.count; ++i)
+        changed = remap_ref(g_triggers.triggers[i].scene, 1, count, op, a, b) || changed;
     return changed;
 }
 
@@ -468,6 +469,8 @@ void fill_ram_defaults() {
         g_channels[i] = make_default_channel(i);
     fill_default_scenes();
     fill_default_palettes();
+    fill_default_triggers();
+    std::memset(&g_layout, 0, sizeof(g_layout));
     if (g_stage) *g_stage = StageConfig{};
     g_midi = MidiMap{};
     if (g_lines) std::memset(g_lines, 0, kNumChannels * sizeof(ribbit::Line));
@@ -623,45 +626,23 @@ void init() {
 
     load_lines(h);
 
-    // Effect bank and scenes. Scenes of an older firmware (the "scenes" key,
-    // layouts v1..v3) are converted once and left in place: a rolled-back
-    // firmware finds its list as it left it. The v4 scene list is written
-    // last, so its presence means the conversion completed.
-    if (load_scenes(h)) {
-        if (!load_bank(h, kKeyEffects, g_fx, kMaxEffects, sizeof(Effect))) {
-            ESP_LOGW(TAG, "effect bank unreadable — the scenes play black until it is rebuilt");
-            std::memset(&g_fx, 0, sizeof(g_fx));
-        }
-    } else {
-        // v1/v2 images are smaller than the v3 bank; anything larger is unknown.
-        // 2 kB of work area, on the heap for the time of the conversion: boot
-        // runs on a 4 kB stack, and the old list is read once in a lifetime.
-        struct Work {
-            uint8_t raw[sizeof(SceneBankV3)];
-            SceneBankV3 old;
-        };
-        auto* w          = static_cast<Work*>(std::malloc(sizeof(Work)));
-        size_t size      = 0;
-        size_t n         = sizeof(w->raw);
-        const bool exist = w && nvs_get_blob(h, kKeyScenesV3, nullptr, &size) == ESP_OK;
-        if (exist && size <= sizeof(w->raw) &&
-            nvs_get_blob(h, kKeyScenesV3, w->raw, &n) == ESP_OK &&
-            load_scene_bank_v3(w->raw, n, w->old)) {
-            BankEdit edit;
-            migrate_scenes_v3(w->old, g_fx, g_bank);
-            ESP_LOGI(TAG, "%u scenes converted to effects + scenes", g_bank.count);
-        } else {
-            fill_default_scenes();
-        }
-        std::free(w);
+    for (const char* before : kKeysBefore)
+        nvs_erase_key(h, before);
+    // The scenes count on the effects: one without the other is the factory set.
+    if (!load_bank(h, kKeyEffects, g_fx, kMaxEffects, sizeof(Effect))) {
+        fill_default_scenes();
         save_effects(h);
         save_scenes(h);
+    } else if (!load_scenes(h)) {
+        save_scenes(h);  // none: the effects are the user's
     }
-    // Palettes: absent before they existed — the factory set, which no scene
-    // uses yet.
     if (!load_bank(h, kKeyPalettes, g_palettes, kMaxPalettes, sizeof(Palette))) {
         fill_default_palettes();
         save_palettes(h);
+    }
+    if (!load_bank(h, kKeyTriggers, g_triggers, kMaxTriggers, sizeof(Trigger))) {
+        fill_default_triggers();
+        save_triggers(h);
     }
     sanitize_banks();
 
@@ -701,7 +682,11 @@ void init() {
     // MIDI map: absent before it existed — nothing mapped.
     if (!nvs_load_blob(h, kKeyMidi, &g_midi, sizeof(g_midi))) g_midi = MidiMap{};
     sanitize_midi(g_midi);
-
+    // What the Live screen shows: the page's own until somebody changed it.
+    if (!nvs_load_blob(h, kKeyLayout, &g_layout, sizeof(g_layout)) ||
+        g_layout.bytes > kLiveLayoutMax)
+        std::memset(&g_layout, 0, sizeof(g_layout));
+    g_layout.text[g_layout.bytes] = '\0';
     nvs_commit(h);
     nvs_close(h);
     g_nvs_ok = true;
@@ -971,20 +956,22 @@ int add_effect(const Effect& effect) {
 
 bool effect_in_use(size_t i) {
     ScopedLock lock;
-    return part_uses(&ScenePart::effect, i);
+    return look_uses(&ScenePart::effect, &Trigger::effect, i);
 }
 
 bool delete_effect(size_t i) {
     ScopedLock lock;
     if (i >= g_fx.count || effect_in_use(i)) return false;
-    bool scenes_changed;
+    unsigned looks;
     {
         BankEdit edit;
+        // An unused trigger may still name it, behind its scene: it lets go.
+        looks = remap_looks(&ScenePart::effect, &Trigger::effect, 0, g_fx.count, SceneEdit::Delete,
+                            i, 0);
         list_remove(g_fx.effects, g_fx.count, i);
-        scenes_changed = remap_parts(&ScenePart::effect, 0, SceneEdit::Delete, i, 0);
     }
     const bool midi = remap_midi(g_midi, MidiDo::Effect, SceneEdit::Delete, i, 0);
-    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
+    persist(kSaveEffects | looks | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -992,14 +979,15 @@ bool move_effect(size_t from, size_t to) {
     ScopedLock lock;
     if (from >= g_fx.count || to >= g_fx.count) return false;
     if (from == to) return true;
-    bool scenes_changed;
+    unsigned looks;
     {
         BankEdit edit;
         list_move(g_fx.effects, from, to);
-        scenes_changed = remap_parts(&ScenePart::effect, 0, SceneEdit::Move, from, to);
+        looks = remap_looks(&ScenePart::effect, &Trigger::effect, 0, g_fx.count, SceneEdit::Move,
+                            from, to);
     }
     const bool midi = remap_midi(g_midi, MidiDo::Effect, SceneEdit::Move, from, to);
-    persist(kSaveEffects | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
+    persist(kSaveEffects | looks | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1062,20 +1050,22 @@ int add_palette(const Palette& palette) {
 
 bool palette_in_use(size_t i) {
     ScopedLock lock;
-    return part_uses(&ScenePart::palette, i + 1);
+    return look_uses(&ScenePart::palette, &Trigger::palette, i + 1);
 }
 
 bool delete_palette(size_t i) {
     ScopedLock lock;
     if (i >= g_palettes.count || palette_in_use(i)) return false;
-    bool scenes_changed;
+    unsigned looks;
     {
         BankEdit edit;
+        // An unused trigger may still name it, behind its scene: it lets go.
+        looks = remap_looks(&ScenePart::palette, &Trigger::palette, 1, g_palettes.count,
+                            SceneEdit::Delete, i, 0);
         list_remove(g_palettes.palettes, g_palettes.count, i);
-        scenes_changed = remap_parts(&ScenePart::palette, 1, SceneEdit::Delete, i, 0);
     }
     const bool midi = remap_midi(g_midi, MidiDo::Palette, SceneEdit::Delete, i, 0);
-    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
+    persist(kSavePalettes | looks | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1083,14 +1073,15 @@ bool move_palette(size_t from, size_t to) {
     ScopedLock lock;
     if (from >= g_palettes.count || to >= g_palettes.count) return false;
     if (from == to) return true;
-    bool scenes_changed;
+    unsigned looks;
     {
         BankEdit edit;
         list_move(g_palettes.palettes, from, to);
-        scenes_changed = remap_parts(&ScenePart::palette, 1, SceneEdit::Move, from, to);
+        looks = remap_looks(&ScenePart::palette, &Trigger::palette, 1, g_palettes.count,
+                            SceneEdit::Move, from, to);
     }
     const bool midi = remap_midi(g_midi, MidiDo::Palette, SceneEdit::Move, from, to);
-    persist(kSavePalettes | (scenes_changed ? kSaveScenes : 0) | (midi ? kSaveMidi : 0));
+    persist(kSavePalettes | looks | (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1130,17 +1121,18 @@ namespace {
 // Within read_banks(): the look of part `p`, with another effect or palette of
 // the banks in place of its own when there is one at `bank` / `palette`.
 void part_look(const ScenePart& p, int bank, int palette, Effect& effect, uint8_t* which) {
-    const bool other  = bank == kSteadyEffect || (bank >= 0 && bank < g_fx.count);
-    const uint8_t fx  = other ? static_cast<uint8_t>(bank) : p.effect;
-    const int own     = palette == kNoPalette ? -1 : part_palette(p);
-    const int colour  = palette >= 0 && palette < g_palettes.count ? palette : own;
-    const bool tinted = colour >= 0 && colour < g_palettes.count;
-    effect            = fx < g_fx.count ? g_fx.effects[fx] : Effect{};
+    const bool other     = bank >= kBlackEffect || (bank >= 0 && bank < g_fx.count);
+    const uint8_t own_fx = p.effect == kSameEffect ? kSteadyEffect : p.effect;
+    const uint8_t fx     = other ? static_cast<uint8_t>(bank) : own_fx;
+    const int own        = palette == kNoPalette ? -1 : part_palette(p);
+    const int colour     = palette >= 0 && palette < g_palettes.count ? palette : own;
+    const bool tinted    = colour >= 0 && colour < g_palettes.count;
+    effect               = fx < g_fx.count ? g_fx.effects[fx] : Effect{};
     if (fx == kSteadyEffect) {
         std::memset(effect.colors, 255, sizeof(effect.colors));
         effect.num_colors = tinted || palette == kNoPalette ? kSceneColorsMax : 1;
     }
-    if (tinted) apply_palette(effect, g_palettes.palettes[colour]);
+    if (tinted && fx != kBlackEffect) apply_palette(effect, g_palettes.palettes[colour]);
     if (which) *which = fx;
 }
 
@@ -1150,37 +1142,18 @@ void copy_part_look(const ScenePart& part, Effect& effect, int bank, int palette
     read_banks([&] { part_look(part, bank, palette, effect, which); });
 }
 
-namespace {
-
-// Of the part of scene `i` that `find` picks.
-template <typename Find>
-bool copy_look(size_t i, Find find, Effect& effect, ScenePart& part, int bank, int palette,
-               uint8_t* which) {
+bool copy_scene_look(size_t i, size_t layer, uint8_t row, Effect& effect, ScenePart& part, int bank,
+                     int palette, uint8_t* which) {
     bool ok = false;
     read_banks([&] {
-        const ScenePart* p = i < g_bank.count ? find(g_bank.scenes[i]) : nullptr;
+        const ScenePart* p = i < g_bank.count ? scene_part_for(g_bank.scenes[i], layer, row)
+                                              : nullptr;
         ok                 = p != nullptr;
         effect             = Effect{};
         part               = ok ? *p : ScenePart{};
         if (ok) part_look(part, bank, palette, effect, which);
     });
     return ok;
-}
-
-}  // namespace
-
-bool copy_scene_part(size_t i, size_t output, Effect& effect, ScenePart& part, int bank,
-                     int palette, uint8_t* which) {
-    return copy_look(
-        i, [&](const Scene& s) { return scene_part_for(s, output); }, effect, part, bank, palette,
-        which);
-}
-
-bool copy_scene_look(size_t i, int group, Effect& effect, ScenePart& part, int bank, int palette,
-                     uint8_t* which) {
-    return copy_look(
-        i, [&](const Scene& s) { return scene_part_for_group(s, group); }, effect, part, bank,
-        palette, which);
 }
 
 bool set_scene(size_t i, const Scene& scene) {
@@ -1217,8 +1190,10 @@ bool delete_scene(size_t i) {
         list_remove(g_bank.scenes, g_bank.count, i);
     }
     const bool refs = remap_global_scene_refs(SceneEdit::Delete, i, 0);
+    const bool trig = remap_trigger_scenes(g_bank.count + 1u, SceneEdit::Delete, i, 0);
     const bool midi = remap_midi(g_midi, MidiDo::Scene, SceneEdit::Delete, i, 0);
-    persist(kSaveScenes | (refs ? kSaveGlobal : 0) | (midi ? kSaveMidi : 0));
+    persist(kSaveScenes | (refs ? kSaveGlobal : 0) | (trig ? kSaveTriggers : 0) |
+            (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1231,8 +1206,10 @@ bool move_scene(size_t from, size_t to) {
         list_move(g_bank.scenes, from, to);
     }
     const bool refs = remap_global_scene_refs(SceneEdit::Move, from, to);
+    const bool trig = remap_trigger_scenes(g_bank.count, SceneEdit::Move, from, to);
     const bool midi = remap_midi(g_midi, MidiDo::Scene, SceneEdit::Move, from, to);
-    persist(kSaveScenes | (refs ? kSaveGlobal : 0) | (midi ? kSaveMidi : 0));
+    persist(kSaveScenes | (refs ? kSaveGlobal : 0) | (trig ? kSaveTriggers : 0) |
+            (midi ? kSaveMidi : 0));
     return true;
 }
 
@@ -1247,6 +1224,103 @@ bool replace_scenes(const Scene* scenes, size_t count) {
         sanitize_list(g_bank.scenes, count, kMaxScenes, sanitize_scene);
     }
     return persist(kSaveScenes);
+}
+
+size_t num_triggers() {
+    return g_triggers.count;
+}
+
+const Trigger& get_trigger(size_t i) {
+    static const Trigger kBlank{};
+    return i < g_triggers.count ? g_triggers.triggers[i] : kBlank;
+}
+
+bool copy_trigger(size_t i, Trigger& out) {
+    bool ok = false;
+    read_banks([&] {
+        ok  = i < g_triggers.count;
+        out = ok ? g_triggers.triggers[i] : Trigger{};
+    });
+    return ok;
+}
+
+bool set_trigger(size_t i, const Trigger& trigger) {
+    ScopedLock lock;
+    if (i >= g_triggers.count) return false;
+    {
+        BankEdit edit;
+        g_triggers.triggers[i] = trigger;
+        sanitize_trigger(g_triggers.triggers[i]);
+    }
+    return persist(kSaveTriggers);
+}
+
+int add_trigger(const Trigger& trigger) {
+    ScopedLock lock;
+    if (g_triggers.count >= kMaxTriggers) return -1;
+    int idx;
+    {
+        BankEdit edit;
+        Trigger& t = g_triggers.triggers[g_triggers.count];
+        t          = trigger;
+        sanitize_trigger(t);
+        idx = g_triggers.count++;
+    }
+    persist(kSaveTriggers);
+    return idx;
+}
+
+namespace {
+// The control universe's slots and the MIDI links to a trigger, through an edit.
+void follow_triggers(size_t count, SceneEdit op, size_t a, size_t b) {
+    const bool midi = remap_midi(g_midi, MidiDo::Trigger, op, a, b);
+    persist(kSaveTriggers | (midi ? kSaveMidi : 0));
+    bool slots = false;
+    for (ControlSlot& s : g_control.slots) {
+        if (s.fn != static_cast<uint8_t>(CtlFn::Trigger)) continue;
+        if (!remap_ref(s.index, 0, count, op, a, b)) continue;
+        slots = true;
+        if (s.index == 0xFF) s = ControlSlot{};  // deleted: a spare channel
+    }
+    if (slots) save_one(kKeyControl, &g_control, sizeof(g_control));
+}
+}  // namespace
+
+bool delete_trigger(size_t i) {
+    ScopedLock lock;
+    if (i >= g_triggers.count) return false;
+    const size_t count = g_triggers.count;
+    {
+        BankEdit edit;
+        list_remove(g_triggers.triggers, g_triggers.count, i);
+    }
+    follow_triggers(count, SceneEdit::Delete, i, 0);
+    return true;
+}
+
+bool move_trigger(size_t from, size_t to) {
+    ScopedLock lock;
+    if (from >= g_triggers.count || to >= g_triggers.count) return false;
+    if (from == to) return true;
+    {
+        BankEdit edit;
+        list_move(g_triggers.triggers, from, to);
+    }
+    follow_triggers(g_triggers.count, SceneEdit::Move, from, to);
+    return true;
+}
+
+bool replace_triggers(const Trigger* triggers, size_t count) {
+    ScopedLock lock;
+    if (count > kMaxTriggers) count = kMaxTriggers;
+    {
+        BankEdit edit;
+        std::memset(&g_triggers, 0, sizeof(g_triggers));
+        std::memcpy(g_triggers.triggers, triggers, count * sizeof(Trigger));
+        g_triggers.count = static_cast<uint8_t>(count);
+        sanitize_list(g_triggers.triggers, count, kMaxTriggers, sanitize_trigger);
+    }
+    return persist(kSaveTriggers);
 }
 
 void reset_to_defaults() {
@@ -1264,10 +1338,8 @@ void reset_to_defaults() {
     save_effects(h);
     save_palettes(h);
     save_scenes(h);
-    // The pre-bank scene list goes too: a factory reset leaves no user scenes
-    // behind for a rolled-back firmware to find.
-    nvs_erase_key(h, kKeyScenesV3);
-    nvs_erase_key(h, "v_scenes");
+    save_triggers(h);
+    nvs_erase_key(h, kKeyLayout);
     for (size_t i = 0; i < kNumChannels; ++i) {
         line_key(i, key);
         nvs_erase_key(h, key);
@@ -1337,6 +1409,20 @@ bool set_midi(const MidiMap& m) {
     g_midi = m;
     sanitize_midi(g_midi);
     return persist(kSaveMidi);
+}
+
+const LiveLayout& get_live_layout() {
+    return g_layout;
+}
+
+bool set_live_layout(const char* text, size_t bytes) {
+    ScopedLock lock;
+    if (bytes > kLiveLayoutMax) return false;
+    std::memset(&g_layout, 0, sizeof(g_layout));
+    std::memcpy(g_layout.text, text, bytes);
+    g_layout.bytes = static_cast<uint16_t>(bytes);
+    save_one(kKeyLayout, &g_layout, offsetof(LiveLayout, text) + bytes);
+    return true;
 }
 
 const FseqPlaylist& get_playlist() {

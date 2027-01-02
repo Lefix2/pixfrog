@@ -25,10 +25,11 @@ def crossed_stage(board, c):
     for n in range(8):
         board.cmd(f"ch {n} protocol WS2815")
         board.cmd(f"ch {n} fixtures 1:512")
+    looks = ("fire ff3000 128 60", "blobs ff0000,0000ff 128 4", "twinkle ffffff 128 128")
     board.cmd("scene clear 0")
-    for look in ("fire ff3000 128 60", "blobs ff0000,0000ff 128 4", "twinkle ffffff 128 128"):
+    for look in looks:
         board.cmd(f"fx set 0 {look}")
-        board.cmd("scene part 0 ff 0 across=sweep turn=30")
+        board.cmd("scene part 0 all 0 across=sweep turn=30")
         board.cmd("scene play 0")
         fps = fps_after(board, 60)
         stats = board.cmd("stats")
@@ -36,11 +37,25 @@ def crossed_stage(board, c):
                       for k in ("render_decode_us", "render_decode_max_us"))
         c.check(f"{look.split()[0]} across eight outputs holds 60 Hz ({fps} fps, "
                 f"{took} us a frame, {most} at worst)", abs(fps - 60) <= 3)
+    # The most a box can be asked: a look on every layer, and a trigger over them.
+    for n, look in enumerate(looks):
+        board.cmd(f"fx set {n} {look}")
+    for layer in range(4):
+        board.cmd(f"scene part 0 all {layer % 3} layer={layer} across=sweep turn=30")
+    board.cmd("scene play 0")
+    for layer, blend in enumerate(("cover", "add", "max", "mask")):
+        board.cmd(f"show layer {layer} 220 {blend}")
+    board.cmd("trigger press 0")
+    fps = fps_after(board, 60)
+    took = board.get("stats", "render_decode_us")
+    c.check(f"four layers and a trigger keep 45 Hz ({fps} fps, {took} us a frame)", fps >= 45)
+    board.cmd("trigger off 0")
     free = re.search(r"task=compose .*stack_free=(\d+)", board.cmd("tasks"))
     c.check(f"compose keeps 512 bytes of its stack ({free and free[1]})",
             free is not None and int(free[1]) >= 512)
     board.cmd("scene stop")
-    board.cmd("scene part 0 ff 0")
+    board.cmd("scene clear 0")
+    board.cmd("scene part 0 all 0")
     for n, (protocol, fixtures) in enumerate(before):
         board.cmd(f"ch {n} fixtures {fixtures}")
         board.cmd(f"ch {n} protocol {protocol}")

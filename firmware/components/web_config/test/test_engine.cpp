@@ -106,18 +106,22 @@ static void gradient() {
     pf_effect_color(0, 0xFF0000);
     pf_effect_color(1, 0x0000FF);
 }
+// The effect just described on a row of a layer, along its own fixtures.
+static void play(int row, int mode, int reverse, int key, int layer = 0) {
+    pf_play(layer, row, row, mode, reverse, key);
+}
 static Leds bare_run(int pixels, double t_ms = 0) {
     static int key = 1000;  // another look each time: on the wall clock
     return read_leds(pf_out(), static_cast<size_t>(pf_render(pixels, t_ms, ++key)));
 }
 
-static void test_an_output_shows_what_plays_on_it() {
+static void test_the_rig_shows_what_plays_on_it() {
     bare_rig();
     output(0, 10);
     output(2, 4);
+    pf_member(0, 0, 0);
     solid(0xFF8001);
-    pf_play(0, config::kFixtureModeEach, 0, 1);
-    pf_play(1, config::kFixtureModeEach, 0, 1);  // an output that is off
+    play(1, config::kFixtureModeEach, 0, 1);
     Frame f = frame(0);
     EXPECT_TRUE(f.shows[0] == Leds(10, 0xFF8001));
     EXPECT_TRUE(f.shows[2] == dark(4));
@@ -130,6 +134,8 @@ static void test_an_output_shows_what_plays_on_it() {
     EXPECT_EQ(f.leds[0], 10);
     pf_stop();
     EXPECT_TRUE(frame(0).shows[0] == dark(10));
+    play(0, config::kFixtureModeEach, 0, 1);  // on everything
+    EXPECT_TRUE(frame(0).shows[2] == Leds(4, 0xFF8001));
 }
 
 static void test_an_output_is_wired_as_the_page_said() {
@@ -140,7 +146,7 @@ static void test_an_output_is_wired_as_the_page_said() {
         output(0, dead ? 9 : 6, grouping, reversed);
         if (dead) pf_gap(0, 2, 3);
         pf_stop();
-        pf_play(0, config::kFixtureModeEach, 0, 1);
+        play(0, config::kFixtureModeEach, 0, 1);
         return frame(0).shows[0];
     };
     EXPECT_TRUE(six[0] == 0xFF0000 && six[5] != six[4]);
@@ -163,7 +169,7 @@ static void test_a_look_plays_over_the_fixtures() {
     pf_fixture(0, 1, 4, 0, 1);
     const auto shown = [](int mode, int reverse) {
         pf_stop();
-        pf_play(0, mode, reverse, 1);
+        play(0, mode, reverse, 1);
         return frame(0).shows[0];
     };
     const Leds gap = dark(1);
@@ -171,6 +177,10 @@ static void test_a_look_plays_over_the_fixtures() {
     EXPECT_TRUE(shown(config::kFixtureModeEach, 1) == gap + backwards(four) + gap + four);
     EXPECT_TRUE(shown(config::kFixtureModeChain, 0) ==
                 gap + part(eight, 0, 4) + gap + backwards(part(eight, 4, 4)));
+    // From one to the next: a fixture is a pixel of two.
+    const Leds two = bare_run(2);
+    EXPECT_TRUE(shown(config::kFixtureModeStep, 0) ==
+                gap + Leds(4, two[0]) + gap + Leds(4, two[1]));
 }
 
 static void test_a_look_runs_along_a_group() {
@@ -185,24 +195,65 @@ static void test_a_look_runs_along_a_group() {
     pf_member(3, 1, 0);
     pf_member(3, 0, 1);
     pf_member(3, 0, 7);  // a fixture that is not there
-    pf_play(kOutputs + 3, config::kFixtureModeChain, 0, 1);
+    play(4, config::kFixtureModeChain, 0, 1);
     Frame f = frame(0);
     EXPECT_TRUE(f.shows[1] == dark(2) + backwards(part(eight, 0, 4)));
     EXPECT_TRUE(f.shows[0] == dark(4) + part(eight, 4, 4));
-    // Over what an output plays, when it comes after it.
+    // Over what everything plays, as it comes after it.
     pf_stop();
     solid(0x00FF00);
-    pf_play(0, config::kFixtureModeEach, 0, 2);
+    play(0, config::kFixtureModeEach, 0, 2);
     gradient();
-    pf_play(kOutputs + 3, config::kFixtureModeEach, 0, 1);
+    play(4, config::kFixtureModeEach, 0, 1);
     f = frame(0);
     EXPECT_TRUE(f.shows[0] == Leds(4, 0x00FF00) + four);
     EXPECT_TRUE(f.shows[1] == dark(2) + backwards(four));
+    // The picture of everything, in its own colours: along the run of everything.
+    pf_stop();
+    solid(0x00FF00);
+    play(0, config::kFixtureModeChain, 0, 2);
+    gradient();
+    const Leds twelve = bare_run(12);
+    pf_play(0, 4, 0, config::kFixtureModeChain, 0, 1);
+    f = frame(0);
+    EXPECT_TRUE(f.shows[0] == Leds(4, 0x00FF00) + part(twelve, 4, 4));
+    EXPECT_TRUE(f.shows[1] == dark(2) + backwards(part(twelve, 8, 4)));
     // A group without anyone.
     pf_stop();
     pf_group(3);
-    pf_play(kOutputs + 3, config::kFixtureModeChain, 0, 1);
+    play(4, config::kFixtureModeChain, 0, 1);
     EXPECT_TRUE(frame(0).shows[0] == dark(8));
+}
+
+static void test_the_layers_lie_over_each_other() {
+    bare_rig();
+    output(0, 4);
+    output(1, 4);
+    pf_member(0, 1, 0);
+    const auto shown = [](int blend, int level) {
+        pf_stop();
+        pf_layer(1, blend, level);
+        solid(0x402000);
+        play(0, config::kFixtureModeEach, 0, 1);
+        solid(0x204000);
+        play(0, config::kFixtureModeEach, 0, 1, 1);
+        solid(0x000080);
+        play(1, config::kFixtureModeEach, 0, 1, 1);
+        const Frame f = frame(0);
+        EXPECT_TRUE(f.shows[0] == Leds(4, f.shows[0][0]));
+        EXPECT_TRUE(f.shows[1] == Leds(4, f.shows[1][0]));
+        return Leds{ f.shows[0][0], f.shows[1][0] };
+    };
+    EXPECT_TRUE(shown(config::kBlendCover, 255) == (Leds{ 0x204000, 0x000080 }));
+    // On its layer a group takes the place of everything, whatever the blend.
+    EXPECT_TRUE(shown(config::kBlendAdd, 255) == (Leds{ 0x606000, 0x402080 }));
+    EXPECT_TRUE(shown(config::kBlendMax, 255) == (Leds{ 0x404000, 0x402080 }));
+    EXPECT_TRUE(shown(config::kBlendMask, 255) == (Leds{ 0x100800, 0x201000 }));
+    EXPECT_TRUE(shown(config::kBlendCover, 0) == (Leds{ 0x402000, 0x402000 }));
+    pf_stop();  // the layers are as they were
+    solid(0x010203);
+    play(0, config::kFixtureModeEach, 0, 1, 1);
+    EXPECT_TRUE(frame(0).shows[0] == Leds(4, 0x010203));
 }
 
 static void test_a_change_of_speed_carries_on() {
@@ -210,20 +261,20 @@ static void test_a_change_of_speed_carries_on() {
     output(0, 50);
     output(1, 50);
     pf_member(0, 1, 0);
-    const auto play = [](int speed, int key) {
+    const auto at = [](int speed, int key) {
         pf_effect(config::kSceneFxRainbow, speed, 100);
         pf_stop();
-        pf_play(0, config::kFixtureModeEach, 0, key);
-        pf_play(kOutputs, config::kFixtureModeEach, 0, key);
+        play(0, config::kFixtureModeEach, 0, key);
+        play(1, config::kFixtureModeEach, 0, key);
     };
-    play(200, 1);
+    at(200, 1);
     const Leds before = frame(5000).shows[0];
-    play(40, 1);
+    at(40, 1);
     Frame f = frame(5000);
     EXPECT_TRUE(f.shows[0] == before);
     EXPECT_TRUE(f.shows[1] == before);
     // Another look starts where the clock says.
-    play(40, 2);
+    at(40, 2);
     f = frame(5000);
     EXPECT_TRUE(f.shows[0] != before);
     EXPECT_TRUE(f.shows[0] == bare_run(50, 5000));
@@ -277,10 +328,15 @@ static void test_an_effect_is_described_field_by_field() {
         say(config::fixture_mode_id(m));
         EXPECT_EQ(pf_fixture_mode_from_id(), m);
     }
+    for (uint8_t b = 0; b < config::kBlendCount; ++b) {
+        say(config::blend_id(b));
+        EXPECT_EQ(pf_blend_from_id(), b);
+    }
     std::memset(pf_str(), 'x', sizeof(g_str));  // without an end
     EXPECT_EQ(pf_wave_from_id(), -1);
     std::memset(pf_str(), 'x', sizeof(g_str));
     EXPECT_EQ(pf_fixture_mode_from_id(), -1);
+    EXPECT_EQ(pf_blend_from_id(), -1);
 }
 
 // Output 1 has a fixture on the plan, one that is not, and a dead LED between
@@ -369,8 +425,7 @@ static void test_a_look_crosses_the_stage() {
     gradient();
     const Leds line = bare_run(21);
     pf_across(config::kAcrossSweep, 0, 128, 128, 0);
-    for (int o = 0; o < 2; ++o)
-        pf_play(o, config::kFixtureModeEach, 0, 1);
+    play(0, config::kFixtureModeEach, 0, 1);
     Frame f = frame(0);
     EXPECT_TRUE(f.shows[0] == Leds(20, f.shows[0][0]) + Leds(20, f.shows[0][20]));
     EXPECT_TRUE(f.shows[1] == line);
@@ -379,30 +434,31 @@ static void test_a_look_crosses_the_stage() {
     // The way it was described stays with the look, and the next one starts
     // on the fixtures again.
     pf_stop();
-    pf_play(0, config::kFixtureModeEach, 0, 1);
+    pf_member(4, 1, 0);
+    play(0, config::kFixtureModeEach, 0, 1);
     gradient();
-    pf_play(1, config::kFixtureModeEach, 0, 1);
+    play(5, config::kFixtureModeEach, 0, 1);
     f = frame(0);
     EXPECT_EQ(f.shows[0][0], f.shows[0][19]);
     EXPECT_TRUE(f.shows[1] == bare_run(21));
 
     // The box the point is a share of: the stage, or the group's own.
-    const auto box = [](int place) {
+    const auto box = [](int row) {
         float b[4];
-        pf_box(place);
+        pf_box(row);
         std::memcpy(b, pf_out(), sizeof(b));
         return std::vector<float>(b, b + 4);
     };
     EXPECT_TRUE(box(0) == (std::vector<float>{ 0.5f, 0.5f, 20.5f, 30 }));
     EXPECT_TRUE(box(-1) == box(0));
-    EXPECT_TRUE(box(kOutputs + 2) == (std::vector<float>{ 20.5f, 0.5f, 20.5f, 19.5f }));
-    EXPECT_TRUE(box(kOutputs + 3) == (std::vector<float>{ 0, 0, 0, 0 }));
+    EXPECT_TRUE(box(3) == (std::vector<float>{ 20.5f, 0.5f, 20.5f, 19.5f }));
+    EXPECT_TRUE(box(4) == (std::vector<float>{ 0, 0, 0, 0 }));
 
     // On a group it runs within it, wherever its point is asked to be.
     pf_stop();
     gradient();
     pf_across(config::kAcrossCircles, 0, 128, 0, 0);
-    pf_play(kOutputs + 2, config::kFixtureModeEach, 0, 3);
+    play(3, config::kFixtureModeEach, 0, 3);
     f = frame(0);
     EXPECT_TRUE(part(f.shows[0], 0, 20) == dark(20));
     gradient();
@@ -418,7 +474,7 @@ static void test_a_look_crosses_the_stage() {
     pf_stop();
     gradient();
     pf_across(config::kAcrossSweep, 90, 128, 128, 0);
-    pf_play(0, config::kFixtureModeEach, 0, 4);
+    play(0, config::kFixtureModeEach, 0, 4);
     f = frame(0);
     EXPECT_TRUE(f.shows[0] == Leds(40, f.shows[0][0]));  // one row of a sweep down
 }
@@ -444,7 +500,9 @@ static void test_nothing_gets_out_of_bounds() {
             pf_effect_matricks(a, b, a, b);
             pf_across(a, b, a, b, a);
             pf_box(b);
-            pf_play(a, b, a, b);
+            pf_layer(a, b, a);
+            pf_play(a, b, a, b, a, b);
+            pf_play(0, a, b, a, b, a);
             pf_where(a);
             EXPECT_TRUE(pf_render(a, b, a) <= kOutputPx);
         }
@@ -465,9 +523,9 @@ static void test_nothing_gets_out_of_bounds() {
     for (int m = 0; m <= static_cast<int>(config::kMaxGroupMembers); ++m)
         pf_member(kGroups - 1, m % kOutputs, m / kOutputs % 32);
     solid(0x0A0B0C);
-    for (int p = 0; p <= kPlaces; ++p)
-        pf_play(p % kPlaces, config::kFixtureModeChain, 0, 1);
-    EXPECT_EQ(g_plays, kPlaces);
+    for (int p = 0; p <= kLayers * kRows; ++p)
+        play(p % kRows, config::kFixtureModeChain, 0, 1, p / kRows % kLayers);
+    EXPECT_EQ(g_plays, kLayers * kRows);
     EXPECT_EQ(g_group[kGroups - 1].count, config::kMaxGroupMembers);
     const Frame f = frame(0);
     for (const Leds& shows : f.shows)
@@ -499,10 +557,11 @@ static void test_a_line_is_worked_out() {
 
 int main() {
     test_a_line_is_worked_out();
-    test_an_output_shows_what_plays_on_it();
+    test_the_rig_shows_what_plays_on_it();
     test_an_output_is_wired_as_the_page_said();
     test_a_look_plays_over_the_fixtures();
     test_a_look_runs_along_a_group();
+    test_the_layers_lie_over_each_other();
     test_a_change_of_speed_carries_on();
     test_an_effect_is_described_field_by_field();
     test_the_leds_hang_where_the_plan_says();

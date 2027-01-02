@@ -54,15 +54,15 @@ TEST(fresh_flash_gets_defaults_persisted) {
     EXPECT_TRUE(shim::nvs_has(kNs, "global"));
     for (char k : { '0', '7' })
         EXPECT_TRUE(shim::nvs_has(kNs, std::string("out") + k));
-    EXPECT_FALSE(shim::nvs_has(kNs, "scenes"));  // the pre-bank key is not written any more
     EXPECT_EQ(get_global().refresh_rate_hz, kDefaultRefreshHz);
     EXPECT_EQ(num_scenes(), 8);
     EXPECT_EQ(num_effects(), 8);
-    EXPECT_EQ(shim::nvs_raw(kNs, "scenes4").size(), scene_bank_bytes(8));
+    EXPECT_EQ(shim::nvs_raw(kNs, "scenes5").size(), 1 + 8 * (kSceneHead + sizeof(ScenePart)));
     EXPECT_EQ(shim::nvs_raw(kNs, "effects").size(), effect_bank_bytes(8));
-    // Each default scene plays its own effect on every output.
+    EXPECT_EQ(shim::nvs_raw(kNs, "triggers").size(), trigger_bank_bytes(num_triggers()));
+    // Each default scene plays its own effect on everything.
     EXPECT_STREQ(get_scene(1).name, "Chase");
-    EXPECT_EQ(scene_mask(get_scene(1)), 0xFF);
+    EXPECT_EQ(scene_rows(get_scene(1)), 1u);
     EXPECT_EQ(get_scene(1).parts[0].effect, 1);
     EXPECT_EQ(get_effect(1).generator, kSceneFxChase);
     EXPECT_EQ(get_effect(1).num_colors, 2);
@@ -344,159 +344,49 @@ TEST(names_cut_within_a_character_are_repaired_on_load) {
     EXPECT_STREQ(get_effect(1).name, fx.effects[1].name);
 }
 
-TEST(scene_blob_v1_migrates_through_the_real_load_path) {
-    shim::nvs_wipe();
-    uint8_t v1[kLegacyNumScenes * kSceneV1Size] = {};
-    for (size_t i = 0; i < kLegacyNumScenes; ++i) {
-        uint8_t* rec = v1 + i * kSceneV1Size;
-        std::snprintf(reinterpret_cast<char*>(rec), kSceneNameMax, "v1-%u", unsigned(i));
-        rec[16] = static_cast<uint8_t>(1u << i);           // mask
-        rec[17] = i == 1 ? kSceneFxChase : kSceneFxSolid;  // effect
-        rec[21] = 90;                                      // speed
-    }
-    shim::nvs_put_raw(kNs, "scenes", v1, sizeof(v1));
-    init();
-    EXPECT_EQ(num_scenes(), kLegacyNumScenes);
-    EXPECT_EQ(num_effects(), kLegacyNumScenes);
-    EXPECT_STREQ(get_scene(5).name, "v1-5");
-    EXPECT_STREQ(get_effect(5).name, "v1-5");
-    EXPECT_EQ(get_scene(5).num_parts, 1);
-    EXPECT_EQ(get_scene(5).parts[0].mask, 0x20);
-    EXPECT_EQ(get_scene(5).parts[0].effect, 5);
-    EXPECT_EQ(get_effect(0).speed, 0);   // solid: strobe must not start
-    EXPECT_EQ(get_effect(1).speed, 45);  // chase: same pace on the doubled scale
-    // The old list stays as it was for a rolled-back firmware.
-    const auto left = shim::nvs_raw(kNs, "scenes");
-    EXPECT_EQ(left.size(), sizeof(v1));
-    EXPECT_EQ(std::memcmp(left.data(), v1, sizeof(v1)), 0);
-    EXPECT_EQ(shim::nvs_raw(kNs, "scenes4").size(), scene_bank_bytes(kLegacyNumScenes));
-    EXPECT_EQ(shim::nvs_raw(kNs, "effects").size(), effect_bank_bytes(kLegacyNumScenes));
-}
-
-TEST(scene_blob_v2_and_garbage) {
-    shim::nvs_wipe();
-    SceneV3 v2[kLegacyNumScenes] = {};
-    std::strcpy(v2[6].name, "v2-six");
-    v2[6].num_colors   = 2;
-    v2[6].channel_mask = 0xFF;
-    shim::nvs_put_raw(kNs, "scenes", v2, sizeof(v2));
-    init();
-    EXPECT_EQ(num_scenes(), kLegacyNumScenes);
-    EXPECT_STREQ(get_scene(6).name, "v2-six");
-    EXPECT_EQ(effect_num_colors(get_effect(6)), 2);
-
+// The lists of the firmwares whose scenes played on outputs: taken off the flash.
+TEST(what_an_older_firmware_stored_is_not_read) {
     shim::nvs_wipe();
     const uint8_t junk[37] = { 5 };
-    shim::nvs_put_raw(kNs, "scenes", junk, sizeof(junk));
+    for (const char* key : { "scenes", "v_scenes", "scenes4", "across", "control", "midi" })
+        shim::nvs_put_raw(kNs, key, junk, sizeof(junk));
     init();
-    EXPECT_EQ(num_scenes(), 8);  // defaults
+    EXPECT_EQ(num_scenes(), 8);
     EXPECT_STREQ(get_scene(0).name, "Warm white");
     EXPECT_STREQ(get_effect(0).name, "Warm white");
-}
-
-namespace {
-
-// A v3 scene list as the previous firmware stored it: `count` scenes named
-// "old-<i>", scene i a chase at speed 100 + i on output i.
-std::vector<uint8_t> v3_blob(uint8_t count) {
-    static SceneBankV3 bank;
-    std::memset(&bank, 0, sizeof(bank));
-    bank.count = count;
-    for (size_t i = 0; i < count; ++i) {
-        SceneV3& sc = bank.scenes[i];
-        std::snprintf(sc.name, sizeof(sc.name), "old-%u", unsigned(i));
-        sc.channel_mask = static_cast<uint8_t>(1u << (i % 8));
-        sc.effect       = kSceneFxChase;
-        sc.speed        = static_cast<uint8_t>(100 + i);
-        sc.fixture_mode = kFixtureModeChain;
-        sc.num_colors   = 1;
-        sc.r            = static_cast<uint8_t>(i + 1);
-    }
-    const auto* p = reinterpret_cast<const uint8_t*>(&bank);
-    return std::vector<uint8_t>(p, p + scene_bank_v3_bytes(count));
-}
-
-void put_v3(uint8_t count) {
-    const auto blob = v3_blob(count);
-    const uint8_t v = 3;
-    shim::nvs_put_raw(kNs, "scenes", blob.data(), blob.size());
-    shim::nvs_put_raw(kNs, "v_scenes", &v, 1);
-}
-
-}  // namespace
-
-TEST(scene_blob_v3_becomes_effects_and_scenes_once) {
-    shim::nvs_wipe();
-    put_v3(12);
-    init();
-    EXPECT_EQ(num_scenes(), 12);
-    EXPECT_EQ(num_effects(), 12);
-    EXPECT_STREQ(get_scene(11).name, "old-11");
-    EXPECT_EQ(get_scene(11).parts[0].mask, 0x08);
-    EXPECT_EQ(get_scene(11).parts[0].effect, 11);
-    EXPECT_EQ(get_scene(11).parts[0].fixture_mode, kFixtureModeChain);
-    EXPECT_EQ(get_effect(11).generator, kSceneFxChase);
-    EXPECT_EQ(get_effect(11).speed, 56);  // (111 + 1) / 2
-    EXPECT_EQ(get_effect(11).colors[0][0], 12);
-    // Rollback-safe: the v3 list and its version entry are left alone.
-    EXPECT_TRUE(shim::nvs_raw(kNs, "scenes") == v3_blob(12));
-    EXPECT_EQ(shim::nvs_raw(kNs, "v_scenes")[0], 3);
-
-    // Converted once: an edit survives a reboot although the old list is
-    // still there, and a list a rolled-back firmware rewrote is not re-read.
-    auto e  = get_effect(11);
-    e.speed = 7;
-    EXPECT_TRUE(set_effect(11, e));
-    EXPECT_TRUE(delete_scene(0));
-    put_v3(3);
-    init();
-    EXPECT_EQ(num_scenes(), 11);
-    EXPECT_EQ(num_effects(), 12);
-    EXPECT_EQ(get_effect(11).speed, 7);
-    EXPECT_STREQ(get_scene(0).name, "old-1");
-}
-
-// The scene list is written after the effect bank: flash holding only the
-// bank is a conversion cut short, and it starts over from the old list.
-TEST(a_conversion_cut_between_the_two_writes_starts_over) {
-    shim::nvs_wipe();
-    put_v3(4);
-    init();
-    Effect e = get_effect(2);
-    std::strcpy(e.name, "half-written");
-    set_effect(2, e);
-    shim::nvs_erase_key(kNs, "scenes4");
-    init();
-    EXPECT_EQ(num_scenes(), 4);
-    EXPECT_EQ(num_effects(), 4);
-    EXPECT_STREQ(get_effect(2).name, "old-2");
-    EXPECT_TRUE(shim::nvs_has(kNs, "scenes4"));
+    EXPECT_EQ(get_midi().count, 0);
+    for (const char* key : { "scenes", "v_scenes", "scenes4", "across", "control", "midi" })
+        EXPECT_FALSE(shim::nvs_has(kNs, key));
 }
 
 TEST(unreadable_banks_fall_back_without_touching_the_rest) {
-    // A scene list whose size disagrees with its count: defaults (no old list).
+    // A scene list whose size disagrees with its parts: none, the effects stay.
     fresh_boot();
-    auto raw = shim::nvs_raw(kNs, "scenes4");
+    auto raw = shim::nvs_raw(kNs, "scenes5");
     raw.push_back(0);
-    shim::nvs_put_raw(kNs, "scenes4", raw.data(), raw.size());
+    shim::nvs_put_raw(kNs, "scenes5", raw.data(), raw.size());
     Effect e = get_effect(0);
     std::strcpy(e.name, "edited");
     set_effect(0, e);
     init();
-    EXPECT_EQ(num_scenes(), 8);
-    EXPECT_STREQ(get_effect(0).name, "Warm white");
-    EXPECT_EQ(shim::nvs_raw(kNs, "scenes4").size(), scene_bank_bytes(8));
+    EXPECT_EQ(num_scenes(), 0);
+    EXPECT_STREQ(get_effect(0).name, "edited");
+    EXPECT_EQ(shim::nvs_raw(kNs, "scenes5").size(), 1);
 
-    // The effect bank alone is gone: the scenes stay, and play black.
+    // The effect bank is gone: the scenes are about it, so the factory set.
+    EXPECT_EQ(add_scene(make_scene("lost", 0)), 0);
     shim::nvs_erase_key(kNs, "effects");
     init();
     EXPECT_EQ(num_scenes(), 8);
-    EXPECT_EQ(num_effects(), 0);
+    EXPECT_STREQ(get_effect(0).name, "Warm white");
+
+    // A part whose effect is not there is black.
+    EXPECT_TRUE(set_scene(1, make_scene("Gone", 20)));
     Effect out{};
     ScenePart part{};
-    EXPECT_TRUE(copy_scene_part(1, 0, out, part));                         // the part is there
-    EXPECT_EQ(out.colors[0][0] + out.colors[0][1] + out.colors[0][2], 0);  // its effect is not
-    EXPECT_EQ(part.effect, 1);
+    EXPECT_TRUE(copy_scene_look(1, 0, 0, out, part));
+    EXPECT_EQ(out.colors[0][0] + out.colors[0][1] + out.colors[0][2], 0);
+    EXPECT_EQ(part.effect, 20);
 
     // A count past the capacity is not trusted either.
     fresh_boot();
@@ -504,7 +394,7 @@ TEST(unreadable_banks_fall_back_without_touching_the_rest) {
     raw[0] = kMaxEffects + 1;
     shim::nvs_put_raw(kNs, "effects", raw.data(), raw.size());
     init();
-    EXPECT_EQ(num_effects(), 0);
+    EXPECT_EQ(num_effects(), 8);
 }
 
 TEST(scene_list_edits_persist_and_remap_references) {
@@ -515,7 +405,7 @@ TEST(scene_list_edits_persist_and_remap_references) {
     g.failsafe_mode  = kFailsafeScene;
     set_global(g);
 
-    EXPECT_EQ(add_scene(make_scene("extra", 0x03, 4)), 8);
+    EXPECT_EQ(add_scene(make_scene("extra", 4, 2)), 8);
     EXPECT_TRUE(move_scene(8, 0));  // everything shifts down by one
     EXPECT_EQ(get_global().boot_scene, 4);
     EXPECT_EQ(get_global().failsafe_scene, 6);
@@ -527,7 +417,7 @@ TEST(scene_list_edits_persist_and_remap_references) {
     init();  // reboot: all of it came from NVS
     EXPECT_EQ(num_scenes(), 7);
     EXPECT_STREQ(get_scene(0).name, "extra");
-    EXPECT_EQ(get_scene(0).parts[0].mask, 0x03);
+    EXPECT_EQ(get_scene(0).parts[0].row, 2);
     EXPECT_EQ(get_scene(0).parts[0].effect, 4);
     EXPECT_EQ(get_global().boot_scene, 0);
     EXPECT_EQ(get_global().failsafe_mode, kFailsafeBlackout);
@@ -547,12 +437,14 @@ TEST(scene_list_capacity_and_bounds) {
     static Scene many[kMaxScenes + 5];
     EXPECT_TRUE(replace_scenes(many, kMaxScenes + 5));
     EXPECT_EQ(num_scenes(), kMaxScenes);
-    s           = make_scene("twice", 0x0F, 1);
-    s.num_parts = 2;
-    s.parts[1]  = { 0x1F, 2, 200, 0, {} };  // overlapping, no such group → sanitized on write
+    s           = make_scene("twice", 1);
+    s.num_parts = 3;
+    s.parts[1]  = { 0, 2, 0, 0, {} };   // the same place twice: gone on write
+    s.parts[2]  = { 4, 3, 0, 99, {} };  // no such palette: the effect's own colours
     EXPECT_TRUE(set_scene(0, s));
-    EXPECT_EQ(get_scene(0).parts[1].mask, 0x10);
-    EXPECT_EQ(get_scene(0).parts[1].fixture_mode, kFixtureModeEach);
+    EXPECT_EQ(get_scene(0).num_parts, 2);
+    EXPECT_EQ(get_scene(0).parts[1].row, 4);
+    EXPECT_EQ(get_scene(0).parts[1].palette, 0);
 }
 
 TEST(effect_bank_edits_persist_and_the_scenes_follow) {
@@ -567,9 +459,9 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
     EXPECT_TRUE(effect_in_use(3));
 
     // A scene of two parts on effects 2 and 8.
-    Scene s     = make_scene("two", 0x0F, 2);
+    Scene s     = make_scene("two", 2);
     s.num_parts = 2;
-    s.parts[1]  = { 0xF0, 8, kFixtureModeChain, 0, {} };
+    s.parts[1]  = { 3, 8, kFixtureModeChain, 0, {} };
     EXPECT_TRUE(set_scene(0, s));
 
     EXPECT_FALSE(delete_effect(8));  // in use: the scene would lose its look
@@ -591,19 +483,20 @@ TEST(effect_bank_edits_persist_and_the_scenes_follow) {
     EXPECT_EQ(get_scene(0).parts[1].effect, 0);  // before the hole: unchanged
     EXPECT_STREQ(get_effect(get_scene(5).parts[0].effect).name, "Twinkle");
 
-    // What an output plays, read as one.
+    // What a place plays, read as one.
     Effect out{};
     ScenePart part{};
-    EXPECT_TRUE(copy_scene_part(0, 6, out, part));
+    uint8_t which = 99;
+    EXPECT_TRUE(copy_scene_look(0, 0, 3, out, part, -1, -1, &which));
     EXPECT_STREQ(out.name, "ninth");
+    EXPECT_EQ(which, 0);
     EXPECT_EQ(part.fixture_mode, kFixtureModeChain);
-    EXPECT_TRUE(copy_scene_part(0, 1, out, part));
+    EXPECT_TRUE(copy_scene_look(0, 0, 0, out, part));
     EXPECT_STREQ(out.name, "Rainbow");
     EXPECT_EQ(part.fixture_mode, kFixtureModeEach);
-    EXPECT_EQ(part.mask, 0x0F);
-    EXPECT_FALSE(copy_scene_part(99, 0, out, part));  // no such scene: blanked
+    EXPECT_FALSE(copy_scene_look(99, 0, 0, out, part));  // no such scene: blanked
     EXPECT_EQ(out.name[0], 0);
-    EXPECT_EQ(part.mask, 0);
+    EXPECT_EQ(part.effect, 0);
     EXPECT_TRUE(copy_effect(0, out));
     EXPECT_STREQ(out.name, "ninth");
     EXPECT_FALSE(copy_effect(99, out));
@@ -645,9 +538,9 @@ TEST(palette_bank_edits_persist_and_the_scenes_follow) {
     run.num_colors = 3;
     run.generator  = kSceneFxChase;
     set_effect(2, run);
-    Scene s            = make_scene("In colours", 0x0F, 2);
+    Scene s            = make_scene("In colours", 2, 1);
     s.parts[0].palette = static_cast<uint8_t>(n + 1);
-    s.parts[1]         = { 0, 3, pack_scene_mode(kFixtureModeChain, false, 1), 1, {} };
+    s.parts[1]         = { 2, 3, pack_scene_mode(kFixtureModeChain), 1, {} };
     s.num_parts        = 2;
     EXPECT_TRUE(set_scene(0, s));
     EXPECT_TRUE(palette_in_use(n));
@@ -658,26 +551,30 @@ TEST(palette_bank_edits_persist_and_the_scenes_follow) {
     // The scene's part, in its palette — or in the desk's pick of the banks.
     Effect out{};
     ScenePart part{};
-    EXPECT_TRUE(copy_scene_part(0, 0, out, part));
+    const auto look = [&](size_t scene, uint8_t row, int bank = -1, int palette = -1) {
+        return copy_scene_look(scene, 0, row, out, part, bank, palette);
+    };
+    EXPECT_TRUE(look(0, 1));
     EXPECT_EQ(out.generator, kSceneFxChase);
     EXPECT_EQ(out.num_colors, 2);
     EXPECT_EQ(out.colors[1][2], 6);
-    EXPECT_TRUE(copy_scene_part(0, 0, out, part, 1, -1));  // effect 1, still in its colours
+    EXPECT_TRUE(look(0, 1, 1));  // effect 1, still in its colours
     EXPECT_STREQ(out.name, get_effect(1).name);
     EXPECT_EQ(out.colors[0][0], 1);
-    EXPECT_TRUE(copy_scene_part(0, 0, out, part, -1, 3));  // in palette 3
+    EXPECT_TRUE(look(0, 1, -1, 3));  // in palette 3
     EXPECT_EQ(out.num_colors, 1);
     EXPECT_EQ(out.colors[0][1], 255);
-    EXPECT_TRUE(copy_scene_part(0, 0, out, part, 99, 99));  // past the banks: its own
+    EXPECT_TRUE(look(0, 1, -1, kNoPalette));  // in the effect's own
+    EXPECT_EQ(out.num_colors, 3);
+    EXPECT_TRUE(look(0, 1, 99, 99));  // past the banks: its own
     EXPECT_EQ(out.generator, kSceneFxChase);
     EXPECT_EQ(out.colors[0][0], 1);
-    EXPECT_FALSE(copy_scene_part(0, 7, out, part, 1, 1));  // an output it leaves alone
-    EXPECT_TRUE(copy_scene_look(0, 1, out, part));         // the part on that group
+    EXPECT_TRUE(look(0, 2));  // the part on that group
     EXPECT_EQ(scene_mode_of(part.fixture_mode), kFixtureModeChain);
     EXPECT_EQ(out.colors[0][0], 255);
-    EXPECT_TRUE(copy_scene_look(0, 5, out, part));  // no part on it: the first one
+    EXPECT_TRUE(look(0, 5));  // no part on it: the first one
     EXPECT_EQ(out.generator, kSceneFxChase);
-    EXPECT_FALSE(copy_scene_look(99, 0, out, part));
+    EXPECT_FALSE(look(99, 0));
 
     EXPECT_TRUE(move_palette(n, 0));  // the others shift down, the parts follow
     EXPECT_EQ(part_palette(get_scene(0).parts[0]), 0);
@@ -714,141 +611,98 @@ TEST(palette_bank_edits_persist_and_the_scenes_follow) {
     EXPECT_EQ(num_palettes(), 16);
 }
 
-// A box from before the palettes: it gains the factory set, its scenes keep
-// their look, and one that had a default group plays its first part there.
-TEST(a_store_from_before_the_palettes_upgrades) {
-    fresh_boot();
-    auto raw = shim::nvs_raw(kNs, "scenes4");
-    // Scene 2 as those firmwares wrote it: a group (+ 1) after the part count.
-    raw[4 + sizeof(SceneRecord) + offsetof(SceneRecord, legacy_group)] = 3;
-    shim::nvs_put_raw(kNs, "scenes4", raw.data(), raw.size());
-    shim::nvs_erase_key(kNs, "palettes");
-    init();
-    EXPECT_EQ(num_palettes(), 16);
-    EXPECT_EQ(shim::nvs_raw(kNs, "palettes").size(), palette_bank_bytes(16));
-    EXPECT_EQ(part_palette(get_scene(0).parts[0]), -1);
-    EXPECT_EQ(scene_mask(get_scene(0)), 0xFF);
-    EXPECT_EQ(scene_mask(get_scene(1)), 0);
-    EXPECT_EQ(scene_groups(get_scene(1)), 1u << 2);
-    EXPECT_EQ(get_scene(1).parts[0].effect, 1);
-}
-
-namespace {
-bool same(const Across& a, const Across& b) {
-    return std::memcmp(&a, &b, sizeof(a)) == 0;
-}
-}  // namespace
-
-// How the scenes cross the stage is kept beside their list, which stays the one
-// an earlier firmware reads.
-TEST(scenes_that_cross_the_stage_are_stored) {
-    fresh_boot();
-    EXPECT_FALSE(shim::nvs_has(kNs, "across"));
-    const auto list = shim::nvs_raw(kNs, "scenes4");
-
-    Scene sc           = get_scene(2);
-    sc.parts[0].mask   = 0x0F;
-    sc.parts[0].across = make_across(kAcrossSweep, 315);
-    sc.parts[1]        = { 0xF0, 1, kFixtureModeEach, 0, {} };
-    sc.parts[2]        = { 0, 2, pack_scene_mode(kFixtureModeEach, true, 5), 0,
-                           make_across(kAcrossRadar, 90, 0, 255, true) };
-    sc.num_parts       = 3;
-    EXPECT_TRUE(set_scene(2, sc));
-    Scene other           = get_scene(5);
-    other.parts[0].across = make_across(kAcrossCircles, 0, 10, 200);
-    EXPECT_TRUE(set_scene(5, other));
-    EXPECT_EQ(shim::nvs_raw(kNs, "scenes4").size(), list.size());
-    EXPECT_EQ(shim::nvs_raw(kNs, "across").size(), 1 + (4 + 2 * 4) + (4 + 4));
-    init();
-    EXPECT_TRUE(std::memcmp(&get_scene(2), &sc, sizeof(sc)) == 0);
-    EXPECT_TRUE(std::memcmp(&get_scene(5), &other, sizeof(other)) == 0);
-    EXPECT_EQ(across_shape(get_scene(1).parts[0].across), kAcrossOff);
-
-    // They move with their scenes, and leave nothing behind.
-    EXPECT_TRUE(move_scene(5, 0));
-    EXPECT_TRUE(delete_scene(3));  // the first one, a place further
-    init();
-    EXPECT_TRUE(same(get_scene(0).parts[0].across, other.parts[0].across));
-    for (size_t i = 1; i < num_scenes(); ++i)
-        EXPECT_EQ(across_shape(get_scene(i).parts[0].across), kAcrossOff);
-    other.parts[0].across = {};
-    EXPECT_TRUE(set_scene(0, other));
-    EXPECT_FALSE(shim::nvs_has(kNs, "across"));
-}
-
-// An earlier firmware, booted for a while, moves and edits the scenes without a
-// thought for what it does not know: each finds its own again, but one that is
-// no longer the same.
-TEST(scenes_an_earlier_firmware_moved_cross_the_stage_again) {
-    fresh_boot();
-    const auto at = [](size_t i) { return make_across(kAcrossSweep, static_cast<int>(i) * 40); };
-    for (size_t i = 1; i < 6; ++i) {
-        Scene sc           = get_scene(i);
-        sc.parts[0].across = at(i);
-        EXPECT_TRUE(set_scene(i, sc));
-    }
-    auto bank = load_raw<SceneBankRecord>("scenes4");
-    std::swap(bank.scenes[1], bank.scenes[4]);
-    bank.scenes[2].parts[0][0] = 0x01;  // on output 1 only
-    for (size_t i = 3; i + 1 < bank.count; ++i)
-        bank.scenes[i] = bank.scenes[i + 1];
-    --bank.count;
-    shim::nvs_put_raw(kNs, "scenes4", &bank, scene_bank_bytes(bank.count));
-    init();
-    EXPECT_EQ(num_scenes(), 7);
-    EXPECT_EQ(across_shape(get_scene(0).parts[0].across), kAcrossOff);
-    EXPECT_TRUE(same(get_scene(1).parts[0].across, at(4)));
-    EXPECT_EQ(across_shape(get_scene(2).parts[0].across), kAcrossOff);  // edited
-    EXPECT_TRUE(same(get_scene(3).parts[0].across, at(1)));             // was 4th, then 3rd
-    EXPECT_TRUE(same(get_scene(4).parts[0].across, at(5)));
-    for (size_t i = 5; i < 7; ++i)
-        EXPECT_EQ(across_shape(get_scene(i).parts[0].across), kAcrossOff);
-}
-
-TEST(every_scene_may_cross_the_stage_with_every_part) {
+// Every part of every scene, with its layer and its way over the stage.
+TEST(full_scenes_survive_a_reboot) {
     fresh_boot();
     static SceneBank full;
+    full       = SceneBank{};
     full.count = kMaxScenes;
     for (size_t i = 0; i < kMaxScenes; ++i) {
-        // All alike but for how they cross it: the place tells them apart.
         Scene& sc    = full.scenes[i];
-        sc           = make_scene("Same", 0x01, 0);
+        sc           = make_scene("Same", 0);
         sc.num_parts = kMaxSceneParts;
         for (size_t k = 0; k < kMaxSceneParts; ++k)
-            sc.parts[k] = { static_cast<uint8_t>(1u << k), 0, kFixtureModeEach, 0,
+            sc.parts[k] = { static_cast<uint8_t>(k), static_cast<uint8_t>(k % 8),
+                            pack_scene_mode(static_cast<uint8_t>(k % 4), (i & 1) != 0,
+                                            static_cast<uint8_t>((i + k) % kLayers)),
+                            static_cast<uint8_t>(k),
                             make_across(static_cast<uint8_t>(1 + (i + k) % 3),
                                         static_cast<int>(i * 11 + k), static_cast<uint8_t>(i * 8),
-                                        static_cast<uint8_t>(k * 32), (k & 1) != 0) };
+                                        static_cast<uint8_t>(k * 20), (k & 1) != 0) };
+        sc.layers[i % kLayers] = { kBlendAdd, static_cast<uint8_t>(i) };
     }
     EXPECT_TRUE(replace_scenes(full.scenes, full.count));
-    EXPECT_EQ(shim::nvs_raw(kNs, "across").size(), kAcrossBytesMax);
+    EXPECT_EQ(shim::nvs_raw(kNs, "scenes5").size(), kSceneBytesMax);
     init();
     EXPECT_EQ(num_scenes(), kMaxScenes);
     for (size_t i = 0; i < kMaxScenes; ++i)
         EXPECT_TRUE(std::memcmp(&get_scene(i), &full.scenes[i], sizeof(Scene)) == 0);
 
-    // Cut short anywhere, or anything else: what can be read is, nothing more.
-    auto raw = shim::nvs_raw(kNs, "across");
-    for (size_t n = 1; n < raw.size(); n += 7) {
-        shim::nvs_put_raw(kNs, "across", raw.data(), n);
-        init();
-        EXPECT_EQ(num_scenes(), kMaxScenes);
-        EXPECT_EQ(across_shape(get_scene(0).parts[0].across) != kAcrossOff, n >= 9);
-        EXPECT_EQ(across_shape(get_scene(31).parts[7].across), kAcrossOff);
-    }
+    // Whatever the flash holds, the list is one that can be played.
+    auto raw      = shim::nvs_raw(kNs, "scenes5");
     uint32_t seed = 1;
     for (int round = 0; round < 64; ++round) {
         for (size_t n = 1; n < raw.size(); ++n)
             raw[n] = static_cast<uint8_t>((seed = seed * 1664525u + 1013904223u) >> 24);
-        shim::nvs_put_raw(kNs, "across", raw.data(), raw.size());
+        raw[0] = static_cast<uint8_t>(round % (kMaxScenes + 2));
+        shim::nvs_put_raw(kNs, "scenes5", raw.data(), raw.size());
         init();
+        EXPECT_TRUE(num_scenes() <= kMaxScenes);
     }
-    raw[0] = 2;  // a layout to come
-    shim::nvs_put_raw(kNs, "across", raw.data(), raw.size());
-    init();
-    for (size_t i = 0; i < kMaxScenes; ++i)
-        for (const ScenePart& p : get_scene(i).parts)
-            EXPECT_EQ(across_shape(p.across), kAcrossOff);
+}
+
+// The triggers follow the scene, the effect and the palette they are about; the
+// MIDI links and nothing else follow them.
+TEST(trigger_list_edits_persist_and_follow_what_they_play) {
+    fresh_boot();
+    const size_t n = num_triggers();
+    EXPECT_TRUE(n > 0);
+    Trigger t{};
+    std::strcpy(t.name, "Hit");
+    t.effect  = 3;
+    t.palette = 5;  // the fifth palette
+    t.groups  = 0x05;
+    t.mode    = kTriggerToggle;
+    EXPECT_EQ(add_trigger(t), static_cast<int>(n));
+    Trigger sc{};
+    std::strcpy(sc.name, "Scene");
+    sc.scene = 3;  // the third scene
+    EXPECT_EQ(add_trigger(sc), static_cast<int>(n + 1));
+    EXPECT_TRUE(effect_in_use(3));
+
+    EXPECT_TRUE(move_effect(3, 0));
+    EXPECT_TRUE(move_palette(4, 1));
+    EXPECT_TRUE(move_scene(2, 6));
+    init();  // reboot
+    EXPECT_EQ(num_triggers(), n + 2);
+    EXPECT_EQ(get_trigger(n).effect, 0);
+    EXPECT_EQ(get_trigger(n).palette, 2);
+    EXPECT_EQ(get_trigger(n).groups, 0x05u);
+    EXPECT_EQ(get_trigger(n + 1).scene, 7);
+    EXPECT_TRUE(delete_scene(6));
+    EXPECT_EQ(get_trigger(n + 1).scene, 0);
+
+    EXPECT_TRUE(move_trigger(n + 1, 0));
+    EXPECT_STREQ(get_trigger(0).name, "Scene");
+    EXPECT_TRUE(copy_trigger(n + 1, t));
+    EXPECT_STREQ(t.name, "Hit");
+    t.strobe_hz10 = 255;  // sanitized on write
+    EXPECT_TRUE(set_trigger(n + 1, t));
+    EXPECT_EQ(get_trigger(n + 1).strobe_hz10, kMaxTriggerHz10);
+    EXPECT_TRUE(delete_trigger(0));
+    EXPECT_FALSE(delete_trigger(99));
+    EXPECT_FALSE(move_trigger(0, 99));
+    EXPECT_FALSE(set_trigger(99, t));
+    EXPECT_FALSE(copy_trigger(99, t));
+    EXPECT_EQ(t.name[0], 0);
+    EXPECT_EQ(get_trigger(99).name[0], 0);
+    while (num_triggers() < kMaxTriggers)
+        EXPECT_TRUE(add_trigger(t) >= 0);
+    EXPECT_EQ(add_trigger(t), -1);
+    EXPECT_TRUE(replace_triggers(&sc, 1));
+    EXPECT_EQ(shim::nvs_raw(kNs, "triggers").size(), trigger_bank_bytes(1));
+    reset_to_defaults();
+    EXPECT_EQ(num_triggers(), n);
 }
 
 TEST(fixture_profiles_default_persist_and_reset) {
@@ -965,10 +819,9 @@ TEST(factory_reset_restores_defaults_in_nvs) {
     set_channel(1, c);
     add_scene(Scene{});
     add_effect(Effect{});
-    const uint8_t old[1] = { 0 };  // an empty pre-bank scene list left behind
-    shim::nvs_put_raw(kNs, "scenes", old, sizeof(old));
+    EXPECT_TRUE(set_live_layout("{\"v\":1}", 7));
     reset_to_defaults();
-    EXPECT_FALSE(shim::nvs_has(kNs, "scenes"));
+    EXPECT_EQ(get_live_layout().bytes, 0);
     init();
     EXPECT_TRUE(get_channel(1).pixel_count != 999);
     EXPECT_EQ(num_scenes(), 8);
@@ -1018,26 +871,32 @@ TEST(copy_scene_and_the_config_lock) {
     EXPECT_EQ(get_global().home_timeout_s, 42);
 }
 
-// A blob in its first layout records no version, and one an earlier firmware
-// recorded goes at the next save: it makes room in a small partition. One
-// written by a newer firmware (a downgrade) is not misread — defaults instead.
-TEST(blobs_record_their_layout_version) {
-    for (const char* k :
-         { "v_global", "v_out0", "v_out7", "v_effects", "v_scenes4", "v_control", "v_playlist" })
-        EXPECT_FALSE(shim::nvs_has("pixfrog", k));
-    const uint8_t first = 1, newer = 9;
-    auto c = get_channel(2);
-    set_one_fixture(c, 77);
-    set_channel(2, c);
-    shim::nvs_put_raw("pixfrog", "v_out2", &first, 1);
+// What a later firmware stored in more bytes than this one knows is not read.
+TEST(a_blob_larger_than_its_struct_reads_as_defaults) {
+    fresh_boot();
+    auto raw = shim::nvs_raw(kNs, "global");
+    raw.push_back(0);
+    shim::nvs_put_raw(kNs, "global", raw.data(), raw.size());
     init();
-    EXPECT_EQ(get_channel(2).pixel_count, 77);  // as an earlier firmware left it
-    set_channel(2, c);
-    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_out2"));
-    shim::nvs_put_raw("pixfrog", "v_out2", &newer, 1);
+    EXPECT_EQ(get_global().refresh_rate_hz, kDefaultRefreshHz);
+    EXPECT_EQ(shim::nvs_raw(kNs, "global").size(), sizeof(GlobalConfig));
+}
+
+// The layout of the Live screen is text the box only keeps.
+TEST(the_live_layout_is_kept_as_it_comes) {
+    fresh_boot();
+    EXPECT_EQ(get_live_layout().bytes, 0);
+    EXPECT_TRUE(set_live_layout("{\"view\":\"full\"}", 15));
     init();
-    EXPECT_TRUE(get_channel(2).pixel_count != 77);     // not read: a future layout
-    EXPECT_FALSE(shim::nvs_has("pixfrog", "v_out2"));  // rewritten by this firmware
+    EXPECT_STREQ(get_live_layout().text, "{\"view\":\"full\"}");
+    const std::string most(kLiveLayoutMax + 1, 'x');
+    EXPECT_FALSE(set_live_layout(most.c_str(), most.size()));
+    EXPECT_EQ(get_live_layout().bytes, 15);
+    EXPECT_TRUE(set_live_layout(most.c_str(), kLiveLayoutMax));
+    init();
+    EXPECT_EQ(std::strlen(get_live_layout().text), kLiveLayoutMax);
+    EXPECT_TRUE(set_live_layout("", 0));
+    EXPECT_EQ(get_live_layout().text[0], 0);
 }
 
 namespace {
@@ -1127,21 +986,22 @@ TEST(control_defaults_off_and_round_trip_through_nvs) {
     EXPECT_EQ(d.enabled, 0);  // an upgrade changes nothing until switched on
     EXPECT_EQ(d.universe, kDefaultControlUniverse);
     EXPECT_EQ(d.count, 5);
-    EXPECT_TRUE(shim::nvs_has(kNs, "control"));
+    EXPECT_TRUE(shim::nvs_has(kNs, "control2"));
 
     ControlConfig c = d;
     c.enabled       = 1;
     c.universe      = 321;
     c.address       = 40;
     control_apply_preset(c, ControlPreset::Full);
-    c.slots[4] = control_slot(CtlFn::Scene, 0x0F);
+    c.slots[4] = control_slot(CtlFn::Speed, 3, 0, 2 << 4);
     EXPECT_TRUE(set_control(c));
     init();  // reboot
     EXPECT_EQ(get_control().enabled, 1);
     EXPECT_EQ(get_control().universe, 321);
     EXPECT_EQ(get_control().address, 40);
     EXPECT_EQ(get_control().count, 15);
-    EXPECT_EQ(get_control().slots[4].mask, 0x0F);
+    EXPECT_EQ(get_control().slots[4].row, 3);
+    EXPECT_EQ(control_slot_layer(get_control().slots[4]), 2);
 }
 
 TEST(corrupt_control_blob_is_sanitized_on_load) {
@@ -1150,7 +1010,7 @@ TEST(corrupt_control_blob_is_sanitized_on_load) {
     c.count         = 200;
     c.address       = 999;
     c.slots[0].fn   = 77;
-    shim::nvs_put_raw(kNs, "control", &c, sizeof(c));
+    shim::nvs_put_raw(kNs, "control2", &c, sizeof(c));
     init();
     EXPECT_EQ(get_control().count, kMaxControlSlots);
     EXPECT_EQ(get_control().address, 1);
@@ -1215,84 +1075,91 @@ TEST(groups_and_the_stage_plan_are_stored_to_their_last_item) {
     EXPECT_EQ(shim::nvs_raw(kNs, "stage").size(), offsetof(StageConfig, data));
 }
 
-// The MIDI map: kept to its last link; a pad stays on its scene, its effect or
+// The MIDI map: kept to its last link; a pad stays on its scene, its trigger or
 // its palette when the list is edited, and goes with it when it is deleted.
 TEST(the_midi_map_follows_what_it_points_at) {
     fresh_boot();
     EXPECT_EQ(get_midi().count, 0);
-    const auto on = [](MidiDo d, uint8_t arg) {
-        return MidiLink{ static_cast<uint8_t>(static_cast<uint8_t>(MidiFrom::Note) << 4 | 9), arg,
-                         static_cast<uint8_t>(d), arg };
+    const auto on = [](MidiFrom from, uint8_t number, MidiDo d, uint8_t arg,
+                       uint8_t at = kMidiHere) {
+        return MidiLink{ static_cast<uint8_t>(static_cast<uint8_t>(from) << 4), number,
+                         static_cast<uint8_t>(d), arg, at };
     };
-    const auto key = [](uint8_t number, MidiDo d, uint8_t arg) {
-        return MidiLink{ static_cast<uint8_t>(static_cast<uint8_t>(MidiFrom::Key) << 4), number,
-                         static_cast<uint8_t>(static_cast<uint8_t>(d) | kMidiHeld), arg };
-    };
+    const auto pad = MidiFrom::Note, key = MidiFrom::Key;
     MidiMap m{};
-    EXPECT_TRUE(midi_add(m, on(MidiDo::Scene, 1)));
-    EXPECT_TRUE(midi_add(m, on(MidiDo::Scene, 2)));
-    EXPECT_TRUE(midi_add(m, key(30, MidiDo::Scene, 3)));
-    EXPECT_TRUE(midi_add(m, key(31, MidiDo::Effect, 2)));
-    EXPECT_TRUE(midi_add(m, key(32, MidiDo::Effect, kSteadyEffect)));
-    EXPECT_TRUE(midi_add(m, key(33, MidiDo::Palette, 12)));
-    EXPECT_TRUE(midi_add(m, key(34, MidiDo::Palette, kMidiAll)));
-    EXPECT_TRUE(midi_add(m, key(35, MidiDo::Level, 2)));
-    EXPECT_FALSE(midi_add(m, key(35, MidiDo::Level, 3)));  // that key has its job
+    EXPECT_TRUE(midi_add(m, on(pad, 1, MidiDo::Scene, 1)));
+    EXPECT_TRUE(midi_add(m, on(pad, 2, MidiDo::Scene, 2)));
+    EXPECT_TRUE(midi_add(m, on(key, 30, MidiDo::Scene, 3, 2)));
+    EXPECT_TRUE(midi_add(m, on(key, 31, MidiDo::Effect, 2)));
+    EXPECT_TRUE(midi_add(m, on(key, 32, MidiDo::Effect, kSteadyEffect)));
+    EXPECT_TRUE(midi_add(m, on(key, 33, MidiDo::Palette, 12)));
+    EXPECT_TRUE(midi_add(m, on(key, 34, MidiDo::Palette, kMidiOwn)));
+    EXPECT_TRUE(midi_add(m, on(key, 35, MidiDo::Trigger, 2)));
+    EXPECT_FALSE(midi_add(m, on(key, 35, MidiDo::Trigger, 3)));  // that key has its job
+    EXPECT_TRUE(midi_add(m, on(key, 36, MidiDo::Level, 0, 3)));
     EXPECT_TRUE(set_midi(m));
-    EXPECT_EQ(shim::nvs_raw(kNs, "midi").size(), offsetof(MidiMap, links) + 8 * sizeof(MidiLink));
+    EXPECT_EQ(shim::nvs_raw(kNs, "midi2").size(), offsetof(MidiMap, links) + 9 * sizeof(MidiLink));
 
     EXPECT_TRUE(move_scene(3, 0));    // 3 comes first, 1 and 2 go down one
     EXPECT_TRUE(delete_scene(2));     // what was 1
     EXPECT_TRUE(move_effect(2, 5));   // the steady look is no index
     EXPECT_TRUE(delete_palette(11));  // the one before: 12 becomes 11
     EXPECT_TRUE(move_palette(11, 4));
+    EXPECT_TRUE(move_trigger(2, 0));
     init();  // reboot: the edits kept the stored map up to date
     const MidiMap& r = get_midi();
-    EXPECT_EQ(r.count, 7);
+    EXPECT_EQ(r.count, 8);
     EXPECT_EQ(r.links[0].number, 2);
     EXPECT_EQ(r.links[0].arg, 2);  // scene 2, moved to 3, then up again
     EXPECT_EQ(r.links[1].arg, 0);
-    EXPECT_EQ(r.links[1].does, static_cast<uint8_t>(MidiDo::Scene) | kMidiHeld);
+    EXPECT_EQ(r.links[1].at, 2);
     EXPECT_EQ(r.links[2].arg, 5);
     EXPECT_EQ(r.links[3].arg, kSteadyEffect);
     EXPECT_EQ(r.links[4].arg, 4);
-    EXPECT_EQ(r.links[5].arg, kMidiAll);
-    EXPECT_EQ(r.links[6].arg, 2);  // an output is no list item
-    EXPECT_EQ(r.links[7].does, 0);
+    EXPECT_EQ(r.links[5].arg, kMidiOwn);
+    EXPECT_EQ(r.links[6].arg, 0);
+    EXPECT_EQ(r.links[7].at, 3);
+    EXPECT_EQ(r.links[8].does, 0);
 
     // An edit that moves no link leaves the stored map alone.
-    shim::nvs_put_raw(kNs, "midi", "gone", 4);
+    shim::nvs_put_raw(kNs, "midi2", "gone", 4);
     EXPECT_TRUE(move_scene(4, 5));
-    EXPECT_EQ(shim::nvs_raw(kNs, "midi").size(), 4u);
+    EXPECT_EQ(shim::nvs_raw(kNs, "midi2").size(), 4u);
     reset_to_defaults();
     EXPECT_EQ(get_midi().count, 0);
-    EXPECT_EQ(shim::nvs_raw(kNs, "midi").size(), offsetof(MidiMap, links));
+    EXPECT_EQ(shim::nvs_raw(kNs, "midi2").size(), offsetof(MidiMap, links));
 }
 
 TEST(a_damaged_midi_map_keeps_its_good_links) {
     fresh_boot();
+    const auto scene = static_cast<uint8_t>(MidiDo::Scene),
+               level = static_cast<uint8_t>(MidiDo::Level),
+               speed = static_cast<uint8_t>(MidiDo::Speed),
+               dark  = static_cast<uint8_t>(MidiDo::Dark);
     MidiMap m{};
     m.count = 200;  // more than there are
     for (MidiLink& l : m.links)
-        l = { 0x00, 36, 0x01, 3 };
-    m.links[0]   = { 0x00, 36, 0x01, 29 };  // note 36: the last scene. The next ones: note 36 again
-    m.links[2]   = { 0x00, 128, 0x01, 3 };  // no such note
-    m.links[3]   = { 0x00, 37, 0x01, 30 };  // no such scene
-    m.links[4]   = { 0x00, 38, 0x01, 0xFF };      // a scene has no "own"
-    m.links[5]   = { 0x21, 1, 0x04, 0xFF };       // a bend has no number
-    m.links[6]   = { 0x31, 1, 0x04, 0xFF };       // an APC mini has no channel
-    m.links[7]   = { 0x50, 1, 0x04, 0xFF };       // no such kind of control
-    m.links[8]   = { 0x10, 7, 0x7E, 0 };          // no such action
-    m.links[9]   = { 0x10, 8, 0x0A, 1 };          // a speed takes no argument
-    m.links[10]  = { 0x2F, 0, 0x04, 0xFF };       // the bend of channel 16: everything's level
-    m.links[127] = { 0x40, 5, 0x80 | 0x06, 23 };  // key B: group 16 dark while held
-    shim::nvs_put_raw(kNs, "midi", &m, sizeof(m));
+        l = { 0x00, 36, scene, 3, 0 };
+    m.links[0]   = { 0x00, 36, scene, 29, 0 };        // note 36: the last scene. Then note 36 again
+    m.links[2]   = { 0x00, 128, scene, 3, 0 };        // no such note
+    m.links[3]   = { 0x00, 37, scene, 30, 0 };        // no such scene
+    m.links[4]   = { 0x00, 38, scene, 0xFF, 0 };      // a scene has no "own"
+    m.links[5]   = { 0x21, 1, level, 0, 1 };          // a bend has no number
+    m.links[6]   = { 0x31, 1, level, 0, 1 };          // an APC mini has no channel
+    m.links[7]   = { 0x50, 1, level, 0, 1 };          // no such kind of control
+    m.links[8]   = { 0x10, 7, 0x7E, 0, 0 };           // no such action
+    m.links[9]   = { 0x10, 8, speed, 1, 0 };          // a speed takes no argument
+    m.links[10]  = { 0x2F, 0, level, 0, 1 };          // the bend of channel 16: everything's level
+    m.links[11]  = { 0x10, 9, level, 0, 0 };          // a level is of something
+    m.links[12]  = { 0x10, 9, level, 0, kRows + 1 };  // no such group
+    m.links[127] = { 0x40, 5, dark, 0, kRows };       // key B: group 16 dark
+    shim::nvs_put_raw(kNs, "midi2", &m, sizeof(m));
     init();
     const MidiMap& r = get_midi();
     EXPECT_EQ(r.count, 3);
     EXPECT_EQ(r.links[0].arg, 29);
     EXPECT_EQ(r.links[1].from, 0x2F);
-    EXPECT_EQ(r.links[2].arg, 23);
+    EXPECT_EQ(r.links[2].at, kRows);
     EXPECT_EQ(r.links[3].from, 0);
 }
 

@@ -28,7 +28,7 @@ For whoever works in this repository, human or not: the rules, the map, and the 
 - **Nothing is allocated on the hot path.** What `compose_task`, `render_task` and the ISRs
   touch is allocated at boot. Frame-sized buffers live in PSRAM.
 - **The frame pipeline never takes the config lock and never writes to flash.** It reads what
-  plays with `config::copy_scene_part()`. Only `ui_task` writes to NVS.
+  plays with `config::copy_scene_look()`. Only `ui_task` writes to NVS.
 - **An output is its fixtures.** `ChannelConfig::pixel_count` is derived from them on every
   write and at load. Nothing sets it. The pixel buffer holds their pixels one after the other,
   each from its start: direction, grouping and dead LEDs exist only in the encoder (`led::Walk`).
@@ -72,7 +72,7 @@ The firmware, the hardware and the documentation each have their folder.
 | `components/led_protocols` | encoders and timings, pure C++ |
 | `components/led_output` | the 16-bit bus: PARLIO TX (default), or LCD_CAM, which CI does not build; the DMX512 ports of a V2 |
 | `components/shield` | which shield is there; on a V2, the mode of each output and the jobs on a RibBit line: the search for its cards, the setting of a bar |
-| `components/dmx_manager` | universes, patch, sync, scenes, effects, live controls, levels |
+| `components/dmx_manager` | universes, patch, sync, scenes, layers, effects, live controls, triggers, levels |
 | `components/config_store` | the settings, in RAM and NVS, and their conversion |
 | `components/artnet`, `sacn`, `osc`, `fpp_sync` | the receivers |
 | `components/net` | IP addressing, at boot and live |
@@ -98,7 +98,7 @@ The firmware, the hardware and the documentation each have their folder.
 |---|---|
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | pipeline, tasks, memory, locks |
 | [PATCH](docs/PATCH.md) | outputs, fixtures, groups, DMX addresses |
-| [SHOW_CONTROL](docs/SHOW_CONTROL.md) | scenes, Live, the desk, priorities |
+| [SHOW_CONTROL](docs/SHOW_CONTROL.md) | scenes, layers, triggers, Live, the desk, priorities |
 | [NETWORK](docs/NETWORK.md) | Art-Net, sACN, OSC, FPP |
 | [API](docs/API.md) | web page, REST, WebSocket, console |
 | [PROTOCOLS](docs/PROTOCOLS.md) | LED timings and encoding |

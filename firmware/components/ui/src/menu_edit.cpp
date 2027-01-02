@@ -337,7 +337,27 @@ namespace {
 // What a pick of the live effect or colours asks for.
 dmx::OverrideEdit live_pick(Field f, int32_t v) {
     if (f == Field::ShowPalette) return dmx::edit_of(&dmx::EffectOverride::palette, v - 1);
-    return dmx::edit_of(&dmx::EffectOverride::bank, v == kPickScene ? -1 : effect_of_pick(v));
+    return dmx::edit_of(&dmx::EffectOverride::bank, v == kPickSame ? -1 : effect_of_pick(v));
+}
+// While the knob turns, the pick shows on everything's own row; this is what the row
+// had before, put back unless the click keeps the pick.
+constexpr dmx::Targets kPreviewed{ 1, 0 };
+dmx::EffectOverride g_ride_before;
+bool g_previewing = false;
+
+void preview_ride() {
+    if (!g_previewing) g_ride_before = dmx::place_view(0, config::kRowEverything).ride;
+    g_previewing = true;
+    dmx::live_ride(kPreviewed, live_pick(s.edit.field, s.edit.current), 0);
+}
+void end_ride_preview() {
+    if (!g_previewing) return;
+    g_previewing = false;
+    dmx::OverrideEdit back;
+    back.fields = ~0u;
+    back.colors = true;
+    back.to     = g_ride_before;
+    dmx::live_ride(kPreviewed, back, 0);
 }
 }  // namespace
 
@@ -413,10 +433,11 @@ void commit_edit() {
     case Field::ShowTempo: dmx::tempo_set(static_cast<uint16_t>(v * 10)); break;
     case Field::ShowEffect:
     case Field::ShowPalette:
-        // As it was: each place keeps its own.
-        if (v != s.edit.original) dmx::live_ride(dmx::Targets{}, live_pick(s.edit.field, v), 0);
+        if (v == s.edit.original) break;  // as it was: each place keeps its own
+        g_previewing = false;
+        dmx::live_ride(dmx::Targets{}, live_pick(s.edit.field, v), 0);
         break;
-    case Field::ShowStrobe: dmx::strobe_set(dmx::kAllOutputs, static_cast<uint8_t>(v * 10)); break;
+    case Field::ShowStrobe: dmx::strobe_set(static_cast<uint8_t>(v * 10)); break;
     case Field::ShowFade: {
         auto g          = config::get_global();
         g.scene_fade_ms = static_cast<uint16_t>(v * 100);
@@ -428,7 +449,8 @@ void commit_edit() {
     case Field::CtlAddress:
     case Field::CtlPreset:
     case Field::CtlSlotFn:
-    case Field::CtlSlotMask:
+    case Field::CtlSlotRow:
+    case Field::CtlSlotLayer:
     case Field::CtlSlotIndex:
     case Field::CtlSlotFine: {
         auto c   = config::get_control();
@@ -441,11 +463,12 @@ void commit_edit() {
             config::control_apply_preset(c, v ? config::ControlPreset::Full
                                               : config::ControlPreset::Simple);
             break;
-        case Field::CtlSlotFn:
-            sl.fn = static_cast<uint8_t>(v);
-            if (sl.fn != static_cast<uint8_t>(config::CtlFn::Master)) sl.flags = 0;
+        case Field::CtlSlotFn: sl.fn = static_cast<uint8_t>(v); break;
+        case Field::CtlSlotRow: sl.row = static_cast<uint8_t>(v); break;
+        case Field::CtlSlotLayer:
+            sl = config::control_slot(static_cast<config::CtlFn>(sl.fn), sl.row, sl.index,
+                                      static_cast<uint8_t>((v - 1) << 4));
             break;
-        case Field::CtlSlotMask: sl.mask = static_cast<uint8_t>(v); break;
         case Field::CtlSlotIndex: sl.index = static_cast<uint8_t>(v - 1); break;
         case Field::CtlSlotFine: sl.flags = v ? config::kCtlFlagFine : 0; break;
         default: break;
@@ -666,7 +689,8 @@ void commit_edit() {
         dmx::mark_channel_dirty(s.edit.channel);
         break;
     }
-    case Field::PartGroup:
+    case Field::PartRow:
+    case Field::PartLayer:
     case Field::PartEffect:
     case Field::PartPalette:
     case Field::PartMode:
@@ -680,14 +704,14 @@ void commit_edit() {
         auto p       = sc.parts[g_part_index];
         uint8_t mode = config::scene_mode_of(p.fixture_mode);
         bool rev     = config::scene_reverse_of(p.fixture_mode);
-        int group    = config::part_group(p);
+        int layer    = config::part_layer(p);
         switch (s.edit.field) {
-        case Field::PartGroup:
-            group  = static_cast<int>(v) - 1;
-            p.mask = group >= 0 ? 0
-                                : static_cast<uint8_t>(p.mask ? p.mask : ~config::scene_mask(sc));
+        case Field::PartRow:
+            p.row = static_cast<uint8_t>(v);
+            if (!p.row && p.effect == config::kSameEffect) p.effect = 0;  // there is none to follow
             break;
-        case Field::PartEffect: p.effect = static_cast<uint8_t>(effect_of_pick(v)); break;
+        case Field::PartLayer: layer = static_cast<int>(v) - 1; break;
+        case Field::PartEffect: p.effect = effect_of_pick(v); break;
         case Field::PartPalette: p.palette = static_cast<uint8_t>(v); break;
         case Field::PartMode: mode = static_cast<uint8_t>(v); break;
         case Field::PartReverse: rev = v != 0; break;
@@ -706,10 +730,10 @@ void commit_edit() {
                                            phaser_only);
         }
         }
-        p.fixture_mode = config::pack_scene_mode(mode, rev, group);
-        // Follow the part: one that held the same group is gone.
+        p.fixture_mode = config::pack_scene_mode(mode, rev, static_cast<uint8_t>(layer));
+        // Follow the part: one that held the same place is gone.
         g_part_index = static_cast<uint8_t>(config::scene_set_part(sc, g_part_index, p));
-        config::set_scene(g_scene_index, sc);
+        dmx::scene_edit(g_scene_index, sc);
         break;
     }
 
@@ -718,22 +742,14 @@ void commit_edit() {
 }
 
 namespace {
-// The strips follow the knob: a level at once, a look held over the show until
-// the click keeps it.
+// The strips follow the knob: a level at once, a look until the click keeps it.
 void follow_edit() {
     switch (s.edit.field) {
     case Field::ShowMaster:
     case Field::ShowStrobe:
     case Field::ShowTempo: commit_edit(); break;
     case Field::ShowEffect:
-    case Field::ShowPalette: {
-        dmx::Hold h;
-        h.id    = dmx::kHoldBox;
-        h.edit  = live_pick(s.edit.field, s.edit.current);
-        h.stays = true;
-        dmx::hold(h);
-        break;
-    }
+    case Field::ShowPalette: preview_ride(); break;
     default: break;
     }
 }
@@ -752,8 +768,7 @@ void cancel_edit() {
 
 void end_edit_previews() {
     dmx::clear_pixel_preview();
-    if (s.edit.field == Field::ShowEffect || s.edit.field == Field::ShowPalette)
-        dmx::hold_release(dmx::kHoldBox);
+    end_ride_preview();
 #ifdef CONFIG_PIXFROG_DISPLAY_TFT
     backlight_preview_end();  // hands over to the stored level
 #endif
@@ -954,7 +969,7 @@ void commit_edit_string() {
         const size_t n = std::min(std::strlen(s.str_edit.buf), sizeof(sc.name) - 1);
         std::memset(sc.name, 0, sizeof(sc.name));
         std::memcpy(sc.name, s.str_edit.buf, n);
-        config::set_scene(g_scene_index, sc);
+        dmx::scene_edit(g_scene_index, sc);
         return;
     }
     auto g = config::get_global();

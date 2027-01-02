@@ -34,12 +34,12 @@ EMULATORS = {
 # What the site and the docs show, per UI language (index-{en,fr}.html,
 # docs/PATCH.md, docs/SHOW_CONTROL.md, docs/HARDWARE.md); --all takes every screen below.
 SITE_WEB    = {"en": {"dashboard", "channels", "scenes", "effects", "profiles", "channel-control", "control",
-                      "stage", "live", "live-boxes", "one-stage", "line"},
+                      "stage", "live", "live-boxes", "one-stage", "line", "groups", "triggers"},
                "fr": {"dashboard", "scenes", "live"}}
 SITE_DEVICE = {("nv3007", "home")}
 
 # Web screens: (file stem, nav target, optional element to click before the shot).
-# The last two are taken with LOOK playing.
+# Those of LIT are taken with LOOK playing.
 WEB = [
     ("dashboard", "dashboard", None),
     ("scenes", "scenes", '[data-scene-row="8"]'),  # the one that crosses the stage
@@ -61,9 +61,12 @@ WEB = [
     ("system", "system", None),
     ("stage", "stage", None),
     ("live", "live", None),
+    ("triggers", "live", '[data-lv-tune="triggers"]'),  # their block alone, being edited
 ]
+TALL = {"live": 1290}  # the height of the window, for the ones that are longer
 # POST /api/show of the demo's rig: its Fire from the floor up to the truss, in
 # the palette Sunset, and in Ice on its bars.
+LIT = {"stage", "live", "groups", "triggers"}
 LOOK = [{"scene": 4, "set": {"palette": 13, "across": "sweep", "turn": 270}},
         {"groups": [0], "set": {"palette": 11}}]
 
@@ -124,9 +127,9 @@ def shoot_web(out, langs, every):
     if not os.path.exists(API_HOST):
         sys.exit(f"missing {API_HOST} — cmake --build build/tests --target pixfrog_api_host")
 
-    def snap(page, stem, lang):
+    def snap(page, stem, lang, only=None):
         path = os.path.join(out, f"web-{stem}{'' if lang == 'en' else '-' + lang}.png")
-        page.screenshot(path=path)
+        (page.locator(only) if only else page).screenshot(path=path)
         print("wrote", os.path.relpath(path, FIRMWARE_DIR))
 
     def shoot_screens(browser, lang):
@@ -139,15 +142,16 @@ def shoot_web(out, langs, every):
             for stem, nav, action in WEB:
                 if not every and stem not in SITE_WEB[lang]:
                     continue
-                if stem in ("stage", "live"):
+                if stem in LIT:
                     for command in LOOK:
                         box.post("/api/show", command)
+                page.set_viewport_size({"width": 1440, "height": TALL.get(stem, 900)})
                 page.locator(f'div[data-nav="{nav}"]').click()
                 if action:
                     page.locator(action).first.click()
                 # Transitions settle, and the fade to LOOK.
-                time.sleep(2.5 if stem in ("stage", "live") else 0.6)
-                snap(page, stem, lang)
+                time.sleep(2.5 if stem in LIT else 0.6)
+                snap(page, stem, lang, '[data-b="triggers"]' if stem == "triggers" else None)
             page.close()
 
     def shoot_boxes(browser, lang):
